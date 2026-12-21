@@ -1,5 +1,0 @@
-{
-  "functions": {
-    "api/words.js": { "maxDuration": 60 }
-  }
-}
