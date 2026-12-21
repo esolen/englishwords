@@ -7,6 +7,7 @@
     "start": "node -e 'console.log(\"Static app served directly\")'"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "pg": "^8.13.1"
   }
 }

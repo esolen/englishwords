@@ -1,5 +1,6 @@
 const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress } = require('./_db');
 const { requireUser } = require('./_auth');
+const sentences = require('./_sentences');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -28,6 +29,9 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = parseBody(req);
+      if (typeof body.action === 'string' && body.action.startsWith('sentences_')) {
+        return handleSentences(pool, userId, body, res);
+      }
       if (body.action !== 'progress') {
         return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
       }
@@ -83,3 +87,40 @@ module.exports = async function handler(req, res) {
     });
   }
 };
+
+// YDS cümle bankası işlemleri (POST /api/words { action: 'sentences_*' })
+//   sentences_status   → üretim durumu (herkes)
+//   sentences_bank     → oyunlar için geçerli cümleler (herkes; yalnızca gördüğü kelimeler)
+//   sentences_list     → inceleme listesi (kütüphane sahibi)
+//   sentences_generate → eksiklerden bir parti üret (kütüphane sahibi + ANTHROPIC_API_KEY)
+//   sentences_update   → hatalı işaretle / geri al / yeniden üret (kütüphane sahibi)
+async function handleSentences(pool, userId, body, res) {
+  try {
+    switch (body.action) {
+      case 'sentences_status':
+        return res.status(200).json({ success: true, status: await sentences.sentenceStatus(pool, userId) });
+      case 'sentences_bank':
+        return res.status(200).json({ success: true, sentences: await sentences.sentenceBank(pool, userId) });
+      case 'sentences_list': {
+        const status = await sentences.sentenceStatus(pool, userId);
+        if (!status.can_generate) return res.status(403).json({ success: false, error: 'Yalnızca kütüphane sahibi.' });
+        const items = await sentences.listSentences(pool, userId, body);
+        return res.status(200).json({ success: true, items });
+      }
+      case 'sentences_generate': {
+        const result = await sentences.generateBatch(pool, userId, { limit: body.limit });
+        return res.status(200).json({ success: true, ...result });
+      }
+      case 'sentences_update': {
+        const result = await sentences.updateSentence(pool, userId, body);
+        return res.status(200).json({ success: true, ...result });
+      }
+      default:
+        return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
+    }
+  } catch (err) {
+    const code = err && err.status ? err.status : 502;
+    console.error('Sentence bank error:', err && err.message);
+    return res.status(code).json({ success: false, error: (err && err.message) || 'Cümle bankası hatası.' });
+  }
+}
