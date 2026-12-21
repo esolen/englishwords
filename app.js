@@ -3275,6 +3275,8 @@ class WordBombGame {
     this.wrongCount = 0;
     this.combo = 0;
     this.maxCombo = 0;
+    this.defused = 0;               // etkisiz hale getirilen bomba sayısı
+    this.missed = new Map();        // turda kaçırılan kelimeler (id → kelime)
 
     this.question = null;   // { word, correct, options:[{text,correct}] }
     this.duration = 15;     // Aktif turun fitil süresi (saniye)
@@ -3296,7 +3298,7 @@ class WordBombGame {
   }
 
   init() {
-    setGameHeader('Kelime Bombası', 'Fitil süresini seç ve doğru anlamı yakala!');
+    setGameHeader('Kelime Bombası', 'Fitil bitmeden doğru anlamın kablosunu kes!');
     this.finished = false;
     this.locked = false;
 
@@ -3327,7 +3329,8 @@ class WordBombGame {
           <i data-lucide="bomb" class="w-8 h-8"></i>
         </div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Fitil Süresini Seç</h3>
-        <p class="text-slate-400 text-sm mb-6">Fitil yanıp tükenmeden doğru Türkçe anlamı 4 şık arasından seç.</p>
+        <p class="text-slate-400 text-sm mb-6">Her bombanın 4 kablosu var, her kabloda bir anlam yazar. Fitil bitmeden doğru kabloyu kes.
+          Zorlu kelimeler <span class="text-rose-300 font-semibold">patron bombası</span> olarak gelir ve çift puan verir.</p>
 
         <div class="w-full grid grid-cols-2 gap-3 sm:gap-4">
           ${this.durationOptions.map(o => `
@@ -3365,6 +3368,8 @@ class WordBombGame {
     this.wrongCount = 0;
     this.combo = 0;
     this.maxCombo = 0;
+    this.defused = 0;
+    this.missed = new Map();
     this.finished = false;
     this.locked = false;
 
@@ -3401,7 +3406,8 @@ class WordBombGame {
       ...distractors.map(t => ({ text: t, correct: false }))
     ]);
 
-    return { word, correct: correctText, options };
+    const boss = (word.wrongCount || 0) > 0;
+    return { word, correct: correctText, options, boss };
   }
 
   nextQuestion() {
@@ -3421,74 +3427,176 @@ class WordBombGame {
     this.startFuse();
   }
 
+  level() { return 1 + Math.floor(this.defused / 8); }
+
   renderFrame() {
     const stage = this.stage;
     if (!stage) return;
+    const wireX = [40, 120, 200, 280];
     stage.innerHTML = `
       <div class="w-full max-w-lg flex flex-col items-center">
-        <!-- Hedef Kart (İngilizce kelime + telaffuz) -->
-        <div class="w-full p-5 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border border-rose-500/30 text-center mb-5 shadow-lg shadow-rose-900/20">
-          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Bu kelimenin Türkçe anlamı?</span>
-          <div class="flex items-center justify-center gap-2 mt-1">
-            <h3 id="bomb-target-word" class="text-3xl sm:text-4xl font-extrabold text-white font-display break-all">—</h3>
-            <button id="bomb-speak-btn" class="p-2 rounded-lg bg-slate-700/70 hover:bg-slate-600 text-brand-300 transition shrink-0" title="Telaffuzu dinle (🔊)">
+        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
+          <span>Seviye <b id="bomb-level" class="text-white">1</b> · Bomba <b id="bomb-count" class="text-white">1</b></span>
+          <span id="bomb-combo" class="text-amber-300 font-semibold hidden">🔥 Seri <span id="bomb-combo-val">0</span></span>
+        </div>
+
+        <!-- Hedef kelime -->
+        <div class="w-full text-center mb-1">
+          <span id="bomb-boss-tag" class="hidden text-[11px] font-bold uppercase tracking-wider text-rose-300">Patron bombası · çift puan</span>
+          <div class="flex items-center justify-center gap-2">
+            <h3 id="bomb-target-word" class="text-3xl sm:text-4xl font-extrabold text-white font-display break-words">—</h3>
+            <button id="bomb-speak-btn" class="p-2 rounded-lg bg-slate-700/70 hover:bg-slate-600 text-brand-300 transition shrink-0" title="Telaffuzu dinle">
               <i data-lucide="volume-2" class="w-5 h-5"></i>
             </button>
           </div>
-          <p id="bomb-combo" class="text-xs text-amber-300 mt-2 font-semibold hidden">🔥 Seri: <span id="bomb-combo-val">x0</span></p>
         </div>
 
-        <!-- 2x2 Şık Paneli -->
-        <div id="bomb-options" class="grid grid-cols-2 gap-3 w-full"></div>
+        <!-- 2D bomba sahnesi -->
+        <div id="bomb-scene" class="bomb-scene relative w-full">
+          <svg viewBox="0 0 320 230" class="w-full h-auto block" aria-hidden="true">
+            <defs>
+              <radialGradient id="bombBody" cx="38%" cy="35%" r="70%">
+                <stop offset="0%" stop-color="#64748b"/><stop offset="45%" stop-color="#1e293b"/><stop offset="100%" stop-color="#020617"/>
+              </radialGradient>
+              <radialGradient id="bombBodyBoss" cx="38%" cy="35%" r="70%">
+                <stop offset="0%" stop-color="#f87171"/><stop offset="45%" stop-color="#7f1d1d"/><stop offset="100%" stop-color="#1c0505"/>
+              </radialGradient>
+            </defs>
+            <g id="bomb-wires">
+              ${wireX.map((x, i) => `
+                <g class="bomb-wire" data-i="${i}">
+                  <path class="bomb-wire-top" d="M${150 + i * 7} 178 C ${150 + i * 7} 192, ${x} 186, ${x} 202" />
+                  <path class="bomb-wire-bottom" d="M${x} 202 L ${x} 228" />
+                </g>`).join('')}
+            </g>
+            <g id="bomb-body-group" class="bomb-body-group">
+              <circle id="bomb-body" cx="160" cy="118" r="66" fill="url(#bombBody)" />
+              <ellipse cx="136" cy="92" rx="16" ry="10" fill="#ffffff" opacity="0.12" />
+              <rect x="146" y="46" width="28" height="14" rx="3" fill="#475569" />
+              <rect x="112" y="104" width="96" height="34" rx="6" fill="#022c22" stroke="#14532d" stroke-width="2" />
+              <text id="bomb-lcd" x="160" y="128" text-anchor="middle" class="bomb-lcd">00</text>
+              <text id="bomb-stamp" x="160" y="125" text-anchor="middle" class="bomb-stamp">ETKİSİZ</text>
+            </g>
+            <path id="bomb-fuse-bg" d="M160 46 C 160 22, 196 12, 222 24 S 262 40, 278 16" class="bomb-fuse-burnt" />
+            <path id="bomb-fuse" d="M160 46 C 160 22, 196 12, 222 24 S 262 40, 278 16" class="bomb-fuse" />
+            <g id="bomb-spark" class="bomb-spark"><circle r="7" fill="#fbbf24" opacity="0.5"/><circle r="3.5" fill="#fff7ed"/></g>
+          </svg>
+          <div id="bomb-fx" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+        </div>
 
-        <!-- Zorlu kelime ise "Bunu Öğrendim" butonu buraya gelir -->
+        <!-- Kablolar = şıklar -->
+        <div id="bomb-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full mt-1"></div>
+        <p id="bomb-feedback" class="mt-2 min-h-[1.25rem] text-sm font-semibold text-center"></p>
+
         <div id="bomb-learn-slot" class="w-full flex justify-center"></div>
       </div>`;
     if (window.lucide) window.lucide.createIcons();
-    this.showTopFuse(true);
+    this.showTopFuse(false);
+    const fuse = document.getElementById('bomb-fuse');
+    this.fuseLen = fuse && fuse.getTotalLength ? fuse.getTotalLength() : 200;
     const speakBtn = document.getElementById('bomb-speak-btn');
     if (speakBtn) speakBtn.addEventListener('click', () => this.speak());
   }
 
+  // Fitil: bombadan uca doğru kalan kısım çizilir, kıvılcım yanan uçta durur
+  drawFuse(ratio) {
+    const r = Math.max(0, Math.min(1, ratio));
+    const fuse = document.getElementById('bomb-fuse');
+    const spark = document.getElementById('bomb-spark');
+    if (!fuse) return;
+    const L = this.fuseLen || 200;
+    fuse.style.strokeDasharray = `${r * L} ${L}`;
+    if (spark && fuse.getPointAtLength) {
+      const pt = fuse.getPointAtLength(r * L);
+      spark.setAttribute('transform', `translate(${pt.x} ${pt.y})`);
+      spark.style.opacity = r > 0 ? '1' : '0';
+    }
+    const lcd = document.getElementById('bomb-lcd');
+    if (lcd) {
+      const sec = Math.ceil(r * (this.duration || this.selectedFuseDuration));
+      lcd.textContent = String(sec).padStart(2, '0');
+      lcd.classList.toggle('bomb-lcd-danger', sec <= 3);
+    }
+  }
+
+  static WIRE_COLORS = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
+
   renderQuestion() {
     const stage = this.stage;
     if (!stage || !this.question) return;
+    const q = this.question;
 
     updateGameScore(this.score);
     const livesDisplay = document.getElementById('game-lives-display');
     if (livesDisplay) livesDisplay.textContent = this.lives;
 
-    const wordEl = document.getElementById('bomb-target-word');
-    if (wordEl) wordEl.textContent = this.question.word.en;
-
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('bomb-target-word', q.word.en);
+    set('bomb-level', this.level());
+    set('bomb-count', this.correctCount + this.wrongCount + 1);
+    set('bomb-combo-val', this.combo);
     const comboEl = document.getElementById('bomb-combo');
-    const comboVal = document.getElementById('bomb-combo-val');
     if (comboEl) comboEl.classList.toggle('hidden', this.combo < 2);
-    if (comboVal) comboVal.textContent = 'x' + this.combo;
+    const bossTag = document.getElementById('bomb-boss-tag');
+    if (bossTag) bossTag.classList.toggle('hidden', !q.boss);
+    const body = document.getElementById('bomb-body');
+    if (body) body.setAttribute('fill', q.boss ? 'url(#bombBodyBoss)' : 'url(#bombBody)');
+    const fb = document.getElementById('bomb-feedback');
+    if (fb) { fb.textContent = ''; fb.className = 'mt-2 min-h-[1.25rem] text-sm font-semibold text-center'; }
+
+    // Sahneyi sıfırla: kablolar sağlam, damga gizli, yeni bomba içeri kayar
+    const scene = document.getElementById('bomb-scene');
+    if (scene) {
+      scene.classList.remove('bomb-defused', 'bomb-exploded', 'bomb-enter');
+      void scene.offsetWidth;
+      scene.classList.add('bomb-enter');
+    }
+    stage.querySelectorAll('.bomb-wire').forEach((g, i) => {
+      g.classList.remove('cut');
+      g.style.setProperty('--wire', WordBombGame.WIRE_COLORS[i]);
+    });
+    const fx = document.getElementById('bomb-fx');
+    if (fx) fx.innerHTML = '';
 
     const opts = document.getElementById('bomb-options');
     if (opts) {
-      opts.innerHTML = this.question.options.map((o, i) => `
-        <button class="bomb-option" data-idx="${i}">
-          <span class="bomb-option-key">${'ABCD'[i]}</span>
+      opts.innerHTML = q.options.map((o, i) => `
+        <button class="bomb-option" data-idx="${i}" style="--wire:${WordBombGame.WIRE_COLORS[i]}">
+          <span class="bomb-option-key">${i + 1}</span>
           <span class="bomb-option-text">${escapeHtml(o.text)}</span>
         </button>
       `).join('');
       opts.querySelectorAll('.bomb-option').forEach(btn =>
         btn.addEventListener('click', () => this.answer(Number(btn.getAttribute('data-idx')))));
     }
+    this.drawFuse(1);
 
-    const bar = document.getElementById('game-fuse-bar');
-    if (bar) bar.style.width = '100%';
-    const lbl = document.getElementById('game-fuse-label');
-    if (lbl) lbl.textContent = String(Math.ceil(this.selectedFuseDuration || this.duration));
-
-    // Zorlu kelime ise "Bunu Öğrendim" butonu (yalnızca zorlu kelimeler)
     const learnSlot = document.getElementById('bomb-learn-slot');
     if (learnSlot) {
-      learnSlot.innerHTML = hardWordLearnButtonHtml(this.question.word);
+      learnSlot.innerHTML = hardWordLearnButtonHtml(q.word);
       if (window.lucide) window.lucide.createIcons();
     }
+  }
+
+  cutWire(idx) {
+    const g = this.stage && this.stage.querySelector(`.bomb-wire[data-i="${idx}"]`);
+    if (g) g.classList.add('cut');
+  }
+
+  explode() {
+    const scene = document.getElementById('bomb-scene');
+    const fx = document.getElementById('bomb-fx');
+    if (scene) scene.classList.add('bomb-exploded');
+    if (fx) {
+      const parts = Array.from({ length: 18 }, () => {
+        const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 110;
+        const c = ['#f97316', '#fbbf24', '#ef4444', '#fde68a'][Math.floor(Math.random() * 4)];
+        return `<span class="bomb-particle" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;background:${c}"></span>`;
+      }).join('');
+      fx.innerHTML = `<span class="bomb-flash"></span>${parts}`;
+    }
+    const st = this.stage;
+    if (st) { st.classList.remove('bomb-shake'); void st.offsetWidth; st.classList.add('bomb-shake'); }
   }
 
   renderNoWords() {
@@ -3525,21 +3633,33 @@ class WordBombGame {
       btn.disabled = true;
       if (this.question.options[i].correct) btn.classList.add('bomb-option-correct');
     });
+    this.cutWire(idx);
 
     if (opt.correct) {
+      const levelBefore = this.level();
       this.correctCount++;
+      this.defused++;
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       const timeBonus = Math.round(Math.max(0, this.remaining) * 2);
-      this.score += 10 + timeBonus + (Math.min(5, this.combo) * 5);
-      WordStore.recordSuccess(this.question.word.id, 'word-bomb');
+      const points = (10 + timeBonus + (Math.min(5, this.combo) * 5)) * (this.question.boss ? 2 : 1);
+      this.score += points;
+      if (!this.missed.has(String(this.question.word.id))) WordStore.recordSuccess(this.question.word.id, 'word-bomb');
       AudioService.playSfx('correct');
+      const scene = document.getElementById('bomb-scene');
+      if (scene) scene.classList.add('bomb-defused');
+      const fb = document.getElementById('bomb-feedback');
+      if (this.level() > levelBefore) {
+        this.score += 50 * levelBefore;
+        if (fb) { fb.textContent = `Seviye ${this.level()}! +${50 * levelBefore} bonus`; fb.className += ' text-amber-300'; }
+        AudioService.playSfx('win');
+      } else if (fb) { fb.textContent = `Etkisiz! +${points}`; fb.className += ' text-emerald-400'; }
       updateGameScore(this.score);
-      setTimeout(() => this.nextQuestion(), 700);
+      setTimeout(() => this.nextQuestion(), 800);
     } else {
       if (buttons[idx]) buttons[idx].classList.add('bomb-option-wrong');
       this.registerMiss();
-      setTimeout(() => { if (!this.finished) this.nextQuestion(); }, 1100);
+      setTimeout(() => { if (!this.finished) this.nextQuestion(); }, 1600);
     }
   }
 
@@ -3549,24 +3669,28 @@ class WordBombGame {
     this.lives = Math.max(0, this.lives - 1);
     const livesDisplay = document.getElementById('game-lives-display');
     if (livesDisplay) livesDisplay.textContent = this.lives;
-    // Yanlış yapılan kelimeyi "Zorlu Kelimeler" listesine kaydet
-    if (this.question && this.question.word) {
-      WordStore.recordMistake(this.question.word.id, 'word-bomb');
+    // Yanlış yapılan kelimeyi "Zorlu Kelimeler" listesine kaydet (turda kelime başına 1 kez)
+    const w = this.question && this.question.word;
+    if (w && !this.missed.has(String(w.id))) {
+      this.missed.set(String(w.id), w);
+      WordStore.recordMistake(w.id, 'word-bomb');
     }
     AudioService.playSfx('wrong');
-    const wrap = document.getElementById('game-fuse-container');
-    if (wrap) { wrap.classList.add('games-room-shake'); setTimeout(() => wrap.classList.remove('games-room-shake'), 500); }
+    this.explode();
+    const fb = document.getElementById('bomb-feedback');
+    if (fb && w) { fb.textContent = `${w.en} = ${w.tr}`; fb.className += ' text-amber-300'; }
 
     if (this.lives <= 0) {
       this.finished = true;
       this.stopFuse();
-      setTimeout(() => this.renderGameOver(), 1100);
+      setTimeout(() => this.renderGameOver(), 1600);
     }
   }
 
   onPhysicalKey(e) {
     if (this.locked || this.finished) return;
     const map = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+    if (!e.key) return;
     const idx = map[e.key.toLowerCase()];
     if (idx != null) { e.preventDefault(); this.answer(idx); }
   }
@@ -3598,10 +3722,7 @@ class WordBombGame {
       const now = Date.now();
       const leftMs = Math.max(0, endTime - now);
       const pct = (leftMs / totalMs) * 100;
-      const bar = document.getElementById('game-fuse-bar');
-      if (bar) bar.style.width = `${pct}%`;
-      const lbl = document.getElementById('game-fuse-label');
-      if (lbl) lbl.textContent = String(Math.ceil(leftMs / 1000));
+      this.drawFuse(pct / 100);
       this.remaining = leftMs / 1000;
       return leftMs;
     };
@@ -3629,8 +3750,9 @@ class WordBombGame {
       btn.disabled = true;
       if (this.question && this.question.options[i].correct) btn.classList.add('bomb-option-correct');
     });
+    this.drawFuse(0);
     this.registerMiss();
-    setTimeout(() => { if (!this.finished) this.nextQuestion(); }, 1100);
+    setTimeout(() => { if (!this.finished) this.nextQuestion(); }, 1600);
   }
 
   // ---------------------------------------------------------------------------
@@ -3643,6 +3765,9 @@ class WordBombGame {
     const stage = this.stage;
     if (!stage) return;
 
+    const missed = Array.from((this.missed || new Map()).values());
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('word-bomb', this.score, []); } catch (e) { /* yoksay */ }
+    if (WordProgress.flush) WordProgress.flush();
     const total = this.correctCount + this.wrongCount;
     const accuracy = total > 0 ? Math.round((this.correctCount / total) * 100) : 0;
     let best = 0;
@@ -3677,9 +3802,16 @@ class WordBombGame {
             <span class="text-2xl font-mono font-bold text-amber-400">x${this.maxCombo}</span>
           </div>
         </div>
-        <p class="text-sm text-slate-300 mb-6">Başarı oranı: <span class="text-white font-bold">%${accuracy}</span>${isNewBest ? '' : ` · Rekor: <span class="text-amber-300 font-bold">${best}</span>`}</p>
+        <p class="text-sm text-slate-300 mb-4">Başarı oranı: <span class="text-white font-bold">%${accuracy}</span> · Ulaşılan seviye: <span class="text-white font-bold">${this.level()}</span>${isNewBest ? '' : ` · Rekor: <span class="text-amber-300 font-bold">${best}</span>`}</p>
+        ${missed.length ? `
+          <p class="text-xs text-slate-400 text-left mb-1.5">Patlayan bombalar (${missed.length})</p>
+          <div class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
+            ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
+              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
+          </div>` : ''}
 
         <div class="flex items-center justify-center gap-3 flex-wrap">
+          ${missed.length ? '<button id="bomb-study-btn" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition">Kaçırdıklarımı Çalış</button>' : ''}
           <button onclick="launchGame('word-bomb')" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition flex items-center gap-1.5">
             <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Tekrar Oyna
           </button>
@@ -3687,6 +3819,12 @@ class WordBombGame {
         </div>
       </div>`;
     if (window.lucide) window.lucide.createIcons();
+    const study = document.getElementById('bomb-study-btn');
+    if (study) study.addEventListener('click', () => {
+      this.destroy();
+      currentGameInstance = new ReviewCenterGame(missed);
+      currentGameInstance.init();
+    });
   }
 
   showTopFuse(visible) {
@@ -3698,6 +3836,7 @@ class WordBombGame {
 
   destroy() {
     this.stopFuse();
+    if (this.stage) this.stage.classList.remove('bomb-shake');
     this.finished = true;
     if (this.keyboardHandler) {
       window.removeEventListener('keydown', this.keyboardHandler);

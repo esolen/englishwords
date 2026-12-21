@@ -630,3 +630,49 @@ body.dashboard-editing .game-card.card-locked { cursor: not-allowed; opacity: 0.
 .learned-hard-btn:hover { filter: brightness(1.08); }
 .learned-hard-btn:active { transform: scale(0.96); }
 .learned-hard-btn-inline { width: auto; margin-top: 0; }
+
+/* ============================================================
+   BOMBA İMHA (Kelime Bombası 2D sahnesi)
+   ============================================================ */
+.bomb-scene { max-width: 360px; margin: 0 auto; }
+@media (max-width: 640px) { .bomb-scene { max-width: 210px; } }
+@media (max-height: 760px) { .bomb-scene { max-width: 240px; } }
+.bomb-fuse, .bomb-fuse-burnt { fill: none; stroke-linecap: round; stroke-width: 5; }
+.bomb-fuse { stroke: #d6b98c; transition: stroke-dasharray 0.1s linear; }
+.bomb-fuse-burnt { stroke: #1e293b; stroke-dasharray: 3 5; }
+.bomb-spark { transition: transform 0.1s linear; animation: bombSpark 0.25s infinite alternate; }
+@keyframes bombSpark { from { filter: drop-shadow(0 0 2px #fbbf24); } to { filter: drop-shadow(0 0 9px #f97316); } }
+.bomb-lcd { font: 700 24px ui-monospace, 'SFMono-Regular', Menlo, monospace; fill: #4ade80; letter-spacing: 2px; }
+.bomb-lcd-danger { fill: #f87171; animation: bombBlink 0.5s steps(2) infinite; }
+@keyframes bombBlink { 50% { opacity: 0.35; } }
+.bomb-stamp { font: 900 26px system-ui, sans-serif; fill: #22c55e; opacity: 0; letter-spacing: 1px; }
+
+.bomb-wire path { fill: none; stroke: var(--wire, #94a3b8); stroke-width: 6; stroke-linecap: round; transition: transform 0.35s ease, opacity 0.35s ease; transform-box: fill-box; }
+.bomb-wire.cut .bomb-wire-top { transform: translateY(-6px) rotate(-8deg); }
+.bomb-wire.cut .bomb-wire-bottom { transform: translateY(10px) rotate(12deg); opacity: 0.5; }
+
+.bomb-enter .bomb-body-group, .bomb-enter #bomb-fuse, .bomb-enter #bomb-fuse-bg { animation: bombEnter 0.35s ease-out; }
+@keyframes bombEnter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.bomb-defused #bomb-body { filter: drop-shadow(0 0 14px #22c55e); }
+.bomb-defused .bomb-stamp { animation: bombStamp 0.45s ease-out forwards; }
+.bomb-defused #bomb-lcd, .bomb-defused .bomb-spark { opacity: 0; }
+@keyframes bombStamp { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
+.bomb-stamp { transform-box: fill-box; transform-origin: center; }
+
+.bomb-exploded .bomb-body-group { animation: bombGone 0.5s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes bombGone { 30% { transform: scale(1.15); } to { transform: scale(0.2); opacity: 0; } }
+.bomb-flash { position: absolute; left: 50%; top: 52%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%;
+  background: radial-gradient(circle, #fff7ed 0%, #fbbf24 30%, #f97316 55%, rgba(239,68,68,0) 72%); animation: bombFlash 0.6s ease-out forwards; }
+@keyframes bombFlash { from { transform: scale(0.2); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+.bomb-particle { position: absolute; left: 50%; top: 52%; width: 8px; height: 8px; border-radius: 2px; animation: bombParticle 0.8s ease-out forwards; }
+@keyframes bombParticle { from { transform: translate(0, 0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
+.bomb-shake { animation: bombShake 0.45s ease; }
+@keyframes bombShake { 15% { transform: translate(-8px, 3px); } 30% { transform: translate(7px, -4px); } 45% { transform: translate(-5px, 2px); } 60% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, 1px); } }
+
+/* Şık = kablo: solda kablonun rengi */
+.bomb-option { border-left: 6px solid var(--wire, #334155); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bomb-spark, .bomb-lcd-danger, .bomb-shake, .bomb-enter .bomb-body-group, .bomb-particle, .bomb-flash { animation: none !important; }
+}

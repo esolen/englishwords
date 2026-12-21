@@ -215,3 +215,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   gösterilir ve bu sırada sayaç durur; kelime 3 soru sonra aynı turda tekrar sorulur.
 - Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı).
   Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer.
+
+## Kelime Bombası · Bomba İmha (2D sahne)
+
+- Mekanik aynı (fitil süresi seçimi, `Date.now()` fitili, 3 can, 4 şık); görünüm SVG bomba sahnesidir:
+  fitil yolu + kıvılcım (`drawFuse(ratio)`), LCD sayaç (`#bomb-lcd`, ≤3 sn yanıp söner), 4 renkli kablo.
+  Şık butonları kablo rengini taşır (`--wire`, `WordBombGame.WIRE_COLORS`); doğru → kablo kesilir, "ETKİSİZ"
+  damgası; yanlış/süre dolması → patlama (`explode()`), doğru cevap tüm anlamlarıyla gösterilir.
+- Zorlu kelime (wrongCount>0) **patron bombası**dır: kırmızı gövde, 2x puan. Her 8 etkisiz bombada seviye
+  atlanır (+50×seviye bonus). Puan: `(10 + zamanBonusu + min(5,seri)*5) * (patron ? 2 : 1)`.
+- Yanlış kelime turda bir kez `recordMistake` edilir (`missed` Map). Oyun sonu "Patlayan bombalar" listesi ve
+  "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`.
+- Telefonda sahne küçülür (`.bomb-scene` media query) — hedef kelime + bomba + 4 şık kaydırmadan görünmeli.
