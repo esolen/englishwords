@@ -1,4 +1,4 @@
-const { getPool, ensureTables, backfillYdsLevels } = require('./_db');
+const { getPool, ensureTables, backfillYdsLevels, fetchVisibleWords } = require('./_db');
 const { requireUser } = require('./_auth');
 
 module.exports = async function handler(req, res) {
@@ -33,14 +33,10 @@ module.exports = async function handler(req, res) {
       console.warn('YDS enrichment skipped:', enrichErr && enrichErr.message);
     }
 
-    const result = await pool.query(
-      `SELECT id, english, turkish, pronunciation, example_en, example_tr, pos,
-              yds_level, part_of_speech, synonyms
-         FROM user_words WHERE user_id = $1 ORDER BY id DESC`,
-      [userId]
-    );
+    // Kendi kelimeleri + ortak kütüphane (salt okunur)
+    const rows = await fetchVisibleWords(pool, userId, { order: 'DESC' });
 
-    const userWords = result.rows.map(r => ({
+    const userWords = rows.map(r => ({
       id: r.id,
       english: r.english,
       turkish: r.turkish,
@@ -50,7 +46,8 @@ module.exports = async function handler(req, res) {
       pos: r.part_of_speech || r.pos || '',
       yds_level: Number(r.yds_level) >= 1 && Number(r.yds_level) <= 5 ? Number(r.yds_level) : 1,
       part_of_speech: r.part_of_speech || r.pos || '',
-      synonyms: Array.isArray(r.synonyms) ? r.synonyms : []
+      synonyms: Array.isArray(r.synonyms) ? r.synonyms : [],
+      library: !!r.is_library
     }));
 
     return res.status(200).json({

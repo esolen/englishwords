@@ -262,6 +262,9 @@ const WordStore = {
   },
 
   deleteWord(id) {
+    // Ortak kütüphane kelimeleri silinemez (salt okunur)
+    const target = (this.words || []).find(w => String(w.id) === String(id));
+    if (target && target.isLibrary) return;
     const current = this.getDistractorPool();
     const filtered = current.filter(w => String(w.id) !== String(id));
     this.setWords(filtered);
@@ -558,9 +561,11 @@ function renderWordsTable(filterText = '') {
             : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300">Normal</span>`}
         </td>
         <td class="p-2.5 text-right">
-          <button onclick="deleteWordHandler('${w.id}')" class="p-1 text-slate-400 hover:text-rose-400 transition" title="Sil">
+          ${w.isLibrary
+            ? `<span class="p-1 inline-flex text-slate-500" title="Ortak kütüphane kelimesi (değiştirilemez)"><i data-lucide="library" class="w-4 h-4"></i></span>`
+            : `<button onclick="deleteWordHandler('${escapeHtml(w.id)}')" class="p-1 text-slate-400 hover:text-rose-400 transition" title="Sil">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
-          </button>
+          </button>`}
         </td>
       </tr>
     `;
@@ -6785,6 +6790,7 @@ const AuthStore = {
             ydsLevel: Number(w.yds_level) >= 1 && Number(w.yds_level) <= 5 ? Number(w.yds_level) : 1,
             partOfSpeech: w.part_of_speech || w.pos || '',
             synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+            isLibrary: !!w.library, // Ortak kütüphane kelimesi (salt okunur)
             wrongCount: 0
           }));
         }

@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody } = require('../_db');
+const { getPool, ensureTables, parseBody, fetchVisibleWords } = require('../_db');
 const { requireUser } = require('../_auth');
 const engine = require('./_engine');
 
@@ -11,30 +11,13 @@ const { LEVEL_SIZE, LEVEL_COUNT, PASS_RATIO, normalizeWord } = engine;
 // Aktif kelime havuzunu getirir. studyOnly=true ise yalnızca kullanıcının
 // özel çalışma listesindeki (yıldızlı) kelimeler döner.
 async function fetchWordPool(pool, userId, studyOnly) {
-  if (studyOnly) {
-    const res = await pool.query(
-      `SELECT uw.id, uw.english, uw.turkish, uw.pronunciation,
-              uw.example_en, uw.example_tr, uw.pos,
-              uw.yds_level, uw.part_of_speech, uw.synonyms
-         FROM user_words uw
-         INNER JOIN user_study_list usl
-                 ON LOWER(usl.english) = LOWER(uw.english) AND usl.user_id = uw.user_id
-        WHERE uw.user_id = $1
-        ORDER BY uw.id ASC`,
-      [userId]
-    );
-    return res.rows;
-  }
-
-  const res = await pool.query(
-    `SELECT id, english, turkish, pronunciation, example_en, example_tr, pos,
-            yds_level, part_of_speech, synonyms
-       FROM user_words
-      WHERE user_id = $1
-      ORDER BY id ASC`,
-    [userId]
-  );
-  return res.rows;
+  // Kendi kelimeleri + ortak kütüphane (salt okunur)
+  const all = await fetchVisibleWords(pool, userId, { order: 'ASC' });
+  if (!studyOnly) return all;
+  // Özel çalışma listesi her zaman kullanıcıya özeldir
+  const res = await pool.query('SELECT english FROM user_study_list WHERE user_id = $1', [userId]);
+  const study = new Set(res.rows.map(r => String(r.english || '').trim().toLowerCase()));
+  return all.filter(w => study.has(String(w.english || '').trim().toLowerCase()));
 }
 
 // "Zorlu Kelimeler" (yanlış cevaplanan) kelimelerin ağırlık haritasını getirir

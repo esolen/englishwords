@@ -155,3 +155,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an 11: `_` ile başlayanlar sayılmaz);
   yeni dosya eklemeden önce sayıyı kontrol edin, gerekirse mevcut bir uca `action` ekleyin.
 - Kullanıcı içeriği (`w.en`, `w.tr`) HTML'e basılırken `escapeHtml()` kullanın.
+
+## Ortak Kelime Kütüphanesi
+
+- Vercel ortam değişkeni `LIBRARY_OWNER_USERNAME` = kütüphane sahibinin kullanıcı adı. Tanımlıysa o hesabın
+  kelimeleri TÜM kullanıcılara **salt okunur** gösterilir (`fetchVisibleWords` in `api/_db.js`); tanımlı değilse
+  herkes yalnızca kendi kelimelerini görür.
+- Kelime okuyan her uç (`/api/words`, `/api/lessons`) `fetchVisibleWords(pool, userId)` kullanmalı; yanıt
+  satırlarında `library: true` → istemcide `w.isLibrary` (silme butonu gizlenir, `deleteWord` reddeder).
+- **Yazma işlemleri yalnızca oturum sahibinin kendi satırlarına** (`user_id = authUser.id`) yapılır. Kütüphane
+  satırlarını başka kullanıcı adına değiştiren/silen bir uç EKLEMEYİN.
+- İlerleme verileri (özel liste, zorlu kelimeler, istatistik, ders ilerlemesi) her zaman kullanıcıya özeldir;
+  kelime adıyla (english, küçük harf) ve oturumdaki `user_id` ile saklanır.
+- Kullanıcının kendi eklediği kelimeler yalnızca kendisine görünür; kütüphanede aynı kelime/anlam varsa tekrar edilmez.

@@ -304,11 +304,62 @@ async function incrementWrongWords(pool, userId, wrongWords, gameType = 'difficu
   return { added: words.length };
 }
 
+
+// ---------------------------------------------------------------------------
+// ORTAK KELİME KÜTÜPHANESİ
+// Vercel ortam değişkeni LIBRARY_OWNER_USERNAME ile belirtilen hesabın kelimeleri
+// tüm kullanıcılara SALT OKUNUR olarak gösterilir. Hiçbir API ucu kütüphane
+// satırlarını başka bir kullanıcı adına değiştirmez/silmez: tüm yazma işlemleri
+// yalnızca oturum sahibinin kendi satırlarına (user_id = oturum) yapılır.
+// İlerleme verileri (özel liste, zorlu kelimeler, istatistik, ders ilerlemesi)
+// her zaman kullanıcıya özeldir ve kütüphane sahibiyle paylaşılmaz.
+// Değişken tanımlı değilse her kullanıcı yalnızca kendi kelimelerini görür.
+// ---------------------------------------------------------------------------
+let libraryOwnerCache = { name: null, id: null, at: 0 };
+
+async function getLibraryOwnerId(pool) {
+  const name = String(process.env.LIBRARY_OWNER_USERNAME || '').trim().toLowerCase();
+  if (!name) return null;
+  const fresh = Date.now() - libraryOwnerCache.at < 10 * 60 * 1000;
+  if (libraryOwnerCache.name === name && fresh) return libraryOwnerCache.id;
+  const r = await pool.query('SELECT id FROM users WHERE username = $1', [name]);
+  libraryOwnerCache = { name, id: r.rows.length ? r.rows[0].id : null, at: Date.now() };
+  return libraryOwnerCache.id;
+}
+
+// Kullanıcının görebileceği kelimeler: kendi kelimeleri + ortak kütüphane.
+// Aynı kelime/anlam hem kendisinde hem kütüphanede varsa kendi kaydı kullanılır.
+// Dönen her satırda `is_library` (salt okunur kütüphane kelimesi mi) bulunur.
+async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
+  const dir = order === 'ASC' ? 'ASC' : 'DESC';
+  const libraryId = await getLibraryOwnerId(pool);
+  const cols = `id, english, turkish, pronunciation, example_en, example_tr, pos,
+                yds_level, part_of_speech, synonyms`;
+  if (!libraryId || libraryId === userId) {
+    const r = await pool.query(
+      `SELECT ${cols}, false AS is_library FROM user_words WHERE user_id = $1 ORDER BY id ${dir}`,
+      [userId]
+    );
+    return r.rows;
+  }
+  const r = await pool.query(
+    `SELECT ${cols}, (user_id <> $1) AS is_library
+       FROM user_words WHERE user_id = $1 OR user_id = $2
+      ORDER BY id ${dir}`,
+    [userId, libraryId]
+  );
+  const key = (w) => normalizeWordKey(w.english) + '|' + normalizeWordKey(w.turkish);
+  const own = new Set(r.rows.filter(w => !w.is_library).map(key));
+  return r.rows.filter(w => !w.is_library || !own.has(key(w)));
+}
+
 module.exports = {
   getPool,
   ensureTables,
   parseBody,
   incrementWrongWords,
   backfillYdsLevels,
-  ydsDistribution
+  ydsDistribution,
+  getLibraryOwnerId,
+  fetchVisibleWords
 };
