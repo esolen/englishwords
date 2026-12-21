@@ -202,7 +202,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kalıcılık: tablo `word_progress (user_id, word_key)`; `GET /api/words` → `progress`, `POST /api/words`
   `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
-- Günlük Tekrar oturumu: 20 kelime (zamanı gelen → zorlu → order), aynı İngilizce kelime bir turda tekrarlanmaz.
+- **Aralık büyümesi:** Kelime, sorulan becerinin tavanındaysa (ör. "Biliyor" + tanıma) zamanında yapılan her doğruda aralık ikiye
+  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. Hiçbir oyun henüz `context` göndermez;
+  "Bağlamda"/"Usta" kutuları bu yüzden boştur.
+- Günlük Tekrar: açılışta plan ekranı (10/20/30 kelime, `review_session_size_v1`); zamanı gelen → zorlu (en çok %30, son 30 dk'da
+  sorulanlar hariç) → order. Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2; `practice` ile kaydedilir, ikinci yanlış
+  sayılmaz). Yanlışta "Devam" beklenir. 3D: `.rv3d-*` + ortak `.mc3d-*`; kart yeni aşamasının hafıza kutusuna uçar.
+  Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca plan ekranı atlanır.
 
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
 
@@ -336,7 +342,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora, İnteraktif) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
+  Şu an: flashcards, multiple-choice, review-center, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.

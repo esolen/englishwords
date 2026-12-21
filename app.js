@@ -318,8 +318,8 @@ const WordStore = {
 //      context (YDS formatı: cümlede boşluk / çeviri / eş anlamlı) → 4
 //  * Aynı gün içinde bir kelime en fazla 1 aşama atlar (farklı günlerde tekrar şartı);
 //    yalnızca Yeni → Tanıdık geçişi aynı gün içinde serbesttir.
-//  * Doğru cevap kelimeyi aşamasının aralığı kadar ileriye planlar (1/3/7/21 gün; ustada
-//    zamanında yapılan her bağlam doğrusunda aralık ikiye katlanır, en fazla 120 gün).
+//  * Doğru cevap kelimeyi aşamasının aralığı kadar ileriye planlar (1/3/7/21 gün). Kelime
+//    sorulan becerinin tavanındaysa zamanında yapılan her doğruda aralık ikiye katlanır (en fazla 120 gün).
 //  * Yanlış cevap bir aşama düşürür (en az Tanıdık) ve kelimeyi 10 dakika sonra tekrar getirir.
 // Hesaplama istemcide yapılır; kayıtlar toplu olarak POST /api/words {action:'progress'} ile
 // kullanıcının kendi word_progress satırlarına yazılır. Kütüphane kelimeleri değişmez.
@@ -428,9 +428,10 @@ const WordProgress = {
           p.advDay = today;
           p.interval = this.INTERVALS[p.stage];
           advanced = true;
-        } else if (p.stage === 4 && cap >= 4 && p.due <= now) {
-          // Usta: zamanında yapılan her başarılı üretim aralığı büyütür
-          p.interval = Math.min(this.MAX_INTERVAL, Math.max(this.INTERVALS[4], p.interval * 2));
+        } else if (cap >= 2 && p.stage >= cap && p.due > 0 && p.due <= now && p.advDay !== today) {
+          // Bu becerinin tavanındaki kelime: zamanında yapılan her doğru aralığı ikiye katlar
+          // (yoksa "Biliyor" kelimeler sonsuza dek 3 günde bir sorulur ve tekrar yükü birikir)
+          p.interval = Math.min(this.MAX_INTERVAL, Math.max(this.INTERVALS[p.stage], p.interval * 2));
         } else if (!p.interval) {
           p.interval = this.INTERVALS[Math.max(1, p.stage)];
         }
@@ -468,13 +469,17 @@ const WordProgress = {
     const stages = [0, 0, 0, 0, 0];
     let due = 0;
     let fresh = 0;
+    const seen = new Set();   // aynı İngilizce kelimenin iki kaydı tek kelime sayılır
     (pool || []).forEach(w => {
+      const k = this.key(w);
+      if (seen.has(k)) return;
+      seen.add(k);
       const p = this.get(w);
       if (!p || !p.seen) { fresh++; stages[0]++; return; }
       stages[p.stage]++;
       if (this.isDue(p, now)) due++;
     });
-    return { due, fresh, stages, total: (pool || []).length };
+    return { due, fresh, stages, total: seen.size };
   },
 
   // Oyunlar için kelime sırası: önce zamanı gelen tekrarlar (en çok geciken önce),
@@ -2313,9 +2318,9 @@ function pickDistractorWords(pool, correctWord, count, side) {
 
 // --- "Eş Anlamlılarla Çalış" modu ---
 // Kapalıyken eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür. Açıkken ana ekranda yalnızca bu
-// moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Zamana Karşı (klasik) ve Kelime Bombası
+// moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Günlük Tekrar, Zamana Karşı (klasik) ve Kelime Bombası
 // kelimenin Türkçesi yerine İngilizce eş anlamlısını sorar ve yalnızca eş anlamlısı kayıtlı kelimeleri kullanır.
-const SYN_GAMES = ['flashcards', 'multiple-choice', 'time-attack', 'word-bomb'];
+const SYN_GAMES = ['flashcards', 'multiple-choice', 'review-center', 'time-attack', 'word-bomb'];
 const SynonymMode = {
   KEY: 'synonym_mode_v1',
   on: false,
@@ -2363,7 +2368,7 @@ function applySynonymModeToDashboard() {
     banner.id = 'synonym-mode-banner';
     banner.className = 'syn-banner';
     banner.innerHTML = `<span>⇄ <b>Eş Anlamlılarla Çalış</b> açık — yalnızca bu moda uygun oyunlar gösteriliyor.
-      Çoktan Seçmeli, Zamana Karşı ve Kelime Bombası kelimenin eş anlamlısını sorar.</span>
+      Çoktan Seçmeli, Günlük Tekrar, Zamana Karşı ve Kelime Bombası kelimenin eş anlamlısını sorar.</span>
       <button type="button" id="synonym-mode-off">Kapat</button>`;
     grid.parentNode.insertBefore(banner, grid);
     banner.querySelector('#synonym-mode-off').addEventListener('click', () => {
@@ -2493,6 +2498,25 @@ const DashboardLayout = {
 // ============================================================================
 // MODÜL 2: ÇOKTAN SEÇMELİ (MULTIPLE CHOICE)
 // ============================================================================
+// 3D soru kartı: fareyle hafif eğilme (dokunmatikte ve azaltılmış harekette yok)
+function attachCardTilt(scene, card, reduced) {
+  if (!scene || !card || reduced) return;
+  scene.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = scene.getBoundingClientRect();
+    card.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 10).toFixed(2)}deg`);
+    card.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * 8).toFixed(2)}deg`);
+  });
+  scene.addEventListener('pointerleave', () => { card.style.setProperty('--ry', '0deg'); card.style.setProperty('--rx', '0deg'); });
+}
+
+// Soru kartı ekranın üstünde kaldıysa ona geri kaydır (yapışkan başlığın altında kalacak şekilde)
+function keepSceneVisible(scene, reduced) {
+  if (!scene) return;
+  const top = scene.getBoundingClientRect().top;
+  if (top < 60) window.scrollBy({ top: top - 72, behavior: reduced ? 'auto' : 'smooth' });
+}
+
 class MultipleChoiceGame {
   static SESSION_SIZE = 15;
   static OPTION_COUNT = 4;
@@ -2787,19 +2811,9 @@ class MultipleChoiceGame {
       });
     });
 
-    // Fareyle hafif eğilme (dokunmatikte ve azaltılmış harekette yok)
     const scene = document.getElementById('mc3d-scene');
     const card = document.getElementById('mc3d-card');
-    if (scene && card && !this.reducedMotion) {
-      scene.addEventListener('pointermove', (e) => {
-        if (e.pointerType !== 'mouse') return;
-        const r = scene.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-        card.style.setProperty('--ry', `${(x * 10).toFixed(2)}deg`);
-        card.style.setProperty('--rx', `${(-y * 8).toFixed(2)}deg`);
-      });
-      scene.addEventListener('pointerleave', () => { card.style.setProperty('--ry', '0deg'); card.style.setProperty('--rx', '0deg'); });
-    }
+    attachCardTilt(scene, card, this.reducedMotion);
     if (card) card.addEventListener('click', (e) => {
       if (this.awaitingContinue && !e.target.closest('button')) this._advance();
     });
@@ -2916,16 +2930,8 @@ class MultipleChoiceGame {
     if (!isCorrect) {
       const c = document.getElementById('mc3d-continue');
       if (c) c.focus({ preventScroll: true });
-      this._keepCardVisible();   // telefonda aşağı kaydırılmışsa açıklama ve "Devam" görünsün
+      keepSceneVisible(document.getElementById('mc3d-scene'), this.reducedMotion);   // telefonda aşağı kaydırılmışsa açıklama ve "Devam" görünsün
     }
-  }
-
-  // Kart ekranın üstünde kaldıysa ona geri kaydır (yapışkan başlığın altında kalacak şekilde)
-  _keepCardVisible() {
-    const scene = document.getElementById('mc3d-scene');
-    if (!scene) return;
-    const top = scene.getBoundingClientRect().top;
-    if (top < 60) window.scrollBy({ top: top - 72, behavior: this.reducedMotion ? 'auto' : 'smooth' });
   }
 
   _floatText(text, kind) {
@@ -2945,7 +2951,7 @@ class MultipleChoiceGame {
       if (last) { AudioService.playSfx('win'); this.renderComplete(); return; }
       this.currentIndex++;
       this.render({ enter: true });
-      this._keepCardVisible();
+      keepSceneVisible(document.getElementById('mc3d-scene'), this.reducedMotion);
     };
     const card = document.getElementById('mc3d-card');
     if (card && !this.reducedMotion) {
@@ -5481,52 +5487,79 @@ GAMES['word-arena'] = WordArenaGame;
 // ============================================================================
 // MODÜL: GÜNLÜK TEKRAR MERKEZİ (review-center) — hafıza motoruyla çalışır
 // ----------------------------------------------------------------------------
-//  * Oturum (en fazla 20 kelime): önce zamanı gelen tekrarlar, sonra zorlu
+//  * Oturum (10/20/30 kelime): önce zamanı gelen tekrarlar, sonra zorlu
 //    kelimeler, kalan yer WordProgress.order() ile (yeni + beceriye uygun).
 //  * Soru yönü kelimenin aşamasına göre: Yeni/Tanıdık → EN→TR (tanıma),
 //    Biliyor ve üstü → karışık (TR→EN = hatırlama). 4 şık, aynı türden çeldirici.
+//  * Yanlış kelime 4 kart sonra aynı turda tekrar gelir ('practice': aşamayı ilerletmez).
+//  * 3D: cevaplanan kart, kelimenin yeni aşamasının hafıza kutusuna uçar (.rv3d-*).
 //  * Bitiş ekranında her kelimenin aşama değişimi (🥉→🥈 gibi) ve kaçırılanlar;
 //    "Kaçırdıklarımı tekrar et" yalnızca yanlış yapılan kelimelerle yeni tur açar.
 //  * Yanlışlar anında WordStore.recordMistake(id, 'review-center') ile işlenir.
 // ============================================================================
 class ReviewCenterGame {
+  static SIZES = [10, 20, 30];
+  static SIZE_KEY = 'review_session_size_v1';
+  static CORRECT_DELAY = 1300;
+  static REPEAT_GAP = 4;      // yanlış kelime 4 kart sonra aynı turda tekrar gelir
+  static MAX_REPEATS = 2;
+
   constructor(retryWords = null) {
-    this.SESSION = 20;
-    this.pool = WordStore.getWords();
-    this.words = retryWords && retryWords.length ? shuffleArray(retryWords) : this._pickSession();
+    this.retryMode = !!(retryWords && retryWords.length);
+    this.size = 20;
+    try { const n = Number(localStorage.getItem(ReviewCenterGame.SIZE_KEY)); if (ReviewCenterGame.SIZES.includes(n)) this.size = n; } catch (e) { /* yoksay */ }
+    const active = WordStore.getWords();
+    this.pool = this._unique(synonymModeWords(active) || active);
+    this.words = this.retryMode ? shuffleArray(this._unique(retryWords)) : this._pickSession();
+    this.queue = this.words.map(word => ({ word, repeat: 0 }));
     this.index = 0;
     this.score = 0;
     this.streak = 0;
-    this.results = [];      // { word, correct, before, after }
+    this.results = [];      // { word, correct, before, after } — yalnızca ilk cevaplar
+    this.fixed = new Set(); // yanlış yapılıp aynı turda düzeltilenler
+    this.phase = 'intro';
     this.locked = false;
+    this.awaitingContinue = false;
+    this.q = null;
     this.timer = null;
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.stages = WordProgress.summary(this.pool).stages;
     this.keyHandler = (e) => this._onKey(e);
   }
 
   get stage() { return document.getElementById('game-stage'); }
 
+  // Aynı İngilizce kelime (ör. kütüphane + kendi kopyası) bir turda iki kez sorulmasın
+  _unique(list) {
+    const seen = new Set();
+    return list.filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  }
+
+  // 1) zamanı gelenler (en çok geciken önce) 2) zorlu kelimeler (turun en çok %30'u, az önce
+  // sorulanlar hariç) 3) kalan yer hafıza motoru sırasıyla (yeni + uygun aşama)
   _pickSession() {
     const now = Date.now();
+    const ids = new Set();
+    const picked = [];
+    const add = (w) => { picked.push(w); ids.add(String(w.id)); };
     const due = this.pool.filter(w => WordProgress.isDue(WordProgress.get(w), now))
       .sort((a, b) => WordProgress.get(a).due - WordProgress.get(b).due);
-    const picked = due.slice(0, this.SESSION);
-    const ids = new Set(picked.map(w => String(w.id)));
-    const hard = shuffleArray(this.pool.filter(w => (w.wrongCount || 0) > 0 && !ids.has(String(w.id))));
-    hard.slice(0, Math.max(0, this.SESSION - picked.length)).forEach(w => { picked.push(w); ids.add(String(w.id)); });
-    if (picked.length < this.SESSION) {
-      const rest = this.pool.filter(w => !ids.has(String(w.id)));
-      WordProgress.order(rest, { gameType: 'review-center', limit: this.SESSION - picked.length })
-        .forEach(w => picked.push(w));
+    due.slice(0, this.size).forEach(add);
+    const nDue = picked.length;
+    const hard = shuffleArray(this.pool.filter(w => {
+      if (!((w.wrongCount || 0) > 0) || ids.has(String(w.id))) return false;
+      const p = WordProgress.get(w);
+      return !p || !p.seen || now - p.seen >= WordProgress.RECENT_MS;
+    }));
+    hard.slice(0, Math.min(Math.ceil(this.size * 0.3), this.size - picked.length)).forEach(add);
+    const nHard = picked.length - nDue;
+    let nNew = 0;
+    if (picked.length < this.size) {
+      WordProgress.order(this.pool.filter(w => !ids.has(String(w.id))), { gameType: 'review-center', limit: this.size - picked.length })
+        .forEach(w => { add(w); const p = WordProgress.get(w); if (!p || !p.seen) nNew++; });
     }
-    this.dueCount = Math.min(due.length, this.SESSION);
-    // Aynı İngilizce kelime (ör. kütüphane + kendi kopyası) bir turda iki kez sorulmasın
-    const seenKeys = new Set();
-    const unique = picked.filter(w => {
-      const k = WordProgress.key(w);
-      if (seenKeys.has(k)) return false;
-      seenKeys.add(k); return true;
-    });
-    return shuffleArray(unique);
+    this.plan = { due: nDue, dueTotal: due.length, hard: nHard, fresh: nNew, other: picked.length - nDue - nHard - nNew };
+    return shuffleArray(picked);
   }
 
   init() {
@@ -5538,6 +5571,51 @@ class ReviewCenterGame {
       return;
     }
     window.addEventListener('keydown', this.keyHandler);
+    if (this.retryMode) this._start(); else this.renderIntro();
+  }
+
+  _shelfHtml(big = false) {
+    return `<div class="rv3d-shelf ${big ? 'big' : ''}">${this.stages.map((n, i) => `
+      <div class="rv3d-box s${i}" data-stage="${i}">
+        <div class="rv3d-lid"></div>
+        <div class="rv3d-front"><span>${WordProgress.STAGE_ICONS[i]}</span><b>${n.toLocaleString('tr-TR')}</b><small>${WordProgress.STAGE_NAMES[i]}</small></div>
+      </div>`).join('')}</div>`;
+  }
+
+  renderIntro() {
+    const st = this.stage;
+    if (!st) return;
+    this.phase = 'intro';
+    const p = this.plan;
+    const rest = p.dueTotal - p.due;
+    const item = (icon, n, label) => n > 0 ? `<span>${icon} <b>${n}</b> ${label}</span>` : '';
+    st.innerHTML = `
+      <div class="rv3d w-full max-w-xl flex flex-col items-center text-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <h3 class="text-2xl font-bold font-display text-white mb-1">${p.due ? 'Bugünkü tekrarın hazır' : 'Zamanı gelen tekrarın yok'}</h3>
+        <p class="text-slate-400 text-sm mb-5">${p.due
+          ? 'Unutmadan hemen önce hatırlarsan kelime kalıcı olur. Bildikçe kelimeler sağdaki kutulara geçer.'
+          : 'İstersen yeni ve zorlu kelimelerle bir tur yapabilirsin.'}</p>
+        ${this._shelfHtml(true)}
+        <p class="text-xs text-slate-400 mt-4 mb-5">Bu oyun kelimeleri <b class="text-slate-200">Biliyor</b> kutusuna kadar taşır; orada da zamanında bildikçe daha seyrek sorulur. <b class="text-slate-200">Bağlamda</b> ve <b class="text-slate-200">Usta</b> yalnızca cümle sorularıyla dolar; bu tür sorular henüz yok.</p>
+        <div class="rv3d-plan">${item('⏰', p.due, 'zamanı gelen')}${item('🔥', p.hard, 'zorlu')}${item('✨', p.fresh, 'yeni')}${item('🔁', p.other, 'pekiştirme')}</div>
+        ${rest > 0 ? `<p class="text-xs text-violet-200 mb-3">Bu turdan sonra ${rest} tekrar daha bekliyor.</p>` : ''}
+        <div class="flex items-center gap-2 mb-5" role="group" aria-label="Tur uzunluğu">
+          ${ReviewCenterGame.SIZES.map(n => `<button class="rv3d-size ${n === this.size ? 'on' : ''}" data-size="${n}" aria-pressed="${n === this.size}">${n} kelime</button>`).join('')}
+        </div>
+        <button id="review-start-btn" class="rv3d-start">Tura Başla</button>
+      </div>`;
+    st.querySelectorAll('.rv3d-size').forEach(b => b.addEventListener('click', () => {
+      this.size = Number(b.dataset.size);
+      try { localStorage.setItem(ReviewCenterGame.SIZE_KEY, String(this.size)); } catch (e) { /* yoksay */ }
+      this.words = this._pickSession();
+      this.queue = this.words.map(word => ({ word, repeat: 0 }));
+      this.renderIntro();
+    }));
+    document.getElementById('review-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this._start(); });
+  }
+
+  _start() {
+    this.phase = 'play';
     this.render();
   }
 
@@ -5547,111 +5625,226 @@ class ReviewCenterGame {
     return Math.random() < 0.5 ? 'en-to-tr' : 'tr-to-en';
   }
 
+  // Soru yalnızca burada, soru başına bir kez üretilir
+  _buildQuestion(entry) {
+    const word = entry.word;
+    if (SynonymMode.on) {
+      const sq = buildSynonymQuestion(word, 4);
+      if (sq) return { word, entry, dir: 'syn', syn: sq, options: sq.options };
+    }
+    const dir = entry.dir || this._dirFor(word);
+    const side = dir === 'en-to-tr' ? 'tr' : 'en';
+    const options = shuffleArray([
+      { text: word[side], correct: true, word },
+      ...pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side).map(d => ({ text: d[side], correct: false, word: d }))
+    ]);
+    return { word, entry, dir, options };
+  }
+
   render() {
     const st = this.stage;
     if (!st) return;
-    const word = this.words[this.index];
-    const dir = this._dirFor(word);
-    this.currentDir = dir;
-    const side = dir === 'en-to-tr' ? 'tr' : 'en';
-    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
-    const options = shuffleArray([
-      { text: side === 'tr' ? word.tr : word.en, correct: true },
-      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false }))
-    ]);
-    const stg = WordProgress.stageOf(word);
+    const entry = this.queue[this.index];
+    const q = this.q = this._buildQuestion(entry);
+    const word = q.word;
+    this.currentDir = q.dir;
+    this.locked = false;
+    this.awaitingContinue = false;
     const p = WordProgress.get(word);
-    const isDue = WordProgress.isDue(p);
-    const tag = isDue ? '<span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-500/30">⏰ Tekrar zamanı</span>'
-      : (!p || !p.seen) ? '<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-200 border border-sky-500/30">✨ Yeni</span>'
-      : (word.wrongCount > 0 ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-200 border border-rose-500/30">🔥 Zorlu</span>' : '');
-    const prompt = dir === 'en-to-tr' ? word.en : word.tr;
-    const q = dir === 'en-to-tr' ? 'Türkçe anlamı hangisi?' : 'İngilizcesi hangisi?';
+    const stg = WordProgress.stageOf(word);
+    const tag = entry.repeat ? '🔁 Bir daha' : WordProgress.isDue(p) ? '⏰ Tekrar zamanı' : (!p || !p.seen) ? '✨ Yeni kelime' : word.wrongCount > 0 ? '🔥 Zorlu' : '🔁 Pekiştirme';
+    const asked = q.dir === 'tr-to-en' ? word.tr : word.en;
+    const longest = String(asked).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
+    const label = q.dir === 'syn' ? 'Eş anlamlısı hangisi? (≈)' : q.dir === 'en-to-tr' ? 'Türkçe anlamı hangisi?' : 'İngilizcesi hangisi?';
+    const left = this.queue.length - this.index - 1;
 
     st.innerHTML = `
-      <div class="w-full max-w-xl flex flex-col items-center">
-        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-          <span>Soru ${this.index + 1} / ${this.words.length}</span>
-          <span class="flex items-center gap-2">${tag}<span title="${WordProgress.STAGE_NAMES[stg]}">${WordProgress.STAGE_ICONS[stg]} ${WordProgress.STAGE_NAMES[stg]}</span></span>
+      <div class="mc3d rv3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        ${this._shelfHtml()}
+        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-1.5 px-1">
+          <span>Kart <b class="text-slate-200">${this.index + 1}</b> / ${this.queue.length}</span>
+          <span class="mc3d-streak ${this.streak >= 3 ? 'hot' : ''}">Seri ${this.streak}</span>
         </div>
-        <div class="w-full h-1.5 bg-slate-700 rounded-full mb-6 overflow-hidden">
-          <div class="h-full bg-violet-500 transition-all duration-300" style="width:${(this.index / this.words.length) * 100}%"></div>
+        <div class="rv3d-bar"><div style="width:${(this.index / this.queue.length) * 100}%"></div></div>
+        <div class="mc3d-scene" id="rv3d-scene">
+          ${[3, 2, 1].filter(d => d <= left).map(d => `<div class="mc3d-ghost" style="--d:${d}"></div>`).join('')}
+          <div class="mc3d-card ${this.reducedMotion ? '' : 'mc3d-enter'}" id="rv3d-card">
+            <div class="mc3d-flip" id="rv3d-flip">
+              <div class="mc3d-layer" style="--z:-2px"></div><div class="mc3d-layer" style="--z:-5px"></div><div class="mc3d-layer" style="--z:-8px"></div>
+              <div class="mc3d-face mc3d-front">
+                <div class="mc3d-glow"></div>
+                <div class="w-full flex items-start justify-between gap-2 relative">
+                  <span class="mc3d-tag">${tag}</span>
+                  ${p && p.seen ? `<span class="mc3d-tag">${WordProgress.STAGE_ICONS[stg]} ${WordProgress.STAGE_NAMES[stg]}</span>` : ''}
+                </div>
+                <div class="relative text-center px-1">
+                  <span class="mc3d-label">${label}</span>
+                  <h2 class="mc3d-word ${q.dir === 'tr-to-en' ? 'tr' : ''}" style="--len:${Math.min(22, longest)}">${escapeHtml(asked)}</h2>
+                </div>
+                <div class="relative h-9 flex items-center justify-center">
+                  ${q.dir !== 'tr-to-en' ? `<button class="mc3d-listen rv3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>` : ''}
+                </div>
+              </div>
+              <div class="mc3d-face mc3d-back" id="rv3d-back"></div>
+            </div>
+          </div>
         </div>
-        <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 text-center shadow-xl mb-5">
-          <span class="text-xs uppercase tracking-widest text-violet-300 font-semibold mb-2 block">${q}</span>
-          <h2 class="text-3xl sm:text-4xl font-extrabold text-white font-display break-words">${escapeHtml(prompt)}</h2>
-        </div>
-        <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="review-options">
-          ${options.map((o, i) => `
-            <button class="game-option-btn" data-correct="${o.correct}">
-              <span class="flex items-center gap-2"><span class="text-[10px] text-slate-500 font-mono">${i + 1}</span>${escapeHtml(o.text)}</span>
+        <div class="mc3d-options" id="review-options">
+          ${q.options.map((o, i) => `
+            <button class="game-option-btn mc3d-key" data-correct="${o.correct ? 'true' : 'false'}" data-index="${i}">
+              <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${escapeHtml(o.text)}</span></span>
             </button>`).join('')}
         </div>
-        <div id="review-feedback" class="mt-4 min-h-[24px] text-sm font-semibold text-center"></div>
+        <p class="mc3d-kbd text-[11px] text-slate-500 mt-3 text-center">Klavye: 1-2-3-4 ile seç • R ile dinle • yanlıştan sonra Enter ile devam</p>
+        <div id="rv3d-hard"></div>
       </div>`;
-    this.locked = false;
-    st.querySelectorAll('#review-options .game-option-btn').forEach(btn => {
-      btn.addEventListener('click', () => this._answer(btn));
-    });
+    if (window.lucide) window.lucide.createIcons();
+    st.querySelectorAll('#review-options .game-option-btn').forEach(btn => btn.addEventListener('click', () => this._answer(btn)));
+    st.querySelectorAll('.rv3d-listen').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); AudioService.speak(word.en); }));
+    const card = document.getElementById('rv3d-card');
+    attachCardTilt(document.getElementById('rv3d-scene'), card, this.reducedMotion);
+    card.addEventListener('click', (e) => { if (this.awaitingContinue && !e.target.closest('button')) this._advance(); });
   }
 
   _onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;   // Ctrl+R, Ctrl+1 gibi tarayıcı kısayolları çalışsın
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const key = String(e.key || '').toLowerCase();
+    if (this.phase !== 'play') return;
+    if (this.awaitingContinue && (key === 'enter' || key === ' ' || key === 'arrowright')) { e.preventDefault(); this._advance(); return; }
+    // TR→EN sorusunda cevaptan önce dinletmek cevabı verir
+    if (key === 'r' && this.q && (this.locked || this.q.dir !== 'tr-to-en')) { e.preventDefault(); AudioService.speak(this.q.word.en); return; }
     if (this.locked) return;
-    const n = Number(e.key);
-    if (n >= 1 && n <= 4) {
-      const btns = document.querySelectorAll('#review-options .game-option-btn');
-      if (btns[n - 1]) { e.preventDefault(); this._answer(btns[n - 1]); }
-    }
+    const i = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 }[key];
+    const btn = i === undefined ? null : document.querySelectorAll('#review-options .game-option-btn')[i];
+    if (btn) { e.preventDefault(); this._answer(btn); }
   }
 
   _answer(btn) {
-    if (this.locked) return;
+    if (this.locked || this.phase !== 'play') return;
     this.locked = true;
-    const word = this.words[this.index];
-    const skill = this.currentDir === 'tr-to-en' ? 'recall' : 'recognition';
+    const { word, entry, dir } = this.q;
+    const skill = dir === 'tr-to-en' ? 'recall' : 'recognition';
     const before = WordProgress.stageOf(word);
     const correct = btn.getAttribute('data-correct') === 'true';
-    const btns = document.querySelectorAll('#review-options .game-option-btn');
-    btns.forEach(b => {
+    const chosen = this.q.options[Number(btn.getAttribute('data-index'))];
+    document.querySelectorAll('#review-options .game-option-btn').forEach(b => {
       b.disabled = true;
-      if (b.getAttribute('data-correct') === 'true') b.classList.add('correct');
+      b.classList.add(b.getAttribute('data-correct') === 'true' ? 'correct' : b === btn ? 'wrong' : 'dim');
     });
-    const fb = document.getElementById('review-feedback');
+    AudioService.playSfx(correct ? 'correct' : 'wrong');
     if (correct) {
       this.streak++;
-      this.score += 10 + Math.min(10, this.streak) * 2;
-      AudioService.playSfx('correct');
-      WordStore.recordSuccess(word.id, 'review-center', skill);
+      // Aynı turdaki tekrar kartı hafızayı ilerletmez (cevap az önce görüldü), yalnızca pekiştirir
+      if (entry.repeat) this.fixed.add(WordProgress.key(word));
+      else this.score += 10 + Math.min(10, this.streak) * 2;
+      WordStore.recordSuccess(word.id, 'review-center', entry.repeat ? 'practice' : skill);
     } else {
-      btn.classList.add('wrong');
       this.streak = 0;
-      AudioService.playSfx('wrong');
-      WordStore.recordMistake(word.id, 'review-center', skill);
+      if (!entry.repeat) WordStore.recordMistake(word.id, 'review-center', skill);   // turda kelime başına 1 kez
+      if (entry.repeat < ReviewCenterGame.MAX_REPEATS) {
+        this.queue.splice(Math.min(this.queue.length, this.index + ReviewCenterGame.REPEAT_GAP), 0, { word, dir, repeat: entry.repeat + 1 });
+      }
     }
     const after = WordProgress.stageOf(word);
-    this.results.push({ word, correct, before, after });
+    if (!entry.repeat) this.results.push({ word, correct, before, after });
+    this.lastMove = { before, after, correct };
     updateGameScore(this.score);
-    if (fb) {
-      const change = after > before ? ` · ${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} aşamasına yükseldi!`
-        : after < before ? ` · ${WordProgress.STAGE_NAMES[after]} aşamasına düştü` : '';
-      fb.className = `mt-4 min-h-[24px] text-sm font-semibold text-center ${correct ? 'text-emerald-400' : 'text-rose-400'}`;
-      fb.textContent = correct ? `✓ Doğru${change}` : `✗ ${word.en} = ${word.tr}${change}`;
+    this._showBack(correct, before, after, chosen);
+    if (correct) this.timer = setTimeout(() => this._advance(), this.q.syn ? 1900 : ReviewCenterGame.CORRECT_DELAY);
+    else this.awaitingContinue = true;
+  }
+
+  _nextText(word) {
+    const p = WordProgress.get(word);
+    if (!p || !p.due) return '';
+    const days = Math.round((p.due - Date.now()) / 86400000);
+    return days <= 0 ? '' : days === 1 ? 'Sıradaki tekrar: yarın' : `Sıradaki tekrar: ${days} gün sonra`;
+  }
+
+  _showBack(correct, before, after, chosen) {
+    const { word, syn, entry } = this.q;
+    const back = document.getElementById('rv3d-back');
+    if (!back) return;
+    const cw = !correct && chosen ? chosen.word : null;
+    const move = after > before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna geçti`
+      : after < before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna döndü` : '';
+    const note = correct ? [move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ')
+      : [move, entry.repeat < ReviewCenterGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
+    back.classList.toggle('bad', !correct);
+    back.innerHTML = `
+      <div class="mc3d-glow"></div>
+      <div class="mc3d-verdict ${correct ? '' : 'bad'}">${correct ? '✓ Doğru' : '✗ Yanlış'}</div>
+      <div class="relative text-center w-full">
+        <div class="mc3d-back-en">${escapeHtml(word.en)}${syn ? ` <span class="mc3d-approx">≈ ${escapeHtml(syn.correct)}</span>` : ''}</div>
+        ${syn ? `<p class="syn-note">${escapeHtml(synonymExplainText(syn))}</p>` : `<div class="mc3d-back-tr">${escapeHtml(word.tr)}</div>`}
+        ${cw ? `<p class="mc3d-back-hint">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+        ${note ? `<p class="rv3d-note">${note}</p>` : ''}
+      </div>
+      <div class="relative">${correct ? '' : '<button id="rv3d-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button>'}</div>`;
+    document.getElementById('rv3d-flip').classList.add('flipped');
+    if (!correct) document.getElementById('rv3d-card').classList.add('mc3d-shake');
+    const hard = document.getElementById('rv3d-hard');
+    if (hard) hard.innerHTML = hardWordLearnButtonHtml(word);
+    const cont = document.getElementById('rv3d-continue');
+    if (cont) {
+      cont.addEventListener('click', (e) => { e.stopPropagation(); this._advance(); });
+      cont.focus({ preventScroll: true });
+      keepSceneVisible(document.getElementById('rv3d-scene'), this.reducedMotion);
     }
-    this.timer = setTimeout(() => {
+  }
+
+  // Kart, kelimenin yeni aşamasının kutusuna uçar; sonra sıradaki soru gelir
+  _advance() {
+    if (this.phase !== 'play' || !this.lastMove) return;
+    clearTimeout(this.timer);
+    this.awaitingContinue = false;
+    const { before, after, correct } = this.lastMove;
+    this.lastMove = null;
+    if (before !== after) { this.stages[before] = Math.max(0, this.stages[before] - 1); this.stages[after]++; }
+    const go = () => {
       this.index++;
-      if (this.index >= this.words.length) this.renderEnd();
-      else this.render();
-    }, correct ? 900 : 1800);
+      if (this.index >= this.queue.length) this.renderEnd();
+      else { this.render(); keepSceneVisible(document.getElementById('rv3d-scene'), this.reducedMotion); }
+    };
+    const card = document.getElementById('rv3d-card');
+    const box = document.querySelector(`.rv3d-box[data-stage="${after}"]`);
+    if (this.reducedMotion || !card || !box || !card.animate) { go(); return; }
+    card.classList.remove('mc3d-enter', 'mc3d-shake');
+    if (correct || before !== after) {
+      const c = card.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (c.left + c.width / 2), dy = b.top + b.height / 2 - (c.top + c.height / 2);
+      box.classList.add('open');
+      card.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: `translate3d(${dx * 0.5}px, ${dy * 0.5 - 30}px, 40px) scale(.5) rotateZ(-6deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale(.08)`, opacity: 0.3 }
+      ], { duration: 460, easing: 'ease-in', fill: 'forwards' });
+      this.timer = setTimeout(() => {
+        const n = box.querySelector('b');
+        if (n) n.textContent = this.stages[after].toLocaleString('tr-TR');
+        box.classList.remove('open'); box.classList.add('bump');
+        this.timer = setTimeout(go, 170);
+      }, 460);
+    } else {
+      // Aşama değişmedi ve yanlış: kart destenin arkasına döner
+      card.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate3d(0, 46px, -160px)', opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' });
+      this.timer = setTimeout(go, 300);
+    }
   }
 
   renderEnd() {
+    this.phase = 'done';
     window.removeEventListener('keydown', this.keyHandler);
     const st = this.stage;
     if (!st) return;
     const total = this.results.length;
     const ok = this.results.filter(r => r.correct).length;
+    const pct = Math.round((ok / Math.max(1, total)) * 100);
     const up = this.results.filter(r => r.after > r.before).length;
     const missed = this.results.filter(r => !r.correct).map(r => r.word);
+    const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 2);
+    const next = this.pool.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < tomorrow.getTime(); }).length;
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('review-center', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
     AudioService.playSfx(ok === total ? 'win' : 'pop');
@@ -5659,16 +5852,20 @@ class ReviewCenterGame {
       <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border ${r.correct ? 'border-slate-800' : 'border-rose-500/30'} text-xs">
         <span class="font-bold ${r.correct ? 'text-white' : 'text-rose-300'}">${escapeHtml(r.word.en)}</span>
         <span class="text-slate-400 flex-1 text-center">${escapeHtml(r.word.tr)}</span>
-        <span class="whitespace-nowrap">${WordProgress.STAGE_ICONS[r.before]}${r.after !== r.before ? ` → ${WordProgress.STAGE_ICONS[r.after]}` : ''}</span>
+        <span class="whitespace-nowrap">${this.fixed.has(WordProgress.key(r.word)) ? '<span class="text-emerald-300">düzeltildi</span> ' : ''}${WordProgress.STAGE_ICONS[r.before]}${r.after !== r.before ? ` → ${WordProgress.STAGE_ICONS[r.after]}` : ''}</span>
       </div>`;
+    const sorted = [...this.results.filter(r => !r.correct), ...this.results.filter(r => r.correct)];
     st.innerHTML = `
-      <div class="w-full max-w-xl animate-pop">
-        <div class="text-center mb-4">
-          <div class="text-4xl mb-1">${ok === total ? '🏆' : ok / total >= 0.7 ? '🎯' : '💪'}</div>
-          <h3 class="text-2xl font-extrabold text-white font-display">Tekrar Turu Bitti</h3>
-          <p class="text-slate-400 text-sm">%${Math.round((ok / Math.max(1, total)) * 100)} doğruluk · ${ok}/${total} · <span class="text-violet-300 font-semibold">${up} kelime aşama atladı</span></p>
+      <div class="mc3d rv3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene">
+          <div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
+            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${ok}/${total} doğru</span></div>
+          </div>
         </div>
-        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1 mb-5">${this.results.map(row).join('')}</div>
+        <h3 class="text-2xl font-extrabold text-white font-display">Tekrar Turu Bitti</h3>
+        <p class="text-slate-400 text-sm mb-4 text-center"><span class="text-violet-300 font-semibold">${up} kelime üst kutuya geçti</span>${next ? ` · yarın akşama kadar ${next} tekrar gelecek` : ''}</p>
+        ${this._shelfHtml()}
+        <div class="w-full space-y-1.5 max-h-64 overflow-y-auto pr-1 mb-5">${sorted.map(row).join('')}</div>
         <div class="flex flex-wrap items-center justify-center gap-3">
           ${missed.length ? `<button id="review-retry-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Tekrar Et (${missed.length})</button>` : ''}
           <button id="review-new-btn" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Yeni Tur</button>
@@ -5688,6 +5885,7 @@ class ReviewCenterGame {
   }
 
   destroy() {
+    this.phase = 'destroyed';
     clearTimeout(this.timer);
     window.removeEventListener('keydown', this.keyHandler);
   }
