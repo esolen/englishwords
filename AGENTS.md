@@ -243,3 +243,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   durumu okur/çizer; oyun mantığını sahneye taşımayın. Olaylar `fx(type, data)` ile gider (gate/correct/wrong/hit/
   dodge/coin). İlk ~2 sn yavaşsa bloom kapanır, çözünürlük düşer. Three.js yüklenemez/WebGL yoksa 2D canvas yedeği çalışır.
 - `cleanupRun()` sahneyi `dispose()` eder (WebGL bağlamı, doku/geometri). Yeni doku/geometri `this.track()` ile kaydedilmeli.
+
+## Kelime Kartları 3D (`flashcards`)
+
+- CSS 3D (WebGL değil; yazılar net kalsın): `.fc3d-scene` perspektif, arkada 2 hayalet kart (deste), kalınlık için
+  `.fc3d-layer` katmanları, `.fc3d-flip` ile Y ekseninde yaylı çevirme, fareyle eğilme + parlama (`--rx/--ry`, `.fc3d-sheen`).
+- Kaydırma: sağa = Biliyorum (`recordSuccess`), sola = Zorlandım (`recordMistake`, aynı destede kelime başına 1 kez).
+  Dokunma/Boşluk = çevir, ← → tuşları, S = dinle, B = önceki kart. Butonlar: Geri / Zorlandım / Çevir / Biliyorum.
+- Ön yüzde İngilizce kelime boyutu en uzun sözcüğe göre küçülür (`--len`), heceden bölünmez; arka yüzde anlamların TAMAMI.
+- `new FlashcardsGame(words)` belirli kelimelerle deste açar (bitişte "Zorlandıklarımı Tekrarla"). `destroy()` klavye
+  dinleyicisini kaldırır. `prefers-reduced-motion` açıkken animasyonlar kapanır.

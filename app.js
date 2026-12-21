@@ -1622,220 +1622,332 @@ function getRandomSample(array, count) {
 // MODÜL 1: KELİME KARTLARI (FLASHCARDS)
 // ============================================================================
 class FlashcardsGame {
-  constructor() {
-    // 5000+ kelimede anlık yanıt için 20 kelimelik çalışma paketi.
-    // Filtre kapalıyken tam havuzdan eşit ihtimalle rastgele seçilir;
-    // "Sadece Zorlu" filtresi açıkken zorlu kelimeler öncelikli gelir.
-    this.words = WordProgress.order(WordStore.getWords(), { gameType: 'flashcards', limit: 20 });
+  // 3D Kelime Kartları: kalınlığı olan kart, arkada deste, eğilme + parlama, kaydırarak cevap.
+  // Sağa kaydır / → = Biliyorum, sola / ← = Zorlandım, dokun / Boşluk = çevir.
+  constructor(words) {
+    // 5000+ kelimede anlık yanıt için 20 kelimelik çalışma paketi (hafıza motoru sırası).
+    this.words = Array.isArray(words) && words.length
+      ? words.slice()
+      : WordProgress.order(WordStore.getWords(), { gameType: 'flashcards', limit: 20 });
+    this.isRetry = Array.isArray(words) && words.length > 0;
     this.currentIndex = 0;
     this.isFlipped = false;
     this.knownCount = 0;
+    this.results = new Map();      // id → 'known' | 'hard' (son karar)
+    this.busy = false;
+    this.drag = null;
+    this.keyHandler = (e) => this.onKey(e);
+    this.reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   }
 
   init() {
-    setGameHeader('Kelime Kartları', 'Kartın üzerine tıklayarak çevir, telaffuzunu dinle');
-    this.render();
+    setGameHeader('Kelime Kartları', 'Dokun: çevir · Sağa kaydır: Biliyorum · Sola kaydır: Zorlandım');
+    window.addEventListener('keydown', this.keyHandler);
+    this.render(true);
   }
 
-  render() {
-    const stage = document.getElementById('game-stage');
+  get stage() { return document.getElementById('game-stage'); }
+
+  stageBadge(word) {
+    if (!WordProgress.STAGE_ICONS) return '';
+    const st = WordProgress.stageOf(word);
+    return `<span class="fc3d-chip">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>`;
+  }
+
+  render(enter) {
+    const stage = this.stage;
     if (!stage) return;
     if (this.words.length === 0) {
       stage.innerHTML = `<div class="text-center text-slate-400">Veritabanında kelime bulunmuyor.</div>`;
       return;
     }
-
     const word = this.words[this.currentIndex];
+    const total = this.words.length;
+    const left = total - this.currentIndex - 1;
+    const hardCount = Array.from(this.results.values()).filter(v => v === 'hard').length;
+    const starred = WordStore.isInStudyList(word.en);
+    const pos = resolveWordPos(word);
     updateGameScore(this.knownCount);
 
     stage.innerHTML = `
-      <div class="w-full max-w-lg flex flex-col items-center pb-6">
-        <!-- İlerleme Çubuğu -->
+      <div class="w-full max-w-lg flex flex-col items-center pb-4 select-none">
         <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-          <span>Kart ${this.currentIndex + 1} / ${this.words.length}</span>
-          <span>Öğrenilen: ${this.knownCount}</span>
+          <span>Kart <b class="text-white">${this.currentIndex + 1}</b> / ${total}</span>
+          <span><span class="text-emerald-400 font-bold">✓ ${this.knownCount}</span> · <span class="text-rose-400 font-bold">✗ ${hardCount}</span></span>
         </div>
-        <div class="w-full h-1.5 bg-slate-700 rounded-full mb-3 sm:mb-5 overflow-hidden">
-          <div class="h-full bg-brand-500 transition-all duration-300" style="width: ${((this.currentIndex + 1) / this.words.length) * 100}%"></div>
+        <div class="w-full h-1.5 bg-slate-700/70 rounded-full mb-4 sm:mb-6 overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-brand-500 to-fuchsia-500 transition-all duration-500" style="width:${(this.currentIndex / total) * 100}%"></div>
         </div>
 
-        <!-- 3D Flip Kart (Mobil Ekranlarda Dikey 280px / Masaüstü 340px) -->
-        <div class="flashcard-wrapper ${this.isFlipped ? 'flipped' : ''}" id="flashcard-element">
-          <div class="flashcard-inner">
-            <!-- Ön Yüz: İngilizce & Okunuş (Flexbox Üst, Orta, Alt Dengeli Dağılım) -->
-            <div class="flashcard-face flashcard-front card-front flex flex-col justify-between items-center p-4 sm:p-6 w-full h-full relative">
-              <div class="w-full flex items-center justify-between">
-                <span class="text-xs uppercase tracking-widest text-brand-400 font-bold">İngilizce</span>
-                <!-- Yıldız / Bookmark Butonu -->
-                <button id="fc-star-btn" class="p-1 rounded-lg sm:rounded-xl transition ${WordStore.isInStudyList(word.en) ? 'text-amber-400 bg-amber-500/20 border border-amber-500/40' : 'text-slate-500 hover:text-amber-400 bg-slate-800/80 border border-slate-700'}" title="Özel Listeye Ekle/Çıkar">
-                  <i data-lucide="star" class="w-4 h-4 ${WordStore.isInStudyList(word.en) ? 'fill-amber-400' : ''}"></i>
-                </button>
+        <div class="fc3d-scene" id="fc3d-scene">
+          ${left >= 2 ? '<div class="fc3d-ghost" style="--d:2"></div>' : ''}
+          ${left >= 1 ? '<div class="fc3d-ghost" style="--d:1"></div>' : ''}
+          <div class="fc3d-card ${enter && !this.reduced ? 'fc3d-enter' : ''}" id="fc3d-card" tabindex="0" aria-label="Kelime kartı: ${escapeHtml(word.en)}">
+            <div class="fc3d-flip ${this.isFlipped ? 'flipped' : ''}" id="fc3d-flip">
+              <div class="fc3d-layer" style="--z:-2px"></div>
+              <div class="fc3d-layer" style="--z:-1px"></div>
+              <div class="fc3d-layer" style="--z:0px"></div>
+              <div class="fc3d-layer" style="--z:1px"></div>
+              <div class="fc3d-layer" style="--z:2px"></div>
+              <div class="fc3d-face fc3d-front">
+                <div class="fc3d-glow"></div>
+                <div class="w-full flex items-center justify-between gap-2 relative">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${this.stageBadge(word)}
+                    ${pos ? `<span class="fc3d-chip">${escapeHtml(posLabelTr(pos))}</span>` : ''}
+                  </div>
+                  <button id="fc-star-btn" class="fc3d-icon-btn ${starred ? 'text-amber-300 border-amber-400/50 bg-amber-500/20' : 'text-slate-300'}" title="Özel Listeye Ekle/Çıkar">
+                    <i data-lucide="star" class="w-4 h-4 ${starred ? 'fill-amber-300' : ''}"></i>
+                  </button>
+                </div>
+                <div class="my-auto text-center px-2 relative">
+                  <div class="text-[10px] uppercase tracking-[0.3em] text-brand-300/80 font-bold mb-2">İngilizce</div>
+                  <h2 class="fc3d-word font-display" style="--len:${Math.max(6, ...String(word.en).split(/\s+/).map(t => t.length))}">${escapeHtml(word.en)}</h2>
+                  ${word.ipa ? `<p class="mt-2 text-sm sm:text-base font-mono text-slate-300/80">[${escapeHtml(word.ipa)}]</p>` : ''}
+                </div>
+                <div class="w-full flex items-center justify-between relative">
+                  <button id="card-listen-btn" class="fc3d-listen" title="Sesli Oku">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i> Dinle
+                  </button>
+                  <span class="text-[11px] text-slate-300/70 flex items-center gap-1"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için dokun</span>
+                </div>
               </div>
-
-              <div class="my-auto text-center py-1 sm:py-2">
-                <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-1 font-display tracking-tight">${escapeHtml(word.en)}</h2>
-                <p class="text-xs sm:text-base font-mono text-slate-400">${word.ipa ? `[${word.ipa}]` : ''}</p>
-              </div>
-
-              <div class="w-full pt-2 sm:pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                <button id="card-listen-btn" class="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-brand-500/20 hover:bg-brand-500/30 text-brand-300 border border-brand-500/40 transition flex items-center gap-1.5 font-medium" title="Sesli Oku">
-                  <i data-lucide="volume-2" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-brand-400"></i> Dinle
-                </button>
-                <span class="flex items-center gap-1 text-[11px] sm:text-xs text-slate-400">
-                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için tıkla
-                </span>
+              <div class="fc3d-face fc3d-back">
+                <div class="fc3d-glow"></div>
+                <div class="w-full flex items-center justify-between relative">
+                  <span class="text-[10px] uppercase tracking-[0.3em] text-sky-200 font-bold">Türkçe Anlamı</span>
+                  <span class="fc3d-chip">${escapeHtml(word.en)}</span>
+                </div>
+                <div class="my-auto text-center px-2 relative">
+                  <h2 class="fc3d-meaning font-display">${escapeHtml(word.tr)}</h2>
+                </div>
+                <div class="w-full flex items-center justify-between text-[11px] text-sky-100/80 relative">
+                  <span class="flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir</span>
+                  <span>Biliyor musun? Kaydır →</span>
+                </div>
               </div>
             </div>
-
-            <!-- Arka Yüz: Türkçe Anlam (Ön Yüz İle Birebir Kenetli ve Hizalı) -->
-            <div class="flashcard-face flashcard-back card-back flex flex-col justify-between items-center p-4 sm:p-6 w-full h-full relative" style="transform: rotateY(180deg); -webkit-transform: rotateY(180deg);">
-              <div class="w-full flex items-center justify-between">
-                <span class="text-xs uppercase tracking-widest text-blue-200 font-bold">Türkçe Karşılığı</span>
-                <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-blue-900/60 text-blue-200 border border-blue-400/30">Anlam</span>
-              </div>
-
-              <div class="my-auto text-center py-2 sm:py-4 px-2">
-                <h2 class="text-lg sm:text-3xl font-extrabold text-white font-display leading-tight">${escapeHtml(word.tr)}</h2>
-              </div>
-
-              <div class="w-full pt-2 sm:pt-3 border-t border-blue-400/20 flex items-center justify-between text-xs text-blue-100">
-                <span class="flex items-center gap-1 text-[11px] sm:text-xs text-blue-200">
-                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir
-                </span>
-                <span class="text-[10px] sm:text-[11px] text-blue-200/80">Hafıza Kartı</span>
-              </div>
-            </div>
+            <div class="fc3d-stamp fc3d-stamp-know" id="fc3d-stamp-know">BİLİYORUM</div>
+            <div class="fc3d-stamp fc3d-stamp-hard" id="fc3d-stamp-hard">ZORLANDIM</div>
+            <div class="fc3d-sheen" id="fc3d-sheen"></div>
           </div>
         </div>
 
-        <!-- Alt Kontrol Butonları (Mobil Uyumlu: mt-3, py-2 px-3, text-sm) -->
-        <div class="w-full flex items-center justify-between gap-1.5 sm:gap-3 mt-3 sm:mt-5">
-          <button id="prev-card-btn" class="px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition border border-slate-700 flex items-center gap-1 shrink-0" ${this.currentIndex === 0 ? 'disabled style="opacity: 0.5"' : ''}>
-            <i data-lucide="chevron-left" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Önceki
+        <div class="w-full grid grid-cols-4 gap-2 mt-5 sm:mt-7">
+          <button id="prev-card-btn" class="fc3d-btn text-slate-300" ${this.currentIndex === 0 ? 'disabled' : ''} title="Önceki kart (B)">
+            <i data-lucide="undo-2" class="w-4 h-4"></i><span>Geri</span>
           </button>
-
-          <div class="flex items-center gap-1.5 sm:gap-2">
-            <button id="mark-unknown-btn" class="px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs sm:text-sm font-medium transition flex items-center gap-1">
-              <i data-lucide="x" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Zorlandım
-            </button>
-            <button id="mark-known-btn" class="px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs sm:text-sm font-medium transition flex items-center gap-1">
-              <i data-lucide="check" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Biliyorum
-            </button>
-          </div>
-
-          <button id="next-card-btn" class="px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-medium transition border border-slate-700 flex items-center gap-1 shrink-0" ${this.currentIndex === this.words.length - 1 ? 'disabled style="opacity: 0.5"' : ''}>
-            Sonraki <i data-lucide="chevron-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+          <button id="mark-unknown-btn" class="fc3d-btn fc3d-btn-hard" title="Zorlandım (←)">
+            <i data-lucide="x" class="w-4 h-4"></i><span>Zorlandım</span>
+          </button>
+          <button id="flip-card-btn" class="fc3d-btn text-brand-200" title="Çevir (Boşluk)">
+            <i data-lucide="repeat" class="w-4 h-4"></i><span>Çevir</span>
+          </button>
+          <button id="mark-known-btn" class="fc3d-btn fc3d-btn-know" title="Biliyorum (→)">
+            <i data-lucide="check" class="w-4 h-4"></i><span>Biliyorum</span>
           </button>
         </div>
+        <p class="hidden sm:block mt-2 text-[11px] text-slate-500">Klavye: Boşluk çevir · → Biliyorum · ← Zorlandım · S dinle · B geri</p>
         ${hardWordLearnButtonHtml(word)}
-      </div>
-    `;
+      </div>`;
 
     if (window.lucide) window.lucide.createIcons();
     this.bindEvents(word);
   }
 
   bindEvents(word) {
-    const card = document.getElementById('flashcard-element');
-    const listenBtn = document.getElementById('card-listen-btn');
-    const starBtn = document.getElementById('fc-star-btn');
-    const prevBtn = document.getElementById('prev-card-btn');
-    const nextBtn = document.getElementById('next-card-btn');
-    const markKnownBtn = document.getElementById('mark-known-btn');
-    const markUnknownBtn = document.getElementById('mark-unknown-btn');
+    const card = document.getElementById('fc3d-card');
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 
-    if (card) {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('#card-listen-btn') || e.target.closest('#fc-star-btn')) return;
-        this.isFlipped = !this.isFlipped;
-        card.classList.toggle('flipped', this.isFlipped);
-        AudioService.playSfx('click');
-      });
+    on('fc-star-btn', (e) => { e.stopPropagation(); toggleStudyListHandler(word.en); this.render(false); });
+    on('card-listen-btn', (e) => { e.stopPropagation(); AudioService.speak(word.en); });
+    on('flip-card-btn', () => this.flip());
+    on('mark-known-btn', () => this.answer('known'));
+    on('mark-unknown-btn', () => this.answer('hard'));
+    on('prev-card-btn', () => this.back());
+    if (!card) return;
+
+    // Eğilme + parlama (fare ile gezinirken)
+    card.addEventListener('pointermove', (e) => {
+      if (this.drag || this.busy || this.reduced || e.pointerType !== 'mouse') return;
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
+      this.setTilt(px, py);
+    });
+    card.addEventListener('pointerleave', () => { if (!this.drag) this.setTilt(0, 0); });
+
+    // Kaydırma / dokunma
+    card.addEventListener('pointerdown', (e) => {
+      if (this.busy || e.button > 0) return;
+      if (e.target.closest('#card-listen-btn') || e.target.closest('#fc-star-btn')) return;
+      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() };
+      card.classList.add('dragging');
+      try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+    });
+    card.addEventListener('pointermove', (e) => {
+      const d = this.drag;
+      if (!d || d.id !== e.pointerId) return;
+      d.dx = e.clientX - d.x; d.dy = e.clientY - d.y;
+      this.applyDrag(d.dx, d.dy);
+    });
+    const end = (e) => {
+      const d = this.drag;
+      if (!d || d.id !== e.pointerId) return;
+      this.drag = null;
+      card.classList.remove('dragging');
+      const dist = Math.hypot(d.dx, d.dy);
+      const fast = Math.abs(d.dx) > 50 && performance.now() - d.t < 250;
+      if (Math.abs(d.dx) > Math.min(110, card.offsetWidth * 0.3) || fast) {
+        this.answer(d.dx > 0 ? 'known' : 'hard');
+      } else {
+        this.applyDrag(0, 0);
+        this.setTilt(0, 0);
+        if (dist < 8 && e.type === 'pointerup') this.flip();
+      }
+    };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  }
+
+  setTilt(px, py) {
+    const card = document.getElementById('fc3d-card');
+    const sheen = document.getElementById('fc3d-sheen');
+    if (!card) return;
+    card.style.setProperty('--rx', `${(-py * 14).toFixed(2)}deg`);
+    card.style.setProperty('--ry', `${(px * 18).toFixed(2)}deg`);
+    if (sheen) {
+      sheen.style.setProperty('--sx', `${(px + 0.5) * 100}%`);
+      sheen.style.setProperty('--sy', `${(py + 0.5) * 100}%`);
+      sheen.style.opacity = px || py ? '1' : '0';
     }
+  }
 
-    if (starBtn) {
-      starBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleStudyListHandler(word.en);
-        this.render();
-      });
-    }
+  applyDrag(dx, dy) {
+    const card = document.getElementById('fc3d-card');
+    if (!card) return;
+    card.style.setProperty('--dx', `${dx}px`);
+    card.style.setProperty('--dy', `${dy * 0.25}px`);
+    card.style.setProperty('--rz', `${dx * 0.05}deg`);
+    card.style.setProperty('--ry', `${dx * 0.06}deg`);
+    const k = Math.min(1, Math.abs(dx) / 110);
+    const know = document.getElementById('fc3d-stamp-know');
+    const hard = document.getElementById('fc3d-stamp-hard');
+    if (know) know.style.opacity = dx > 0 ? k : 0;
+    if (hard) hard.style.opacity = dx < 0 ? k : 0;
+    const scene = document.getElementById('fc3d-scene');
+    if (scene) scene.style.setProperty('--lift', Math.min(1, Math.abs(dx) / 160).toFixed(2));
+  }
 
-    if (listenBtn) {
-      listenBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        AudioService.speak(word.en);
-      });
-    }
+  flip() {
+    if (this.busy) return;
+    this.isFlipped = !this.isFlipped;
+    const f = document.getElementById('fc3d-flip');
+    if (f) f.classList.toggle('flipped', this.isFlipped);
+    AudioService.playSfx('click');
+  }
 
-    if (prevBtn && this.currentIndex > 0) {
-      prevBtn.addEventListener('click', () => {
-        this.currentIndex--;
-        this.isFlipped = false;
-        AudioService.playSfx('click');
-        this.render();
-      });
-    }
-
-    if (nextBtn && this.currentIndex < this.words.length - 1) {
-      nextBtn.addEventListener('click', () => {
-        this.currentIndex++;
-        this.isFlipped = false;
-        AudioService.playSfx('click');
-        this.render();
-      });
-    }
-
-    if (markKnownBtn) {
-      markKnownBtn.addEventListener('click', () => {
-        WordStore.recordSuccess(word.id, 'flashcards');
-        this.knownCount++;
-        AudioService.playSfx('correct');
-        this.advance();
-      });
-    }
-
-    if (markUnknownBtn) {
-      markUnknownBtn.addEventListener('click', () => {
+  answer(kind) {
+    if (this.busy) return;
+    const word = this.words[this.currentIndex];
+    if (!word) return;
+    this.busy = true;
+    if (kind === 'known') {
+      WordStore.recordSuccess(word.id, 'flashcards');
+      if (this.results.get(String(word.id)) !== 'known') this.knownCount++;
+      AudioService.playSfx('correct');
+    } else {
+      const prev = this.results.get(String(word.id));
+      if (prev === 'known') this.knownCount = Math.max(0, this.knownCount - 1);
+      if (prev !== 'hard') {   // aynı destede kelime başına bir kez kaydedilir
         WordStore.recordMistake(word.id, 'flashcards');
-        AudioService.playSfx('wrong');
         showToast(`"${word.en}" zorlu kelimelere eklendi.`, 'warning');
-        this.advance();
-      });
+      }
+      AudioService.playSfx('wrong');
     }
+    this.results.set(String(word.id), kind);
+    updateGameScore(this.knownCount);
+
+    const card = document.getElementById('fc3d-card');
+    const stamp = document.getElementById(kind === 'known' ? 'fc3d-stamp-know' : 'fc3d-stamp-hard');
+    if (stamp) stamp.style.opacity = 1;
+    const go = () => { this.busy = false; this.advance(); };
+    if (!card || this.reduced) { setTimeout(go, this.reduced ? 120 : 0); return; }
+    card.classList.remove('dragging', 'fc3d-enter');
+    card.classList.add(kind === 'known' ? 'fc3d-fly-right' : 'fc3d-fly-left');
+    const scene = document.getElementById('fc3d-scene');
+    if (scene) scene.style.setProperty('--lift', '1');
+    this.flyTimer = setTimeout(go, 380);
+  }
+
+  back() {
+    if (this.busy || this.currentIndex === 0) return;
+    this.currentIndex--;
+    this.isFlipped = false;
+    AudioService.playSfx('click');
+    this.render(true);
   }
 
   advance() {
     if (this.currentIndex < this.words.length - 1) {
       this.currentIndex++;
       this.isFlipped = false;
-      this.render();
+      this.render(true);
     } else {
       AudioService.playSfx('win');
+      WordProgress.flush && WordProgress.flush();
       this.renderComplete();
     }
   }
 
-  renderComplete() {
-    const stage = document.getElementById('game-stage');
-    if (!stage) return;
-    stage.innerHTML = `
-      <div class="text-center p-6 max-w-md">
-        <div class="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center mb-4">
-          <i data-lucide="trophy" class="w-8 h-8"></i>
-        </div>
-        <h3 class="text-2xl font-bold font-display text-white mb-2">Tebrikler!</h3>
-        <p class="text-slate-300 text-sm mb-6">Tüm kelime kartlarını tamamladınız. Skor: <span class="text-brand-400 font-bold font-mono">${this.knownCount}</span></p>
-        <div class="flex items-center justify-center gap-3">
-          <button onclick="launchGame('flashcards')" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm transition">Tekrar Oyna</button>
-          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>
-    `;
-    if (window.lucide) window.lucide.createIcons();
+  onKey(e) {
+    if (!document.getElementById('fc3d-card') || this.busy) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    const k = String(e.key || '').toLowerCase();
+    if (k === ' ' || k === 'enter') { e.preventDefault(); this.flip(); }
+    else if (k === 'arrowright') { e.preventDefault(); this.answer('known'); }
+    else if (k === 'arrowleft') { e.preventDefault(); this.answer('hard'); }
+    else if (k === 's') { const w = this.words[this.currentIndex]; if (w) AudioService.speak(w.en); }
+    else if (k === 'b') this.back();
   }
 
-  destroy() {}
+  renderComplete() {
+    const stage = this.stage;
+    if (!stage) return;
+    const hard = this.words.filter(w => this.results.get(String(w.id)) === 'hard');
+    const total = this.words.length;
+    stage.innerHTML = `
+      <div class="text-center p-4 sm:p-6 max-w-md w-full animate-pop">
+        <div class="fc3d-trophy mx-auto mb-4">🏆</div>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Deste Bitti!</h3>
+        <p class="text-slate-300 text-sm mb-4">${total} kartın <span class="text-emerald-400 font-bold">${this.knownCount}</span> tanesini bildin${hard.length ? `, <span class="text-rose-400 font-bold">${hard.length}</span> tanesinde zorlandın` : ''}.</p>
+        ${hard.length ? `
+          <p class="text-xs text-slate-400 text-left mb-1.5">Zorlandığın kelimeler</p>
+          <div class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
+            ${hard.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
+              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
+          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hepsini bildin, harika!</p>'}
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          ${hard.length ? '<button id="fc-retry-hard" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Zorlandıklarımı Tekrarla</button>' : ''}
+          <button id="fc-new-deck" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm">Yeni Deste</button>
+          <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('fc-retry-hard', () => this.restart(shuffleArray(hard.slice())));
+    on('fc-new-deck', () => this.restart(null));
+  }
+
+  restart(words) {
+    this.destroy();
+    currentGameInstance = new FlashcardsGame(words);
+    currentGameInstance.init();
+  }
+
+  destroy() {
+    clearTimeout(this.flyTimer);
+    window.removeEventListener('keydown', this.keyHandler);
+  }
 }
 
 // ============================================================================
