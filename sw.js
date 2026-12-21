@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.5.7';
+const CACHE_VERSION = 'v2.5.8';
 const CACHE_NAME = `kelime-ezber-cache-${CACHE_VERSION}`;
 
 // Service Worker kurulumunda beklemeyi atla ve anında devreye gir

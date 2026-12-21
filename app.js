@@ -1766,14 +1766,23 @@ class FlashcardsGame {
     const list = (Array.isArray(word.synonyms) ? word.synonyms : [])
       .map(x => String(x || '').trim()).filter(x => x && normEn(x) !== own);
     const uniq = list.filter((x, i) => list.findIndex(y => normEn(y) === normEn(x)) === i).slice(0, 5);
-    if (!uniq.length) return '';
+    const antRaw = (Array.isArray(word.antonyms) ? word.antonyms : []).map(x => String(x || '').trim()).filter(x => x && normEn(x) !== own);
+    const ants = antRaw.filter((x, i) => antRaw.findIndex(y => normEn(y) === normEn(x)) === i).slice(0, 3);
+    if (!uniq.length && !ants.length) return '';
+    // Yer kaplamasın diye çipte yalnızca İngilizce yazılır; havuzda Türkçesi olan çipe dokununca
+    // anlamlarının TAMAMI gösterilir (kesme yok).
+    const chip = (x, cls) => {
+      const tr = this.meaningOf && this.meaningOf.get(normEn(x));
+      return tr
+        ? `<button type="button" class="fc3d-syn-chip has-tr ${cls}" data-en="${escapeHtml(x)}" data-tr="${escapeHtml(tr)}" title="${escapeHtml(tr)}">${escapeHtml(x)}</button>`
+        : `<span class="fc3d-syn-chip ${cls}">${escapeHtml(x)}</span>`;
+    };
     return `
       <div class="fc3d-syn">
-        <span class="fc3d-syn-title">Eş anlamlılar</span>
-        <div class="fc3d-syn-list">${uniq.map(x => {
-          const tr = this.meaningOf && this.meaningOf.get(normEn(x));
-          return `<span class="fc3d-syn-chip"><b>${escapeHtml(x)}</b>${tr ? ` <i>${escapeHtml(tr)}</i>` : ''}</span>`;
-        }).join('')}</div>
+        ${uniq.length ? `<span class="fc3d-syn-title">Eş anlamlılar</span>
+        <div class="fc3d-syn-list">${uniq.map(x => chip(x, '')).join('')}</div>` : ''}
+        ${ants.length ? `<span class="fc3d-syn-title fc3d-ant-title">Zıt anlamlılar</span>
+        <div class="fc3d-syn-list">${ants.map(x => chip(x, 'ant')).join('')}</div>` : ''}
       </div>`;
   }
 
@@ -1932,6 +1941,8 @@ class FlashcardsGame {
     card.addEventListener('pointerdown', (e) => {
       if (this.busy || e.button > 0) return;
       if (e.target.closest('#card-listen-btn') || e.target.closest('#fc-star-btn')) return;
+      const synChip = e.target.closest('.fc3d-syn-chip.has-tr');
+      if (synChip) { showToast(`${synChip.dataset.en}: ${synChip.dataset.tr}`, 'info'); return; }
       this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now() };
       card.classList.add('dragging');
       try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
@@ -8768,6 +8779,7 @@ const AuthStore = {
             ydsLevel: Number(w.yds_level) >= 1 && Number(w.yds_level) <= 5 ? Number(w.yds_level) : 1,
             partOfSpeech: w.part_of_speech || w.pos || '',
             synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+            antonyms: Array.isArray(w.antonyms) ? w.antonyms : [],
             isLibrary: !!w.library, // Ortak kütüphane kelimesi (salt okunur)
             wrongCount: 0
           }));
@@ -9181,6 +9193,20 @@ const AdminPanel = {
           <p class="text-[11px] text-slate-500 mt-1">Ayırıcı olarak "=", "-", ":" ya da sekme kullanılabilir. Kütüphanede aynısı varsa atlanır.</p>
         </details>
       </div>
+      <div class="admin-section">
+        <h5>Sözlükten içe aktar</h5>
+        <p class="admin-note">Hazırlanmış sözlük dosyasını (.json) seç. Kütüphanede <b>olmayan</b> kelimeler eklenir.
+          Zaten olan kelimelerin anlamına <b>dokunulmaz</b>; yalnızca eksik eş anlamlı / zıt anlamlıları eklenir.
+          Önce önizle, sonra içe aktar.</p>
+        <input type="file" id="lib-import-file" class="admin-input mt-2" accept=".json,application/json">
+        <label class="admin-check mt-2"><input type="checkbox" id="lib-import-terms">
+          Teknik terimleri de ekle <span class="text-slate-500">(sözlükte siyah olanlar; sözlük ezber gerektirmediğini belirtir)</span></label>
+        <div class="admin-add-row mt-2">
+          <button class="admin-btn" id="lib-import-preview" disabled>Önizle</button>
+          <button class="admin-btn primary" id="lib-import-run" disabled>İçe aktar</button>
+        </div>
+        <div id="lib-import-status" class="admin-import-status"></div>
+      </div>
       <div class="admin-lib-bar">
         <input id="lib-search" class="admin-input" placeholder="Kütüphanede ara (${this.library.length} kelime)…" value="${escapeHtml(this.libFilter)}">
         <button class="admin-btn danger" id="lib-del-sel" disabled>Seçilenleri sil</button>
@@ -9204,7 +9230,94 @@ const AdminPanel = {
       this.addWords(words);
     });
     b.querySelector('#lib-del-sel').addEventListener('click', () => this.deleteWords(Array.from(this.libSelected)));
+    this.bindImport(b);
     this.drawLibrary();
+  },
+
+  // Sözlük içe aktarma: dosya → (çekirdek / +teknik) → 400'lük paketlerle library_import.
+  bindImport(b) {
+    const fileEl = b.querySelector('#lib-import-file'), termsEl = b.querySelector('#lib-import-terms');
+    const prevBtn = b.querySelector('#lib-import-preview'), runBtn = b.querySelector('#lib-import-run');
+    const status = b.querySelector('#lib-import-status');
+    let all = null;
+    const setStatus = (html) => { status.innerHTML = html; };
+    const selected = () => (all || []).filter(e => termsEl.checked || e.core !== false).map(e => ({
+      english: e.en != null ? e.en : e.english, turkish: e.tr != null ? e.tr : e.turkish,
+      synonyms: e.syn || e.synonyms || [], antonyms: e.ant || e.antonyms || []
+    })).filter(e => e.english && e.turkish);
+    const run = async (dryRun) => {
+      const list = selected();
+      if (!list.length) { setStatus('<p class="admin-note">Seçimde kelime yok.</p>'); return null; }
+      prevBtn.disabled = runBtn.disabled = true; fileEl.disabled = termsEl.disabled = true;
+      const sum = { added: 0, enriched: 0, unchanged: 0, invalid: 0, samples: { added: [], enriched: [] } };
+      try {
+        for (let i = 0; i < list.length; i += 400) {
+          setStatus(`<p class="admin-note">${dryRun ? 'Karşılaştırılıyor' : 'İçe aktarılıyor'}… ${Math.min(i + 400, list.length)} / ${list.length}</p>`);
+          const r = await this.call('library_import', { entries: list.slice(i, i + 400), dry_run: dryRun });
+          for (const k of ['added', 'enriched', 'unchanged', 'invalid']) sum[k] += r[k] || 0;
+          for (const k of ['added', 'enriched']) sum.samples[k].push(...((r.samples && r.samples[k]) || []));
+        }
+        return sum;
+      } catch (e) {
+        setStatus(`<p class="admin-note danger-text">${escapeHtml(e.message)}</p>`);
+        return null;
+      } finally {
+        fileEl.disabled = termsEl.disabled = false; prevBtn.disabled = !all;
+      }
+    };
+    const report = (sum, dryRun, total) => {
+      const ex = (arr) => Array.from(new Set(arr)).slice(0, 8).map(x => `<li>${escapeHtml(x)}</li>`).join('');
+      setStatus(`
+        <div class="admin-import-sum">
+          <div><b>${total}</b> sözlük kelimesi ${dryRun ? 'karşılaştırıldı' : 'işlendi'}</div>
+          <div class="ok-text">＋ <b>${sum.added}</b> yeni kelime ${dryRun ? 'eklenecek' : 'eklendi'}</div>
+          <div class="info-text">↻ <b>${sum.enriched}</b> mevcut kelimeye eksik eş/zıt anlamlı ${dryRun ? 'eklenecek' : 'eklendi'}</div>
+          <div class="muted-text">= <b>${sum.unchanged}</b> kelime zaten aynı; değişiklik yok</div>
+          ${sum.added ? `<details><summary>Yeni kelimelerden örnekler</summary><ul>${ex(sum.samples.added)}</ul></details>` : ''}
+          ${sum.enriched ? `<details><summary>Zenginleşen kelimelerden örnekler</summary><ul>${ex(sum.samples.enriched)}</ul></details>` : ''}
+        </div>`);
+    };
+    fileEl.addEventListener('change', async () => {
+      all = null; prevBtn.disabled = runBtn.disabled = true; setStatus('');
+      const f = fileEl.files && fileEl.files[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        const entries = Array.isArray(data) ? data : data.entries;
+        if (!Array.isArray(entries) || !entries.length) throw new Error('Dosyada kelime listesi bulunamadı.');
+        all = entries;
+        const core = entries.filter(e => e.core !== false).length;
+        prevBtn.disabled = false;
+        setStatus(`<p class="admin-note">${entries.length} kelime okundu: <b>${core}</b> temel (kırmızı), ${entries.length - core} teknik terim.</p>`);
+      } catch (e) {
+        setStatus(`<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`);
+      }
+    });
+    termsEl.addEventListener('change', () => { runBtn.disabled = true; if (all) setStatus(`<p class="admin-note">Seçim değişti: ${selected().length} kelime. Yeniden önizle.</p>`); });
+    prevBtn.addEventListener('click', async () => {
+      const sum = await run(true);
+      if (!sum) return;
+      report(sum, true, selected().length);
+      runBtn.disabled = !(sum.added || sum.enriched);
+    });
+    runBtn.addEventListener('click', () => {
+      const n = selected().length;
+      this.dialog('Sözlüğü içe aktar', `
+        <p><b>${n}</b> sözlük kelimesi ortak kütüphaneyle birleştirilecek.</p>
+        <p class="admin-note">Mevcut kelimelerin anlamları değişmez; yalnızca yeni kelimeler ve eksik eş/zıt anlamlılar eklenir.
+          Aynı dosyayı tekrar içe aktarmak bir şey değiştirmez.</p>`, async () => {
+        const sum = await run(false);
+        if (!sum) return;
+        report(sum, false, n);
+        runBtn.disabled = true;
+        showToast(`Sözlük içe aktarıldı: ${sum.added} yeni, ${sum.enriched} zenginleştirildi.`, 'success');
+        this.library = (await this.call('library_list')).words;
+        this.drawLibrary();
+        const sb = this.body() && this.body().querySelector('#lib-search');
+        if (sb) sb.placeholder = `Kütüphanede ara (${this.library.length} kelime)…`;
+        if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
+      }, 'İçe aktar');
+    });
   },
 
   async addWords(words) {

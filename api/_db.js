@@ -66,6 +66,14 @@ async function ensureTables() {
     ALTER TABLE user_words ADD COLUMN IF NOT EXISTS yds_level INTEGER DEFAULT 0;
     ALTER TABLE user_words ADD COLUMN IF NOT EXISTS part_of_speech VARCHAR(50) DEFAULT '';
     ALTER TABLE user_words ADD COLUMN IF NOT EXISTS synonyms JSONB DEFAULT '[]'::jsonb;
+    -- Zıt anlamlılar (ör. YDS sözlüğünden içe aktarılan) ve uzun anlam listeleri için TEXT
+    ALTER TABLE user_words ADD COLUMN IF NOT EXISTS antonyms JSONB DEFAULT '[]'::jsonb;
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_name = 'user_words' AND column_name = 'turkish' AND data_type <> 'text') THEN
+        ALTER TABLE user_words ALTER COLUMN turkish TYPE TEXT;
+      END IF;
+    END $$;
 
     CREATE INDEX IF NOT EXISTS idx_user_words_yds_level ON user_words(user_id, yds_level);
 
@@ -268,7 +276,8 @@ async function backfillYdsLevels(pool, { userId = null, force = false, maxRows =
       `UPDATE user_words AS uw
           SET yds_level = v.yds_level,
               part_of_speech = v.part_of_speech,
-              synonyms = v.synonyms::jsonb,
+              synonyms = (SELECT COALESCE(jsonb_agg(DISTINCT e), '[]'::jsonb)
+                            FROM jsonb_array_elements(COALESCE(uw.synonyms, '[]'::jsonb) || v.synonyms::jsonb) e),
               example_en = v.example_en,
               example_tr = v.example_tr,
               pos = CASE WHEN uw.pos IS NULL OR uw.pos = '' THEN v.part_of_speech ELSE uw.pos END
@@ -384,7 +393,7 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
   const dir = order === 'ASC' ? 'ASC' : 'DESC';
   const libraryId = await getLibraryOwnerId(pool);
   const cols = `id, english, turkish, pronunciation, example_en, example_tr, pos,
-                yds_level, part_of_speech, synonyms`;
+                yds_level, part_of_speech, synonyms, antonyms`;
   if (!libraryId || libraryId === userId) {
     const r = await pool.query(
       `SELECT ${cols}, false AS is_library FROM user_words WHERE user_id = $1 ORDER BY id ${dir}`,

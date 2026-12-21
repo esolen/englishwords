@@ -17,6 +17,9 @@
 //   { action: 'library_add', words: [{english, turkish, ...}] }
 //   { action: 'library_update', id, english, turkish, pronunciation, example_en, example_tr, yds_level }
 //   { action: 'library_delete', ids: [..] }
+//   { action: 'library_import', entries: [{english, turkish, synonyms, antonyms}], dry_run }
+//        → sözlük içe aktarma (en çok 400/istek). Yeni kelime eklenir; kütüphanede zaten olan kelimenin
+//          ANLAMINA DOKUNULMAZ, yalnızca eksik eş/zıt anlamlıları eklenir. dry_run: yalnızca sayar.
 //   { action: 'log' }                                     → son 200 yönetici işlemi
 // Not: Vercel Hobby planı 12 fonksiyon sınırı nedeniyle tüm yönetim işlemleri bu tek uçtadır.
 const { getPool, ensureTables, parseBody, getLibraryOwnerId } = require('./_db');
@@ -192,7 +195,7 @@ module.exports = async function handler(req, res) {
 
       if (action === 'library_list') {
         const r = await pool.query(
-          `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech
+          `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech, synonyms, antonyms
              FROM user_words WHERE user_id = $1 ORDER BY english ASC, id ASC`, [libraryId]);
         return ok({ words: r.rows });
       }
@@ -203,7 +206,7 @@ module.exports = async function handler(req, res) {
           .rows.map(w => (w.english + '|' + w.turkish).toLowerCase()));
         let added = 0, skipped = 0;
         for (const w of input) {
-          const english = clean(w && w.english, 255), turkish = clean(w && w.turkish, 255);
+          const english = clean(w && w.english, 255), turkish = clean(w && w.turkish, 2000);
           if (!english || !turkish) { skipped++; continue; }
           const key = (english + '|' + turkish).toLowerCase();
           if (existing.has(key)) { skipped++; continue; }
@@ -222,9 +225,121 @@ module.exports = async function handler(req, res) {
         return ok({ added, skipped });
       }
 
+      if (action === 'library_import') {
+        const dryRun = !!body.dry_run;
+        const norm = (v) => String(v == null ? '' : v).normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+        // "a great deal (of)" → "a great deal (of)", "a great deal of", "a great deal"
+        const variants = (en) => {
+          const k = norm(en);
+          return Array.from(new Set([k, norm(k.replace(/[()]/g, '')), norm(k.replace(/\([^)]*\)/g, ''))])).filter(Boolean);
+        };
+        const cleanList = (arr) => {
+          const out = [];
+          for (const x of (Array.isArray(arr) ? arr : []).slice(0, 30)) {
+            const v = clean(x, 120);
+            if (v && !out.some(o => norm(o) === norm(v))) out.push(v);
+          }
+          return out;
+        };
+        const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 400);
+
+        const rows = (await pool.query(
+          'SELECT id, english, synonyms, antonyms FROM user_words WHERE user_id = $1', [libraryId])).rows;
+        const byKey = new Map();
+        for (const r of rows) {
+          for (const k of variants(r.english)) {
+            if (!byKey.has(k)) byKey.set(k, []);
+            byKey.get(k).push(r);
+          }
+        }
+
+        const toInsert = [];
+        const updates = new Map();   // id → { synonyms, antonyms, english, added: [] }
+        let unchanged = 0, invalid = 0;
+        const samples = { added: [], enriched: [] };
+        const seenNew = new Map();   // varyant anahtarı → eklenecek kayıt
+        for (const e of entries) {
+          const english = clean(e && e.english, 255), turkish = clean(e && e.turkish, 2000);
+          if (!english || !turkish) { invalid++; continue; }
+          const syn = cleanList(e.synonyms), ant = cleanList(e.antonyms);
+          const hits = [];
+          for (const k of variants(english)) for (const r of (byKey.get(k) || [])) if (!hits.includes(r)) hits.push(r);
+          if (!hits.length) {
+            // Aynı içe aktarmada "a great deal (of)" / "a great deal of" gibi ikinci yazım: tek kelime olarak birleştir.
+            const pending = variants(english).map(k => seenNew.get(k)).find(Boolean);
+            if (pending) {
+              for (const x of syn) if (!pending.syn.some(y => norm(y) === norm(x))) pending.syn.push(x);
+              for (const x of ant) if (!pending.ant.some(y => norm(y) === norm(x))) pending.ant.push(x);
+              unchanged++;
+              continue;
+            }
+            const item = { english, turkish, syn, ant };
+            for (const k of variants(english)) seenNew.set(k, item);
+            toInsert.push(item);
+            if (samples.added.length < 15) samples.added.push(`${english} = ${turkish}`);
+            continue;
+          }
+          let changed = false;
+          for (const r of hits) {
+            const u = updates.get(r.id) || {
+              english: r.english,
+              synonyms: Array.isArray(r.synonyms) ? r.synonyms.slice() : [],
+              antonyms: Array.isArray(r.antonyms) ? r.antonyms.slice() : [],
+              added: []
+            };
+            const self = norm(r.english);
+            for (const s of syn) {
+              if (norm(s) !== self && !u.synonyms.some(x => norm(x) === norm(s))) { u.synonyms.push(s); u.added.push(s); changed = true; }
+            }
+            for (const a of ant) {
+              if (norm(a) !== self && !u.antonyms.some(x => norm(x) === norm(a))) { u.antonyms.push(a); u.added.push('≠' + a); changed = true; }
+            }
+            if (u.added.length) updates.set(r.id, u);
+          }
+          if (!changed) unchanged++;
+        }
+        for (const [, u] of updates) {
+          if (samples.enriched.length < 15) samples.enriched.push(`${u.english}: + ${u.added.join(', ')}`);
+        }
+        const enrichedIds = Array.from(updates.keys());
+
+        if (!dryRun) {
+          if (toInsert.length) {
+            const cols = { en: [], tr: [], lvl: [], pos: [], syn: [], ant: [] };
+            for (const w of toInsert) {
+              const cls = yds.classifyWord({ english: w.english, turkish: w.turkish }, []);
+              cols.en.push(w.english); cols.tr.push(w.turkish);
+              cols.lvl.push(cls.yds_level); cols.pos.push(cls.part_of_speech || '');
+              cols.syn.push(JSON.stringify(w.syn)); cols.ant.push(JSON.stringify(w.ant));
+            }
+            // Otomatik örnek cümle ÜRETİLMEZ (motorun cümleleri güvenilir değil); boş bırakılır.
+            await pool.query(
+              `INSERT INTO user_words (user_id, english, turkish, pronunciation, example_en, example_tr, pos, yds_level, part_of_speech, synonyms, antonyms)
+               SELECT $1, t.en, t.tr, '', '', '', t.pos, t.lvl, t.pos, t.syn::jsonb, t.ant::jsonb
+                 FROM unnest($2::text[], $3::text[], $4::int[], $5::text[], $6::text[], $7::text[]) AS t(en, tr, lvl, pos, syn, ant)`,
+              [libraryId, cols.en, cols.tr, cols.lvl, cols.pos, cols.syn, cols.ant]
+            );
+          }
+          if (enrichedIds.length) {
+            await pool.query(
+              `UPDATE user_words AS uw SET synonyms = v.syn::jsonb, antonyms = v.ant::jsonb
+                 FROM unnest($2::int[], $3::text[], $4::text[]) AS v(id, syn, ant)
+                WHERE uw.id = v.id AND uw.user_id = $1`,
+              [libraryId, enrichedIds, enrichedIds.map(id => JSON.stringify(updates.get(id).synonyms)),
+               enrichedIds.map(id => JSON.stringify(updates.get(id).antonyms))]
+            );
+          }
+          if (toInsert.length || enrichedIds.length) {
+            await logAction(pool, admin, 'library_import', `${toInsert.length} yeni, ${enrichedIds.length} zenginleştirildi`,
+              [...samples.added.slice(0, 8), ...samples.enriched.slice(0, 8)].join(' | '));
+          }
+        }
+        return ok({ dry_run: dryRun, added: toInsert.length, enriched: enrichedIds.length, unchanged, invalid, samples });
+      }
+
       if (action === 'library_update') {
         const id = parseInt(body.id, 10);
-        const english = clean(body.english, 255), turkish = clean(body.turkish, 255);
+        const english = clean(body.english, 255), turkish = clean(body.turkish, 2000);
         if (!english || !turkish) return fail(400, 'İngilizce ve Türkçe alanları boş olamaz.');
         const lvl = parseInt(body.yds_level, 10);
         const before = (await pool.query('SELECT english, turkish FROM user_words WHERE id = $1 AND user_id = $2', [id, libraryId])).rows[0];

@@ -295,3 +295,21 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   SQL her zaman `user_id = kütüphane sahibi` koşulludur; başka kullanıcının kelimesine dokunamaz (404 / 0 satır).
 - Değişiklik yapan her işlem ve ilerleme görüntüleme `admin_log` tablosuna yazılır. Yanıtlarda şifre özeti asla yoktur.
 - Panel stilleri `style.css` içindeki `.admin-*` sınıflarıdır (Tailwind'e bağımlı değil; dinamik eklenen DOM'da JIT gecikmesi olmasın).
+
+## YDS sözlüğünden içe aktarma (`library_import`)
+
+- Kaynak: kullanıcının yüklediği "YDS Kelimeleri Sözlüğü" PDF'i (bademci.com). Veri dosyası (`yds-sozluk-import.json`,
+  `{format:1, entries:[{en, tr, syn, ant, core}]}`) **repoya konmaz** (repo herkese açık, içerik yayınevine ait);
+  yönetici dosyayı Yönetim Paneli → Kütüphane → "Sözlükten içe aktar" ile kendisi yükler.
+- PDF renkleri: kırmızı başlık = temel YDS kelimesi (`core:true`), siyah kalın = teknik terim (sözlük "ezber gerekmez"
+  der; varsayılan olarak EKLENMEZ, kutucukla eklenebilir), mavi = eş anlamlı (`syn`), "zıt anl.=" sonrası = `ant`.
+  Parantez içindeki "(örnek cümle = çeviri)" örnekleri alınmaz; "(fiil)/(isim)" ayrı girdiler tek kelimede birleştirilir.
+- Birleştirme kuralı (kullanıcı isteği): kütüphanede OLMAYAN kelime eklenir; zaten olan kelimenin **anlamına dokunulmaz**,
+  yalnızca eksik eş/zıt anlamlıları eklenir; aynıysa değişiklik yok. Eşleştirme küçük harf + boşluk normalize +
+  parantez varyantları ("a great deal (of)" = "a great deal of" = "a great deal"). İşlem idempotenttir.
+- `dry_run:true` önizleme yalnızca sayar. İstek başına en çok 400 kayıt; istemci paketler. Yeni kelimeye otomatik örnek
+  cümle YAZILMAZ (motor cümleleri güvenilir değil), YDS seviyesi `classifyWord` ile atanır. `admin_log`'a yazılır.
+- `user_words.antonyms` (JSONB) eklendi; `turkish` TEXT'e genişletildi (uzun anlamlar kesilmez). `backfillYdsLevels`
+  eş anlamlıları artık EZMEZ, mevcut listeyle birleştirir.
+- Kelime Kartları cevap yüzünde eş (en çok 5) ve zıt (en çok 3) anlamlılar yalnızca İngilizce çip olarak görünür; havuzda
+  Türkçesi olan çipe dokununca anlamların tamamı toast ile gösterilir (kart dönmez).

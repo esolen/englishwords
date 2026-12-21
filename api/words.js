@@ -58,6 +58,7 @@ module.exports = async function handler(req, res) {
       yds_level: Number(r.yds_level) >= 1 && Number(r.yds_level) <= 5 ? Number(r.yds_level) : 1,
       part_of_speech: r.part_of_speech || r.pos || '',
       synonyms: Array.isArray(r.synonyms) ? r.synonyms : [],
+      antonyms: Array.isArray(r.antonyms) ? r.antonyms : [],
       library: !!r.is_library
     }));
 
