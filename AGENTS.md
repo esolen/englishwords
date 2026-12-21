@@ -227,3 +227,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yanlış kelime turda bir kez `recordMistake` edilir (`missed` Map). Oyun sonu "Patlayan bombalar" listesi ve
   "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`.
 - Telefonda sahne küçülür (`.bomb-scene` media query) — hedef kelime + bomba + 4 şık kaydırmadan görünmeli.
+
+## Gece Kuryesi (`night-courier`, Zamana Karşı'nın 3D modu)
+
+- Zamana Karşı süre ekranında **Klasik / Gece Kuryesi** seçimi var (`time_attack_mode_v1`). Ayrı dashboard kartı YOK
+  (9 kart düzeni korunur); `GAMES['night-courier']` doğrudan açılırsa seçim ekranına yönlendirir.
+- Mantık `NightCourierGame`'de: 3 şerit, kapılar mantıksal `z` (ZFAR=120 → 0) ile yaklaşır; kapı geçerken oyuncunun
+  şeridi cevaptır. Kurallar Zamana Karşı ile aynı (`Date.now()` sayaç, 5'li seride +2 sn, yanlışta −3 sn + 1.4 sn doğru
+  cevap gösterimi, kelime 3 kapı sonra tekrar, turda kelime başına 1 `recordMistake`). Şıklar `pickDistractorWords`
+  (1 doğru + 2 çeldirici), seçenekler TÜM anlamlarıyla hem kapı panelinde hem alttaki şerit kartlarında gösterilir.
+- Engeller: baca (↑ zıpla) / çamaşır ipi (↓ eğil), çarpma −2 sn; paralar +2 puan. Kontroller: ←→/A-D, ↑/W/Boşluk, ↓/S,
+  1-3 tuşları, kaydırma, canvas'a veya şerit kartına dokunma. Rekor `night_courier_best_v1` (süre bazlı).
+- Görüntü `CourierScene3D` (Three.js r188, `vendor/three-bundle.min.js`; three + EffectComposer/RenderPass/
+  UnrealBloomPass/OutputPass esbuild ile tek dosya). Yalnızca bu oyun açılınca `import()` ile yüklenir. Sahne sadece
+  durumu okur/çizer; oyun mantığını sahneye taşımayın. Olaylar `fx(type, data)` ile gider (gate/correct/wrong/hit/
+  dodge/coin). İlk ~2 sn yavaşsa bloom kapanır, çözünürlük düşer. Three.js yüklenemez/WebGL yoksa 2D canvas yedeği çalışır.
+- `cleanupRun()` sahneyi `dispose()` eder (WebGL bağlamı, doku/geometri). Yeni doku/geometri `this.track()` ile kaydedilmeli.
