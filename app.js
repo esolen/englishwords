@@ -342,6 +342,7 @@ const WordProgress = {
     'matching': 'recognition',
     'fill-blanks': 'recall',           // YDS cümle bankası gelince 'context' olacak
     'word-bomb': 'recognition',
+    'time-attack': 'recognition',      // Türkçe→İngilizce sorularda 'recall'
     'word-arena': 'recognition',
     'lessons': 'recognition'
   },
@@ -685,7 +686,7 @@ function showToast(message, type = 'info') {
   };
 
   toast.className = `pointer-events-auto flex items-center space-x-2 px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
-  toast.innerHTML = `<span>${message}</span>`;
+  toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
   container.appendChild(toast);
 
   requestAnimationFrame(() => {
@@ -718,14 +719,6 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// Yalnızca 3-10 harfli, boşluk/özel karakter içermeyen saf İngilizce kelimeler
-const SINGLE_ENGLISH_RE = /^[a-zA-Z]{3,10}$/;
-function filterSingleEnglishWords(words) {
-  return (words || []).filter(w => w && typeof w.en === 'string' && SINGLE_ENGLISH_RE.test(w.en.trim()));
-}
-
-// "Sadece Seçtiğin Kelimelerle Çalış" filtresi WordStore.getWords() içinde uygulanır
-function getWordBombPool() { return filterSingleEnglishWords(WordStore.getWords()); }
 
 // 5. Üst Menü ve İstatistik Göstergelerini Güncelleme
 function updateHeaderBadges() {
@@ -1137,7 +1130,7 @@ function setupModals() {
         } else if (filter === 'interactive') {
           card.classList.toggle('hidden', !['matching', 'fill-blanks'].includes(gameId));
         } else if (filter === 'speed') {
-          card.classList.toggle('hidden', !['word-bomb', 'word-arena'].includes(gameId));
+          card.classList.toggle('hidden', !['word-bomb', 'time-attack', 'word-arena'].includes(gameId));
         }
       });
       AudioService.playSfx('click');
@@ -1454,7 +1447,7 @@ const DashboardLayoutUI = {
 // Varsayılan kart sırası (data-game kimlikleri, index.html'deki DOM sırasıyla birebir uyumlu)
 const DEFAULT_CARD_ORDER = [
   'flashcards', 'multiple-choice', 'review-center', 'fill-blanks', 'word-bomb',
-  'step-by-step-lessons', 'matching', 'word-arena'
+  'time-attack', 'step-by-step-lessons', 'matching', 'word-arena'
 ];
 
 // 8. Oyun Yöneticisi (Game Manager)
@@ -1679,7 +1672,7 @@ class FlashcardsGame {
               </div>
 
               <div class="my-auto text-center py-1 sm:py-2">
-                <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-1 font-display tracking-tight">${word.en}</h2>
+                <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-1 font-display tracking-tight">${escapeHtml(word.en)}</h2>
                 <p class="text-xs sm:text-base font-mono text-slate-400">${word.ipa ? `[${word.ipa}]` : ''}</p>
               </div>
 
@@ -1701,7 +1694,7 @@ class FlashcardsGame {
               </div>
 
               <div class="my-auto text-center py-2 sm:py-4 px-2">
-                <h2 class="text-lg sm:text-3xl font-extrabold text-white font-display leading-tight">${word.tr}</h2>
+                <h2 class="text-lg sm:text-3xl font-extrabold text-white font-display leading-tight">${escapeHtml(word.tr)}</h2>
               </div>
 
               <div class="w-full pt-2 sm:pt-3 border-t border-blue-400/20 flex items-center justify-between text-xs text-blue-100">
@@ -1886,23 +1879,70 @@ function resolveWordPos(word) {
   return 'Noun';
 }
 
-// Aynı türden çeldirici tercih eden akıllı şık seçici
+// --- Çok anlamlı kelimeler ---
+// Veritabanında bir kelimenin anlamları virgülle/noktalı virgülle girilir:
+// "doğru, kesin; tam" → {doğru, kesin, tam}. Ekranda HER ZAMAN tamamı gösterilir;
+// bu küme yalnızca karşılaştırma içindir (iki kelime ortak bir anlam taşıyor mu?).
+function meaningSet(tr) {
+  return new Set(String(tr == null ? '' : tr)
+    .split(/[,;\/]/)
+    .map(x => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'))
+    .filter(Boolean));
+}
+function meaningsOverlap(a, b) {
+  for (const x of a) if (b.has(x)) return true;
+  return false;
+}
+const normEn = (s) => String(s == null ? '' : s).trim().toLowerCase();
+
+// Bir kelime, doğru cevapla karıştırılmadan çeldirici olabilir mi?
+// - Aynı İngilizce kelime (ör. kütüphane + kendi kopyası) olamaz.
+// - Doğru kelimeyle ORTAK bir Türkçe anlamı olan kelime olamaz; aksi halde soruda
+//   iki doğru cevap olur (ör. "abundant = bol" sorusunda "plentiful = bol, çok").
+function isSafeDistractor(w, correctWord, correctMeanings) {
+  if (!w || String(w.id) === String(correctWord.id)) return false;
+  if (!normEn(w.en) || !String(w.tr || '').trim()) return false;
+  if (normEn(w.en) === normEn(correctWord.en)) return false;
+  return !meaningsOverlap(meaningSet(w.tr), correctMeanings);
+}
+
+// Aynı türden çeldirici tercih eden akıllı şık seçici.
+// Verilen havuz yetmezse tüm kelimelerden tamamlar; böylece şık sayısı eksik kalmaz.
 function pickDistractorWords(pool, correctWord, count, side) {
   const targetPos = resolveWordPos(correctWord);
-  const norm = (s) => String(s == null ? '' : s).toLowerCase().trim();
-  const correctText = side === 'tr' ? correctWord.tr : correctWord.en;
-  const seen = new Set([norm(correctText)]);
+  const correctMeanings = meaningSet(correctWord.tr);
+  const textOf = (w) => side === 'tr' ? String(w.tr || '').trim().toLocaleLowerCase('tr') : normEn(w.en);
+  const seen = new Set([textOf(correctWord)]);
+  const usedMeanings = new Set(correctMeanings);
   const samePos = [];
   const otherPos = [];
-  (pool || []).forEach(w => {
-    if (!w || String(w.id) === String(correctWord.id)) return;
-    const text = side === 'tr' ? w.tr : w.en;
-    const key = norm(text);
-    if (!key || seen.has(key)) return;
-    seen.add(key);
-    (resolveWordPos(w) === targetPos ? samePos : otherPos).push(w);
-  });
-  return [...shuffleArray(samePos), ...shuffleArray(otherPos)].slice(0, count);
+  const consider = (list) => {
+    (list || []).forEach(w => {
+      if (!isSafeDistractor(w, correctWord, correctMeanings)) return;
+      const key = textOf(w);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      (resolveWordPos(w) === targetPos ? samePos : otherPos).push(w);
+    });
+  };
+  consider(pool);
+  if (samePos.length + otherPos.length < count) consider(WordStore.getAllWords());
+  // Çeldiriciler birbirleriyle de anlam paylaşmasın (aynı anlamlı iki yanlış şık olmasın)
+  const out = [];
+  for (const w of [...shuffleArray(samePos), ...shuffleArray(otherPos)]) {
+    const ms = meaningSet(w.tr);
+    if (meaningsOverlap(ms, usedMeanings)) continue;
+    ms.forEach(m => usedMeanings.add(m));
+    out.push(w);
+    if (out.length === count) break;
+  }
+  if (out.length < count) {
+    for (const w of [...samePos, ...otherPos]) {
+      if (out.length === count) break;
+      if (!out.includes(w)) out.push(w);
+    }
+  }
+  return out;
 }
 
 // --- Çoktan Seçmeli Test Ayarları (localStorage'da kalıcı) ---
@@ -2157,7 +2197,7 @@ class MultipleChoiceGame {
             ${isEnToTr ? 'Bu kelimenin Türkçe karşılığı nedir?' : 'Bu kelimenin İngilizce karşılığı nedir?'}
           </span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 font-display flex items-center justify-center gap-2 flex-wrap">
-            <span>${isEnToTr ? currentWord.en : currentWord.tr}</span>
+            <span>${escapeHtml(isEnToTr ? currentWord.en : currentWord.tr)}</span>
             ${isEnToTr ? `
               <button id="quiz-listen-btn" class="p-2 text-slate-400 hover:text-brand-400 transition" title="Dinle (R)">
                 <i data-lucide="volume-2" class="w-5 h-5"></i>
@@ -2176,7 +2216,7 @@ class MultipleChoiceGame {
             <button class="game-option-btn" data-correct="${opt.isCorrect}" data-index="${i}">
               <span class="flex items-center gap-2">
                 <span class="w-6 h-6 rounded-md bg-slate-700/80 text-xs font-mono flex items-center justify-center text-slate-300">${optionKeys[i]}</span>
-                <span>${opt.text}</span>
+                <span>${escapeHtml(opt.text)}</span>
               </span>
               <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
             </button>
@@ -2499,7 +2539,7 @@ class DifficultWordsGame {
 
               <!-- Orta İçerik: Kelime & Okunuş -->
               <div class="my-auto text-center py-4">
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 font-display tracking-tight">${word.en}</h2>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 font-display tracking-tight">${escapeHtml(word.en)}</h2>
                 <p class="text-base font-mono text-slate-400">${word.ipa ? `[${word.ipa}]` : ''}</p>
               </div>
 
@@ -2526,7 +2566,7 @@ class DifficultWordsGame {
 
               <!-- Orta İçerik: Türkçe Anlam -->
               <div class="my-auto text-center py-6 px-3">
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white font-display leading-tight">${word.tr}</h2>
+                <h2 class="text-3xl sm:text-4xl font-extrabold text-white font-display leading-tight">${escapeHtml(word.tr)}</h2>
               </div>
 
               <!-- Alt Kısım: Geri Çevir İpucu -->
@@ -2760,7 +2800,20 @@ class MatchingGame {
     this.phase = 'play';
     const pairs = this._pairs();
     // Filtre kapalıyken tam havuzdan eşit ihtimalle; "Sadece Zorlu" açıkken öncelikli.
-    const sample = WordProgress.order(this.pool, { gameType: 'matching', limit: pairs });
+    // Aynı İngilizce kelime ya da ortak Türkçe anlam taşıyan iki kelime aynı turda olmasın;
+    // aksi halde iki eşleşme de doğru görünür ama yalnızca biri kabul edilir.
+    const ordered = WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, pairs * 4) });
+    const sample = [];
+    const usedEn = new Set();
+    const usedMeanings = new Set();
+    for (const w of ordered) {
+      if (sample.length >= pairs) break;
+      const ms = meaningSet(w.tr);
+      if (usedEn.has(normEn(w.en)) || meaningsOverlap(ms, usedMeanings)) continue;
+      usedEn.add(normEn(w.en));
+      ms.forEach(m => usedMeanings.add(m));
+      sample.push(w);
+    }
 
     this.enCards = shuffleArray(sample.map((w, idx) => ({
       id: `en_${w.id}_${idx}`, wordId: w.id, text: w.en, type: 'en', matched: false, word: w
@@ -3072,7 +3125,7 @@ class FillBlanksGame {
   }
 
   init() {
-    setGameHeader('Boşluk Doldurma', 'Cümledeki boşluğa uygun İngilizce kelimeyi listeden seçerek tamamla');
+    setGameHeader('Boşluk Doldurma', 'Türkçe anlamları verilen kelimenin İngilizcesini bul');
     this.render();
   }
 
@@ -3084,49 +3137,39 @@ class FillBlanksGame {
     const currentWord = this.words[this.currentIndex];
     updateGameScore(this.score);
 
-    // Dinamik cümle şablonları
-    const templates = [
-      { en: `I always cherish my _______ every single day.`, tr: `Her gün _______ değerini bilirim.` },
-      { en: `The secret to _______ is dedication and continuous practice.`, tr: `_______ sırrı adanmışlık ve sürekli pratiktir.` },
-      { en: `Everyone is looking for _______ in their lives.`, tr: `Herkes hayatında _______ arıyor.` },
-      { en: `Can you describe what _______ means to you?`, tr: `Senin için _______ ne anlama geldiğini açıklayabilir misin?` }
-    ];
-    const template = templates[this.currentIndex % templates.length];
-
-    // Şıklar (1 doğru, 3 yanlış) — soru kelimesi filtreli, çeldiriciler gerekirse genel havuzdan
-    const otherWords = WordStore.getQuizDistractorPool().filter(w => w.id !== currentWord.id);
+    // Şıklar: 1 doğru + 3 güvenli çeldirici (doğru kelimeyle ortak anlamı olmayan)
+    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), currentWord, 3, 'en');
     const options = shuffleArray([
       { text: currentWord.en, isCorrect: true },
-      ...shuffleArray(otherWords).slice(0, 3).map(w => ({ text: w.en, isCorrect: false }))
+      ...distractors.map(w => ({ text: w.en, isCorrect: false }))
     ]);
+
+    // Harf sayısı/ilk harf ipucu verilmez: şıklar arasında cevabı ele veriyordu.
+    const hint = '_______';
 
     stage.innerHTML = `
       <div class="w-full max-w-xl flex flex-col items-center">
         <!-- İlerleme -->
         <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-3 px-2">
           <span>Soru ${this.currentIndex + 1} / ${this.words.length}</span>
-          <span class="text-teal-400 font-bold">Hedef Kelime: ${currentWord.tr}</span>
+          <span class="text-teal-400 font-bold">Skor: ${this.score}</span>
         </div>
         <div class="w-full h-1.5 bg-slate-700 rounded-full mb-8 overflow-hidden">
           <div class="h-full bg-teal-500 transition-all duration-300" style="width: ${((this.currentIndex + 1) / this.words.length) * 100}%"></div>
         </div>
 
-        <!-- Cümle Kartı -->
+        <!-- Soru Kartı: tüm Türkçe anlamlar + boşluk ipucu -->
         <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 sm:p-8 text-center shadow-xl mb-6">
-          <span class="text-xs uppercase tracking-widest text-teal-400 font-semibold mb-3 block">Cümleyi Tamamlayın</span>
-          <p class="text-xl sm:text-2xl font-bold text-white font-display leading-relaxed mb-4">
-            ${template.en.replace('_______', `<span id="blank-placeholder" class="text-teal-400 underline decoration-dashed decoration-2 font-mono">_______</span>`)}
-          </p>
-          <div class="p-3 bg-slate-900/60 rounded-xl border border-slate-800 text-xs sm:text-sm text-slate-400">
-            <strong>Türkçe İpucu:</strong> "${template.tr.replace('_______', `<span class="text-teal-300 font-bold">${currentWord.tr}</span>`)}"
-          </div>
+          <span class="text-xs uppercase tracking-widest text-teal-400 font-semibold mb-3 block">Bu anlamlara gelen İngilizce kelime hangisi?</span>
+          <p class="text-xl sm:text-2xl font-bold text-white font-display leading-relaxed mb-4">${escapeHtml(currentWord.tr)}</p>
+          <p id="blank-placeholder" class="text-lg text-teal-300 font-mono tracking-wider">${escapeHtml(hint)}</p>
         </div>
 
         <!-- Şıklar -->
         <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="blank-options-container">
           ${options.map(opt => `
             <button class="game-option-btn" data-correct="${opt.isCorrect}">
-              <span>${opt.text}</span>
+              <span>${escapeHtml(opt.text)}</span>
               <i data-lucide="arrow-right-circle" class="w-4 h-4 text-slate-500"></i>
             </button>
           `).join('')}
@@ -3222,8 +3265,9 @@ GAMES['fill-blanks'] = FillBlanksGame;
 class WordBombGame {
   constructor() {
     // Soru kelimeleri aktif filtreden (özel/zorlu) gelir; çeldiriciler için geniş havuz.
-    this.pool = getWordBombPool();
-    this.distractorPool = filterSingleEnglishWords(WordStore.getQuizDistractorPool());
+    // Tüm kelimeler (uzun kelimeler ve kalıplar dahil) — eskiden yalnızca 3-10 harfli
+    // tek kelimeler sorulduğu için havuzun büyük kısmı hiç gelmiyordu.
+    this.pool = WordStore.getWords();
     this.maxLives = 3;
     this.lives = this.maxLives;
     this.score = 0;
@@ -3256,7 +3300,7 @@ class WordBombGame {
     this.finished = false;
     this.locked = false;
 
-    if (!this.pool || this.pool.length < 4) {
+    if (!this.pool || this.pool.length < 1 || WordStore.getAllWords().length < 4) {
       this.renderNoWords();
       return;
     }
@@ -3333,10 +3377,10 @@ class WordBombGame {
     this.nextQuestion();
   }
 
-  // Türkçe karşılığın ilk (en yaygın) anlamını al
+  // Türkçe karşılığın TAMAMI (çok anlamlı kelimelerde tüm anlamlar)
   displayMeaning(word) {
-    const tr = (word.tr || '').trim();
-    return tr ? tr.split(',')[0].trim() : '(anlam yok)';
+    const tr = String(word.tr || '').trim();
+    return tr || '(anlam yok)';
   }
 
   buildQuestion() {
@@ -3347,20 +3391,9 @@ class WordBombGame {
     const word = this._wordQueue.shift();
     const correctText = this.displayMeaning(word);
 
-    // Çeldiriciler: önce aktif havuzdan, yetmezse genel havuzdan tamamla
-    const candidates = shuffleArray(
-      this.distractorPool.filter(w => String(w.id) !== String(word.id) && this.displayMeaning(w) !== correctText)
-    );
-    const distractors = [];
-    const seen = new Set([correctText.toLowerCase()]);
-    for (const w of candidates) {
-      const text = this.displayMeaning(w);
-      const key = text.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      distractors.push(text);
-      if (distractors.length === 3) break;
-    }
+    // Çeldiriciler: doğru kelimeyle ortak anlamı olmayan 3 kelime (aynı tür öncelikli)
+    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, 'tr')
+      .map(w => this.displayMeaning(w));
     if (distractors.length < 3) return null;
 
     const options = shuffleArray([
@@ -4186,9 +4219,25 @@ class WordArenaGame {
     return word;
   }
 
+  // Anlamın TAMAMI gösterilir (çok anlamlı kelimeler kesilmez); uzun metin çizimde satırlara bölünür
   shortLabel(text) {
-    const t = String(text || '').trim();
-    return t.length > 22 ? t.slice(0, 21).trim() + '…' : t;
+    return String(text || '').trim();
+  }
+
+  wrapLabel(ctx, text, maxW) {
+    if (!this._wrapCache) this._wrapCache = new Map();
+    if (this._wrapCache.has(text)) return this._wrapCache.get(text);
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (line && ctx.measureText(test).width > maxW) { lines.push(line); line = w; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    this._wrapCache.set(text, lines);
+    return lines;
   }
 
   // --- Kelime dalgası -----------------------------------------------------
@@ -4210,7 +4259,7 @@ class WordArenaGame {
       for (let tries = 0; tries < 40; tries++) {
         // Üstteki HUD + hedef kelime paneli etiketleri örtmesin diye paralar y>=175'te doğar
         x = 60 + Math.random() * (this.W - 120);
-        y = 175 + Math.random() * Math.max(40, this.H - 215);
+        y = 205 + Math.random() * Math.max(40, this.H - 245);
         const farFromPlayer = Math.hypot(x - this.player.x, y - this.player.y) > 120;
         const farFromOthers = placed.every(o => Math.hypot(o.x - x, o.y - y) > 120);
         if (farFromPlayer && farFromOthers) break;
@@ -4582,17 +4631,19 @@ class WordArenaGame {
 
         // Etiket balonu
         ctx.font = '600 12px system-ui, sans-serif';
-        const tw = ctx.measureText(o.text).width + 14;
+        const lines = this.wrapLabel(ctx, o.text, 150);
+        const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14;
+        const th = lines.length * 15 + 6;
         let lx = Math.min(Math.max(o.x - tw / 2, 4), W - tw - 4);
-        const ly = y - o.r - 26;
+        const ly = y - o.r - 6 - th;
         ctx.fillStyle = 'rgba(2,6,23,0.88)';
         ctx.strokeStyle = reveal && o.correct ? '#34d399' : 'rgba(251,191,36,0.7)';
         ctx.lineWidth = 1.5;
-        this.roundRect(ctx, lx, ly, tw, 20, 6);
+        this.roundRect(ctx, lx, ly, tw, th, 6);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fef3c7';
         ctx.textAlign = 'left';
-        ctx.fillText(o.text, lx + 7, ly + 10.5);
+        lines.forEach((l, i) => ctx.fillText(l, lx + 7, ly + 10.5 + i * 15));
       }
     }
 
@@ -4873,7 +4924,7 @@ class ReviewCenterGame {
     const row = (r) => `
       <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border ${r.correct ? 'border-slate-800' : 'border-rose-500/30'} text-xs">
         <span class="font-bold ${r.correct ? 'text-white' : 'text-rose-300'}">${escapeHtml(r.word.en)}</span>
-        <span class="text-slate-400 truncate">${escapeHtml(r.word.tr)}</span>
+        <span class="text-slate-400 flex-1 text-center">${escapeHtml(r.word.tr)}</span>
         <span class="whitespace-nowrap">${WordProgress.STAGE_ICONS[r.before]}${r.after !== r.before ? ` → ${WordProgress.STAGE_ICONS[r.after]}` : ''}</span>
       </div>`;
     st.innerHTML = `
@@ -4909,6 +4960,324 @@ class ReviewCenterGame {
 }
 
 GAMES['review-center'] = ReviewCenterGame;
+
+// ============================================================================
+// MODÜL: ZAMANA KARŞI (geliştirilmiş)
+//  * 30 / 60 / 90 / 120 sn süre seçimi, 3-2-1 geri sayım, Date.now() bazlı sayaç.
+//  * Kelimeler hafıza motorundan (WordProgress.order): önce tekrar zamanı gelenler.
+//  * Yön: yeni kelimeler İngilizce→Türkçe; "Biliyor" ve üstü kelimeler bazen Türkçe→İngilizce.
+//  * Şıklar güvenli: doğru kelimeyle ortak anlamı olan kelime çeldirici olmaz; anlamların TAMAMI görünür.
+//  * Seri çarpanı (x1-x4) ve her 5'li seride +2 sn. Yanlışta -3 sn ve doğru cevap 1.4 sn gösterilir
+//    (bu sırada sayaç durur), kaçırılan kelime aynı turda birkaç soru sonra tekrar sorulur.
+//  * Yanlış kelime turda yalnızca 1 kez "Zorlu Kelimeler"e yazılır. Rekor: time_attack_best_v1.
+// ============================================================================
+class TimeAttackGame {
+  constructor() {
+    this.durations = [30, 60, 90, 120];
+    this.duration = 60;
+    this.endTime = 0;
+    this.pausedLeft = null;
+    this.tick = null;
+    this.revealTimer = null;
+    this.keyHandler = (e) => this.onKey(e);
+  }
+
+  static BEST_KEY = 'time_attack_best_v1';
+
+  get stage() { return document.getElementById('game-stage'); }
+
+  loadBest() {
+    try { return JSON.parse(localStorage.getItem(TimeAttackGame.BEST_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  init() {
+    setGameHeader('Zamana Karşı', 'Süreyi seç, seriyi koru, olabildiğince çok kelime bil!');
+    this.toggleTimer(false);
+    window.addEventListener('keydown', this.keyHandler);
+    if (WordStore.getWords().length === 0 || WordStore.getAllWords().length < 4) {
+      this.stage.innerHTML = `<div class="text-center p-6 text-slate-300">Bu oyun için en az 4 kelime gerekli.
+        <div class="mt-4"><button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div></div>`;
+      return;
+    }
+    this.renderDurationSelect();
+  }
+
+  toggleTimer(show) {
+    const c = document.getElementById('game-timer-container');
+    if (c) c.classList.toggle('hidden', !show);
+  }
+
+  renderDurationSelect() {
+    this.phase = 'select';
+    const best = this.loadBest();
+    const desc = { 30: 'Hızlı tur', 60: 'Klasik', 90: 'Uzun tur', 120: 'Maraton' };
+    this.stage.innerHTML = `
+      <div class="w-full max-w-xl flex flex-col items-center text-center animate-pop">
+        <div class="w-16 h-16 rounded-2xl bg-red-500/20 text-red-400 mx-auto flex items-center justify-center mb-4">
+          <i data-lucide="timer" class="w-8 h-8"></i>
+        </div>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Süre Seç</h3>
+        <p class="text-slate-400 text-sm mb-6">Serini koru: her 5 doğruda +2 sn. Yanlışta −3 sn ama doğru cevabı görürsün.</p>
+        <div class="w-full grid grid-cols-2 gap-3 sm:gap-4">
+          ${this.durations.map(sec => `
+            <button class="ta-dur group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 hover:border-red-500/60 transition flex flex-col items-center gap-1 shadow-lg" data-duration="${sec}">
+              <span class="text-3xl font-extrabold font-display text-white group-hover:text-red-300 transition">${sec}</span>
+              <span class="text-xs font-semibold uppercase tracking-widest text-red-400">Saniye</span>
+              <span class="text-[11px] text-slate-400 mt-1">${desc[sec]}${best[sec] ? ` · Rekor ${best[sec]}` : ''}</span>
+            </button>`).join('')}
+        </div>
+        <button onclick="closeGame()" class="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
+      </div>`;
+    if (window.lucide) window.lucide.createIcons();
+    this.stage.querySelectorAll('.ta-dur').forEach(btn => btn.addEventListener('click', () => {
+      AudioService.playSfx('click');
+      this.countdown(parseInt(btn.dataset.duration, 10));
+    }));
+  }
+
+  countdown(seconds) {
+    this.phase = 'countdown';
+    let n = 3;
+    const show = () => {
+      if (this.phase !== 'countdown') return;
+      if (n === 0) { this.startRound(seconds); return; }
+      this.stage.innerHTML = `<div class="text-7xl font-extrabold font-display text-red-400 animate-pop">${n}</div>`;
+      AudioService.playSfx('click');
+      n--;
+      this.revealTimer = setTimeout(show, 600);
+    };
+    show();
+  }
+
+  startRound(seconds) {
+    this.phase = 'play';
+    this.duration = seconds;
+    this.score = 0;
+    this.correctCount = 0;
+    this.wrongCount = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.bonusTime = 0;
+    this.missed = new Map();      // id → kelime (turda yanlış yapılanlar)
+    this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
+    this.asked = 0;
+    this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'time-attack', limit: 400 });
+    this.endTime = Date.now() + seconds * 1000;
+    this.pausedLeft = null;
+    this.toggleTimer(true);
+    clearInterval(this.tick);
+    this.tick = setInterval(() => this.updateClock(), 100);
+    this.nextQuestion();
+  }
+
+  timeLeftMs() {
+    return this.pausedLeft != null ? this.pausedLeft : Math.max(0, this.endTime - Date.now());
+  }
+
+  pauseClock() { if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs(); }
+  resumeClock() {
+    if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; }
+  }
+  addTime(ms) {
+    if (this.pausedLeft != null) this.pausedLeft = Math.max(0, this.pausedLeft + ms);
+    else this.endTime += ms;
+    this.updateClock();
+  }
+
+  updateClock() {
+    if (this.phase !== 'play') return;
+    const left = this.timeLeftMs();
+    const sec = Math.ceil(left / 1000);
+    const disp = document.getElementById('game-timer-display');
+    if (disp) disp.textContent = sec;
+    const lbl = document.getElementById('ta-label');
+    if (lbl) lbl.textContent = sec + ' sn';
+    const bar = document.getElementById('ta-bar');
+    if (bar) bar.style.width = Math.min(100, left / (this.duration * 1000) * 100) + '%';
+    if (left <= 0 && this.pausedLeft == null) this.finish();
+  }
+
+  multiplier() { return Math.min(4, 1 + Math.floor(this.combo / 3)); }
+
+  pickWord() {
+    // Önce zamanı gelmiş tekrarlar (kaçırılan kelimeler 3 soru sonra geri gelir)
+    const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
+    if (i >= 0) return this.retryQueue.splice(i, 1)[0].word;
+    if (!this.queue.length) this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'time-attack', limit: 400 });
+    return this.queue.shift();
+  }
+
+  nextQuestion() {
+    if (this.phase !== 'play') return;
+    const word = this.pickWord();
+    if (!word) { this.finish(); return; }
+    this.asked++;
+    const stage = WordProgress.stageOf ? WordProgress.stageOf(word) : 0;
+    const dir = stage >= 2 && Math.random() < 0.5 ? 'tr-to-en' : 'en-to-tr';
+    const side = dir === 'en-to-tr' ? 'tr' : 'en';
+    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
+    const options = shuffleArray([
+      { text: side === 'tr' ? word.tr : word.en, correct: true },
+      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false }))
+    ]);
+    this.q = { word, dir, options, locked: false };
+    this.render();
+  }
+
+  render() {
+    const { word, dir, options } = this.q;
+    const left = this.timeLeftMs();
+    updateGameScore(this.score);
+    const mult = this.multiplier();
+    this.stage.innerHTML = `
+      <div class="w-full max-w-lg flex flex-col items-center">
+        <div class="w-full mb-4">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-red-400 font-bold">⏱ <span id="ta-label">${Math.ceil(left / 1000)} sn</span> <span id="ta-delta" class="ml-1"></span></span>
+            <span class="text-slate-400">Seri <strong class="text-amber-400">${this.combo}</strong> · Çarpan <strong class="${mult > 1 ? 'text-amber-300' : 'text-slate-300'}">x${mult}</strong></span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-red-500/20">
+            <div id="ta-bar" class="h-full bg-gradient-to-r from-red-500 to-amber-500" style="width:${Math.min(100, left / (this.duration * 1000) * 100)}%"></div>
+          </div>
+        </div>
+        <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 text-center shadow-xl mb-5">
+          <span class="text-xs uppercase tracking-widest text-red-400 font-semibold mb-1 block">${dir === 'en-to-tr' ? 'Türkçe karşılığı?' : 'İngilizcesi?'}</span>
+          <h2 class="${dir === 'en-to-tr' ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-extrabold text-white font-display break-words">${escapeHtml(dir === 'en-to-tr' ? word.en : word.tr)}</h2>
+          <p class="text-[11px] text-slate-500 mt-1">${WordProgress.STAGE_ICONS ? WordProgress.STAGE_ICONS[WordProgress.stageOf(word)] + ' ' + WordProgress.STAGE_NAMES[WordProgress.stageOf(word)] : ''}</p>
+        </div>
+        <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="ta-options">
+          ${options.map((o, i) => `
+            <button class="game-option-btn py-3 text-sm text-left" data-i="${i}">
+              <span class="text-[10px] text-slate-500 mr-2">${i + 1}</span><span class="flex-1">${escapeHtml(o.text)}</span>
+            </button>`).join('')}
+        </div>
+        <p id="ta-feedback" class="mt-3 h-5 text-sm font-semibold text-center"></p>
+      </div>`;
+    this.stage.querySelectorAll('#ta-options .game-option-btn').forEach(btn =>
+      btn.addEventListener('click', () => this.answer(parseInt(btn.dataset.i, 10))));
+  }
+
+  flashDelta(text, cls) {
+    const el = document.getElementById('ta-delta');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'ml-1 ' + cls;
+  }
+
+  answer(i) {
+    if (!this.q || this.q.locked || this.phase !== 'play') return;
+    this.q.locked = true;
+    const { word, dir, options } = this.q;
+    const skill = dir === 'tr-to-en' ? 'recall' : 'recognition';
+    const btns = this.stage.querySelectorAll('#ta-options .game-option-btn');
+    btns.forEach(b => b.disabled = true);
+    const correct = options[i].correct;
+    const fb = document.getElementById('ta-feedback');
+    if (correct) {
+      btns[i].classList.add('correct');
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.correctCount++;
+      this.score += 10 * this.multiplier();
+      AudioService.playSfx('correct');
+      if (!this.missed.has(String(word.id))) WordStore.recordSuccess(word.id, 'time-attack', skill);
+      if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn', 'text-emerald-400'); }
+      setTimeout(() => this.nextQuestion(), 260);
+    } else {
+      btns[i].classList.add('wrong');
+      btns.forEach((b, k) => { if (options[k].correct) b.classList.add('correct'); });
+      this.combo = 0;
+      this.wrongCount++;
+      AudioService.playSfx('wrong');
+      if (!this.missed.has(String(word.id))) {
+        this.missed.set(String(word.id), word);
+        WordStore.recordMistake(word.id, 'time-attack', skill); // turda kelime başına 1 kez
+      }
+      this.retryQueue.push({ word, dueAt: this.asked + 3 });
+      this.addTime(-3000);
+      this.flashDelta('−3 sn', 'text-rose-400');
+      if (fb) { fb.textContent = `${word.en} = ${word.tr}`; fb.className = 'mt-3 text-sm font-semibold text-center text-amber-300'; }
+      // Doğru cevabı öğrenme anı: sayaç durur
+      this.pauseClock();
+      this.revealTimer = setTimeout(() => {
+        this.resumeClock();
+        if (this.timeLeftMs() <= 0) { this.finish(); return; }
+        this.nextQuestion();
+      }, 1400);
+    }
+    updateGameScore(this.score);
+  }
+
+  onKey(e) {
+    if (this.phase !== 'play' || !this.q || this.q.locked) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= this.q.options.length) { e.preventDefault(); this.answer(n - 1); }
+  }
+
+  finish() {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    clearInterval(this.tick);
+    clearTimeout(this.revealTimer);
+    this.toggleTimer(false);
+    AudioService.playSfx('win');
+    WordProgress.flush && WordProgress.flush();
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('time-attack', this.score, []); } catch (e) { /* yoksay */ }
+
+    const best = this.loadBest();
+    const isRecord = this.score > (best[this.duration] || 0);
+    if (isRecord) {
+      best[this.duration] = this.score;
+      try { localStorage.setItem(TimeAttackGame.BEST_KEY, JSON.stringify(best)); } catch (e) { /* yoksay */ }
+    }
+    const total = this.correctCount + this.wrongCount;
+    const acc = total ? Math.round(this.correctCount / total * 100) : 0;
+    const missed = Array.from(this.missed.values());
+    const cell = (label, val, cls) => `<div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+      <span class="text-[11px] uppercase text-slate-400 font-semibold block">${label}</span>
+      <span class="text-2xl font-mono font-bold ${cls}">${val}</span></div>`;
+    this.stage.innerHTML = `
+      <div class="text-center p-4 sm:p-6 max-w-lg mx-auto w-full animate-pop">
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Süre Doldu!</h3>
+        <p class="text-slate-400 text-sm mb-4">${this.duration} saniyelik tur · %${acc} doğruluk${isRecord && this.score > 0 ? ' · <span class="text-amber-300 font-bold">Yeni rekor!</span>' : ''}</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+          ${cell('Skor', this.score, 'text-white')}${cell('Doğru', this.correctCount, 'text-emerald-400')}
+          ${cell('Yanlış', this.wrongCount, 'text-rose-400')}${cell('En uzun seri', this.maxCombo, 'text-amber-400')}
+        </div>
+        ${missed.length ? `
+          <p class="text-xs text-slate-400 text-left mb-1.5">Kaçırdığın kelimeler (${missed.length})</p>
+          <div class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
+            ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
+              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
+          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığın kelime yok!</p>'}
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          ${missed.length ? '<button id="ta-study" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
+          <button id="ta-replay" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm">Tekrar Dene</button>
+          <button id="ta-change" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm">Süre Değiştir</button>
+          <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('ta-replay', () => this.countdown(this.duration));
+    on('ta-change', () => this.renderDurationSelect());
+    on('ta-study', () => {
+      this.destroy();
+      currentGameInstance = new ReviewCenterGame(missed);
+      currentGameInstance.init();
+    });
+  }
+
+  destroy() {
+    this.phase = 'destroyed';
+    clearInterval(this.tick);
+    clearTimeout(this.revealTimer);
+    window.removeEventListener('keydown', this.keyHandler);
+    this.toggleTimer(false);
+  }
+}
+
+GAMES['time-attack'] = TimeAttackGame;
+
 
 
 
@@ -5401,11 +5770,11 @@ class StepByStepLessonsGame {
             Cümledeki Boşluğu Tamamlayın
           </span>
           <p class="text-lg sm:text-2xl font-bold text-white font-display leading-relaxed mb-4">
-            ${currentQ.sentence}
+            ${escapeHtml(currentQ.sentence)}
           </p>
           <div class="inline-flex items-center gap-1.5 text-xs text-slate-400 bg-slate-900/60 px-3 py-1.5 rounded-lg border border-slate-800">
             <span>Türkçe İpucu:</span>
-            <strong class="text-emerald-300">${currentQ.turkish_meaning}</strong>
+            <strong class="text-emerald-300">${escapeHtml(currentQ.turkish_meaning)}</strong>
           </div>
         </div>
 
@@ -5414,7 +5783,7 @@ class StepByStepLessonsGame {
             <button class="w-full p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-white font-medium text-sm sm:text-base border border-slate-700 flex items-center justify-between transition five-choice-btn group shadow-sm" data-key="${opt.key}">
               <div class="flex items-center gap-3">
                 <span class="w-7 h-7 rounded-lg bg-slate-700 text-xs font-mono font-bold flex items-center justify-center text-slate-300 group-hover:bg-emerald-600 group-hover:text-white transition uppercase">${opt.key}</span>
-                <span class="text-slate-100 font-semibold">${opt.text}</span>
+                <span class="text-slate-100 font-semibold">${escapeHtml(opt.text)}</span>
               </div>
               <i data-lucide="circle" class="w-4 h-4 text-slate-500 option-check-icon"></i>
             </button>

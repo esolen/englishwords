@@ -13,9 +13,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` — "Kolaydan Zora" modülü (kartlar + 5 şıklı test).
-  - `WordBombGame` (Kelime Bombası) — bağımsız modül; `getWordBombPool()` ile yalnızca 3-10 harfli, tek
+  - `WordBombGame` (Kelime Bombası) — bağımsız modül; TÜM aktif havuzu kullanır (uzun kelimeler/kalıplar dahil).
     kelimelik İngilizce kelimeleri (ve aktifse study-list filtresini) kullanır.
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
+  - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
 - `api/lessons/index.js` — GET (ders üret) / POST (sonuç, seviye ilerlemesi, reset).
 - `api/lessons/_engine.js` — SAF motor: zorluk sınıflandırma, örnek cümle, 5 şıklı test,
@@ -96,8 +97,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch).
 - Düzenleme modu kapalıyken kart tıklaması normal çalışır; açıkken `editing` guard tıklamayı engeller.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (8 kart): flashcards, multiple-choice,
-  review-center, fill-blanks, word-bomb, step-by-step-lessons, matching, word-arena.
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (9 kart): flashcards, multiple-choice,
+  review-center, fill-blanks, word-bomb, time-attack, step-by-step-lessons, matching, word-arena.
   `resetLayout()` bu diziye göre sıralar. Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
@@ -171,7 +172,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## YDS odaklı sadeleştirme (kaldırılan oyunlar)
 
-- Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca, Telaffuz ve Zamana Karşı **kaldırıldı** (YDS'ye katkısı
+- Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca ve Telaffuz **kaldırıldı** (YDS'ye katkısı
   düşük / tekrar eden tanıma sorusu). Sınıfları, `GAMES` kayıtları, kartları, CSS'i ve Tesseract betiği silindi.
   Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame` hâlâ başlıktaki
   Zorlu butonlarından açılır.
@@ -191,3 +192,26 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
 - Günlük Tekrar oturumu: 20 kelime (zamanı gelen → zorlu → order), aynı İngilizce kelime bir turda tekrarlanmaz.
+
+## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
+
+- Kullanıcı bir kelimenin anlamlarını `turkish` alanına virgül/noktalı virgülle girer ("doğru, kesin; tam").
+  Ekranda **her zaman tamamı** gösterilir: `split(',')[0]` gibi ilk anlamı alan ya da karakter sayısıyla
+  kesen (`…`) kod EKLEMEYİN. Canvas'ta uzun metin satırlara bölünür (`WordArenaGame.wrapLabel`).
+- `meaningSet(tr)` anlamları yalnızca KARŞILAŞTIRMA için ayrıştırır (virgül, `;`, `/`, parantez içi yok sayılır).
+- Şık üretimi yalnızca `pickDistractorWords(pool, word, count, side)` ile yapılır. Çeldirici; aynı İngilizce
+  kelime olamaz ve doğru kelimeyle **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
+  Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
+  aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
+- Eşleştirme turunda aynı İngilizce kelime veya ortak anlamlı iki kelime birlikte seçilmez.
+- Boşluk Doldurma artık TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
+  verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
+
+## Zamana Karşı (`time-attack`, geliştirilmiş)
+
+- 30/60/90/120 sn seçimi + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
+- Kelimeler `WordProgress.order`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
+- Seri çarpanı `1 + floor(seri/3)` (en çok x4), her 5'li seride +2 sn. Yanlış: −3 sn, doğru cevap 1.4 sn
+  gösterilir ve bu sırada sayaç durur; kelime 3 soru sonra aynı turda tekrar sorulur.
+- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı).
+  Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer.

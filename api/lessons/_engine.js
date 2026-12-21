@@ -431,9 +431,23 @@ function buildExample(word, seedIndex) {
 // ---------------------------------------------------------------------------
 // 4. Akıllı çeldirici üretimi ve 5 şıklı test
 // ---------------------------------------------------------------------------
+// Çok anlamlı Türkçe karşılık: "doğru, kesin; tam" → {doğru, kesin, tam} (yalnızca karşılaştırma için)
+function meaningSet(tr) {
+  return new Set(String(tr == null ? '' : tr)
+    .split(/[,;/]/)
+    .map(x => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'))
+    .filter(Boolean));
+}
+function meaningsOverlap(a, b) {
+  for (const x of a) if (b.has(x)) return true;
+  return false;
+}
+
 function buildOptions(target, levelWords, distractorPool) {
   const targetEn = normalizeWord(target.english);
   const targetPos = detectPos(target);
+  // Doğru cevapla ortak Türkçe anlamı olan kelime çeldirici olamaz (iki doğru şık olurdu)
+  const usedMeanings = meaningSet(target.turkish);
 
   const dedupe = (list) => {
     const seen = new Set([targetEn]);
@@ -452,19 +466,24 @@ function buildOptions(target, levelWords, distractorPool) {
   const poolSamePos = dedupe(distractorPool.filter(w => detectPos(w) === targetPos));
   const poolAnyPos = dedupe(distractorPool);
 
+  const targetMeanings = new Set(usedMeanings);
   const picked = [];
+  let strict = true; // true: çeldiriciler birbirleriyle de anlam paylaşmasın
   const tryFill = (source) => {
     for (const w of fisherYates(source)) {
       if (picked.length >= OPTION_COUNT - 1) return;
-      if (!picked.some(p => normalizeWord(p.english) === normalizeWord(w.english))) {
-        picked.push(w);
-      }
+      if (picked.some(p => normalizeWord(p.english) === normalizeWord(w.english))) continue;
+      const ms = meaningSet(w.turkish);
+      if (meaningsOverlap(ms, strict ? usedMeanings : targetMeanings)) continue;
+      ms.forEach(m => usedMeanings.add(m));
+      picked.push(w);
     }
   };
 
   tryFill(sameLevelSamePos);
   if (picked.length < OPTION_COUNT - 1) tryFill(poolSamePos);
   if (picked.length < OPTION_COUNT - 1) tryFill(poolAnyPos);
+  if (picked.length < OPTION_COUNT - 1) { strict = false; tryFill(poolAnyPos); }
 
   const optionsRaw = fisherYates([
     { text: target.english, correct: true },
