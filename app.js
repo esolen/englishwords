@@ -150,10 +150,12 @@ const WordStore = {
     return this.getDistractorPool().filter(w => this.isDifficultWord(w));
   },
 
-  recordMistake(wordId, gameType = 'general') {
+  // gameType: oyun kimliği (ör. 'hangman'); skill: isteğe bağlı beceri (WordProgress.SKILL_CAP)
+  recordMistake(wordId, gameType = 'general', skill = '') {
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
     if (word) {
+      WordProgress.record(word, false, gameType, skill);
       word.wrongCount = (word.wrongCount || 0) + 1;
       this.notifyUpdate();
       if (AuthStore && AuthStore.user && AuthStore.user.id) {
@@ -163,14 +165,23 @@ const WordStore = {
     }
   },
 
-  recordSuccess(wordId) {
+  // Zorlu listeden çıkış artık TEK şanslı doğruyla olmaz: şans payı yüksek oyunlar
+  // (Doğru/Yanlış) ve Telaffuz zorlu kelimeyi çıkarmaz; diğer oyunlarda üst üste
+  // 2 doğru cevap (WordProgress.streak) gerekir. "Bunu Öğrendim" butonu her zaman çıkarır.
+  recordSuccess(wordId, gameType = 'general', skill = '') {
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
-    if (word && word.wrongCount > 0) {
-      word.wrongCount = Math.max(0, word.wrongCount - 1);
-      this.notifyUpdate();
-      if (word.wrongCount === 0 && AuthStore && AuthStore.user && AuthStore.user.id) {
-        AuthStore.syncWrongWord(word.en, 'remove');
+    if (!word) return;
+    WordProgress.record(word, true, gameType, skill);
+    if (word.wrongCount > 0) {
+      const s = WordProgress.skillFor(gameType, skill);
+      const p = WordProgress.get(word);
+      if (WordProgress.SKILL_CAP[s] > 0 && p && p.streak >= 2) {
+        word.wrongCount = 0;
+        this.notifyUpdate();
+        if (AuthStore && AuthStore.user && AuthStore.user.id) {
+          AuthStore.syncWrongWord(word.en, 'remove');
+        }
       }
     }
   },
@@ -294,6 +305,253 @@ const WordStore = {
 };
 
 // 3. AudioService - Web Speech API ve Web Audio API
+// ============================================================================
+// KELİME HAFIZA MOTORU (WordProgress) — kullanıcıya özel aralıklı tekrar
+// ----------------------------------------------------------------------------
+// Her kelimenin bir "yolculuğu" vardır (anahtar: english, küçük harf):
+//   0 Yeni · 1 Tanıma 🥉 · 2 Hatırlama 🥈 · 3 Üretme 🥇 · 4 Usta 🏆
+// Kurallar:
+//  * Oyun türü (beceri) bir kelimeyi en fazla belirli bir aşamaya taşıyabilir:
+//      guess (Doğru/Yanlış) → ilerletmez · practice (Telaffuz) → ilerletmez
+//      self (Kartlar) → 1 · recognition (şıktan tanıma) → 2
+//      recall (Türkçeden İngilizceyi bulma) → 3 · production (yazma/üretme) → 4
+//  * Aynı gün içinde bir kelime en fazla 1 aşama atlar (farklı günlerde tekrar şartı);
+//    yalnızca Yeni → Tanıma geçişi aynı gün içinde serbesttir.
+//  * Doğru cevap kelimeyi aşamasının aralığı kadar ileriye planlar (1/3/7/21 gün; ustada
+//    her başarılı üretimde aralık ikiye katlanır, en fazla 120 gün).
+//  * Yanlış cevap bir aşama düşürür (en az Tanıma) ve kelimeyi 10 dakika sonra tekrar getirir.
+// Hesaplama istemcide yapılır; kayıtlar toplu olarak POST /api/words {action:'progress'} ile
+// kullanıcının kendi word_progress satırlarına yazılır. Kütüphane kelimeleri değişmez.
+// ============================================================================
+const WordProgress = {
+  STAGE_NAMES: ['Yeni', 'Tanıma', 'Hatırlama', 'Üretme', 'Usta'],
+  STAGE_ICONS: ['⚪', '🥉', '🥈', '🥇', '🏆'],
+  INTERVALS: [0, 1, 3, 7, 21],          // gün (aşama başına)
+  MAX_INTERVAL: 120,
+  RELEARN_MS: 10 * 60 * 1000,           // yanlış → 10 dk sonra tekrar
+  RECENT_MS: 30 * 60 * 1000,            // son 30 dk görülen, zamanı gelmedikçe tekrar sorulmaz
+  NEW_PER_SESSION_RATIO: 0.4,           // oturumda yeni kelime payı (tekrarlar önce)
+  SKILL_CAP: { guess: 0, practice: 0, self: 1, recognition: 2, recall: 3, production: 4 },
+  GAME_SKILL: {
+    'flashcards': 'self',
+    'difficult-words': 'self',
+    'multiple-choice': 'recognition',  // TR→EN sorularda oyun 'recall' gönderir
+    'true-false': 'guess',
+    'matching': 'recognition',
+    'handwriting': 'production',
+    'hangman': 'production',
+    'fill-blanks': 'recall',
+    'pronunciation': 'practice',
+    'time-attack': 'recognition',
+    'word-bomb': 'recognition',
+    'word-arena': 'recognition',
+    'lessons': 'recognition'
+  },
+
+  map: new Map(),
+  dirty: new Set(),
+  flushTimer: null,
+
+  key(word) {
+    return String((word && (word.en != null ? word.en : word.english)) || '').trim().toLowerCase();
+  },
+
+  today(ts = Date.now()) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  },
+
+  get(word) {
+    return this.map.get(this.key(word)) || null;
+  },
+
+  stageOf(word) {
+    const p = this.get(word);
+    return p ? p.stage : 0;
+  },
+
+  load(obj) {
+    this.map = new Map();
+    if (obj && typeof obj === 'object') {
+      Object.entries(obj).forEach(([k, v]) => {
+        if (!k || !v) return;
+        this.map.set(k, {
+          stage: Math.min(4, Math.max(0, Number(v.stage) || 0)),
+          interval: Number(v.interval) || 0,
+          due: Number(v.due) || 0,
+          streak: Number(v.streak) || 0,
+          lapses: Number(v.lapses) || 0,
+          correct: Number(v.correct) || 0,
+          wrong: Number(v.wrong) || 0,
+          seen: Number(v.seen) || 0,
+          advDay: String(v.advDay || '')
+        });
+      });
+    }
+  },
+
+  reset() {
+    this.map = new Map();
+    this.dirty.clear();
+    clearTimeout(this.flushTimer);
+  },
+
+  _blank() {
+    return { stage: 0, interval: 0, due: 0, streak: 0, lapses: 0, correct: 0, wrong: 0, seen: 0, advDay: '' };
+  },
+
+  skillFor(gameType, skillOverride) {
+    if (skillOverride && this.SKILL_CAP[skillOverride] !== undefined) return skillOverride;
+    return this.GAME_SKILL[gameType] || 'recognition';
+  },
+
+  // Bir cevabı kelimenin yolculuğuna işler. Dönen değer: { stage, advanced, dropped }
+  record(word, correct, gameType, skillOverride, now = Date.now()) {
+    const k = this.key(word);
+    if (!k) return null;
+    const skill = this.skillFor(gameType, skillOverride);
+    const cap = this.SKILL_CAP[skill];
+    const p = this.map.get(k) || this._blank();
+    const before = p.stage;
+    p.seen = now;
+    let advanced = false;
+    let dropped = false;
+
+    if (correct) {
+      p.correct++;
+      if (cap > 0) {
+        p.streak++;
+        const today = this.today(now);
+        const canAdvance = p.stage < cap && (p.stage === 0 || p.advDay !== today);
+        if (canAdvance) {
+          p.stage++;
+          p.advDay = today;
+          p.interval = this.INTERVALS[p.stage];
+          advanced = true;
+        } else if (p.stage === 4 && cap >= 4 && p.due <= now) {
+          // Usta: zamanında yapılan her başarılı üretim aralığı büyütür
+          p.interval = Math.min(this.MAX_INTERVAL, Math.max(this.INTERVALS[4], p.interval * 2));
+        } else if (!p.interval) {
+          p.interval = this.INTERVALS[Math.max(1, p.stage)];
+        }
+        p.due = now + p.interval * 86400000;
+      }
+      // guess/practice: yalnızca "görüldü" işaretlenir, plan değişmez
+    } else {
+      p.wrong++;
+      if (cap > 0 || skill === 'guess') {
+        p.streak = 0;
+        if (p.stage > 0) {
+          p.lapses++;
+          p.stage = Math.max(1, p.stage - 1);
+          dropped = p.stage < before;
+        }
+        p.interval = this.INTERVALS[p.stage] || 0;
+        p.due = now + this.RELEARN_MS;
+      }
+    }
+
+    this.map.set(k, p);
+    this.dirty.add(k);
+    this.scheduleFlush();
+    return { stage: p.stage, advanced, dropped };
+  },
+
+  isDue(p, now = Date.now()) {
+    return !!p && p.seen > 0 && p.due > 0 && p.due <= now;
+  },
+
+  // Aktif havuz için özet: zamanı gelen tekrar, yeni, aşama dağılımı
+  summary(pool, now = Date.now()) {
+    const stages = [0, 0, 0, 0, 0];
+    let due = 0;
+    let fresh = 0;
+    (pool || []).forEach(w => {
+      const p = this.get(w);
+      if (!p || !p.seen) { fresh++; stages[0]++; return; }
+      stages[p.stage]++;
+      if (this.isDue(p, now)) due++;
+    });
+    return { due, fresh, stages, total: (pool || []).length };
+  },
+
+  // Oyunlar için kelime sırası: önce zamanı gelen tekrarlar (en çok geciken önce),
+  // sonra yeni kelimeler ve beceriye uygun aşamadaki kelimeler; son 30 dk'da görülenler
+  // (zamanı gelmedikçe) en sona atılır. "Sadece Zorlu" açıkken zorlu kelimeler öne alınır.
+  order(pool, { gameType = '', skill = '', limit = 20 } = {}) {
+    const arr = Array.isArray(pool) ? pool.filter(Boolean) : [];
+    if (arr.length === 0) return [];
+    const now = Date.now();
+    const s = this.skillFor(gameType, skill);
+    const cap = this.SKILL_CAP[s];
+    const due = [], fresh = [], fit = [], rest = [], recent = [];
+    shuffleArray(arr).forEach(w => {
+      const p = this.get(w);
+      if (!p || !p.seen) { fresh.push(w); return; }
+      if (this.isDue(p, now)) { due.push(w); return; }
+      if (now - p.seen < this.RECENT_MS) { recent.push(w); return; }
+      // Beceriye uygun: bu oyunun ilerletebileceği aşamadaki kelimeler
+      if (cap > 0 && p.stage < cap && p.stage >= Math.max(1, cap - 1)) fit.push(w);
+      else rest.push(w);
+    });
+    due.sort((a, b) => this.get(a).due - this.get(b).due);
+    rest.sort((a, b) => this.get(a).seen - this.get(b).seen); // en uzun süredir görülmeyen önce
+
+    const n = Math.min(limit, arr.length);
+    const out = [];
+    const take = (list, max) => { while (out.length < max && list.length) out.push(list.shift()); };
+    // Tekrarlar en fazla oturumun %60'ı; kalan yer yeni + uygun kelimelere
+    take(due, Math.ceil(n * 0.6));
+    const newSlots = out.length + Math.max(1, Math.round(n * this.NEW_PER_SESSION_RATIO));
+    take(fresh, Math.min(n, newSlots));
+    take(fit, n);
+    take(due, n);
+    take(fresh, n);
+    take(rest, n);
+    take(recent, n);
+    const ordered = shuffleArray(out);
+    if (WordStore.useOnlyDifficult) {
+      return [...ordered.filter(w => (w.wrongCount || 0) > 0), ...ordered.filter(w => !((w.wrongCount || 0) > 0))];
+    }
+    return ordered;
+  },
+
+  scheduleFlush(delay = 2500) {
+    clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => this.flush(), delay);
+  },
+
+  async flush(keepalive = false) {
+    clearTimeout(this.flushTimer);
+    if (this.dirty.size === 0) return;
+    if (!AuthStore || !AuthStore.user || !AuthStore.user.token) return;
+    const keys = Array.from(this.dirty).slice(0, keepalive ? 150 : 300);
+    const items = keys.map(k => Object.assign({ word: k }, this.map.get(k)));
+    keys.forEach(k => this.dirty.delete(k));
+    try {
+      const resp = await apiFetch('/api/words', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'progress', items }),
+        keepalive
+      });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    } catch (e) {
+      // Kaydedilemedi: bir sonraki denemede tekrar gönder
+      keys.forEach(k => this.dirty.add(k));
+      if (!keepalive) this.scheduleFlush(15000);
+    }
+    if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(500);
+  }
+};
+
+// Sayfa gizlenirken/kapatılırken bekleyen ilerlemeyi gönder
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') WordProgress.flush(true);
+  });
+}
+
 const AudioService = {
   sfxEnabled: true,
   audioCtx: null,
@@ -1524,7 +1782,7 @@ class FlashcardsGame {
 
     if (markKnownBtn) {
       markKnownBtn.addEventListener('click', () => {
-        WordStore.recordSuccess(word.id);
+        WordStore.recordSuccess(word.id, 'flashcards');
         this.knownCount++;
         AudioService.playSfx('correct');
         this.advance();
@@ -1533,7 +1791,7 @@ class FlashcardsGame {
 
     if (markUnknownBtn) {
       markUnknownBtn.addEventListener('click', () => {
-        WordStore.recordMistake(word.id);
+        WordStore.recordMistake(word.id, 'flashcards');
         AudioService.playSfx('wrong');
         showToast(`"${word.en}" zorlu kelimelere eklendi.`, 'warning');
         this.advance();
@@ -1796,6 +2054,11 @@ class MultipleChoiceGame {
     this.render();
   }
 
+  // EN→TR soruları tanıma, TR→EN soruları hatırlama becerisi sayılır (hafıza motoru)
+  _skillForCurrent() {
+    return this.currentDir === 'tr-to-en' ? 'recall' : 'recognition';
+  }
+
   _resolveDirection() {
     if (this.direction === 'mixed') {
       return Math.random() < 0.5 ? 'en-to-tr' : 'tr-to-en';
@@ -1805,6 +2068,7 @@ class MultipleChoiceGame {
 
   _buildQuestion(word) {
     const dir = this._resolveDirection();
+    this.currentDir = dir;
     const isEnToTr = dir === 'en-to-tr';
     const side = isEnToTr ? 'tr' : 'en';
     // Soru kelimesi aktif filtreden gelir; çeldiriciler gerekirse genel havuzdan tamamlanır.
@@ -2004,7 +2268,7 @@ class MultipleChoiceGame {
       this.maxCombo = Math.max(this.maxCombo, this.streak);
       this.correctCount++;
       AudioService.playSfx('correct');
-      WordStore.recordSuccess(currentWord.id);
+      WordStore.recordSuccess(currentWord.id, 'multiple-choice', this._skillForCurrent());
       this._markMastered(currentWord.id);
     } else {
       btn.classList.add('wrong');
@@ -2019,7 +2283,7 @@ class MultipleChoiceGame {
         this.wrongWords.push(currentWord);
       }
       // Zorlu Kelimeler istatistiğine otomatik işle
-      WordStore.recordMistake(currentWord.id, 'multiple-choice');
+      WordStore.recordMistake(currentWord.id, 'multiple-choice', this._skillForCurrent());
     }
 
     const delay = 1100;
@@ -2456,12 +2720,12 @@ class TrueFalseGame {
         this.score += 10 + (this.streak * 2);
         this.streak++;
         AudioService.playSfx('correct');
-        WordStore.recordSuccess(currentWord.id);
+        WordStore.recordSuccess(currentWord.id, 'true-false');
       } else {
         cardBox.classList.add('border-rose-500', 'bg-rose-950/20', 'animate-shake');
         this.streak = 0;
         AudioService.playSfx('wrong');
-        WordStore.recordMistake(currentWord.id);
+        WordStore.recordMistake(currentWord.id, 'true-false');
       }
 
       setTimeout(() => {
@@ -2804,7 +3068,7 @@ class MatchingGame {
             this.score += 20;
             updateGameScore(this.score);
             AudioService.playSfx('pop');
-            WordStore.recordSuccess(first.card.wordId);
+            WordStore.recordSuccess(first.card.wordId, 'matching');
 
             const enText = first.card.type === 'en' ? first.card.text : second.card.text;
             const trText = first.card.type === 'tr' ? first.card.text : second.card.text;
@@ -3242,7 +3506,7 @@ class HandwritingGame {
       if (isMatch) {
         AudioService.playSfx('correct');
         this.score += 25;
-        WordStore.recordSuccess(word.id);
+        WordStore.recordSuccess(word.id, 'handwriting');
         if (badge) {
           badge.innerHTML = `<span class="text-emerald-400 font-bold">Doğru! 🎉 Okunan: "${cleanedRecognized || targetWordClean}"</span>`;
         }
@@ -3550,7 +3814,7 @@ class HangmanGame {
     if (isWordGuessed) {
       this.score += 20 + this.lives * 5;
       this.totalSolved++;
-      WordStore.recordSuccess(word.id);
+      WordStore.recordSuccess(word.id, 'hangman');
       AudioService.playSfx('win');
     } else if (this.lives <= 0) {
       // Yanlış bilinen / kaybedilen kelime otomatik "Zorlu Kelimeler"e işlenir
@@ -3694,11 +3958,11 @@ class FillBlanksGame {
           if (placeholder) placeholder.textContent = currentWord.en;
           this.score += 15;
           AudioService.playSfx('correct');
-          WordStore.recordSuccess(currentWord.id);
+          WordStore.recordSuccess(currentWord.id, 'fill-blanks');
         } else {
           btn.classList.add('wrong');
           AudioService.playSfx('wrong');
-          WordStore.recordMistake(currentWord.id);
+          WordStore.recordMistake(currentWord.id, 'fill-blanks');
           optionButtons.forEach(b => {
             if (b.getAttribute('data-correct') === 'true') {
               b.classList.add('correct');
@@ -3889,7 +4153,7 @@ class PronunciationGame {
           this.handleSuccess(word);
         } else {
           AudioService.playSfx('wrong');
-          WordStore.recordMistake(word.id);
+          WordStore.recordMistake(word.id, 'pronunciation');
           showToast(`Tekrar deneyin. Algılanan: "${transcript}"`, 'warning');
         }
       };
@@ -3912,7 +4176,7 @@ class PronunciationGame {
 
   handleSuccess(word) {
     AudioService.playSfx('correct');
-    WordStore.recordSuccess(word.id);
+    WordStore.recordSuccess(word.id, 'pronunciation');
     this.score += 25;
     updateGameScore(this.score);
     showToast('Mükemmel telaffuz!', 'success');
@@ -4139,7 +4403,7 @@ class TimeAttackGame {
           this.score += 10 + bonus;
           this.correctCount++;
           AudioService.playSfx('correct');
-          WordStore.recordSuccess(currentWord.id);
+          WordStore.recordSuccess(currentWord.id, 'time-attack');
         } else {
           btn.classList.add('wrong');
           this.combo = 0;
@@ -4525,7 +4789,7 @@ class WordBombGame {
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       const timeBonus = Math.round(Math.max(0, this.remaining) * 2);
       this.score += 10 + timeBonus + (Math.min(5, this.combo) * 5);
-      WordStore.recordSuccess(this.question.word.id);
+      WordStore.recordSuccess(this.question.word.id, 'word-bomb');
       AudioService.playSfx('correct');
       updateGameScore(this.score);
       setTimeout(() => this.nextQuestion(), 700);
@@ -5290,7 +5554,7 @@ class WordArenaGame {
     o.alive = false;
     this.gold++;
     this.collected.push(w.word);
-    if (!w.mistake) WordStore.recordSuccess(w.word.id);
+    if (!w.mistake) WordStore.recordSuccess(w.word.id, 'word-arena');
     p.hp = Math.min(this.stats.maxHp, p.hp + 15);
     this.addXp(6);
     this.shockwaves.push({ x: o.x, y: o.y, r: 10, life: 0.35 });
@@ -5442,7 +5706,7 @@ class WordArenaGame {
         const res = document.getElementById('arena-q-result');
         if (ok) {
           pick.u.apply(this.stats, this);
-          WordStore.recordSuccess(word.id);
+          WordStore.recordSuccess(word.id, 'word-arena');
           AudioService.playSfx('correct');
           if (res) { res.className = 'mt-3 text-sm font-bold text-emerald-400'; res.textContent = `✅ ${pick.u.name} kazanıldı!`; }
         } else {
@@ -6110,7 +6374,7 @@ class StepByStepLessonsGame {
     if (knownBtn) {
       knownBtn.addEventListener('click', () => {
         const wid = this.currentCardWordId(word);
-        if (wid !== null) WordStore.recordSuccess(wid);
+        if (wid !== null) WordStore.recordSuccess(wid, 'lessons');
         this.knownCount++;
         AudioService.playSfx('correct');
         this.advanceCard(total);

@@ -1,10 +1,12 @@
-const { getPool, ensureTables, backfillYdsLevels, fetchVisibleWords } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress } = require('./_db');
 const { requireUser } = require('./_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
 
-  if (req.method !== 'GET') {
+  // GET  /api/words                         → kelimeler (kendi + kütüphane) + kullanıcının ilerleme kayıtları
+  // POST /api/words { action: 'progress', items: [...] } → hafıza motoru ilerlemesini kaydet
+  if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
 
@@ -23,6 +25,15 @@ module.exports = async function handler(req, res) {
     const authUser = await requireUser(req, res, pool);
     if (!authUser) return;
     const userId = authUser.id;
+
+    if (req.method === 'POST') {
+      const body = parseBody(req);
+      if (body.action !== 'progress') {
+        return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
+      }
+      const saved = await saveProgress(pool, userId, body.items);
+      return res.status(200).json({ success: true, saved });
+    }
 
     // YDS alanları atanmamış kelimeleri zenginleştir. İşlem tek toplu UPDATE ile ve
     // satır sayısı sınırlı (maxRows) yapılır; böylece büyük listelerde yanıt zaman aşımına
@@ -50,10 +61,18 @@ module.exports = async function handler(req, res) {
       library: !!r.is_library
     }));
 
+    let progress = {};
+    try {
+      progress = await fetchProgress(pool, userId);
+    } catch (progErr) {
+      console.warn('Progress fetch skipped:', progErr && progErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       words: userWords,
-      count: userWords.length
+      count: userWords.length,
+      progress
     });
   } catch (err) {
     console.error('Fetch words error:', err);

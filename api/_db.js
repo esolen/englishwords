@@ -119,6 +119,24 @@ async function ensureTables() {
     );
     CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
 
+    -- Kelime hafıza motoru: kullanıcıya özel kelime yolculuğu (aralıklı tekrar)
+    -- word_key = english (küçük harf). Kütüphane kelimelerine dokunmaz; yalnızca ilerleme tutar.
+    CREATE TABLE IF NOT EXISTS word_progress (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      word_key VARCHAR(255) NOT NULL,
+      stage SMALLINT NOT NULL DEFAULT 0,
+      interval_days REAL NOT NULL DEFAULT 0,
+      due_at TIMESTAMP WITH TIME ZONE,
+      streak INTEGER NOT NULL DEFAULT 0,
+      lapses INTEGER NOT NULL DEFAULT 0,
+      correct_total INTEGER NOT NULL DEFAULT 0,
+      wrong_total INTEGER NOT NULL DEFAULT 0,
+      last_seen_at TIMESTAMP WITH TIME ZONE,
+      last_advance_day VARCHAR(10),
+      updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, word_key)
+    );
+
     -- Kaba kuvvet koruması için giriş/kayıt denemeleri
     CREATE TABLE IF NOT EXISTS auth_attempts (
       id SERIAL PRIMARY KEY,
@@ -353,6 +371,89 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
   return r.rows.filter(w => !w.is_library || !own.has(key(w)));
 }
 
+// ---------------------------------------------------------------------------
+// KELİME HAFIZA MOTORU (word_progress)
+// Hesaplama istemcide yapılır (app.js → WordProgress); sunucu kullanıcının kendi
+// ilerleme kayıtlarını doğrulayıp saklar. Kayıtlar yalnızca oturum sahibine aittir.
+// ---------------------------------------------------------------------------
+async function fetchProgress(pool, userId) {
+  const r = await pool.query(
+    `SELECT word_key, stage, interval_days, due_at, streak, lapses, correct_total, wrong_total,
+            last_seen_at, last_advance_day
+       FROM word_progress WHERE user_id = $1`,
+    [userId]
+  );
+  const out = {};
+  for (const row of r.rows) {
+    out[row.word_key] = {
+      stage: row.stage,
+      interval: Number(row.interval_days) || 0,
+      due: row.due_at ? new Date(row.due_at).getTime() : 0,
+      streak: row.streak,
+      lapses: row.lapses,
+      correct: row.correct_total,
+      wrong: row.wrong_total,
+      seen: row.last_seen_at ? new Date(row.last_seen_at).getTime() : 0,
+      advDay: row.last_advance_day || ''
+    };
+  }
+  return out;
+}
+
+function clampInt(v, lo, hi) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+}
+
+function toTs(ms) {
+  const n = Number(ms);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  // Makul aralık: 2020 – şimdi + 2 yıl
+  const max = Date.now() + 2 * 365 * 86400000;
+  if (n < 1577836800000 || n > max) return null;
+  return new Date(n).toISOString();
+}
+
+async function saveProgress(pool, userId, items) {
+  const list = (Array.isArray(items) ? items : []).slice(0, 300);
+  const rows = [];
+  const seen = new Set();
+  for (const it of list) {
+    const key = normalizeWordKey(it && it.word);
+    if (!key || key.length > 255 || seen.has(key)) continue;
+    seen.add(key);
+    rows.push([
+      key,
+      clampInt(it.stage, 0, 4),
+      Math.min(365, Math.max(0, Number(it.interval) || 0)),
+      toTs(it.due),
+      clampInt(it.streak, 0, 100000),
+      clampInt(it.lapses, 0, 100000),
+      clampInt(it.correct, 0, 1000000),
+      clampInt(it.wrong, 0, 1000000),
+      toTs(it.seen),
+      /^\d{4}-\d{2}-\d{2}$/.test(String(it.advDay || '')) ? String(it.advDay) : null
+    ]);
+  }
+  if (rows.length === 0) return 0;
+  const col = (i) => rows.map(r => r[i]);
+  await pool.query(
+    `INSERT INTO word_progress (user_id, word_key, stage, interval_days, due_at, streak, lapses,
+                                correct_total, wrong_total, last_seen_at, last_advance_day, updated_at)
+     SELECT $1, t.k, t.st, t.iv, t.du, t.sk, t.lp, t.co, t.wr, t.se, t.ad, CURRENT_TIMESTAMP
+       FROM unnest($2::text[], $3::smallint[], $4::real[], $5::timestamptz[], $6::int[], $7::int[],
+                   $8::int[], $9::int[], $10::timestamptz[], $11::text[])
+         AS t(k, st, iv, du, sk, lp, co, wr, se, ad)
+     ON CONFLICT (user_id, word_key) DO UPDATE SET
+       stage = EXCLUDED.stage, interval_days = EXCLUDED.interval_days, due_at = EXCLUDED.due_at,
+       streak = EXCLUDED.streak, lapses = EXCLUDED.lapses, correct_total = EXCLUDED.correct_total,
+       wrong_total = EXCLUDED.wrong_total, last_seen_at = EXCLUDED.last_seen_at,
+       last_advance_day = EXCLUDED.last_advance_day, updated_at = CURRENT_TIMESTAMP`,
+    [userId, col(0), col(1), col(2), col(3), col(4), col(5), col(6), col(7), col(8), col(9)]
+  );
+  return rows.length;
+}
+
 module.exports = {
   getPool,
   ensureTables,
@@ -361,5 +462,7 @@ module.exports = {
   backfillYdsLevels,
   ydsDistribution,
   getLibraryOwnerId,
-  fetchVisibleWords
+  fetchVisibleWords,
+  fetchProgress,
+  saveProgress
 };
