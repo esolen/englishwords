@@ -60,7 +60,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Bilinen tuzaklar
 
 - `hwords-main` dosyası eski commit'lerde vardı, çalışma ağacından kaldırılmıştır; geri eklemeyin.
-- Türkçe `I/İ` dönüşümleri için `enUp`/`enLow` (İngilizce locale) kullanın; `toUpperCase()` yanlış sonuç verir.
+- İngilizce kelimelerde `toUpperCase()`/`toLowerCase()` kullanın; `toLocaleUpperCase('tr')` I/İ harflerini bozar.
+  (`enUp`/`enLow` yardımcıları artık yoktur.)
 
 ## Kelime yükleme sağlamlığı (arayüz boş kalma hatası)
 
@@ -94,6 +95,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Doğruda kendiliğinden ilerler; **yanlışta "Devam" (Enter/Boşluk/karta dokunma) beklenir**, arka yüzde tüm anlamlar ve seçilen
   yanlış şıkkın anlamı gösterilir. Klavye dinleyicisi Ctrl/Cmd/Alt'lı tuşları yok sayar (Ctrl+R çalışmalı).
 - Puan: `10 * (1 + min(4, floor(seri/3)))`. Havuz bitince döngü baştan başlar, test 15 soruya tamamlanır.
+
+## Boşluk Doldurma 3D (`fill-blanks`) ve cümle bankası
+
+- `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici]], …]}`, boşluk `_`. 577 YDS temel kelimesi için özgün cümle
+  (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.
+  Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.
+- Cümle ekleme kuralları: boşluğa kelimenin SÖZLÜK HÂLİ aynen gelir (ek almaz; cevap ek yüzünden belli olmaz); çeldiriciler elle
+  seçilir ve cümleye anlamca uymamalıdır; `a/an` cevabı ele vermemeli; anlam sözlükteki anlamla aynı olmalı.
+  Cümlede çeldirici olarak `pickDistractorWords` KULLANMAYIN: rastgele kelime cümleye uyabilir (iki doğru şık).
+- Tur 15 soru: önce cümlesi olan kelimeler (`order`, skill `context`), yetmezse anlamdan (TR→EN, `recall`). Cümle
+  yüklenemezse hepsi anlamdan sorulur. İpucu (cümlenin Türkçesi) alınırsa soru `recall` sayılır.
+- Cümle sorusunda doğruda da "Devam" beklenir. Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki
+  işaretli kelimenin eş anlamlısı sorulur. 3D: `.fb3d-*`; seçilen blok boşluğa uçar. `destroy()` zamanlayıcıları temizler.
 
 ## Eşleştirme (matching)
 
@@ -203,8 +217,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
 - **Aralık büyümesi:** Kelime, sorulan becerinin tavanındaysa (ör. "Biliyor" + tanıma) zamanında yapılan her doğruda aralık ikiye
-  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. Hiçbir oyun henüz `context` göndermez;
-  "Bağlamda"/"Usta" kutuları bu yüzden boştur.
+  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini yalnızca
+  Boşluk Doldurma'nın ipucusuz cümle soruları gönderir; "Bağlamda"/"Usta" kutuları oradan dolar.
 - Günlük Tekrar: açılışta plan ekranı (10/20/30 kelime, `review_session_size_v1`); zamanı gelen → zorlu (en çok %30, son 30 dk'da
   sorulanlar hariç) → order. Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2; `practice` ile kaydedilir, ikinci yanlış
   sayılmaz). Yanlışta "Devam" beklenir. 3D: `.rv3d-*` + ortak `.mc3d-*`; kart yeni aşamasının hafıza kutusuna uçar.
@@ -221,7 +235,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - Eşleştirme turunda aynı İngilizce kelime veya ortak anlamlı iki kelime birlikte seçilmez.
-- Boşluk Doldurma artık TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
+- Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 
 ## Zamana Karşı (`time-attack`, geliştirilmiş)
@@ -340,9 +354,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
 - **Açıkken** ana ekranda yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
-  Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora, İnteraktif) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
+  Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
