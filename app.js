@@ -8026,6 +8026,7 @@ const AuthStore = {
     }
 
     this.setupGateEvents();
+    const emailLink = this.readEmailLink();
 
     if (this.user && this.user.id) {
       this.showApp();
@@ -8033,6 +8034,220 @@ const AuthStore = {
     } else {
       this.showGate();
       if (legacySession) this.showGateError('Güvenlik güncellemesi yapıldı. Lütfen kullanıcı adı ve şifrenizle tekrar giriş yapın.');
+    }
+    if (emailLink) this.handleEmailLink(emailLink);
+  },
+
+  // --- E-posta bağlantıları (?reset=… / ?verify_email=…) --------------------------
+  readEmailLink() {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const reset = q.get('reset'), verify = q.get('verify_email');
+      if (!reset && !verify) return null;
+      // Anahtar adres çubuğunda/geçmişte kalmasın
+      const url = new URL(window.location.href);
+      url.searchParams.delete('reset'); url.searchParams.delete('verify_email');
+      window.history.replaceState({}, '', url.pathname + (url.search || '') + url.hash);
+      return reset ? { type: 'reset', token: reset } : { type: 'verify', token: verify };
+    } catch (e) { return null; }
+  },
+
+  async handleEmailLink(link) {
+    if (link.type === 'reset') { this.openResetModal(link.token); return; }
+    try {
+      const resp = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_email', token: link.token })
+      });
+      const data = await resp.json().catch(() => null);
+      if (data && data.success) showToast(`E-posta adresin doğrulandı (${data.email}). Artık "Şifremi unuttum" ile şifreni yenileyebilirsin.`, 'success');
+      else showToast((data && data.error) || 'E-posta doğrulanamadı.', 'error');
+    } catch (e) {
+      showToast('Sunucuya ulaşılamadı. Bağlantıyı daha sonra tekrar aç.', 'error');
+    }
+  },
+
+  simpleModal(id, title, bodyHtml) {
+    let modal = document.getElementById(id);
+    if (modal) modal.remove();
+    modal = document.createElement('div');
+    modal.id = id;
+    modal.className = 'modal-backdrop';
+    modal.innerHTML = `
+      <div class="modal-container max-w-sm p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display font-bold text-white text-lg">${title}</h3>
+          <button type="button" class="am-close p-1 rounded text-slate-400 hover:text-white" title="Kapat">✕</button>
+        </div>
+        ${bodyHtml}
+      </div>`;
+    document.body.appendChild(modal);
+    const close = () => modal.remove();
+    modal.querySelector('.am-close').addEventListener('click', close);
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    return { modal, close };
+  },
+
+  openForgotModal() {
+    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
+    const prefill = (document.getElementById('gate-username') || {}).value || '';
+    const { modal } = this.simpleModal('forgot-modal', 'Şifremi Unuttum', `
+      <p class="text-xs text-slate-400 mb-3">Hesabına eklediğin e-posta adresini ya da kullanıcı adını yaz. E-postana <b class="text-slate-200">30 dakika geçerli</b> bir şifre yenileme bağlantısı gönderelim.</p>
+      <form id="fg-form" class="space-y-3">
+        <input type="text" id="fg-id" required autocomplete="email" autocapitalize="none" placeholder="E-posta veya kullanıcı adı" class="${inputCls}" value="${escapeHtml(prefill)}">
+        <p id="fg-msg" class="text-xs hidden"></p>
+        <button type="submit" id="fg-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Yenileme Bağlantısı Gönder</button>
+      </form>
+      <p class="text-[11px] text-slate-500 mt-3">Not: Bağlantı yalnızca daha önce <b>Hesabım</b> bölümünden eklenip doğrulanmış e-postalara gider.</p>`);
+    const msg = modal.querySelector('#fg-msg');
+    modal.querySelector('#fg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = modal.querySelector('#fg-submit');
+      const show = (t, ok) => { msg.textContent = t; msg.className = 'text-xs ' + (ok ? 'text-emerald-300' : 'text-rose-400'); };
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'request_reset', identifier: modal.querySelector('#fg-id').value })
+        });
+        const data = await resp.json().catch(() => null);
+        if (data && data.success) { show(data.message, true); btn.textContent = 'Tekrar Gönder'; }
+        else show((data && data.error) || 'İstek gönderilemedi. Lütfen tekrar deneyin.', false);
+      } catch (err) {
+        show('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.', false);
+      } finally { btn.disabled = false; }
+    });
+    const input = modal.querySelector('#fg-id');
+    if (input) input.focus();
+  },
+
+  openResetModal(token) {
+    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
+    const { modal, close } = this.simpleModal('reset-modal', 'Yeni Şifre Belirle', `
+      <p class="text-xs text-slate-400 mb-3">E-postandaki bağlantı doğrulandıktan sonra şifren değişir ve oturumun açılır. Diğer cihazlardaki oturumlar kapanır.</p>
+      <form id="rs-form" class="space-y-3">
+        <input type="password" id="rs-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="${inputCls}">
+        <input type="password" id="rs-new2" required autocomplete="new-password" placeholder="Yeni şifre (tekrar)" class="${inputCls}">
+        <p id="rs-msg" class="text-xs text-rose-400 hidden"></p>
+        <button type="submit" id="rs-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Şifremi Kaydet</button>
+      </form>`);
+    const msg = modal.querySelector('#rs-msg');
+    const showErr = (t) => { msg.textContent = t; msg.classList.remove('hidden'); };
+    modal.querySelector('#rs-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.classList.add('hidden');
+      const next = modal.querySelector('#rs-new').value, next2 = modal.querySelector('#rs-new2').value;
+      if (next !== next2) return showErr('Yeni şifreler birbiriyle aynı değil.');
+      const policy = this.passwordPolicyError(next);
+      if (policy) return showErr(policy);
+      const btn = modal.querySelector('#rs-submit');
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reset_password', token, new_password: next })
+        });
+        const data = await resp.json().catch(() => null);
+        if (data && data.success && data.token && data.user) {
+          close();
+          WordProgress.reset();
+          this.user = { id: data.user.id, username: data.user.username, token: data.token };
+          localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+          showToast('Şifren yenilendi, hoş geldin!', 'success');
+          this.showApp();
+          await this.fetchUserWords();
+        } else showErr((data && data.error) || 'Şifre yenilenemedi. Lütfen tekrar deneyin.');
+      } catch (err) {
+        showErr('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.');
+      } finally { btn.disabled = false; }
+    });
+  },
+
+  // Mevcut kullanıcılara girişte bir kez: şifre yenileme için e-posta ekle
+  openEmailPromptModal() {
+    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
+    const { modal, close } = this.simpleModal('email-prompt-modal', 'E-posta Adresini Ekle', `
+      <p class="text-xs text-slate-300 mb-3">Şifreni unutursan e-postana yenileme bağlantısı gönderebilmemiz için bir e-posta adresi ekle. Adresini kimse görmez; yalnızca şifre yenilemede kullanılır.</p>
+      <form id="ep-form" class="space-y-3">
+        <input type="email" id="ep-email" required maxlength="254" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com" class="${inputCls}">
+        <p id="ep-msg" class="text-xs hidden"></p>
+        <div class="flex gap-2">
+          <button type="button" id="ep-later" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Şimdi değil</button>
+          <button type="submit" id="ep-save" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Kaydet</button>
+        </div>
+      </form>
+      <p class="text-[11px] text-slate-500 mt-3">Sonradan sağ üstteki anahtar simgesinden (Hesabım) de ekleyebilirsin.</p>`);
+    modal.querySelector('#ep-later').addEventListener('click', close);
+    const msg = modal.querySelector('#ep-msg');
+    modal.querySelector('#ep-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = modal.querySelector('#ep-save');
+      btn.disabled = true;
+      try {
+        const resp = await apiFetch('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'set_email', email: modal.querySelector('#ep-email').value })
+        });
+        const data = await resp.json().catch(() => null);
+        if (data && data.success) { close(); showToast(data.message, 'success'); }
+        else { msg.textContent = (data && data.error) || 'Kaydedilemedi.'; msg.className = 'text-xs text-rose-400'; }
+      } catch (err) {
+        msg.textContent = 'Sunucuya ulaşılamadı.'; msg.className = 'text-xs text-rose-400';
+      } finally { btn.disabled = false; }
+    });
+  },
+
+  // Hesabım penceresindeki e-posta bölümü
+  async loadEmailSection(modal) {
+    const box = modal.querySelector('#cp-email-box');
+    if (!box) return;
+    const status = box.querySelector('#cp-email-status');
+    const msg = box.querySelector('#cp-email-msg');
+    const show = (t, ok) => { msg.textContent = t; msg.className = 'text-xs mt-2 ' + (ok ? 'text-emerald-300' : 'text-rose-400'); };
+    msg.className = 'text-xs mt-2 hidden';
+    status.textContent = 'Yükleniyor…';
+    try {
+      const resp = await apiFetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'account' })
+      });
+      const data = await resp.json().catch(() => null);
+      if (!data || !data.success) { status.textContent = 'Hesap bilgisi alınamadı.'; return; }
+      if (data.email_verified && data.email) {
+        status.innerHTML = `<span class="text-emerald-300">✓ ${escapeHtml(data.email)}</span> doğrulandı. <button type="button" id="cp-email-remove" class="underline text-slate-400 hover:text-rose-300 ml-1">Kaldır</button>`;
+        const rm = box.querySelector('#cp-email-remove');
+        if (rm) rm.addEventListener('click', async () => {
+          await apiFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_email' }) }).catch(() => null);
+          this.loadEmailSection(modal);
+        });
+      } else if (data.pending_email) {
+        status.innerHTML = `<span class="text-amber-300">${escapeHtml(data.pending_email)}</span> doğrulama bekliyor. E-postandaki bağlantıya tıkla ya da aşağıdan tekrar gönder.`;
+        const inp = box.querySelector('#cp-email');
+        if (inp && !inp.value) inp.value = data.pending_email;
+      } else {
+        status.innerHTML = 'Henüz e-posta eklenmedi. Şifreni unutursan yenileyebilmek için ekle.';
+      }
+      if (!data.mail_enabled) status.innerHTML += '<br><span class="text-amber-300">E-posta gönderimi henüz ayarlanmadı (SMTP ayarları eklenince çalışır).</span>';
+    } catch (e) {
+      status.textContent = 'Sunucuya ulaşılamadı.';
+    }
+    const save = box.querySelector('#cp-email-save');
+    if (save && !save.dataset.bound) {
+      save.dataset.bound = '1';
+      save.addEventListener('click', async () => {
+        const email = box.querySelector('#cp-email').value.trim();
+        if (!email) return show('E-posta adresini yaz.', false);
+        save.disabled = true;
+        try {
+          const resp = await apiFetch('/api/auth/login', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email })
+          });
+          const data = await resp.json().catch(() => null);
+          if (data && data.success) { show(data.message, true); box.querySelector('#cp-email').value = ''; }
+          else show((data && data.error) || 'Doğrulama bağlantısı gönderilemedi.', false);
+        } catch (e) {
+          show('Sunucuya ulaşılamadı.', false);
+        } finally { save.disabled = false; }
+      });
     }
   },
 
@@ -8066,10 +8281,20 @@ const AuthStore = {
       modal.innerHTML = `
         <div class="modal-container max-w-sm p-5">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-display font-bold text-white text-lg">Şifremi Değiştir</h3>
+            <h3 class="font-display font-bold text-white text-lg">Hesabım</h3>
             <button type="button" id="cp-close-btn" class="p-1 rounded text-slate-400 hover:text-white" title="Kapat">✕</button>
           </div>
           <p id="cp-info" class="text-xs text-amber-300 mb-3 hidden"></p>
+          <div id="cp-email-box" class="mb-4 p-3 rounded-xl bg-slate-900/70 border border-slate-700">
+            <div class="text-xs font-semibold text-slate-200 mb-1">E-posta <span class="font-normal text-slate-500">(şifremi unutursam)</span></div>
+            <div id="cp-email-status" class="text-xs text-slate-400 mb-2"></div>
+            <div class="flex gap-2">
+              <input type="email" id="cp-email" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <button type="button" id="cp-email-save" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0">Doğrula</button>
+            </div>
+            <p id="cp-email-msg" class="text-xs mt-2 hidden"></p>
+          </div>
+          <div class="text-xs font-semibold text-slate-200 mb-2">Şifremi Değiştir</div>
           <form id="cp-form" class="space-y-3">
             <input type="password" id="cp-current" required autocomplete="current-password" placeholder="Mevcut şifre" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
             <input type="password" id="cp-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
@@ -8123,6 +8348,7 @@ const AuthStore = {
     if (forcedMessage) { info.textContent = forcedMessage; info.classList.remove('hidden'); }
     else info.classList.add('hidden');
     modal.classList.remove('hidden');
+    this.loadEmailSection(modal);
   },
 
   // Sunucudaki kuralla aynı: en az 8 karakter, en az bir harf ve bir rakam
@@ -8171,6 +8397,12 @@ const AuthStore = {
       toggleBtn.addEventListener('click', () => {
         isRegisterMode = !isRegisterMode;
         if (btnText) btnText.textContent = isRegisterMode ? 'Kayıt Ol' : 'Giriş Yap';
+        const forgotRow = document.getElementById('gate-forgot-row');
+        if (forgotRow) forgotRow.classList.toggle('hidden', isRegisterMode);
+        const emailRow = document.getElementById('gate-email-row');
+        const emailInput = document.getElementById('gate-email');
+        if (emailRow) emailRow.classList.toggle('hidden', !isRegisterMode);
+        if (emailInput) emailInput.required = isRegisterMode;
         if (descText) {
           descText.textContent = isRegisterMode
             ? 'Yeni bir hesap oluşturarak kelime havuzunuzu oluşturun.'
@@ -8184,6 +8416,9 @@ const AuthStore = {
         if (errorBox) errorBox.classList.add('hidden');
       });
     }
+
+    const forgotBtn = document.getElementById('gate-forgot-btn');
+    if (forgotBtn) forgotBtn.addEventListener('click', () => this.openForgotModal());
 
     if (form) {
       form.addEventListener('submit', async (e) => {
@@ -8205,7 +8440,9 @@ const AuthStore = {
           const resp = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
+            body: JSON.stringify(isRegisterMode
+              ? { username, password, email: (document.getElementById('gate-email') || {}).value || '' }
+              : { username, password })
           });
 
           let data = null;
@@ -8219,6 +8456,11 @@ const AuthStore = {
             await this.fetchUserWords();
             if (data.weak_password) {
               this.openChangePasswordModal('Şifreniz yeni güvenlik kuralına uymuyor. Hesabınızı korumak için lütfen daha güçlü bir şifre belirleyin.');
+            } else if (data.needs_email) {
+              this.openEmailPromptModal();
+            }
+            if (isRegisterMode && data.email_sent) {
+              showToast('E-postana doğrulama bağlantısı gönderildi. Şifreni unutursan yenileyebilmek için onayla.', 'info');
             }
           } else {
             // ÖNEMLİ: Hata durumunda ASLA başka bir hesaba (ör. id=1) düşülmez.

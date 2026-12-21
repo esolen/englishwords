@@ -2,10 +2,17 @@
 //   { username, password }                       → giriş, oturum anahtarı döner
 //   { action: 'logout' }            (Bearer)     → oturumu sonlandırır
 //   { action: 'change_password', current_password, new_password } (Bearer)
+//   { action: 'account' }                           (Bearer) → kullanıcı adı + e-posta durumu
+//   { action: 'set_email', email }                  (Bearer) → doğrulama bağlantısı gönderir
+//   { action: 'remove_email' }                      (Bearer)
+//   { action: 'verify_email', token }                         → e-postayı hesaba bağlar
+//   { action: 'request_reset', identifier }                   → e-posta veya kullanıcı adı; yenileme bağlantısı
+//   { action: 'reset_password', token, new_password }         → yeni şifre, oturum açar
 // Not: Vercel Hobby planında en fazla 12 sunucu fonksiyonu olabildiği için
 // çıkış ve şifre değiştirme ayrı dosya yerine bu uçta işlenir.
 const { getPool, ensureTables, parseBody } = require('../_db');
 const auth = require('../_auth');
+const mail = require('../_mail');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -49,6 +56,106 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ success: true, token, user: { id: user.id, username: user.username } });
     }
 
+    if (action === 'account') {
+      const user = await auth.requireUser(req, res, pool);
+      if (!user) return;
+      const row = (await pool.query('SELECT username, email, email_verified, pending_email FROM users WHERE id = $1', [user.id])).rows[0] || {};
+      return res.status(200).json({
+        success: true,
+        username: row.username,
+        email: row.email_verified ? row.email : null,
+        email_verified: !!row.email_verified,
+        pending_email: row.pending_email || null,
+        mail_enabled: mail.mailConfigured()
+      });
+    }
+
+    if (action === 'set_email') {
+      const user = await auth.requireUser(req, res, pool);
+      if (!user) return;
+      const email = auth.normEmail(body.email);
+      const err = auth.emailPolicyError(email);
+      if (err) return res.status(400).json({ success: false, error: err });
+      // Adres "doğrulama bekliyor" olarak kaydedilir; doğrulanınca şifre yenilemede kullanılır
+      await pool.query('UPDATE users SET pending_email = $1, email_prompted = TRUE WHERE id = $2', [email, user.id]);
+      if (!mail.mailConfigured()) {
+        return res.status(200).json({ success: true, pending: true, message: `${email} kaydedildi. E-posta gönderimi ayarlanınca buradan doğrulama bağlantısı isteyebilirsin.` });
+      }
+      if (await auth.isRateLimited(pool, 'verify_mail', String(user.id), 5, 60)) {
+        return res.status(429).json({ success: false, error: 'Çok fazla deneme. Lütfen bir saat sonra tekrar deneyin.' });
+      }
+      await auth.recordAttempt(pool, 'verify_mail', String(user.id));
+      await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'verify' AND used_at IS NULL`, [user.id]);
+      const token = await auth.createEmailToken(pool, user.id, 'verify', email, 24 * 60);
+      try {
+        await mail.sendEmailVerification(email, user.username, token);
+      } catch (e) {
+        console.error('Doğrulama e-postası gönderilemedi:', e && e.message);
+        return res.status(502).json({ success: false, error: 'E-posta gönderilemedi. Adresi kontrol edip tekrar deneyin.' });
+      }
+      return res.status(200).json({ success: true, message: `${email} adresine doğrulama bağlantısı gönderildi. Gelen kutunu (ve spam klasörünü) kontrol et.` });
+    }
+
+    if (action === 'remove_email') {
+      const user = await auth.requireUser(req, res, pool);
+      if (!user) return;
+      await pool.query('UPDATE users SET email = NULL, email_verified = FALSE, pending_email = NULL WHERE id = $1', [user.id]);
+      return res.status(200).json({ success: true });
+    }
+
+    if (action === 'verify_email') {
+      const row = await auth.consumeEmailToken(pool, body.token, 'verify');
+      if (!row) return res.status(400).json({ success: false, error: 'Doğrulama bağlantısı geçersiz veya süresi dolmuş. Yeni bağlantı isteyin.' });
+      await pool.query('UPDATE users SET email = $1, email_verified = TRUE, pending_email = NULL, email_prompted = TRUE WHERE id = $2', [row.email, row.user_id]);
+      return res.status(200).json({ success: true, email: row.email });
+    }
+
+    if (action === 'request_reset') {
+      const id = String(body.identifier || '').trim().toLowerCase().normalize('NFC');
+      if (!id || id.length > 254) return res.status(400).json({ success: false, error: 'E-posta adresinizi veya kullanıcı adınızı girin.' });
+      if (!mail.mailConfigured()) return res.status(503).json({ success: false, error: 'E-posta ile şifre yenileme henüz ayarlanmadı (site yöneticisi SMTP ayarlarını eklemeli).' });
+      const ip = auth.clientIp(req);
+      if (await auth.isRateLimited(pool, 'reset_ip', ip, 10, 60) || await auth.isRateLimited(pool, 'reset_id', id, 3, 60)) {
+        return res.status(429).json({ success: false, error: 'Çok fazla istek. Lütfen bir saat sonra tekrar deneyin.' });
+      }
+      await auth.recordAttempt(pool, 'reset_ip', ip);
+      await auth.recordAttempt(pool, 'reset_id', id);
+      const users = (await pool.query(
+        `SELECT id, username, email FROM users
+          WHERE email_verified = TRUE AND email IS NOT NULL AND (LOWER(email) = $1 OR username = $1)
+          LIMIT 5`, [id])).rows;
+      for (const u of users) {
+        try {
+          await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset' AND used_at IS NULL`, [u.id]);
+          const token = await auth.createEmailToken(pool, u.id, 'reset', u.email, 30);
+          await mail.sendPasswordReset(u.email, u.username, token);
+        } catch (e) {
+          console.error('Şifre yenileme e-postası gönderilemedi:', e && e.message);
+        }
+      }
+      // Hesap var/yok bilgisi sızdırılmaz: yanıt her durumda aynıdır.
+      return res.status(200).json({
+        success: true,
+        message: 'Bu bilgilere bağlı doğrulanmış bir e-posta varsa şifre yenileme bağlantısı gönderildi. Gelen kutunu (ve spam klasörünü) kontrol et. Bağlantı 30 dakika geçerlidir.'
+      });
+    }
+
+    if (action === 'reset_password') {
+      const next = String(body.new_password || '');
+      const policyErr = auth.passwordPolicyError(next);
+      if (policyErr) return res.status(400).json({ success: false, error: policyErr });
+      const row = await auth.consumeEmailToken(pool, body.token, 'reset');
+      if (!row) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.' });
+      const u = (await pool.query('SELECT id, username FROM users WHERE id = $1', [row.user_id])).rows[0];
+      if (!u) return res.status(400).json({ success: false, error: 'Hesap bulunamadı.' });
+      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(next), u.id]);
+      await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [u.id]);
+      await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [u.id]);
+      await auth.clearAttempts(pool, 'login_user', u.username);   // kilit varsa kalksın
+      const token = await auth.createSession(pool, u.id);
+      return res.status(200).json({ success: true, token, user: { id: u.id, username: u.username } });
+    }
+
     const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (!username || !password) {
@@ -61,7 +168,7 @@ module.exports = async function handler(req, res) {
       return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
     }
 
-    const result = await pool.query('SELECT id, username, password_hash FROM users WHERE username = $1', [username]);
+    const result = await pool.query('SELECT id, username, password_hash, email_verified, pending_email, email_prompted FROM users WHERE username = $1', [username]);
     const user = result.rows[0];
     const check = user ? await auth.verifyPassword(password, user.password_hash) : { ok: false };
 
@@ -78,10 +185,14 @@ module.exports = async function handler(req, res) {
     await auth.clearAttempts(pool, 'login_user', username);
 
     const token = await auth.createSession(pool, user.id);
+    // E-postası olmayan mevcut kullanıcılara girişte YALNIZCA BİR KEZ sorulur
+    const needsEmail = !user.email_verified && !user.pending_email && !user.email_prompted;
+    if (needsEmail) await pool.query('UPDATE users SET email_prompted = TRUE WHERE id = $1', [user.id]);
     return res.status(200).json({
       success: true,
       token,
       user: { id: user.id, username: user.username },
+      needs_email: needsEmail,
       // Eski kısa şifreler giriş yapabilir ama kullanıcıya değiştirmesi önerilir
       weak_password: !!auth.passwordPolicyError(password)
     });

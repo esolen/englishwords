@@ -169,7 +169,45 @@ async function clearAttempts(pool, kind, key) {
   await pool.query('DELETE FROM auth_attempts WHERE kind = $1 AND key = $2', [kind, String(key)]);
 }
 
+// --- Tek kullanımlık e-posta bağlantıları (şifre yenileme / e-posta doğrulama) ---
+function normEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function emailPolicyError(email) {
+  const e = normEmail(email);
+  if (!e || e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return 'Geçerli bir e-posta adresi girin.';
+  return null;
+}
+
+async function createEmailToken(pool, userId, purpose, email, minutes) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  await pool.query(
+    `INSERT INTO email_tokens (token_hash, user_id, purpose, email, expires_at)
+     VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP + ($5 || ' minutes')::interval)`,
+    [tokenDigest(token), userId, purpose, normEmail(email), String(minutes)]
+  );
+  return token;
+}
+
+// Geçerliyse bağlantıyı TEK SEFERDE kullanılmış işaretler ve satırı döner; değilse null.
+async function consumeEmailToken(pool, token, purpose) {
+  const t = String(token || '');
+  if (!/^[A-Za-z0-9_-]{20,200}$/.test(t)) return null;
+  const r = await pool.query(
+    `UPDATE email_tokens SET used_at = CURRENT_TIMESTAMP
+      WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+      RETURNING user_id, email`,
+    [tokenDigest(t), purpose]
+  );
+  return r.rows[0] || null;
+}
+
 module.exports = {
+  normEmail,
+  emailPolicyError,
+  createEmailToken,
+  consumeEmailToken,
   hashPassword,
   verifyPassword,
   passwordPolicyError,

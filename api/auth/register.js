@@ -1,5 +1,6 @@
 const { getPool, ensureTables, parseBody } = require('../_db');
 const auth = require('../_auth');
+const mail = require('../_mail');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -28,6 +29,10 @@ module.exports = async function handler(req, res) {
     if (userErr) return res.status(400).json({ success: false, error: userErr });
     const passErr = auth.passwordPolicyError(password);
     if (passErr) return res.status(400).json({ success: false, error: passErr });
+    // Şifre yenileme için e-posta kayıtta zorunludur (doğrulama bağlantısı gönderilir)
+    const email = auth.normEmail(body.email);
+    const emailErr = auth.emailPolicyError(email);
+    if (emailErr) return res.status(400).json({ success: false, error: 'E-posta: ' + emailErr });
 
     const ip = auth.clientIp(req);
     if (await auth.isRateLimited(pool, 'register_ip', ip, 5, 60)) {
@@ -37,10 +42,10 @@ module.exports = async function handler(req, res) {
     const passwordHash = await auth.hashPassword(password);
     // Eşzamanlı kayıtlarda bile çift kullanıcı oluşmaz (username UNIQUE)
     const result = await pool.query(
-      `INSERT INTO users (username, password_hash) VALUES ($1, $2)
+      `INSERT INTO users (username, password_hash, pending_email, email_prompted) VALUES ($1, $2, $3, TRUE)
        ON CONFLICT (username) DO NOTHING
        RETURNING id, username`,
-      [username, passwordHash]
+      [username, passwordHash, email]
     );
     if (result.rows.length === 0) {
       return res.status(409).json({ success: false, error: 'Bu kullanıcı adı zaten alınmış.' });
@@ -49,7 +54,15 @@ module.exports = async function handler(req, res) {
     await auth.recordAttempt(pool, 'register_ip', ip);
     const user = result.rows[0];
     const token = await auth.createSession(pool, user.id);
-    return res.status(201).json({ success: true, token, user: { id: user.id, username: user.username } });
+    let emailSent = false;
+    if (mail.mailConfigured()) {
+      try {
+        const vt = await auth.createEmailToken(pool, user.id, 'verify', email, 24 * 60);
+        await mail.sendEmailVerification(email, user.username, vt);
+        emailSent = true;
+      } catch (e) { console.error('Kayıt doğrulama e-postası gönderilemedi:', e && e.message); }
+    }
+    return res.status(201).json({ success: true, token, user: { id: user.id, username: user.username }, email_sent: emailSent });
   } catch (err) {
     console.error('Register error:', err);
     return res.status(500).json({ success: false, error: 'Kayıt sırasında bir sunucu hatası oluştu. Lütfen tekrar deneyin.' });

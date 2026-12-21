@@ -145,6 +145,26 @@ async function ensureTables() {
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(kind, key, created_at);
+
+    -- Şifre yenileme için doğrulanmış e-posta (isteğe bağlı)
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254);
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_email VARCHAR(254);      -- doğrulama bekleyen adres
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS email_prompted BOOLEAN NOT NULL DEFAULT FALSE; -- girişte bir kez soruldu mu
+    CREATE INDEX IF NOT EXISTS idx_users_email ON users(LOWER(email));
+
+    -- Tek kullanımlık e-posta bağlantıları (yalnızca SHA-256 özeti saklanır)
+    --   purpose: 'reset' (şifre yenileme, 30 dk) | 'verify' (e-posta doğrulama, 24 saat)
+    CREATE TABLE IF NOT EXISTS email_tokens (
+      token_hash CHAR(64) PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      purpose VARCHAR(10) NOT NULL,
+      email VARCHAR(254) NOT NULL,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+      used_at TIMESTAMP WITH TIME ZONE
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_tokens_user ON email_tokens(user_id, purpose);
   `;
 
   await p.query(createQuery);
