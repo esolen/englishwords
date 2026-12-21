@@ -1181,3 +1181,25 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .fb3d-text { font-size: 1.12rem; line-height: 1.8; }
   .fb3d-options .mc3d-letter { display: none; }
 }
+
+/* === Kelime Bombası 3D === (sahne: BombScene3D; .has3d yoksa SVG bomba görünür) */
+.bomb-scene { display: grid; }
+.bomb-scene > svg, .bomb-canvas, .bomb-explain { grid-area: 1 / 1; }
+.bomb-scene.has3d { max-width: 520px; }
+.bomb-scene.has3d > svg { display: none; }
+.bomb-canvas { width: 100%; height: 290px; display: block; }
+.bomb-target-tr { font-size: 1.35rem !important; line-height: 1.3; }
+.bomb-explain { z-index: 3; align-self: center; margin: 6px 0; padding: 14px 16px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 8px 0 #4c0519, 0 22px 30px rgba(0,0,0,.5); animation: bombExplain .3s cubic-bezier(.2,.9,.3,1.2); }
+.bomb-explain.hidden { display: none; }
+@keyframes bombExplain { from { transform: translateY(18px) scale(.9); opacity: 0; } }
+.bomb-explain-top { font-size: .8rem; font-weight: 600; color: #fecdd3; }
+.bomb-explain-main { margin-top: 5px; font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.bomb-explain-sub { margin-top: 6px; font-size: .85rem; line-height: 1.4; color: #fecdd3; overflow-wrap: anywhere; }
+.bomb-option { box-shadow: 0 6px 0 color-mix(in srgb, var(--wire, #334155) 45%, #0b1220); }
+.bomb-option:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 #0b1220; }
+.bomb-option-correct { transform: translateY(-2px); box-shadow: 0 8px 0 #065f46, 0 0 20px rgba(34,197,94,.45) !important; animation: none; }
+.bomb-option-wrong { transform: translateY(5px); box-shadow: 0 1px 0 #4c0519; }
+#bomb-options { gap: 14px; }
+@media (max-height: 760px) { .bomb-canvas { height: 220px; } }
+@media (max-width: 640px) { .bomb-canvas { height: 176px; } #bomb-options { gap: 11px; } .bomb-option { min-height: 2.9rem; padding: .55rem .75rem; } }
+@media (prefers-reduced-motion: reduce) { .bomb-explain { animation: none; } }

@@ -247,17 +247,24 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı).
   Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer.
 
-## Kelime Bombası · Bomba İmha (2D sahne)
+## Kelime Bombası · Bomba İmha (3D sahne)
 
-- Mekanik aynı (fitil süresi seçimi, `Date.now()` fitili, 3 can, 4 şık); görünüm SVG bomba sahnesidir:
-  fitil yolu + kıvılcım (`drawFuse(ratio)`), LCD sayaç (`#bomb-lcd`, ≤3 sn yanıp söner), 4 renkli kablo.
-  Şık butonları kablo rengini taşır (`--wire`, `WordBombGame.WIRE_COLORS`); doğru → kablo kesilir, "ETKİSİZ"
-  damgası; yanlış/süre dolması → patlama (`explode()`), doğru cevap tüm anlamlarıyla gösterilir.
-- Zorlu kelime (wrongCount>0) **patron bombası**dır: kırmızı gövde, 2x puan. Her 8 etkisiz bombada seviye
+- Mekanik: fitil süresi seçimi, `Date.now()` fitili, 3 can, 4 şık = 4 renkli kablo (`--wire`, `WordBombGame.WIRE_COLORS`).
+- Görüntü `BombScene3D` (Three.js, `vendor/three-bundle.min.js`, `NightCourierGame.loadThree()` ile yalnızca oyun açılınca iner).
+  Sahne yalnızca çizer: `reset(boss)` / `fuse(oran, sn)` / `hover(i)` / `cut(i)` / `defuse()` / `explode()`; oyun mantığını sahneye
+  taşımayın. Three.js/WebGL yoksa SVG bomba (`#bomb-scene svg`) yedektir, SİLMEYİN. Yeni doku/geometri `_keep()` ile kaydedilir;
+  `dispose()` WebGL bağlamını kapatır (oyun sonu, yeni tur ve `destroy()`).
+- Yanlışta/süre dolunca önce patlama, 0,7 sn sonra `#bomb-explain` (tüm anlamlar + kesilen kablodaki kelimenin anlamı) gelir ve
+  **"Devam" beklenir** (Enter/Boşluk; R dinle). Kelime 4 bomba sonra aynı turda geri gelir (en çok 2 kez, `practice`).
+- "Biliyor" ve üstü kelimelerin yarısı TR→EN sorulur (`recall`); bu yönde dinle butonu gizlenir (cevabı verir).
+- Sekme/uygulama arka plana geçince fitil durur, dönünce kaldığı yerden sürer (`visibilityHandler`, `startFuse(leftMs)`).
+- Zorlu kelime (wrongCount>0) **patron bombası**dır: kırmızı dikenli gövde, 2x puan. Her 8 etkisiz bombada seviye
   atlanır (+50×seviye bonus). Puan: `(10 + zamanBonusu + min(5,seri)*5) * (patron ? 2 : 1)`.
-- Yanlış kelime turda bir kez `recordMistake` edilir (`missed` Map). Oyun sonu "Patlayan bombalar" listesi ve
-  "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`.
-- Telefonda sahne küçülür (`.bomb-scene` media query) — hedef kelime + bomba + 4 şık kaydırmadan görünmeli.
+- Skor/rekor `_save()` ile tur başına bir kez yazılır; oyun ortasında çıkılırsa da kaydedilir. Zamanlayıcılar `_later()` ile
+  kurulur, `destroy()` hepsini temizler (eskiden "Oyun Bitti" ekranı başka oyunun üstüne yazabiliyordu).
+- Yanlış kelime turda bir kez `recordMistake` edilir. Aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) olabilir:
+  turda "aynı kelime" karşılaştırması `WordProgress.key()` ile yapılır, `id` ile değil (Zamana Karşı ve Gece Kuryesi dahil).
+- Telefonda kelime + bomba + 4 kısa şık kaydırmadan görünmeli.
 
 ## Gece Kuryesi (`night-courier`, Zamana Karşı'nın 3D modu)
 
