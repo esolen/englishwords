@@ -739,6 +739,9 @@ function updateHeaderBadges() {
   const diffBadge = document.getElementById('difficult-count-badge');
   if (diffBadge) diffBadge.textContent = difficult.length;
 
+  const synBadge = document.getElementById('synonym-count-badge');
+  if (synBadge) synBadge.textContent = words.filter(w => Array.isArray(w.synonyms) && w.synonyms.length).length;
+
   const diffCardBadge = document.getElementById('difficult-card-count');
   if (diffCardBadge) diffCardBadge.textContent = difficult.length;
 
@@ -1093,6 +1096,27 @@ function setupModals() {
         showToast(`Tüm kelime havuzuna dönüldü. (${filteredCount} kelime)`, 'info');
       }
       updateHeaderBadges();
+    });
+  }
+
+  // "Eş Anlamlılarla Çalış" anahtarı: açıkken yalnızca uygun oyunlar görünür ve eş anlamlı sorulur;
+  // kapalıyken eş anlamlılar yalnızca Kelime Kartları'nda görünür.
+  const synToggle = document.getElementById('synonym-mode-toggle');
+  if (synToggle) {
+    synToggle.checked = SynonymMode.load().on;
+    applySynonymModeToDashboard();
+    synToggle.addEventListener('change', (e) => {
+      SynonymMode.set(e.target.checked);
+      applySynonymModeToDashboard();
+      const n = WordStore.getWords().filter(w => synonymsOf(w).length > 0).length;
+      if (SynonymMode.on) {
+        showToast(n ? `Eş anlamlı modu açık: ${n} kelime. Yalnızca uygun oyunlar gösteriliyor.`
+                    : 'Eş anlamlı modu açık, ama aktif havuzda eş anlamlısı kayıtlı kelime yok; oyunlar normal sorar.', n ? 'success' : 'warning');
+      } else {
+        showToast('Eş anlamlı modu kapandı; tüm oyunlar geri geldi. Eş anlamlılar yalnızca Kelime Kartları\'nda görünür.', 'info');
+      }
+      updateHeaderBadges();
+      AudioService.playSfx('click');
     });
   }
 
@@ -2283,6 +2307,114 @@ function pickDistractorWords(pool, correctWord, count, side) {
   return out;
 }
 
+// --- "Eş Anlamlılarla Çalış" modu ---
+// Kapalıyken eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür. Açıkken ana ekranda yalnızca bu
+// moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Zamana Karşı (klasik) ve Kelime Bombası
+// kelimenin Türkçesi yerine İngilizce eş anlamlısını sorar ve yalnızca eş anlamlısı kayıtlı kelimeleri kullanır.
+const SYN_GAMES = ['flashcards', 'multiple-choice', 'time-attack', 'word-bomb'];
+const SynonymMode = {
+  KEY: 'synonym_mode_v1',
+  on: false,
+  load() { try { this.on = localStorage.getItem(this.KEY) === '1'; } catch (e) { /* yoksay */ } return this; },
+  set(v) { this.on = !!v; try { localStorage.setItem(this.KEY, this.on ? '1' : '0'); } catch (e) { /* yoksay */ } }
+};
+
+function synonymsOf(word) {
+  const own = normEn(word && word.en);
+  const out = [];
+  for (const x of (word && Array.isArray(word.synonyms) ? word.synonyms : [])) {
+    const v = String(x || '').trim();
+    if (v && normEn(v) !== own && !out.some(o => normEn(o) === normEn(v))) out.push(v);
+  }
+  return out;
+}
+
+// Mod açıksa oyunun kelime havuzu: yalnızca eş anlamlısı olanlar. Mod kapalıysa ya da hiç yoksa null.
+function synonymModeWords(words) {
+  if (!SynonymMode.on) return null;
+  const list = (words || []).filter(w => synonymsOf(w).length > 0);
+  return list.length ? list : null;
+}
+
+// Ana ekran: mod açıkken uygun olmayan oyun kartlarını gizle (kategori sekmelerinden bağımsız sınıf).
+function applySynonymModeToDashboard() {
+  const on = SynonymMode.on;
+  document.querySelectorAll('#game-modules-grid .game-card').forEach(card => {
+    card.classList.toggle('syn-hidden', on && !SYN_GAMES.includes(card.getAttribute('data-game') || ''));
+  });
+  const grid = document.getElementById('game-modules-grid');
+  let banner = document.getElementById('synonym-mode-banner');
+  if (on && grid && !banner) {
+    banner = document.createElement('div');
+    banner.id = 'synonym-mode-banner';
+    banner.className = 'syn-banner';
+    banner.innerHTML = `<span>⇄ <b>Eş Anlamlılarla Çalış</b> açık — yalnızca bu moda uygun oyunlar gösteriliyor.
+      Çoktan Seçmeli, Zamana Karşı ve Kelime Bombası kelimenin eş anlamlısını sorar.</span>
+      <button type="button" id="synonym-mode-off">Kapat</button>`;
+    grid.parentNode.insertBefore(banner, grid);
+    banner.querySelector('#synonym-mode-off').addEventListener('click', () => {
+      const t = document.getElementById('synonym-mode-toggle');
+      if (t) { t.checked = false; t.dispatchEvent(new Event('change')); }
+    });
+  } else if (!on && banner) {
+    banner.remove();
+  }
+}
+
+// "hamper ≈ ?" sorusu: doğru şık kelimenin eş anlamlılarından biri; çeldiriciler İngilizce kelimeler.
+// Çeldirici; kelimenin/doğru cevabın eş veya zıt anlamlısı olamaz, onlarla ortak Türkçe anlam taşıyamaz
+// (iki doğru şık olmasın) ve çeldiriciler birbirleriyle de anlam paylaşmaz.
+function buildSynonymQuestion(word, count = 4) {
+  const syns = synonymsOf(word);
+  if (!syns.length) return null;
+  const all = WordStore.getAllWords();
+  const byEn = new Map();
+  all.forEach(w => { const k = normEn(w.en); if (k && !byEn.has(k)) byEn.set(k, w); });
+  const known = syns.filter(x => byEn.has(normEn(x)));
+  const correct = shuffleArray(known.length && Math.random() < 0.7 ? known.slice() : syns.slice())[0];
+  const correctWord = byEn.get(normEn(correct)) || null;
+  const banned = new Set([normEn(word.en), ...syns.map(normEn),
+    ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
+  const avoid = meaningSet(word.tr);
+  if (correctWord) meaningSet(correctWord.tr).forEach(m => avoid.add(m));
+  // Şıklar aynı "biçimde" olsun (tek kelime / kalıp / parantezli) ki biçim cevabı ele vermesin
+  const shape = (t) => (/\s/.test(t.trim()) ? 'm' : 's') + (/[()\/]/.test(t) ? 'p' : '');
+  const want = shape(correct);
+  // Tür tahmini YALNIZCA iç sıralama için (ekranda gösterilmez): fiil şıkkın yanında zarf olmasın
+  const wantPos = resolveWordPos(correctWord || word);
+  const same = [], other = [];
+  for (const w of shuffleArray(all.slice())) {
+    const k = normEn(w.en);
+    if (!k || banned.has(k) || !String(w.tr || '').trim()) continue;
+    const ws = synonymsOf(w).map(normEn);
+    if (ws.includes(normEn(word.en)) || ws.includes(normEn(correct))) continue;
+    if (Array.isArray(w.antonyms) && w.antonyms.map(normEn).includes(normEn(word.en))) continue;
+    if (meaningsOverlap(meaningSet(w.tr), avoid)) continue;
+    banned.add(k);
+    (shape(w.en) === want && resolveWordPos(w) === wantPos ? same : other).push(w);
+    if (same.length >= 40) break;
+  }
+  const used = new Set(avoid), picked = [];
+  for (const w of [...same, ...other]) {
+    const ms = meaningSet(w.tr);
+    if (meaningsOverlap(ms, used)) continue;
+    ms.forEach(m => used.add(m));
+    picked.push(w);
+    if (picked.length === count - 1) break;
+  }
+  if (picked.length < count - 1) return null;
+  const options = shuffleArray([
+    { text: correct, correct: true, isCorrect: true, tr: correctWord ? correctWord.tr : '' },
+    ...picked.map(w => ({ text: w.en, correct: false, isCorrect: false, tr: w.tr, word: w }))
+  ]);
+  return { word, correct, correctTr: correctWord ? correctWord.tr : '', options };
+}
+
+// Cevaptan sonra gösterilen açıklama (anlamların TAMAMI)
+function synonymExplainText(q) {
+  return `${q.word.en} ≈ ${q.correct}${q.correctTr ? ` (${q.correctTr})` : ''} · ${q.word.en} = ${q.word.tr}`;
+}
+
 // --- Çoktan Seçmeli Test Ayarları (localStorage'da kalıcı) ---
 const QuizSettings = {
   KEY: 'mc_quiz_settings_v1',
@@ -2358,6 +2490,10 @@ class MultipleChoiceGame {
     this.settingsOpen = false;
     this.sessionSize = MultipleChoiceGame.SESSION_SIZE;
     this.allWords = WordStore.getWords();
+    // Eş Anlamlılarla Çalış: yalnızca eş anlamlısı olan kelimeler, soru "≈ ?" biçiminde
+    const synWords = synonymModeWords(this.allWords);
+    this.synMode = !!synWords;
+    if (synWords) this.allWords = synWords;
     // Oturum geçmişi: önceki testlerde görülen kelimeler (tekrar sormamak için)
     this.seenSessionWordIds = new Set();
     // Tekrar modu (yanlış yapılanları tekrar sor)
@@ -2456,6 +2592,10 @@ class MultipleChoiceGame {
   }
 
   _buildQuestion(word) {
+    if (this.synMode) {
+      const sq = buildSynonymQuestion(word, MultipleChoiceGame.OPTION_COUNT);
+      if (sq) { this.currentDir = 'syn'; return { word, isEnToTr: true, syn: sq, options: sq.options }; }
+    }
     const dir = this._resolveDirection();
     this.currentDir = dir;
     const isEnToTr = dir === 'en-to-tr';
@@ -2531,7 +2671,7 @@ class MultipleChoiceGame {
             <i data-lucide="star" class="w-5 h-5 ${starred ? 'fill-amber-400' : ''}"></i>
           </button>
           <span class="text-xs uppercase tracking-widest text-brand-400 font-semibold mb-2 block">
-            ${isEnToTr ? 'Bu kelimenin Türkçe karşılığı nedir?' : 'Bu kelimenin İngilizce karşılığı nedir?'}
+            ${q.syn ? 'Eş anlamlısı hangisi? (≈)' : (isEnToTr ? 'Bu kelimenin Türkçe karşılığı nedir?' : 'Bu kelimenin İngilizce karşılığı nedir?')}
           </span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 font-display flex items-center justify-center gap-2 flex-wrap">
             <span>${escapeHtml(isEnToTr ? currentWord.en : currentWord.tr)}</span>
@@ -2558,6 +2698,7 @@ class MultipleChoiceGame {
             </button>
           `).join('')}
         </div>
+        ${q.syn ? '<p id="quiz-syn-note" class="syn-note"></p>' : ''}
         ${this.shortcutsEnabled ? `<p class="text-[11px] text-slate-500 mt-3 text-center">Klavye: A-B-C-D veya 1-2-3-4 ile seç • R ile dinle</p>` : ''}
         ${hardWordLearnButtonHtml(currentWord)}
       </div>
@@ -2673,7 +2814,13 @@ class MultipleChoiceGame {
       WordStore.recordMistake(currentWord.id, 'multiple-choice', this._skillForCurrent());
     }
 
-    const delay = 1100;
+    let delay = 1100;
+    const synQ = this.currentQuestion && this.currentQuestion.syn;
+    if (synQ) {
+      const note = document.getElementById('quiz-syn-note');
+      if (note) { note.textContent = synonymExplainText(synQ); note.classList.add(isCorrect ? 'ok' : 'bad'); }
+      delay = isCorrect ? 1800 : 2600;   // eş anlamlıyı ve anlamları okumaya zaman
+    }
     this._setTimeout(() => {
       this.locked = false;
       if (this.currentIndex < this.words.length - 1) {
@@ -3726,10 +3873,16 @@ class WordBombGame {
 
   buildQuestion() {
     // Soru kelimesi: zorlu kelimeler öncelikli bir kuyruktan alınır.
+    // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler ve "≈ ?" sorusu.
+    const synPool = synonymModeWords(this.pool);
     if (!this._wordQueue || this._wordQueue.length === 0) {
-      this._wordQueue = WordProgress.order(this.pool, { gameType: 'word-bomb', limit: 300 });
+      this._wordQueue = WordProgress.order(synPool || this.pool, { gameType: 'word-bomb', limit: 300 });
     }
     const word = this._wordQueue.shift();
+    if (synPool && word) {
+      const sq = buildSynonymQuestion(word, 4);
+      if (sq) return { word, correct: sq.correct, options: sq.options, boss: (word.wrongCount || 0) > 0, syn: sq };
+    }
     const correctText = this.displayMeaning(word);
 
     // Çeldiriciler: doğru kelimeyle ortak anlamı olmayan 3 kelime (aynı tür öncelikli)
@@ -4014,7 +4167,10 @@ class WordBombGame {
     AudioService.playSfx('wrong');
     this.explode();
     const fb = document.getElementById('bomb-feedback');
-    if (fb && w) { fb.textContent = `${w.en} = ${w.tr}`; fb.className += ' text-amber-300'; }
+    if (fb && w) {
+      fb.textContent = this.question && this.question.syn ? synonymExplainText(this.question.syn) : `${w.en} = ${w.tr}`;
+      fb.className += ' text-amber-300';
+    }
 
     if (this.lives <= 0) {
       this.finished = true;
@@ -5486,6 +5642,8 @@ class TimeAttackGame {
   renderDurationSelect() {
     this.phase = 'select';
     if (!this.mode) { try { this.mode = localStorage.getItem(TimeAttackGame.MODE_KEY) || 'classic'; } catch (e) { this.mode = 'classic'; } }
+    const synOn = !!synonymModeWords(WordStore.getWords());
+    if (synOn) this.mode = 'classic';
     const courier = this.mode === 'courier';
     const best = courier ? NightCourierGame.loadBest() : this.loadBest();
     const desc = { 30: 'Hızlı tur', 60: 'Klasik', 90: 'Uzun tur', 120: 'Maraton' };
@@ -5496,9 +5654,10 @@ class TimeAttackGame {
           <i data-lucide="timer" class="w-8 h-8"></i>
         </div>
         <h3 class="text-2xl font-bold font-display text-white mb-3">Süre Seç</h3>
+        ${synOn ? '<div class="syn-mode-chip mb-3">⇄ Eş anlamlı modu: kelimenin eş anlamlısını bul</div>' : `
         <div class="w-full flex gap-1 p-1 rounded-xl bg-slate-800/80 border border-slate-700 mb-3">
           ${modeBtn('classic', '⏱ Klasik')}${modeBtn('courier', '🏃 Gece Kuryesi')}
-        </div>
+        </div>`}
         <p class="text-slate-400 text-sm mb-6">${courier
           ? 'Neon çatılarda koş: kapı gelmeden doğru anlamın şeridine geç, bacadan zıpla, ipin altından eğil. Her 5 doğruda +2 sn, yanlışta −3 sn.'
           : 'Serini koru: her 5 doğruda +2 sn. Yanlışta −3 sn ama doğru cevabı görürsün.'}</p>
@@ -5559,7 +5718,8 @@ class TimeAttackGame {
     this.missed = new Map();      // id → kelime (turda yanlış yapılanlar)
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
     this.asked = 0;
-    this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'time-attack', limit: 400 });
+    this.synMode = !!synonymModeWords(WordStore.getWords());
+    this.queue = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
     this.endTime = Date.now() + seconds * 1000;
     this.pausedLeft = null;
     this.toggleTimer(true);
@@ -5601,8 +5761,13 @@ class TimeAttackGame {
     // Önce zamanı gelmiş tekrarlar (kaçırılan kelimeler 3 soru sonra geri gelir)
     const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
     if (i >= 0) return this.retryQueue.splice(i, 1)[0].word;
-    if (!this.queue.length) this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'time-attack', limit: 400 });
+    if (!this.queue.length) this.queue = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
     return this.queue.shift();
+  }
+
+  // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler
+  roundPool() {
+    return (this.synMode && synonymModeWords(WordStore.getWords())) || WordStore.getWords();
   }
 
   nextQuestion() {
@@ -5610,6 +5775,10 @@ class TimeAttackGame {
     const word = this.pickWord();
     if (!word) { this.finish(); return; }
     this.asked++;
+    if (this.synMode) {
+      const sq = buildSynonymQuestion(word, 4);
+      if (sq) { this.q = { word, dir: 'syn', syn: sq, options: sq.options, locked: false }; this.render(); return; }
+    }
     const stage = WordProgress.stageOf ? WordProgress.stageOf(word) : 0;
     const dir = stage >= 2 && Math.random() < 0.5 ? 'tr-to-en' : 'en-to-tr';
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
@@ -5639,8 +5808,8 @@ class TimeAttackGame {
           </div>
         </div>
         <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 text-center shadow-xl mb-5">
-          <span class="text-xs uppercase tracking-widest text-red-400 font-semibold mb-1 block">${dir === 'en-to-tr' ? 'Türkçe karşılığı?' : 'İngilizcesi?'}</span>
-          <h2 class="${dir === 'en-to-tr' ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-extrabold text-white font-display break-words">${escapeHtml(dir === 'en-to-tr' ? word.en : word.tr)}</h2>
+          <span class="text-xs uppercase tracking-widest text-red-400 font-semibold mb-1 block">${dir === 'syn' ? 'Eş anlamlısı? (≈)' : (dir === 'en-to-tr' ? 'Türkçe karşılığı?' : 'İngilizcesi?')}</span>
+          <h2 class="${dir !== 'tr-to-en' ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-extrabold text-white font-display break-words">${escapeHtml(dir === 'tr-to-en' ? word.tr : word.en)}</h2>
           <p class="text-[11px] text-slate-500 mt-1">${WordProgress.STAGE_ICONS ? WordProgress.STAGE_ICONS[WordProgress.stageOf(word)] + ' ' + WordProgress.STAGE_NAMES[WordProgress.stageOf(word)] : ''}</p>
         </div>
         <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="ta-options">
@@ -5649,7 +5818,7 @@ class TimeAttackGame {
               <span class="text-[10px] text-slate-500 mr-2">${i + 1}</span><span class="flex-1">${escapeHtml(o.text)}</span>
             </button>`).join('')}
         </div>
-        <p id="ta-feedback" class="mt-3 h-5 text-sm font-semibold text-center"></p>
+        <p id="ta-feedback" class="mt-3 min-h-5 text-sm font-semibold text-center"></p>
       </div>`;
     this.stage.querySelectorAll('#ta-options .game-option-btn').forEach(btn =>
       btn.addEventListener('click', () => this.answer(parseInt(btn.dataset.i, 10))));
@@ -5694,14 +5863,17 @@ class TimeAttackGame {
       this.retryQueue.push({ word, dueAt: this.asked + 3 });
       this.addTime(-3000);
       this.flashDelta('−3 sn', 'text-rose-400');
-      if (fb) { fb.textContent = `${word.en} = ${word.tr}`; fb.className = 'mt-3 text-sm font-semibold text-center text-amber-300'; }
+      if (fb) {
+        fb.textContent = this.q.syn ? synonymExplainText(this.q.syn) : `${word.en} = ${word.tr}`;
+        fb.className = 'mt-3 text-sm font-semibold text-center text-amber-300';
+      }
       // Doğru cevabı öğrenme anı: sayaç durur
       this.pauseClock();
       this.revealTimer = setTimeout(() => {
         this.resumeClock();
         if (this.timeLeftMs() <= 0) { this.finish(); return; }
         this.nextQuestion();
-      }, 1400);
+      }, this.q.syn ? 2400 : 1400);
     }
     updateGameScore(this.score);
   }

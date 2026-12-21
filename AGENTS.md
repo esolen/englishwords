@@ -320,3 +320,17 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   eş anlamlıları artık EZMEZ, mevcut listeyle birleştirir.
 - Kelime Kartları cevap yüzünde eş (en çok 5) ve zıt (en çok 3) anlamlılar yalnızca İngilizce çip olarak görünür; havuzda
   Türkçesi olan çipe dokununca anlamların tamamı toast ile gösterilir (kart dönmez).
+
+## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
+
+- Ana ekranda "Eş Anlamlılarla Çalış" anahtarı (`#synonym-mode-toggle`, sayaç `#synonym-count-badge`).
+- **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
+- **Açıkken** ana ekranda yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
+  sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
+  Şu an: flashcards, multiple-choice, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
+  Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
+  "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
+  aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
+- **Kural:** Yeni bir oyun eklendiğinde veya mevcut biri güncellendiğinde eş anlamlı moda uygun mu diye değerlendirin;
+  uygunsa soru üretimine `buildSynonymQuestion` ekleyip id'sini `SYN_GAMES`'e yazın (kullanıcı isteği). Uygun değilse
+  listeye eklemeyin; mod açıkken o oyun görünmez.

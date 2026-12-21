@@ -961,3 +961,19 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .danger-text { color: #fb7185 !important; }
 .fc3d-syn-chip.has-tr { cursor: help; border: 0; font: inherit; font-size: 11.5px; text-decoration: underline dotted rgba(224,242,254,.6); text-underline-offset: 3px; }
 .fc3d-syn-chip.has-tr:hover { background: rgba(255,255,255,.22); }
+
+/* Eş Anlamlılarla Çalış: cevap sonrası açıklama */
+.syn-note { margin-top: .75rem; min-height: 1.25rem; font-size: .85rem; font-weight: 600; text-align: center; color: #cbd5e1; line-height: 1.35; }
+.syn-note.ok { color: #6ee7b7; }
+.syn-note.bad { color: #fcd34d; }
+
+/* Eş Anlamlılarla Çalış */
+.game-card.syn-hidden { display: none !important; }
+.syn-banner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .9rem; background: rgba(14, 165, 233, .1); border: 1px solid rgba(56, 189, 248, .35); color: #bae6fd; font-size: .8rem; line-height: 1.4; }
+.syn-banner b { color: #e0f2fe; }
+.syn-banner button { flex-shrink: 0; padding: .35rem .8rem; border-radius: .6rem; background: rgba(15, 23, 42, .7); border: 1px solid rgba(56, 189, 248, .4); color: #e0f2fe; font-weight: 600; font-size: .75rem; cursor: pointer; }
+.syn-banner button:hover { background: rgba(14, 165, 233, .25); }
+.syn-mode-chip { padding: .45rem .9rem; border-radius: .75rem; background: rgba(14, 165, 233, .12); border: 1px solid rgba(56, 189, 248, .35); color: #bae6fd; font-size: .8rem; font-weight: 600; }
+.syn-note { margin-top: .75rem; min-height: 1.25rem; font-size: .85rem; font-weight: 600; text-align: center; color: #cbd5e1; line-height: 1.35; }
+.syn-note.ok { color: #6ee7b7; }
+.syn-note.bad { color: #fcd34d; }
