@@ -740,7 +740,7 @@ function updateHeaderBadges() {
   if (diffBadge) diffBadge.textContent = difficult.length;
 
   const synBadge = document.getElementById('synonym-count-badge');
-  if (synBadge) synBadge.textContent = words.filter(w => Array.isArray(w.synonyms) && w.synonyms.length).length;
+  if (synBadge) synBadge.textContent = words.filter(w => synonymsOf(w).length > 0).length;
 
   const diffCardBadge = document.getElementById('difficult-card-count');
   if (diffCardBadge) diffCardBadge.textContent = difficult.length;
@@ -1525,6 +1525,10 @@ function launchGame(gameId) {
   WordStore.syncFiltersFromDOM();
 
   const words = WordStore.getWords();
+  // Eş anlamlı modu açık ama seçili havuzda eş anlamlısı olan kelime yoksa sessizce normal sorma: söyle
+  if (SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
+    showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
+  }
   if (words.length === 0) {
     if (WordStore.useOnlyStudyList) {
       showToast('Özel çalışma listenizde henüz kelime yok! Kelime tablosundan yıldız ikonuna basarak kelime ekleyin.', 'warning');
@@ -2342,6 +2346,16 @@ function applySynonymModeToDashboard() {
   document.querySelectorAll('#game-modules-grid .game-card').forEach(card => {
     card.classList.toggle('syn-hidden', on && !SYN_GAMES.includes(card.getAttribute('data-game') || ''));
   });
+  const CAT = { lessons: ['step-by-step-lessons'], classic: ['flashcards', 'multiple-choice', 'review-center'],
+    interactive: ['matching', 'fill-blanks'], speed: ['word-bomb', 'time-attack', 'word-arena'] };
+  let activeHidden = false;
+  document.querySelectorAll('.category-tab-btn[data-filter]').forEach(btn => {
+    const ids = CAT[btn.getAttribute('data-filter')];
+    const hide = on && !!ids && !ids.some(id => SYN_GAMES.includes(id));
+    btn.classList.toggle('syn-hidden', hide);
+    if (hide && btn.classList.contains('active')) activeHidden = true;
+  });
+  if (activeHidden) { const all = document.querySelector('.category-tab-btn[data-filter="all"]'); if (all) all.click(); }
   const grid = document.getElementById('game-modules-grid');
   let banner = document.getElementById('synonym-mode-banner');
   if (on && grid && !banner) {

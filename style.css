@@ -968,7 +968,7 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .syn-note.bad { color: #fcd34d; }
 
 /* Eş Anlamlılarla Çalış */
-.game-card.syn-hidden { display: none !important; }
+.game-card.syn-hidden, .category-tab-btn.syn-hidden { display: none !important; }
 .syn-banner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .9rem; background: rgba(14, 165, 233, .1); border: 1px solid rgba(56, 189, 248, .35); color: #bae6fd; font-size: .8rem; line-height: 1.4; }
 .syn-banner b { color: #e0f2fe; }
 .syn-banner button { flex-shrink: 0; padding: .35rem .8rem; border-radius: .6rem; background: rgba(15, 23, 42, .7); border: 1px solid rgba(56, 189, 248, .4); color: #e0f2fe; font-weight: 600; font-size: .75rem; cursor: pointer; }

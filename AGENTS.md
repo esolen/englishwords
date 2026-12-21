@@ -327,6 +327,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
 - **Açıkken** ana ekranda yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
+  Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora, İnteraktif) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
+  yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
   Şu an: flashcards, multiple-choice, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
