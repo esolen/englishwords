@@ -13,10 +13,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` — "Kolaydan Zora" modülü (kartlar + 5 şıklı test).
-  - `HangmanGame` (Adam Asmaca) ve `WordBombGame` (Kelime Bombası) — bağımsız modüller.
-    Her ikisi de `getHangmanPool()` / `getWordBombPool()` ile yalnızca 3-10 harfli, tek
+  - `WordBombGame` (Kelime Bombası) — bağımsız modül; `getWordBombPool()` ile yalnızca 3-10 harfli, tek
     kelimelik İngilizce kelimeleri (ve aktifse study-list filtresini) kullanır.
-  - `TimeAttackGame` — 30/60/90/120 sn süre seçim ekranlı.
+  - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
+  - `WordProgress` — hafıza motoru (aşağıya bakın).
 - `api/lessons/index.js` — GET (ders üret) / POST (sonuç, seviye ilerlemesi, reset).
 - `api/lessons/_engine.js` — SAF motor: zorluk sınıflandırma, örnek cümle, 5 şıklı test,
   tekrarsız seçim. **Hardcoded kelime dizisi içermez**; havuz çağıran taraftan gelir.
@@ -96,9 +96,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch).
 - Düzenleme modu kapalıyken kart tıklaması normal çalışır; açıkken `editing` guard tıklamayı engeller.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (13 kart): flashcards, multiple-choice,
-  difficult-words, fill-blanks, word-bomb, time-attack, hangman, step-by-step-lessons, matching,
-  true-false, handwriting, pronunciation, word-arena. `resetLayout()` bu diziye göre sıralar.
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (8 kart): flashcards, multiple-choice,
+  review-center, fill-blanks, word-bomb, step-by-step-lessons, matching, word-arena.
+  `resetLayout()` bu diziye göre sıralar. Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
 
@@ -168,3 +168,26 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - İlerleme verileri (özel liste, zorlu kelimeler, istatistik, ders ilerlemesi) her zaman kullanıcıya özeldir;
   kelime adıyla (english, küçük harf) ve oturumdaki `user_id` ile saklanır.
 - Kullanıcının kendi eklediği kelimeler yalnızca kendisine görünür; kütüphanede aynı kelime/anlam varsa tekrar edilmez.
+
+## YDS odaklı sadeleştirme (kaldırılan oyunlar)
+
+- Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca, Telaffuz ve Zamana Karşı **kaldırıldı** (YDS'ye katkısı
+  düşük / tekrar eden tanıma sorusu). Sınıfları, `GAMES` kayıtları, kartları, CSS'i ve Tesseract betiği silindi.
+  Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame` hâlâ başlıktaki
+  Zorlu butonlarından açılır.
+
+## Hafıza motoru (`WordProgress`, aralıklı tekrar)
+
+- Aşamalar: 0 Yeni, 1 Tanıdık 🥉, 2 Biliyor 🥈, 3 Bağlamda 🥇, 4 Usta 🏆. Aralıklar 1/3/7/21 gün (en çok 120).
+- Günde en fazla **bir** aşama atlanır (`advDay`). Yanlış cevap: aşama −1 (en az 1), tekrar 10 dk sonra,
+  o gün yeniden atlama yok.
+- Beceri tavanı (`skillFor`/`GAME_SKILL`): kart & zorlu (self) ≤1, tanıma ≤2, hatırlama (TR→EN, boşluk) ≤2,
+  bağlam ≤4. Düşük beceri yüksek aşamayı düşürmez. Yeni oyun eklerken `GAME_SKILL`'e beceri girin.
+- Zorlu listesinden otomatik çıkış: **art arda 2 doğru** (`streak>=2`) ve beceri tavanı > 0.
+- Tüm kayıtlar `WordStore.recordMistake/recordSuccess(id, gameType, skill)` üzerinden `WordProgress.record`'a gider.
+- Kelime seçimi: oyunlar `WordProgress.order(pool, {gameType, limit})` kullanır (önce zamanı gelenler ≈%60,
+  sonra yeniler ≈%40, en son yakın zamanda görülenler).
+- Kalıcılık: tablo `word_progress (user_id, word_key)`; `GET /api/words` → `progress`, `POST /api/words`
+  `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
+  İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
+- Günlük Tekrar oturumu: 20 kelime (zamanı gelen → zorlu → order), aynı İngilizce kelime bir turda tekrarlanmaz.
