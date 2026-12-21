@@ -1621,53 +1621,232 @@ function getRandomSample(array, count) {
 // ============================================================================
 // MODÜL 1: KELİME KARTLARI (FLASHCARDS)
 // ============================================================================
+// Kelime Kartları ayarları (localStorage'da kalıcı)
+const FlashcardSettings = {
+  KEY: 'flashcards_settings_v1',
+  dir: 'en-tr',        // 'en-tr' | 'tr-en' | 'mixed'
+  size: 20,            // 10 | 20 | 30 | 50
+  autoSpeak: false,
+  SIZES: [10, 20, 30, 50],
+  load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {};
+      if (['en-tr', 'tr-en', 'mixed'].includes(o.dir)) this.dir = o.dir;
+      if (this.SIZES.includes(o.size)) this.size = o.size;
+      if (typeof o.autoSpeak === 'boolean') this.autoSpeak = o.autoSpeak;
+    } catch (e) { /* yoksay */ }
+    return this;
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify({ dir: this.dir, size: this.size, autoSpeak: this.autoSpeak })); } catch (e) { /* yoksay */ }
+  }
+};
+
 class FlashcardsGame {
   // 3D Kelime Kartları: kalınlığı olan kart, arkada deste, eğilme + parlama, kaydırarak cevap.
   // Sağa kaydır / → = Biliyorum, sola / ← = Zorlandım, dokun / Boşluk = çevir.
-  constructor(words) {
-    // 5000+ kelimede anlık yanıt için 20 kelimelik çalışma paketi (hafıza motoru sırası).
-    this.words = Array.isArray(words) && words.length
-      ? words.slice()
-      : WordProgress.order(WordStore.getWords(), { gameType: 'flashcards', limit: 20 });
-    this.isRetry = Array.isArray(words) && words.length > 0;
+  // Yön: İngilizce→Türkçe / Türkçe→İngilizce / Karışık. "Zorlandım" denen kart aynı destede
+  // birkaç kart sonra tekrar gelir (en çok 3 kez); bu tekrarlar hafıza motorunu ilerletmez.
+  // Not: Kelime türü (fiil/isim) etiketleri GÖSTERİLMEZ — veritabanındaki tür bilgisi güvenilir değil.
+  constructor(words, opts = {}) {
+    this.settings = FlashcardSettings.load();
+    this.sourceWords = Array.isArray(words) && words.length ? words.slice() : null;
+    this.isRetry = !!this.sourceWords;
+    this.skipSetup = !!opts.skipSetup || this.isRetry;
+    this.queue = [];
     this.currentIndex = 0;
     this.isFlipped = false;
-    this.knownCount = 0;
-    this.results = new Map();      // id → 'known' | 'hard' (son karar)
+    this.first = new Map();        // id → ilk karar: 'known' | 'hard'
+    this.learned = new Set();      // ilk seferde zorlanıp tekrarda bilinenler
+    this.stageBefore = new Map();  // id → destenin başındaki hafıza aşaması
     this.busy = false;
     this.drag = null;
     this.keyHandler = (e) => this.onKey(e);
     this.reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   }
 
+  static MAX_REPEAT = 3;
+  static REPEAT_GAP = 4;
+
   init() {
     setGameHeader('Kelime Kartları', 'Dokun: çevir · Sağa kaydır: Biliyorum · Sola kaydır: Zorlandım');
     window.addEventListener('keydown', this.keyHandler);
-    this.render(true);
+    if (this.skipSetup) this.startDeck();
+    else this.renderSetup();
   }
 
   get stage() { return document.getElementById('game-stage'); }
+  get knownCount() { let n = 0; this.first.forEach(v => { if (v === 'known') n++; }); return n; }
 
+  // ------------------------------------------------------------- Ayar ekranı
+  renderSetup() {
+    const stage = this.stage;
+    if (!stage) return;
+    const s = this.settings;
+    const poolSize = WordStore.getWords().length;
+    const opt = (group, value, label, sub, active) => `
+      <button type="button" class="fc-opt ${active ? 'active' : ''}" data-group="${group}" data-value="${value}">
+        <b>${label}</b>${sub ? `<span>${sub}</span>` : ''}
+      </button>`;
+    stage.innerHTML = `
+      <div class="fc-setup w-full max-w-lg">
+        <div class="text-center mb-5">
+          <div class="text-4xl mb-2">🃏</div>
+          <h3 class="text-xl font-bold text-white font-display">Kelime Kartları</h3>
+          <p class="text-xs text-slate-400 mt-1">Aktif havuzunda <b class="text-slate-200">${poolSize}</b> kelime var. Önce zamanı gelen tekrarlar, sonra yeni kelimeler gelir.</p>
+        </div>
+        <p class="fc-label">Yön</p>
+        <div class="fc-opts cols-3">
+          ${opt('dir', 'en-tr', 'İngilizce → Türkçe', 'Anlamını hatırla', s.dir === 'en-tr')}
+          ${opt('dir', 'tr-en', 'Türkçe → İngilizce', 'Kelimeyi hatırla', s.dir === 'tr-en')}
+          ${opt('dir', 'mixed', 'Karışık', 'İkisi birden', s.dir === 'mixed')}
+        </div>
+        <p class="fc-label">Deste</p>
+        <div class="fc-opts cols-4">
+          ${FlashcardSettings.SIZES.map(n => opt('size', n, `${n} kart`, '', s.size === n)).join('')}
+        </div>
+        <label class="fc-toggle">
+          <input type="checkbox" id="fc-auto-speak" ${s.autoSpeak ? 'checked' : ''}>
+          <span>İngilizce kelimeyi otomatik seslendir</span>
+        </label>
+        <button id="fc-start" class="fc-start">Başla</button>
+      </div>`;
+    stage.querySelectorAll('.fc-opt').forEach(b => b.addEventListener('click', () => {
+      const g = b.dataset.group;
+      stage.querySelectorAll(`.fc-opt[data-group="${g}"]`).forEach(x => x.classList.toggle('active', x === b));
+      if (g === 'dir') s.dir = b.dataset.value;
+      else s.size = Number(b.dataset.value);
+      s.save();
+      AudioService.playSfx('click');
+    }));
+    const auto = stage.querySelector('#fc-auto-speak');
+    auto.addEventListener('change', () => { s.autoSpeak = auto.checked; s.save(); });
+    stage.querySelector('#fc-start').addEventListener('click', () => this.startDeck());
+  }
+
+  pickDir() {
+    const d = this.settings.dir;
+    if (d === 'mixed') return Math.random() < 0.5 ? 'en-tr' : 'tr-en';
+    return d;
+  }
+
+  startDeck() {
+    // Aynı İngilizce kelime (ör. listede iki kez kayıtlı) bir destede yalnızca bir kez gelir;
+    // hafıza motoru da kelimeyi İngilizce yazımıyla tanır.
+    const uniqueByEn = (list) => {
+      const seen = new Set();
+      return list.filter(w => { const k = normEn(w.en); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+    };
+    const words = this.sourceWords
+      ? uniqueByEn(this.sourceWords)
+      : uniqueByEn(WordProgress.order(uniqueByEn(WordStore.getWords()), { gameType: 'flashcards', limit: this.settings.size }));
+    this.queue = words.map(w => ({ word: w, dir: this.pickDir(), repeat: 0 }));
+    this.currentIndex = 0;
+    this.isFlipped = false;
+    this.first.clear();
+    this.learned.clear();
+    this.stageBefore = new Map(words.map(w => [String(w.id), WordProgress.stageOf(w)]));
+    // Eş anlamlıların Türkçesini göstermek için tüm geçerli kelimeler (filtreden bağımsız)
+    this.meaningOf = new Map();
+    WordStore.getDistractorPool().forEach(w => {
+      const k = normEn(w.en);
+      if (k && !this.meaningOf.has(k)) this.meaningOf.set(k, w.tr);
+    });
+    this.render(true);
+  }
+
+  // -------------------------------------------------------------- Kart çizimi
   stageBadge(word) {
-    if (!WordProgress.STAGE_ICONS) return '';
     const st = WordProgress.stageOf(word);
     return `<span class="fc3d-chip">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>`;
+  }
+
+  synonymsHtml(word) {
+    const own = normEn(word.en);
+    const list = (Array.isArray(word.synonyms) ? word.synonyms : [])
+      .map(x => String(x || '').trim()).filter(x => x && normEn(x) !== own);
+    const uniq = list.filter((x, i) => list.findIndex(y => normEn(y) === normEn(x)) === i).slice(0, 5);
+    if (!uniq.length) return '';
+    return `
+      <div class="fc3d-syn">
+        <span class="fc3d-syn-title">Eş anlamlılar</span>
+        <div class="fc3d-syn-list">${uniq.map(x => {
+          const tr = this.meaningOf && this.meaningOf.get(normEn(x));
+          return `<span class="fc3d-syn-chip"><b>${escapeHtml(x)}</b>${tr ? ` <i>${escapeHtml(tr)}</i>` : ''}</span>`;
+        }).join('')}</div>
+      </div>`;
+  }
+
+  englishFace(word, synonyms) {
+    const len = Math.max(6, ...String(word.en).split(/\s+/).map(t => t.length));
+    return `
+      <div class="my-auto text-center px-2 relative w-full">
+        <div class="text-[10px] uppercase tracking-[0.3em] text-brand-300/80 font-bold mb-2">İngilizce</div>
+        <h2 class="fc3d-word font-display" style="--len:${len}">${escapeHtml(word.en)}</h2>
+        ${word.ipa ? `<p class="mt-2 text-sm sm:text-base font-mono text-slate-300/80">[${escapeHtml(word.ipa)}]</p>` : ''}
+        ${synonyms ? this.synonymsHtml(word) : ''}
+      </div>`;
+  }
+
+  turkishFace(word, synonyms) {
+    return `
+      <div class="my-auto text-center px-2 relative w-full">
+        <div class="text-[10px] uppercase tracking-[0.3em] text-sky-200 font-bold mb-2">Türkçe Anlamı</div>
+        <h2 class="fc3d-meaning font-display">${escapeHtml(word.tr)}</h2>
+        ${synonyms ? this.synonymsHtml(word) : ''}
+      </div>`;
   }
 
   render(enter) {
     const stage = this.stage;
     if (!stage) return;
-    if (this.words.length === 0) {
-      stage.innerHTML = `<div class="text-center text-slate-400">Veritabanında kelime bulunmuyor.</div>`;
+    if (this.queue.length === 0) {
+      stage.innerHTML = `<div class="text-center text-slate-400">Çalışılacak kelime bulunamadı.</div>`;
       return;
     }
-    const word = this.words[this.currentIndex];
-    const total = this.words.length;
+    const entry = this.queue[this.currentIndex];
+    const word = entry.word;
+    const enFront = entry.dir === 'en-tr';
+    const total = this.queue.length;
     const left = total - this.currentIndex - 1;
-    const hardCount = Array.from(this.results.values()).filter(v => v === 'hard').length;
+    let hardCount = 0;
+    this.first.forEach(v => { if (v === 'hard') hardCount++; });
     const starred = WordStore.isInStudyList(word.en);
-    const pos = resolveWordPos(word);
     updateGameScore(this.knownCount);
+
+    const listenBtn = `<button id="card-listen-btn" class="fc3d-listen" title="Sesli Oku (S)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>`;
+    const front = `
+      <div class="fc3d-face fc3d-front">
+        <div class="fc3d-glow"></div>
+        <div class="w-full flex items-center justify-between gap-2 relative">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            ${this.stageBadge(word)}
+            <span class="fc3d-chip">YDS ${Number(word.ydsLevel) || 1}</span>
+            ${entry.repeat ? '<span class="fc3d-chip fc3d-chip-repeat">🔁 Tekrar</span>' : ''}
+          </div>
+          <button id="fc-star-btn" class="fc3d-icon-btn ${starred ? 'text-amber-300 border-amber-400/50 bg-amber-500/20' : 'text-slate-300'}" title="Özel Listeye Ekle/Çıkar">
+            <i data-lucide="star" class="w-4 h-4 ${starred ? 'fill-amber-300' : ''}"></i>
+          </button>
+        </div>
+        ${enFront ? this.englishFace(word, false) : this.turkishFace(word, false)}
+        <div class="w-full flex items-center justify-between relative">
+          ${enFront ? listenBtn : `<span class="text-[11px] text-slate-300/70">İngilizcesi ne?</span>`}
+          <span class="text-[11px] text-slate-300/70 flex items-center gap-1"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için dokun</span>
+        </div>
+      </div>`;
+    const back = `
+      <div class="fc3d-face fc3d-back">
+        <div class="fc3d-glow"></div>
+        <div class="w-full flex items-center justify-between relative">
+          <span class="text-[10px] uppercase tracking-[0.3em] text-sky-200 font-bold">${enFront ? 'Cevap' : 'İngilizcesi'}</span>
+          <span class="fc3d-chip">${escapeHtml(enFront ? word.en : word.tr)}</span>
+        </div>
+        ${enFront ? this.turkishFace(word, true) : this.englishFace(word, true)}
+        <div class="w-full flex items-center justify-between text-[11px] text-sky-100/80 relative">
+          ${enFront ? `<span class="flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir</span>` : listenBtn}
+          <span>Biliyor musun? Kaydır →</span>
+        </div>
+      </div>`;
 
     stage.innerHTML = `
       <div class="w-full max-w-lg flex flex-col items-center pb-4 select-none">
@@ -1682,50 +1861,15 @@ class FlashcardsGame {
         <div class="fc3d-scene" id="fc3d-scene">
           ${left >= 2 ? '<div class="fc3d-ghost" style="--d:2"></div>' : ''}
           ${left >= 1 ? '<div class="fc3d-ghost" style="--d:1"></div>' : ''}
-          <div class="fc3d-card ${enter && !this.reduced ? 'fc3d-enter' : ''}" id="fc3d-card" tabindex="0" aria-label="Kelime kartı: ${escapeHtml(word.en)}">
+          <div class="fc3d-card ${enter && !this.reduced ? 'fc3d-enter' : ''}" id="fc3d-card" tabindex="0" aria-label="Kelime kartı">
             <div class="fc3d-flip ${this.isFlipped ? 'flipped' : ''}" id="fc3d-flip">
               <div class="fc3d-layer" style="--z:-2px"></div>
               <div class="fc3d-layer" style="--z:-1px"></div>
               <div class="fc3d-layer" style="--z:0px"></div>
               <div class="fc3d-layer" style="--z:1px"></div>
               <div class="fc3d-layer" style="--z:2px"></div>
-              <div class="fc3d-face fc3d-front">
-                <div class="fc3d-glow"></div>
-                <div class="w-full flex items-center justify-between gap-2 relative">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${this.stageBadge(word)}
-                    ${pos ? `<span class="fc3d-chip">${escapeHtml(posLabelTr(pos))}</span>` : ''}
-                  </div>
-                  <button id="fc-star-btn" class="fc3d-icon-btn ${starred ? 'text-amber-300 border-amber-400/50 bg-amber-500/20' : 'text-slate-300'}" title="Özel Listeye Ekle/Çıkar">
-                    <i data-lucide="star" class="w-4 h-4 ${starred ? 'fill-amber-300' : ''}"></i>
-                  </button>
-                </div>
-                <div class="my-auto text-center px-2 relative">
-                  <div class="text-[10px] uppercase tracking-[0.3em] text-brand-300/80 font-bold mb-2">İngilizce</div>
-                  <h2 class="fc3d-word font-display" style="--len:${Math.max(6, ...String(word.en).split(/\s+/).map(t => t.length))}">${escapeHtml(word.en)}</h2>
-                  ${word.ipa ? `<p class="mt-2 text-sm sm:text-base font-mono text-slate-300/80">[${escapeHtml(word.ipa)}]</p>` : ''}
-                </div>
-                <div class="w-full flex items-center justify-between relative">
-                  <button id="card-listen-btn" class="fc3d-listen" title="Sesli Oku">
-                    <i data-lucide="volume-2" class="w-4 h-4"></i> Dinle
-                  </button>
-                  <span class="text-[11px] text-slate-300/70 flex items-center gap-1"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için dokun</span>
-                </div>
-              </div>
-              <div class="fc3d-face fc3d-back">
-                <div class="fc3d-glow"></div>
-                <div class="w-full flex items-center justify-between relative">
-                  <span class="text-[10px] uppercase tracking-[0.3em] text-sky-200 font-bold">Türkçe Anlamı</span>
-                  <span class="fc3d-chip">${escapeHtml(word.en)}</span>
-                </div>
-                <div class="my-auto text-center px-2 relative">
-                  <h2 class="fc3d-meaning font-display">${escapeHtml(word.tr)}</h2>
-                </div>
-                <div class="w-full flex items-center justify-between text-[11px] text-sky-100/80 relative">
-                  <span class="flex items-center gap-1"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir</span>
-                  <span>Biliyor musun? Kaydır →</span>
-                </div>
-              </div>
+              ${front}
+              ${back}
             </div>
             <div class="fc3d-stamp fc3d-stamp-know" id="fc3d-stamp-know">BİLİYORUM</div>
             <div class="fc3d-stamp fc3d-stamp-hard" id="fc3d-stamp-hard">ZORLANDIM</div>
@@ -1753,6 +1897,14 @@ class FlashcardsGame {
 
     if (window.lucide) window.lucide.createIcons();
     this.bindEvents(word);
+    if (this.settings.autoSpeak && enFront && !this.isFlipped) this.speakSoon(word);
+  }
+
+  speakSoon(word) {
+    clearTimeout(this.speakTimer);
+    this.speakTimer = setTimeout(() => {
+      if (this.queue[this.currentIndex] && this.queue[this.currentIndex].word === word) AudioService.speak(word.en);
+    }, 350);
   }
 
   bindEvents(word) {
@@ -1844,34 +1996,62 @@ class FlashcardsGame {
     const f = document.getElementById('fc3d-flip');
     if (f) f.classList.toggle('flipped', this.isFlipped);
     AudioService.playSfx('click');
+    const entry = this.queue[this.currentIndex];
+    // Türkçe→İngilizce kartta İngilizce cevap arka yüzdedir: çevrilince seslendir
+    if (entry && this.settings.autoSpeak && entry.dir === 'tr-en' && this.isFlipped) this.speakSoon(entry.word);
+  }
+
+  // Bu kelime için mevcut karttan sonra bekleyen tekrar var mı?
+  pendingRepeatIndex(id) {
+    for (let i = this.currentIndex + 1; i < this.queue.length; i++) {
+      if (String(this.queue[i].word.id) === id) return i;
+    }
+    return -1;
   }
 
   answer(kind) {
     if (this.busy) return;
-    const word = this.words[this.currentIndex];
-    if (!word) return;
+    const entry = this.queue[this.currentIndex];
+    if (!entry) return;
+    const word = entry.word;
+    const id = String(word.id);
     this.busy = true;
+
     if (kind === 'known') {
-      WordStore.recordSuccess(word.id, 'flashcards');
-      if (this.results.get(String(word.id)) !== 'known') this.knownCount++;
+      if (entry.repeat === 0) {
+        WordStore.recordSuccess(word.id, 'flashcards');
+        this.first.set(id, 'known');
+        // Geri dönüp kararı değiştirdiyse bekleyen tekrarları kaldır
+        let i;
+        while ((i = this.pendingRepeatIndex(id)) !== -1) this.queue.splice(i, 1);
+      } else {
+        // Aynı destedeki tekrar: yalnızca "görüldü" (aynı gün ilerletmez)
+        WordStore.recordSuccess(word.id, 'flashcards', 'practice');
+        this.learned.add(id);
+      }
       AudioService.playSfx('correct');
     } else {
-      const prev = this.results.get(String(word.id));
-      if (prev === 'known') this.knownCount = Math.max(0, this.knownCount - 1);
-      if (prev !== 'hard') {   // aynı destede kelime başına bir kez kaydedilir
-        WordStore.recordMistake(word.id, 'flashcards');
-        showToast(`"${word.en}" zorlu kelimelere eklendi.`, 'warning');
+      if (entry.repeat === 0) {
+        if (this.first.get(id) !== 'hard') {   // aynı destede kelime başına bir kez kaydedilir
+          WordStore.recordMistake(word.id, 'flashcards');
+        }
+        this.first.set(id, 'hard');
+      }
+      this.learned.delete(id);
+      if (entry.repeat < FlashcardsGame.MAX_REPEAT && this.pendingRepeatIndex(id) === -1) {
+        const at = Math.min(this.queue.length, this.currentIndex + 1 + FlashcardsGame.REPEAT_GAP);
+        this.queue.splice(at, 0, { word, dir: entry.dir, repeat: entry.repeat + 1 });
+        if (entry.repeat === 0) showToast(`"${word.en}" birkaç kart sonra tekrar gelecek.`, 'warning');
       }
       AudioService.playSfx('wrong');
     }
-    this.results.set(String(word.id), kind);
     updateGameScore(this.knownCount);
 
     const card = document.getElementById('fc3d-card');
     const stamp = document.getElementById(kind === 'known' ? 'fc3d-stamp-know' : 'fc3d-stamp-hard');
     if (stamp) stamp.style.opacity = 1;
     const go = () => { this.busy = false; this.advance(); };
-    if (!card || this.reduced) { setTimeout(go, this.reduced ? 120 : 0); return; }
+    if (!card || this.reduced) { this.flyTimer = setTimeout(go, this.reduced ? 120 : 0); return; }
     card.classList.remove('dragging', 'fc3d-enter');
     card.classList.add(kind === 'known' ? 'fc3d-fly-right' : 'fc3d-fly-left');
     const scene = document.getElementById('fc3d-scene');
@@ -1888,13 +2068,13 @@ class FlashcardsGame {
   }
 
   advance() {
-    if (this.currentIndex < this.words.length - 1) {
+    if (this.currentIndex < this.queue.length - 1) {
       this.currentIndex++;
       this.isFlipped = false;
       this.render(true);
     } else {
       AudioService.playSfx('win');
-      WordProgress.flush && WordProgress.flush();
+      if (WordProgress.flush) WordProgress.flush();
       this.renderComplete();
     }
   }
@@ -1907,45 +2087,79 @@ class FlashcardsGame {
     if (k === ' ' || k === 'enter') { e.preventDefault(); this.flip(); }
     else if (k === 'arrowright') { e.preventDefault(); this.answer('known'); }
     else if (k === 'arrowleft') { e.preventDefault(); this.answer('hard'); }
-    else if (k === 's') { const w = this.words[this.currentIndex]; if (w) AudioService.speak(w.en); }
+    else if (k === 's') { const en = this.queue[this.currentIndex]; if (en) AudioService.speak(en.word.en); }
     else if (k === 'b') this.back();
+  }
+
+  // ------------------------------------------------------------- Bitiş ekranı
+  progressSummary(words) {
+    const now = Date.now();
+    const end = new Date(); end.setHours(23, 59, 59, 999); end.setDate(end.getDate() + 1);
+    const moves = [];
+    let dueSoon = 0;
+    words.forEach(w => {
+      const before = this.stageBefore.get(String(w.id)) || 0;
+      const after = WordProgress.stageOf(w);
+      if (after > before) moves.push({ w, before, after });
+      const p = WordProgress.get(w);
+      if (p && p.due > now && p.due <= end.getTime()) dueSoon++;
+    });
+    return { moves, dueSoon };
   }
 
   renderComplete() {
     const stage = this.stage;
     if (!stage) return;
-    const hard = this.words.filter(w => this.results.get(String(w.id)) === 'hard');
-    const total = this.words.length;
+    const words = [];
+    const seen = new Set();
+    this.queue.forEach(e => { const id = String(e.word.id); if (!seen.has(id)) { seen.add(id); words.push(e.word); } });
+    const hard = words.filter(w => this.first.get(String(w.id)) === 'hard');
+    const learnedNow = hard.filter(w => this.learned.has(String(w.id)));
+    const total = words.length;
+    const { moves, dueSoon } = this.progressSummary(words);
+    const ic = WordProgress.STAGE_ICONS, nm = WordProgress.STAGE_NAMES;
     stage.innerHTML = `
       <div class="text-center p-4 sm:p-6 max-w-md w-full animate-pop">
         <div class="fc3d-trophy mx-auto mb-4">🏆</div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Deste Bitti!</h3>
-        <p class="text-slate-300 text-sm mb-4">${total} kartın <span class="text-emerald-400 font-bold">${this.knownCount}</span> tanesini bildin${hard.length ? `, <span class="text-rose-400 font-bold">${hard.length}</span> tanesinde zorlandın` : ''}.</p>
+        <p class="text-slate-300 text-sm mb-4">${total} kartın <span class="text-emerald-400 font-bold">${this.knownCount}</span> tanesini ilk seferde bildin${hard.length ? `, <span class="text-rose-400 font-bold">${hard.length}</span> tanesinde zorlandın${learnedNow.length ? ` (<span class="text-emerald-300 font-bold">${learnedNow.length}</span> tanesini tekrarda bildin)` : ''}` : ''}.</p>
+
+        <div class="fc-summary">
+          <div class="fc-summary-row"><span>🔼 Aşama atlayan</span><b>${moves.length}</b></div>
+          <div class="fc-summary-row"><span>📅 Yarına kadar tekrar edilecek</span><b>${dueSoon}</b></div>
+          ${moves.length ? `<div class="fc-moves">${moves.slice(0, 30).map(m =>
+            `<span class="fc-move"><b>${escapeHtml(m.w.en)}</b> ${ic[m.before]}→${ic[m.after]} ${nm[m.after]}</span>`).join('')}</div>` : ''}
+          <p class="fc-summary-note">Kartlar kelimeyi en fazla <b>${ic[1]} ${nm[1]}</b> aşamasına taşır (kendi değerlendirmen). Daha üst aşamalar için Çoktan Seçmeli, Günlük Tekrar ve diğer test oyunlarını oyna.</p>
+        </div>
+
         ${hard.length ? `
-          <p class="text-xs text-slate-400 text-left mb-1.5">Zorlandığın kelimeler</p>
+          <p class="text-xs text-slate-400 text-left mb-1.5 mt-4">Zorlandığın kelimeler</p>
           <div class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
-            ${hard.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
+            ${hard.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border ${this.learned.has(String(w.id)) ? 'border-emerald-500/30' : 'border-rose-500/30'} text-sm">
               <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
-          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hepsini bildin, harika!</p>'}
+          </div>` : '<p class="text-sm text-emerald-300 my-4">Hepsini ilk seferde bildin, harika!</p>'}
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${hard.length ? '<button id="fc-retry-hard" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Zorlandıklarımı Tekrarla</button>' : ''}
           <button id="fc-new-deck" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm">Yeni Deste</button>
+          <button id="fc-settings" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm border border-slate-700">Ayarlar</button>
           <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
         </div>
       </div>`;
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    on('fc-retry-hard', () => this.restart(shuffleArray(hard.slice())));
-    on('fc-new-deck', () => this.restart(null));
+    on('fc-retry-hard', () => this.restart(shuffleArray(hard.slice()), { skipSetup: true }));
+    on('fc-new-deck', () => this.restart(null, { skipSetup: true }));
+    on('fc-settings', () => this.restart(null, {}));
   }
 
-  restart(words) {
+  restart(words, opts) {
     this.destroy();
-    currentGameInstance = new FlashcardsGame(words);
+    currentGameInstance = new FlashcardsGame(words, opts);
     currentGameInstance.init();
   }
 
   destroy() {
     clearTimeout(this.flyTimer);
+    clearTimeout(this.speakTimer);
     window.removeEventListener('keydown', this.keyHandler);
   }
 }
@@ -2258,7 +2472,6 @@ class MultipleChoiceGame {
     const q = this._buildQuestion(currentWord);
     this.currentQuestion = q;
     const isEnToTr = q.isEnToTr;
-    const posLabel = posLabelTr(resolveWordPos(currentWord));
     const starred = WordStore.isInStudyList(currentWord.en);
     updateGameScore(this.score);
 
@@ -2318,8 +2531,7 @@ class MultipleChoiceGame {
             ` : ''}
           </h2>
           <div class="flex items-center justify-center gap-2 flex-wrap">
-            ${isEnToTr && currentWord.ipa ? `<span class="text-sm font-mono text-slate-400">[${currentWord.ipa}]</span>` : ''}
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600 font-medium">${posLabel}</span>
+            ${isEnToTr && currentWord.ipa ? `<span class="text-sm font-mono text-slate-400">[${escapeHtml(currentWord.ipa)}]</span>` : ''}
           </div>
         </div>
 
@@ -5097,7 +5309,6 @@ class ReviewCenterGame {
         <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 text-center shadow-xl mb-5">
           <span class="text-xs uppercase tracking-widest text-violet-300 font-semibold mb-2 block">${q}</span>
           <h2 class="text-3xl sm:text-4xl font-extrabold text-white font-display break-words">${escapeHtml(prompt)}</h2>
-          ${dir === 'en-to-tr' && word.partOfSpeech ? `<p class="text-xs text-slate-500 mt-2">${escapeHtml(posLabelTr(resolveWordPos(word)))}</p>` : ''}
         </div>
         <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="review-options">
           ${options.map((o, i) => `
@@ -7423,7 +7634,6 @@ class StepByStepLessonsGame {
     const ydsLevel = Number(word.yds_level) >= 1 && Number(word.yds_level) <= this.TOTAL_LEVELS
       ? Number(word.yds_level)
       : this.currentLevel;
-    const posLabel = this.posLabel(word.part_of_speech || word.pos);
     const synonyms = Array.isArray(word.synonyms) ? word.synonyms : [];
     // Karttaki kelime Zorlu Kelimeler listesindeyse "Bunu Öğrendim" butonu gösterilir.
     const learnableWord = WordStore.getDistractorPool().find(
@@ -7459,7 +7669,6 @@ class StepByStepLessonsGame {
                 <p class="text-xs sm:text-base font-mono text-slate-400">${word.pronunciation ? `[${word.pronunciation}]` : ''}</p>
                 <div class="flex items-center justify-center gap-1.5 mt-2 flex-wrap">
                   <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">YDS Seviye ${ydsLevel}</span>
-                  <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-slate-700/60 text-slate-300 border border-slate-600 font-medium">${posLabel}</span>
                 </div>
               </div>
 

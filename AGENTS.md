@@ -77,8 +77,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Global "Kelime Türü" filtresi (`WordStore.posFilter`, `#global-pos-filter`, `global_pos_filter_v1`)
   **tamamen kaldırıldı** — istek üzerine. `getWords()` artık kelime türüne göre filtreleme yapmaz;
   yalnızca bozuk kayıtları ayıklar ve "Sadece Seçtiğim Kelimelerle Çalış" filtresini uygular.
-- Geri eklemeyin. `resolveWordPos()` / `posLabelTr()` yardımcıları SADECE gösterim ve çeldirici
-  seçimi için (Çoktan Seçmeli) hâlâ kullanılmaktadır; filtreleme amacıyla kullanılmamalıdır.
+- Geri eklemeyin. **Kelime türü (fiil/isim/sıfat…) hiçbir ekranda GÖSTERİLMEZ** — veritabanındaki tür bilgisi önceki
+  bir yapay zekâ ile üretildi ve güvenilir değil (kullanıcı isteği). `resolveWordPos()` yalnızca çeldirici seçiminde
+  iç sıralama için kullanılır (doğruluğu etkilemez); `posLabelTr()` ile etiket basan kod EKLEMEYİN.
 
 ## Çoktan Seçmeli Test (multiple-choice)
 
@@ -254,8 +255,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kaydırma: sağa = Biliyorum (`recordSuccess`), sola = Zorlandım (`recordMistake`, aynı destede kelime başına 1 kez).
   Dokunma/Boşluk = çevir, ← → tuşları, S = dinle, B = önceki kart. Butonlar: Geri / Zorlandım / Çevir / Biliyorum.
 - Ön yüzde İngilizce kelime boyutu en uzun sözcüğe göre küçülür (`--len`), heceden bölünmez; arka yüzde anlamların TAMAMI.
-- `new FlashcardsGame(words)` belirli kelimelerle deste açar (bitişte "Zorlandıklarımı Tekrarla"). `destroy()` klavye
-  dinleyicisini kaldırır. `prefers-reduced-motion` açıkken animasyonlar kapanır.
+- Açılışta ayar ekranı (`FlashcardSettings`, `flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed` (kart başına),
+  deste 10/20/30/50, otomatik seslendirme (EN yüz görününce). Deste `this.queue` = `{word, dir, repeat}`; aynı İngilizce
+  kelime bir destede bir kez. Kartlarda YDS rozeti + hafıza aşaması; kelime türü etiketi YOK. Cevap yüzünde eş anlamlılar
+  (`word.synonyms`, havuzda varsa Türkçesiyle).
+- "Zorlandım": ilk kararda bir kez `recordMistake`; kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez). Tekrar
+  kartında "Biliyorum" → `recordSuccess(id,'flashcards','practice')` (aynı gün ilerletmez), `learned` işaretlenir.
+  Geri dönüp ilk kararı Biliyorum yapınca bekleyen tekrarlar silinir. Skor = ilk seferde bilinenler (`first`).
+- Bitişte özet: aşama atlayanlar (`stageBefore` ile karşılaştırma) + yarına kadar tekrar edilecekler.
+- `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle deste açar ("Zorlandıklarımı Tekrarla"). `destroy()` klavye
+  dinleyicisini ve zamanlayıcıları kaldırır. `prefers-reduced-motion` açıkken animasyonlar kapanır.
 
 ## E-posta ve "Şifremi unuttum"
 
