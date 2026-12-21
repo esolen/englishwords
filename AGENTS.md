@@ -155,8 +155,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 5 kayıt.
 - Çıkış ve şifre değiştirme `POST /api/auth/login` içinde `action: 'logout' | 'change_password'` ile işlenir.
-  **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an 11: `_` ile başlayanlar sayılmaz);
-  yeni dosya eklemeden önce sayıyı kontrol edin, gerekirse mevcut bir uca `action` ekleyin.
+  **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an **12 — DOLU**: `_` ile başlayanlar sayılmaz);
+  yeni dosya EKLEMEYİN; mevcut bir uca `action` ekleyin (yönetim işlemleri `api/admin.js` içinde).
 - Kullanıcı içeriği (`w.en`, `w.tr`) HTML'e basılırken `escapeHtml()` kullanın.
 
 ## Ortak Kelime Kütüphanesi
@@ -167,7 +167,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kelime okuyan her uç (`/api/words`, `/api/lessons`) `fetchVisibleWords(pool, userId)` kullanmalı; yanıt
   satırlarında `library: true` → istemcide `w.isLibrary` (silme butonu gizlenir, `deleteWord` reddeder).
 - **Yazma işlemleri yalnızca oturum sahibinin kendi satırlarına** (`user_id = authUser.id`) yapılır. Kütüphane
-  satırlarını başka kullanıcı adına değiştiren/silen bir uç EKLEMEYİN.
+  satırlarını başka kullanıcı adına değiştiren/silen bir uç EKLEMEYİN. Tek istisna: yöneticinin `api/admin.js`
+  `library_*` işlemleri (yalnızca `requireAdmin` + `user_id = kütüphane sahibi` koşuluyla).
 - İlerleme verileri (özel liste, zorlu kelimeler, istatistik, ders ilerlemesi) her zaman kullanıcıya özeldir;
   kelime adıyla (english, küçük harf) ve oturumdaki `user_id` ile saklanır.
 - Kullanıcının kendi eklediği kelimeler yalnızca kendisine görünür; kütüphanede aynı kelime/anlam varsa tekrar edilmez.
@@ -269,3 +270,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kayıtta e-posta zorunlu (`emailPolicyError`). E-postası olmayan eski kullanıcılara girişte BİR KEZ sorulur
   (`needs_email`, sonra `email_prompted=TRUE`); "Hesabım" penceresinden sonradan eklenebilir/değiştirilebilir.
 - İstemci: `?reset=` / `?verify_email=` parametreleri `AuthStore.readEmailLink()` ile okunup adres çubuğundan silinir.
+
+## Yönetim Paneli (`api/admin.js`, `AdminPanel`)
+
+- Yönetici = Vercel ortam değişkeni `ADMIN_USERNAME` (kodda isim YAZMAZ). Kütüphane sahibinden (`LIBRARY_OWNER_USERNAME`)
+  ayrı bir hesaptır. Her istek `auth.requireAdmin()` (Bearer + kullanıcı adı = ADMIN_USERNAME) kontrolünden geçer;
+  istemcideki `is_admin` yalnızca butonu göstermek içindir, yetki DEĞİLDİR.
+- Giriş aynı ekrandan yapılır; giriş yanıtı ve `action:'account'` `is_admin` döner. Başlıkta `.admin-panel-btn` (kalkan)
+  yalnızca yöneticide görünür; `AdminPanel.open()` tam ekran panel açar: Kullanıcılar / Kütüphane / İşlem Kaydı.
+- Kullanıcı işlemleri: liste (e-posta, kayıt, son giriş `last_login_at`, kelime/ilerleme sayıları), kişisel ilerleme
+  detayı (özel liste, zorlu, `word_progress`, skorlar), şifre belirle (oturumlar kapanır), yenileme maili (yalnızca
+  doğrulanmış e-posta), oturumları kapat, dondur (`users.disabled` → giriş 403, `requireUser` reddeder), sil
+  (kullanıcı adını yazarak onay; CASCADE). Yönetici kendini donduramaz/silemez; kütüphane sahibi panelden silinemez.
+- Kütüphane işlemleri: listele / tekli-toplu ekle (aynı EN|TR atlanır, YDS sınıflandırması) / düzenle / sil —
+  SQL her zaman `user_id = kütüphane sahibi` koşulludur; başka kullanıcının kelimesine dokunamaz (404 / 0 satır).
+- Değişiklik yapan her işlem ve ilerleme görüntüleme `admin_log` tablosuna yazılır. Yanıtlarda şifre özeti asla yoktur.
+- Panel stilleri `style.css` içindeki `.admin-*` sınıflarıdır (Tailwind'e bağımlı değil; dinamik eklenen DOM'da JIT gecikmesi olmasın).

@@ -125,13 +125,30 @@ async function requireUser(req, res, pool) {
     const r = await pool.query(
       `SELECT s.user_id, u.username
          FROM user_sessions s JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
+        WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP AND NOT u.disabled`,
       [tokenDigest(token)]
     );
     if (r.rows.length > 0) return { id: r.rows[0].user_id, username: r.rows[0].username };
   }
   res.status(401).json({ success: false, error: 'Oturum geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın.', auth_required: true });
   return null;
+}
+
+// Yönetici: Vercel ortam değişkeni ADMIN_USERNAME ile belirlenir (kodda isim yazmaz).
+function isAdminUsername(username) {
+  const admin = String(process.env.ADMIN_USERNAME || '').trim().toLowerCase();
+  return !!admin && String(username || '').toLowerCase() === admin;
+}
+
+// Oturum + yönetici kontrolü; yetkisizse 401/403 gönderip null döner.
+async function requireAdmin(req, res, pool) {
+  const user = await requireUser(req, res, pool);
+  if (!user) return null;
+  if (!isAdminUsername(user.username)) {
+    res.status(403).json({ success: false, error: 'Bu işlem için yönetici yetkisi gerekir.' });
+    return null;
+  }
+  return user;
 }
 
 async function deleteSession(pool, req) {
@@ -214,6 +231,8 @@ module.exports = {
   usernamePolicyError,
   createSession,
   requireUser,
+  requireAdmin,
+  isAdminUsername,
   deleteSession,
   clientIp,
   isRateLimited,

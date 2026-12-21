@@ -8031,6 +8031,7 @@ const AuthStore = {
     if (this.user && this.user.id) {
       this.showApp();
       this.fetchUserWords();
+      this.refreshAccountFlags();
     } else {
       this.showGate();
       if (legacySession) this.showGateError('Güvenlik güncellemesi yapıldı. Lütfen kullanıcı adı ve şifrenizle tekrar giriş yapın.');
@@ -8151,7 +8152,7 @@ const AuthStore = {
         if (data && data.success && data.token && data.user) {
           close();
           WordProgress.reset();
-          this.user = { id: data.user.id, username: data.user.username, token: data.token };
+          this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
           localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
           showToast('Şifren yenilendi, hoş geldin!', 'success');
           this.showApp();
@@ -8359,7 +8360,31 @@ const AuthStore = {
     return null;
   },
 
+  // Yönetici butonu yalnızca yönetici hesabında görünür (yetki sunucuda ayrıca doğrulanır)
+  updateAdminButtons() {
+    const isAdmin = !!(this.user && this.user.is_admin);
+    document.querySelectorAll('.admin-panel-btn').forEach(b => b.classList.toggle('hidden', !isAdmin));
+  },
+
+  // Kayıtlı oturumla açılışta yönetici durumunu sunucudan tazele
+  async refreshAccountFlags() {
+    if (!this.user || !this.user.token) return;
+    try {
+      const resp = await apiFetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'account' })
+      });
+      const data = await resp.json().catch(() => null);
+      if (!data || !data.success || !this.user) return;
+      this.user.is_admin = !!data.is_admin;
+      localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+      this.updateAdminButtons();
+    } catch (e) { /* çevrimdışı: kayıtlı değer kalır */ }
+  },
+
   showGate() {
+    if (typeof AdminPanel !== 'undefined') AdminPanel.close();
+    this.updateAdminButtons();
     const gateView = document.getElementById('auth-gate-view');
     const appContainer = document.getElementById('app-authenticated-container');
     if (gateView) gateView.classList.remove('hidden');
@@ -8379,6 +8404,7 @@ const AuthStore = {
     if (inlineUsernameDisplay && this.user) {
       inlineUsernameDisplay.textContent = this.user.username;
     }
+    this.updateAdminButtons();
     updateHeaderBadges();
   },
 
@@ -8449,7 +8475,7 @@ const AuthStore = {
           try { data = await resp.json(); } catch (parseErr) { data = null; }
 
           if (data && data.success && data.user && data.token) {
-            this.user = { id: data.user.id, username: data.user.username, token: data.token };
+            this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
             localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
             showToast(isRegisterMode ? 'Kayıt başarılı, hoş geldiniz!' : 'Giriş başarılı!', 'success');
             this.showApp();
@@ -8499,6 +8525,9 @@ const AuthStore = {
 
     document.querySelectorAll('.change-password-btn').forEach(btn => {
       btn.addEventListener('click', () => this.openChangePasswordModal());
+    });
+    document.querySelectorAll('.admin-panel-btn').forEach(btn => {
+      btn.addEventListener('click', () => AdminPanel.open());
     });
 
     const inlineLogoutBtn = document.getElementById('inline-logout-btn');
@@ -8662,6 +8691,421 @@ function registerPwaServiceWorker() {
 }
 
 // Başlangıç Kurulumu (iOS Safari ve PWA Güvenli Başlatma)
+// ============================================================================
+// YÖNETİM PANELİ (yalnızca yönetici hesabı — sunucu her istekte ayrıca doğrular)
+// ============================================================================
+const AdminPanel = {
+  el: null,
+  tab: 'users',
+  users: [],
+  library: [],
+  libFilter: '',
+  libPage: 0,
+  libSelected: new Set(),
+  userFilter: '',
+
+  async call(action, extra = {}) {
+    const resp = await apiFetch('/api/admin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ action }, extra))
+    });
+    const data = await resp.json().catch(() => null);
+    if (!data || !data.success) throw new Error((data && data.error) || `Sunucu hatası (${resp.status})`);
+    return data;
+  },
+
+  fmtDate(v) {
+    if (!v) return '—';
+    const d = new Date(v);
+    if (isNaN(d)) return '—';
+    return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
+      d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  },
+
+  open(tab) {
+    this.close();
+    const el = document.createElement('div');
+    el.id = 'admin-panel';
+    el.className = 'modal-backdrop admin-backdrop';
+    el.innerHTML = `
+      <div class="modal-container admin-shell">
+        <div class="admin-head">
+          <div class="admin-title"><span>🛡️</span><h3>Yönetim Paneli</h3></div>
+          <div class="admin-tabs">
+            <button data-tab="users">Kullanıcılar</button>
+            <button data-tab="library">Kütüphane</button>
+            <button data-tab="log">İşlem Kaydı</button>
+          </div>
+          <button type="button" class="admin-close" title="Kapat">✕</button>
+        </div>
+        <div class="admin-body" id="admin-body"></div>
+      </div>`;
+    document.body.appendChild(el);
+    this.el = el;
+    el.querySelector('.admin-close').addEventListener('click', () => this.close());
+    el.querySelectorAll('.admin-tabs button').forEach(b => b.addEventListener('click', () => this.show(b.dataset.tab)));
+    this._esc = (e) => { if (e.key === 'Escape' && !document.getElementById('admin-dialog')) this.close(); };
+    document.addEventListener('keydown', this._esc);
+    this.show(tab || 'users');
+  },
+
+  close() {
+    if (this.el) this.el.remove();
+    this.el = null;
+    if (this._esc) document.removeEventListener('keydown', this._esc);
+    this._esc = null;
+  },
+
+  body() { return this.el && this.el.querySelector('#admin-body'); },
+
+  loading(text = 'Yükleniyor…') {
+    const b = this.body(); if (b) b.innerHTML = `<div class="admin-empty">${escapeHtml(text)}</div>`;
+  },
+
+  error(e) {
+    const b = this.body(); if (b) b.innerHTML = `<div class="admin-empty text-rose-400">${escapeHtml(e.message || e)}</div>`;
+  },
+
+  show(tab) {
+    this.tab = tab;
+    if (!this.el) return;
+    this.el.querySelectorAll('.admin-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (tab === 'users') this.renderUsers();
+    else if (tab === 'library') this.renderLibrary();
+    else this.renderLog();
+  },
+
+  // Küçük onay / giriş penceresi (panelin üstünde)
+  dialog(title, html, onOk, okText = 'Tamam', danger = false) {
+    const old = document.getElementById('admin-dialog'); if (old) old.remove();
+    const d = document.createElement('div');
+    d.id = 'admin-dialog';
+    d.className = 'modal-backdrop admin-dialog-backdrop';
+    d.innerHTML = `
+      <div class="modal-container admin-dialog">
+        <h4>${escapeHtml(title)}</h4>
+        <div class="admin-dialog-body">${html}</div>
+        <p class="ad-err hidden"></p>
+        <div class="admin-dialog-foot">
+          <button type="button" class="ad-cancel admin-btn">Vazgeç</button>
+          <button type="button" class="ad-ok admin-btn ${danger ? 'danger-fill' : 'primary'}">${escapeHtml(okText)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector('.ad-cancel').addEventListener('click', close);
+    d.addEventListener('click', (e) => { if (e.target === d) close(); });
+    const okBtn = d.querySelector('.ad-ok');
+    okBtn.addEventListener('click', async () => {
+      okBtn.disabled = true;
+      try { await onOk(d); close(); }
+      catch (e) {
+        const er = d.querySelector('.ad-err'); er.textContent = e.message || String(e); er.classList.remove('hidden');
+        okBtn.disabled = false;
+      }
+    });
+    const first = d.querySelector('input'); if (first) setTimeout(() => first.focus(), 30);
+    return d;
+  },
+
+  // ------------------------------------------------------------ KULLANICILAR
+  async renderUsers() {
+    this.loading();
+    try {
+      const [ov, us] = await Promise.all([this.call('overview'), this.call('users')]);
+      if (this.tab !== 'users') return;
+      this.users = us.users;
+      const c = ov.counts;
+      const card = (label, val, cls = '') => `<div class="admin-stat ${cls}"><b>${val}</b><span>${label}</span></div>`;
+      const warn = [];
+      if (!ov.library_configured) warn.push('Ortak kütüphane tanımlı değil (Vercel: LIBRARY_OWNER_USERNAME).');
+      if (!ov.mail_enabled) warn.push('E-posta gönderimi ayarlı değil (SMTP_USER / SMTP_PASS).');
+      this.body().innerHTML = `
+        <div class="admin-stats">
+          ${card('Kullanıcı', c.users)}${card('Son 7 günde giriş', c.active7)}${card('Yeni (7 gün)', c.new7)}
+          ${card('E-postası doğrulanmış', c.with_email)}${card('Kütüphane kelimesi', c.library_words)}
+          ${c.disabled ? card('Dondurulmuş', c.disabled, 'warn') : ''}
+        </div>
+        ${warn.map(w => `<div class="admin-warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
+        <input id="admin-user-search" class="admin-input mb-3" placeholder="Kullanıcı adı veya e-posta ara…" value="${escapeHtml(this.userFilter)}">
+        <div id="admin-user-list"></div>`;
+      const search = this.body().querySelector('#admin-user-search');
+      search.addEventListener('input', () => { this.userFilter = search.value; this.drawUserList(); });
+      this.drawUserList();
+    } catch (e) { this.error(e); }
+  },
+
+  drawUserList() {
+    const box = this.body() && this.body().querySelector('#admin-user-list');
+    if (!box) return;
+    const q = this.userFilter.trim().toLowerCase();
+    const list = this.users.filter(u => !q || u.username.includes(q) || String(u.email || u.pending_email || '').toLowerCase().includes(q));
+    if (!list.length) { box.innerHTML = '<div class="admin-empty">Kullanıcı bulunamadı.</div>'; return; }
+    box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table">
+      <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıt</th><th>Son giriş</th><th title="Kendi kelimesi / ilerleme kaydı / özel liste">Kelime · İlerleme · Liste</th><th></th></tr></thead>
+      <tbody>${list.map(u => `
+        <tr class="${u.disabled ? 'is-disabled' : ''}">
+          <td><b class="text-white">${escapeHtml(u.username)}</b>
+            ${u.is_admin ? '<span class="admin-badge admin">yönetici</span>' : ''}
+            ${u.is_library_owner ? '<span class="admin-badge lib">kütüphane</span>' : ''}
+            ${u.disabled ? '<span class="admin-badge off">donduruldu</span>' : ''}</td>
+          <td>${u.email_verified && u.email ? `${escapeHtml(u.email)} <span class="text-emerald-400" title="Doğrulanmış">✓</span>`
+               : u.pending_email ? `<span class="text-amber-400" title="Doğrulama bekliyor">${escapeHtml(u.pending_email)} ⏳</span>`
+               : '<span class="text-slate-500">yok</span>'}</td>
+          <td>${this.fmtDate(u.created_at)}</td>
+          <td>${this.fmtDate(u.last_login_at)}</td>
+          <td class="font-mono">${u.own_words} · ${u.progress_count} · ${u.study_count}</td>
+          <td><button class="admin-btn" data-user="${u.id}">Detay</button></td>
+        </tr>`).join('')}</tbody></table></div>`;
+    box.querySelectorAll('[data-user]').forEach(b => b.addEventListener('click', () => this.renderUser(Number(b.dataset.user))));
+  },
+
+  async renderUser(id) {
+    this.loading();
+    try {
+      const d = await this.call('user_detail', { user_id: id });
+      if (this.tab !== 'users') return;
+      const u = d.user;
+      const meta = this.users.find(x => x.id === id) || {};
+      const stageBar = d.stages.map((n, i) =>
+        `<span class="admin-chip">${WordProgress.STAGE_ICONS[i]} ${WordProgress.STAGE_NAMES[i]} <b>${n}</b></span>`).join('');
+      const now = Date.now();
+      const progressRows = d.progress.slice(0, 500).map(p => {
+        const due = p.due_at ? new Date(p.due_at) : null;
+        const dueTxt = !due ? '—' : (due.getTime() <= now ? '<span class="text-amber-400">şimdi</span>' : this.fmtDate(p.due_at));
+        const s = Math.max(0, Math.min(4, Number(p.stage) || 0));
+        return `<tr><td>${escapeHtml(p.word_key)}</td><td>${WordProgress.STAGE_ICONS[s]} ${WordProgress.STAGE_NAMES[s]}</td>
+          <td class="text-emerald-400">${p.correct_total}</td><td class="text-rose-400">${p.wrong_total}</td>
+          <td>${this.fmtDate(p.last_seen_at)}</td><td>${dueTxt}</td></tr>`;
+      }).join('');
+      const chips = (arr, cls = '') => arr.length ? arr.map(w => `<span class="admin-chip ${cls}">${escapeHtml(w)}</span>`).join('') : '<span class="text-slate-500 text-xs">yok</span>';
+      this.body().innerHTML = `
+        <button class="admin-link mb-3" id="admin-back">← Kullanıcılara dön</button>
+        <div class="admin-user-head">
+          <div>
+            <div class="admin-user-name">${escapeHtml(u.username)}
+              ${meta.is_admin ? '<span class="admin-badge admin">yönetici</span>' : ''}
+              ${meta.is_library_owner ? '<span class="admin-badge lib">kütüphane</span>' : ''}
+              ${u.disabled ? '<span class="admin-badge off">donduruldu</span>' : ''}</div>
+            <div class="admin-user-meta">E-posta: ${u.email_verified && u.email ? escapeHtml(u.email) + ' ✓' : (meta.pending_email ? escapeHtml(meta.pending_email) + ' (doğrulama bekliyor)' : 'yok')}
+              · Kayıt: ${this.fmtDate(meta.created_at)} · Son giriş: ${this.fmtDate(meta.last_login_at)} · Açık oturum: ${meta.sessions || 0}</div>
+          </div>
+          <div class="admin-actions">
+            <button class="admin-btn" data-act="set_password">🔑 Şifre belirle</button>
+            <button class="admin-btn" data-act="send_reset" ${u.email_verified && u.email ? '' : 'disabled title="Doğrulanmış e-postası yok"'}>✉️ Yenileme maili</button>
+            <button class="admin-btn" data-act="logout_user">🚪 Oturumları kapat</button>
+            ${meta.is_admin ? '' : `<button class="admin-btn warn" data-act="toggle">${u.disabled ? '✅ Hesabı aç' : '⛔ Dondur'}</button>`}
+            ${meta.is_admin || meta.is_library_owner ? '' : '<button class="admin-btn danger" data-act="delete">🗑️ Sil</button>'}
+          </div>
+        </div>
+        <div class="admin-section"><h5>Hafıza motoru (${d.progress.length} kelime)${d.lesson_level ? ` · Kolaydan Zora seviyesi: <b>${d.lesson_level}</b>` : ''}</h5><div class="admin-chips">${stageBar}</div></div>
+        ${d.games.length ? `<div class="admin-section"><h5>Oyun skorları</h5><div class="admin-chips">${d.games.map(g => `<span class="admin-chip">${escapeHtml(g.game_type)} <b>${g.score}</b></span>`).join('')}</div></div>` : ''}
+        <div class="admin-section"><h5>Seçtiği kelimeler (${d.study_list.length})</h5><div class="admin-chips">${chips(d.study_list, 'star')}</div></div>
+        <div class="admin-section"><h5>Zorlu kelimeleri (${d.hard_words.length})</h5><div class="admin-chips">${chips(d.hard_words, 'hard')}</div></div>
+        <div class="admin-section"><h5>Kelime ilerlemesi ${d.progress.length > 500 ? '(son 500)' : ''}</h5>
+          ${progressRows ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Kelime</th><th>Aşama</th><th>Doğru</th><th>Yanlış</th><th>Son görülme</th><th>Sıradaki tekrar</th></tr></thead><tbody>${progressRows}</tbody></table></div>` : '<span class="text-slate-500 text-xs">Henüz ilerleme yok.</span>'}
+        </div>
+        <div class="admin-section"><h5>Kendi eklediği kelimeler (${d.own_words.length})</h5>
+          <div class="admin-chips">${d.own_words.length ? d.own_words.slice(0, 600).map(w => `<span class="admin-chip">${escapeHtml(w.english)} = ${escapeHtml(w.turkish)}</span>`).join('') : '<span class="text-slate-500 text-xs">yok</span>'}</div>
+        </div>`;
+      this.body().querySelector('#admin-back').addEventListener('click', () => this.renderUsers());
+      this.body().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => this.userAction(b.dataset.act, u, meta)));
+    } catch (e) { this.error(e); }
+  },
+
+  userAction(act, u, meta) {
+    const name = escapeHtml(u.username);
+    const done = (msg) => { showToast(msg, 'success'); this.renderUser(u.id); };
+    if (act === 'set_password') {
+      this.dialog('Şifre belirle: ' + u.username, `
+        <p class="admin-note">Kullanıcının bütün oturumları kapanır; yeni şifreyle giriş yapar. En az 8 karakter, harf + rakam.</p>
+        <input type="text" class="admin-input" id="ad-pass" autocomplete="off" placeholder="Yeni şifre">`, async (d) => {
+        const r = await this.call('set_password', { user_id: u.id, new_password: d.querySelector('#ad-pass').value });
+        done(r.message);
+      }, 'Kaydet');
+    } else if (act === 'send_reset') {
+      this.dialog('Yenileme maili', `<b>${escapeHtml(u.email)}</b> adresine 30 dakika geçerli şifre yenileme bağlantısı gönderilsin mi?`, async () => {
+        done((await this.call('send_reset', { user_id: u.id })).message);
+      }, 'Gönder');
+    } else if (act === 'logout_user') {
+      this.dialog('Oturumları kapat', `<b>${name}</b> tüm cihazlardan çıkış yapsın mı?`, async () => {
+        done((await this.call('logout_user', { user_id: u.id })).message);
+      }, 'Kapat');
+    } else if (act === 'toggle') {
+      const dis = !u.disabled;
+      this.dialog(dis ? 'Hesabı dondur' : 'Hesabı aç',
+        dis ? `<b>${name}</b> giriş yapamayacak ve açık oturumları kapanacak. Verileri silinmez.` : `<b>${name}</b> yeniden giriş yapabilecek.`,
+        async () => { done((await this.call('set_disabled', { user_id: u.id, disabled: dis })).message); },
+        dis ? 'Dondur' : 'Aç', dis);
+    } else if (act === 'delete') {
+      this.dialog('Hesabı sil', `
+        <p><b>${name}</b> hesabı, eklediği kelimeler ve tüm ilerlemesi <b class="text-rose-400">kalıcı olarak</b> silinecek. Geri alınamaz.</p>
+        <p class="admin-note">Onaylamak için kullanıcı adını yaz:</p>
+        <input type="text" class="admin-input mt-1" id="ad-confirm" autocomplete="off" placeholder="${name}">`, async (d) => {
+        const r = await this.call('delete_user', { user_id: u.id, confirm_username: d.querySelector('#ad-confirm').value });
+        showToast(r.message, 'success');
+        this.renderUsers();
+      }, 'Kalıcı olarak sil', true);
+    }
+  },
+
+  // ------------------------------------------------------------- KÜTÜPHANE
+  async renderLibrary(reload = true) {
+    if (reload) {
+      this.loading();
+      try {
+        this.library = (await this.call('library_list')).words;
+      } catch (e) { this.error(e); return; }
+      if (this.tab !== 'library') return;
+    }
+    this.body().innerHTML = `
+      <div class="admin-section">
+        <h5>Kelime ekle</h5>
+        <div class="admin-add-row">
+          <input id="lib-en" class="admin-input" placeholder="İngilizce (ör. abundant)">
+          <input id="lib-tr" class="admin-input" placeholder="Türkçe anlamlar (ör. bol, çok)">
+          <button class="admin-btn primary" id="lib-add-one">Ekle</button>
+        </div>
+        <details class="mt-2"><summary class="text-xs text-brand-300 cursor-pointer">Toplu ekle (her satıra bir kelime)</summary>
+          <textarea id="lib-bulk" class="admin-input mt-2" rows="5" placeholder="abundant = bol, çok&#10;scarce = kıt, az&#10;hinder - engellemek"></textarea>
+          <button class="admin-btn primary mt-2" id="lib-add-bulk">Hepsini ekle</button>
+          <p class="text-[11px] text-slate-500 mt-1">Ayırıcı olarak "=", "-", ":" ya da sekme kullanılabilir. Kütüphanede aynısı varsa atlanır.</p>
+        </details>
+      </div>
+      <div class="admin-lib-bar">
+        <input id="lib-search" class="admin-input" placeholder="Kütüphanede ara (${this.library.length} kelime)…" value="${escapeHtml(this.libFilter)}">
+        <button class="admin-btn danger" id="lib-del-sel" disabled>Seçilenleri sil</button>
+      </div>
+      <div id="lib-list"></div>`;
+    const b = this.body();
+    const search = b.querySelector('#lib-search');
+    search.addEventListener('input', () => { this.libFilter = search.value; this.libPage = 0; this.drawLibrary(); });
+    b.querySelector('#lib-add-one').addEventListener('click', () => {
+      const en = b.querySelector('#lib-en').value.trim(), tr = b.querySelector('#lib-tr').value.trim();
+      if (!en || !tr) { showToast('İngilizce ve Türkçe alanlarını doldur.', 'warning'); return; }
+      this.addWords([{ english: en, turkish: tr }]);
+    });
+    b.querySelector('#lib-tr').addEventListener('keydown', (e) => { if (e.key === 'Enter') b.querySelector('#lib-add-one').click(); });
+    b.querySelector('#lib-add-bulk').addEventListener('click', () => {
+      const words = b.querySelector('#lib-bulk').value.split('\n').map(line => {
+        const m = /^\s*(.+?)\s*(?:\t|=|:| - | – )\s*(.+?)\s*$/.exec(line);
+        return m ? { english: m[1], turkish: m[2] } : null;
+      }).filter(Boolean);
+      if (!words.length) { showToast('Satırlar "ingilizce = türkçe" biçiminde olmalı.', 'warning'); return; }
+      this.addWords(words);
+    });
+    b.querySelector('#lib-del-sel').addEventListener('click', () => this.deleteWords(Array.from(this.libSelected)));
+    this.drawLibrary();
+  },
+
+  async addWords(words) {
+    try {
+      const r = await this.call('library_add', { words });
+      showToast(`${r.added} kelime eklendi${r.skipped ? `, ${r.skipped} atlandı (zaten var / eksik)` : ''}.`, r.added ? 'success' : 'warning');
+      await this.renderLibrary(true);
+      if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
+    } catch (e) { showToast(e.message, 'error'); }
+  },
+
+  deleteWords(ids) {
+    if (!ids.length) return;
+    const names = ids.map(id => (this.library.find(w => w.id === id) || {}).english).filter(Boolean);
+    this.dialog('Kütüphaneden sil', `
+      <p><b>${ids.length}</b> kelime ortak kütüphaneden silinecek; hiçbir kullanıcı artık görmeyecek.</p>
+      <p class="admin-note">${escapeHtml(names.slice(0, 12).join(', '))}${names.length > 12 ? '…' : ''}</p>`, async () => {
+      const r = await this.call('library_delete', { ids });
+      this.libSelected.clear();
+      showToast(`${r.deleted} kelime silindi.`, 'success');
+      await this.renderLibrary(true);
+      if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
+    }, 'Sil', true);
+  },
+
+  drawLibrary() {
+    const box = this.body() && this.body().querySelector('#lib-list');
+    if (!box) return;
+    const q = this.libFilter.trim().toLowerCase();
+    const list = this.library.filter(w => !q || String(w.english).toLowerCase().includes(q) || String(w.turkish).toLowerCase().includes(q));
+    const PER = 100;
+    const pages = Math.max(1, Math.ceil(list.length / PER));
+    this.libPage = Math.min(this.libPage, pages - 1);
+    const slice = list.slice(this.libPage * PER, this.libPage * PER + PER);
+    const delBtn = this.body().querySelector('#lib-del-sel');
+    if (delBtn) { delBtn.disabled = !this.libSelected.size; delBtn.textContent = `Seçilenleri sil${this.libSelected.size ? ` (${this.libSelected.size})` : ''}`; }
+    if (!list.length) { box.innerHTML = '<div class="admin-empty">Kelime bulunamadı.</div>'; return; }
+    box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table">
+      <thead><tr><th style="width:28px"></th><th>İngilizce</th><th>Türkçe</th><th>YDS</th><th></th></tr></thead>
+      <tbody>${slice.map(w => `
+        <tr data-id="${w.id}">
+          <td><input type="checkbox" class="lib-check" ${this.libSelected.has(w.id) ? 'checked' : ''}></td>
+          <td class="text-white font-semibold">${escapeHtml(w.english)}</td>
+          <td>${escapeHtml(w.turkish)}</td>
+          <td>${w.yds_level || '—'}</td>
+          <td class="whitespace-nowrap"><button class="admin-btn lib-edit">Düzenle</button> <button class="admin-btn danger lib-del">Sil</button></td>
+        </tr>`).join('')}</tbody></table></div>
+      ${pages > 1 ? `<div class="admin-pager"><button class="admin-btn" id="lib-prev" ${this.libPage ? '' : 'disabled'}>‹ Önceki</button>
+        <span>${this.libPage + 1} / ${pages} · ${list.length} kelime</span>
+        <button class="admin-btn" id="lib-next" ${this.libPage < pages - 1 ? '' : 'disabled'}>Sonraki ›</button></div>` : ''}`;
+    box.querySelectorAll('tr[data-id]').forEach(tr => {
+      const id = Number(tr.dataset.id);
+      tr.querySelector('.lib-check').addEventListener('change', (e) => {
+        if (e.target.checked) this.libSelected.add(id); else this.libSelected.delete(id);
+        if (delBtn) { delBtn.disabled = !this.libSelected.size; delBtn.textContent = `Seçilenleri sil${this.libSelected.size ? ` (${this.libSelected.size})` : ''}`; }
+      });
+      tr.querySelector('.lib-edit').addEventListener('click', () => this.editWord(id));
+      tr.querySelector('.lib-del').addEventListener('click', () => this.deleteWords([id]));
+    });
+    const prev = box.querySelector('#lib-prev'), next = box.querySelector('#lib-next');
+    if (prev) prev.addEventListener('click', () => { this.libPage--; this.drawLibrary(); });
+    if (next) next.addEventListener('click', () => { this.libPage++; this.drawLibrary(); });
+  },
+
+  editWord(id) {
+    const w = this.library.find(x => x.id === id);
+    if (!w) return;
+    const v = (x) => escapeHtml(x || '');
+    this.dialog('Kelimeyi düzenle', `
+      <label class="admin-label">İngilizce</label><input class="admin-input" id="ed-en" value="${v(w.english)}">
+      <label class="admin-label">Türkçe anlamlar (virgülle)</label><input class="admin-input" id="ed-tr" value="${v(w.turkish)}">
+      <label class="admin-label">Okunuş</label><input class="admin-input" id="ed-pr" value="${v(w.pronunciation)}">
+      <label class="admin-label">Örnek cümle (EN)</label><textarea class="admin-input" id="ed-exen" rows="2">${v(w.example_en)}</textarea>
+      <label class="admin-label">Örnek cümle (TR)</label><textarea class="admin-input" id="ed-extr" rows="2">${v(w.example_tr)}</textarea>
+      <label class="admin-label">YDS seviyesi</label>
+      <select class="admin-input" id="ed-lvl">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(w.yds_level) === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <p class="admin-note">İngilizce yazımı değişirse kullanıcıların bu kelimedeki eski ilerlemesi yeni yazımla eşleşmez.</p>`, async (d) => {
+      const g = (s) => d.querySelector(s).value;
+      await this.call('library_update', {
+        id, english: g('#ed-en'), turkish: g('#ed-tr'), pronunciation: g('#ed-pr'),
+        example_en: g('#ed-exen'), example_tr: g('#ed-extr'), yds_level: Number(g('#ed-lvl'))
+      });
+      showToast('Kelime güncellendi.', 'success');
+      await this.renderLibrary(true);
+      if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
+    }, 'Kaydet');
+  },
+
+  // ------------------------------------------------------------ İŞLEM KAYDI
+  async renderLog() {
+    this.loading();
+    try {
+      const { log } = await this.call('log');
+      if (this.tab !== 'log') return;
+      const names = {
+        view_user: 'İlerleme görüntülendi', set_password: 'Şifre belirlendi', send_reset: 'Yenileme maili',
+        logout_user: 'Oturumlar kapatıldı', disable_user: 'Hesap donduruldu', enable_user: 'Hesap açıldı',
+        delete_user: 'Hesap silindi', library_add: 'Kütüphaneye eklendi', library_update: 'Kelime düzenlendi',
+        library_delete: 'Kütüphaneden silindi'
+      };
+      this.body().innerHTML = log.length ? `<div class="admin-table-wrap"><table class="admin-table">
+        <thead><tr><th>Zaman</th><th>İşlem</th><th>Hedef</th><th>Ayrıntı</th></tr></thead>
+        <tbody>${log.map(l => `<tr><td class="whitespace-nowrap">${this.fmtDate(l.created_at)}</td>
+          <td>${escapeHtml(names[l.action] || l.action)}</td><td class="text-white">${escapeHtml(l.target)}</td>
+          <td class="text-slate-400">${escapeHtml(l.detail)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="admin-empty">Henüz işlem yok.</div>';
+    } catch (e) { this.error(e); }
+  }
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   try {
     registerPwaServiceWorker();

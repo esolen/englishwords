@@ -165,6 +165,18 @@ async function ensureTables() {
       used_at TIMESTAMP WITH TIME ZONE
     );
     CREATE INDEX IF NOT EXISTS idx_email_tokens_user ON email_tokens(user_id, purpose);
+
+    -- Yönetim paneli: hesap dondurma, son giriş zamanı ve yönetici işlem kaydı
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMP WITH TIME ZONE;
+    CREATE TABLE IF NOT EXISTS admin_log (
+      id SERIAL PRIMARY KEY,
+      admin_username VARCHAR(100) NOT NULL,
+      action VARCHAR(40) NOT NULL,
+      target VARCHAR(255) DEFAULT '',
+      detail TEXT DEFAULT '',
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
   `;
 
   await p.query(createQuery);

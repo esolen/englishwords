@@ -66,7 +66,8 @@ module.exports = async function handler(req, res) {
         email: row.email_verified ? row.email : null,
         email_verified: !!row.email_verified,
         pending_email: row.pending_email || null,
-        mail_enabled: mail.mailConfigured()
+        mail_enabled: mail.mailConfigured(),
+        is_admin: auth.isAdminUsername(row.username)
       });
     }
 
@@ -122,7 +123,7 @@ module.exports = async function handler(req, res) {
       await auth.recordAttempt(pool, 'reset_id', id);
       const users = (await pool.query(
         `SELECT id, username, email FROM users
-          WHERE email_verified = TRUE AND email IS NOT NULL AND (LOWER(email) = $1 OR username = $1)
+          WHERE email_verified = TRUE AND email IS NOT NULL AND NOT disabled AND (LOWER(email) = $1 OR username = $1)
           LIMIT 5`, [id])).rows;
       for (const u of users) {
         try {
@@ -146,14 +147,16 @@ module.exports = async function handler(req, res) {
       if (policyErr) return res.status(400).json({ success: false, error: policyErr });
       const row = await auth.consumeEmailToken(pool, body.token, 'reset');
       if (!row) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.' });
-      const u = (await pool.query('SELECT id, username FROM users WHERE id = $1', [row.user_id])).rows[0];
+      const u = (await pool.query('SELECT id, username, disabled FROM users WHERE id = $1', [row.user_id])).rows[0];
       if (!u) return res.status(400).json({ success: false, error: 'Hesap bulunamadı.' });
+      if (u.disabled) return res.status(403).json({ success: false, error: 'Bu hesap yönetici tarafından askıya alındı.' });
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(next), u.id]);
       await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [u.id]);
       await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [u.id]);
       await auth.clearAttempts(pool, 'login_user', u.username);   // kilit varsa kalksın
       const token = await auth.createSession(pool, u.id);
-      return res.status(200).json({ success: true, token, user: { id: u.id, username: u.username } });
+      await pool.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = $1', [u.id]);
+      return res.status(200).json({ success: true, token, user: { id: u.id, username: u.username }, is_admin: auth.isAdminUsername(u.username) });
     }
 
     const username = String(body.username || '').trim().toLowerCase();
@@ -168,7 +171,7 @@ module.exports = async function handler(req, res) {
       return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
     }
 
-    const result = await pool.query('SELECT id, username, password_hash, email_verified, pending_email, email_prompted FROM users WHERE username = $1', [username]);
+    const result = await pool.query('SELECT id, username, password_hash, email_verified, pending_email, email_prompted, disabled FROM users WHERE username = $1', [username]);
     const user = result.rows[0];
     const check = user ? await auth.verifyPassword(password, user.password_hash) : { ok: false };
 
@@ -178,11 +181,16 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Kullanıcı adı veya şifre hatalı.' });
     }
 
+    if (user.disabled) {
+      return res.status(403).json({ success: false, error: 'Bu hesap yönetici tarafından askıya alındı.' });
+    }
+
     // Eski SHA-256 / NFC olmayan kayıt → sessizce NFC + scrypt'e yükselt
     if (check.needsRehash) {
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(check.matched || password), user.id]);
     }
     await auth.clearAttempts(pool, 'login_user', username);
+    await pool.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id]);
 
     const token = await auth.createSession(pool, user.id);
     // E-postası olmayan mevcut kullanıcılara girişte YALNIZCA BİR KEZ sorulur
@@ -193,6 +201,7 @@ module.exports = async function handler(req, res) {
       token,
       user: { id: user.id, username: user.username },
       needs_email: needsEmail,
+      is_admin: auth.isAdminUsername(user.username),
       // Eski kısa şifreler giriş yapabilir ama kullanıcıya değiştirmesi önerilir
       weak_password: !!auth.passwordPolicyError(password)
     });

@@ -1,0 +1,262 @@
+// POST /api/admin  — YÖNETİM PANELİ (yalnızca yönetici)
+// ---------------------------------------------------------------------------
+// Yönetici, Vercel ortam değişkeni ADMIN_USERNAME ile belirlenen hesaptır; isim kodda
+// yazmaz. Her istek Bearer oturumu + yönetici kontrolünden (requireAdmin) geçer.
+// Kütüphane işlemleri YALNIZCA LIBRARY_OWNER_USERNAME hesabının satırlarına yapılır.
+// Değişiklik yapan her işlem admin_log tablosuna yazılır.
+//
+//   { action: 'overview' }                                → sayılar + son işlemler
+//   { action: 'users' }                                   → kullanıcı listesi
+//   { action: 'user_detail', user_id }                    → kelimeleri ve kişisel ilerlemesi
+//   { action: 'set_password', user_id, new_password }     → şifre belirle (oturumlar kapanır)
+//   { action: 'send_reset', user_id }                     → doğrulanmış e-postasına yenileme bağlantısı
+//   { action: 'logout_user', user_id }                    → tüm oturumlarını kapat
+//   { action: 'set_disabled', user_id, disabled }         → hesabı dondur / aç
+//   { action: 'delete_user', user_id, confirm_username }  → hesabı ve tüm verisini sil
+//   { action: 'library_list' }
+//   { action: 'library_add', words: [{english, turkish, ...}] }
+//   { action: 'library_update', id, english, turkish, pronunciation, example_en, example_tr, yds_level }
+//   { action: 'library_delete', ids: [..] }
+//   { action: 'log' }                                     → son 200 yönetici işlemi
+// Not: Vercel Hobby planı 12 fonksiyon sınırı nedeniyle tüm yönetim işlemleri bu tek uçtadır.
+const { getPool, ensureTables, parseBody, getLibraryOwnerId } = require('./_db');
+const auth = require('./_auth');
+const mail = require('./_mail');
+const yds = require('./_yds');
+
+const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+
+async function logAction(pool, admin, action, target, detail) {
+  try {
+    await pool.query(
+      'INSERT INTO admin_log (admin_username, action, target, detail) VALUES ($1, $2, $3, $4)',
+      [admin.username, action, clean(target, 255), clean(detail, 2000)]
+    );
+  } catch (e) {
+    console.warn('admin_log yazılamadı:', e && e.message);
+  }
+}
+
+async function loadTarget(pool, body) {
+  const id = parseInt(body.user_id, 10);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const r = await pool.query('SELECT id, username, email, email_verified, disabled FROM users WHERE id = $1', [id]);
+  return r.rows[0] || null;
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+
+  const pool = getPool();
+  if (!pool) return res.status(500).json({ success: false, error: 'Veritabanı bağlantısı yapılandırılmamış.' });
+
+  try {
+    await ensureTables();
+    const admin = await auth.requireAdmin(req, res, pool);
+    if (!admin) return;
+    const body = parseBody(req);
+    const action = String(body.action || '');
+    const libraryId = await getLibraryOwnerId(pool);
+    const ok = (data) => res.status(200).json(Object.assign({ success: true }, data));
+    const fail = (code, error) => res.status(code).json({ success: false, error });
+
+    // ------------------------------------------------------------------ özet
+    if (action === 'overview') {
+      const c = (await pool.query(`
+        SELECT (SELECT COUNT(*) FROM users)::int AS users,
+               (SELECT COUNT(*) FROM users WHERE disabled)::int AS disabled,
+               (SELECT COUNT(*) FROM users WHERE last_login_at > CURRENT_TIMESTAMP - interval '7 days')::int AS active7,
+               (SELECT COUNT(*) FROM users WHERE created_at > CURRENT_TIMESTAMP - interval '7 days')::int AS new7,
+               (SELECT COUNT(*) FROM users WHERE email_verified)::int AS with_email,
+               (SELECT COUNT(*) FROM user_words WHERE user_id = $1)::int AS library_words`, [libraryId || 0])).rows[0];
+      const log = (await pool.query('SELECT admin_username, action, target, detail, created_at FROM admin_log ORDER BY id DESC LIMIT 8')).rows;
+      return ok({
+        counts: c, log,
+        library_configured: !!libraryId,
+        mail_enabled: mail.mailConfigured()
+      });
+    }
+
+    // ------------------------------------------------------------- kullanıcılar
+    if (action === 'users') {
+      const r = await pool.query(`
+        SELECT u.id, u.username, u.email, u.email_verified, u.pending_email, u.disabled,
+               u.created_at, u.last_login_at,
+               (SELECT COUNT(*) FROM user_words w WHERE w.user_id = u.id)::int AS own_words,
+               (SELECT COUNT(*) FROM user_study_list s WHERE s.user_id = u.id)::int AS study_count,
+               (SELECT COUNT(*) FROM word_progress p WHERE p.user_id = u.id)::int AS progress_count,
+               (SELECT COUNT(*) FROM user_sessions x WHERE x.user_id = u.id AND x.expires_at > CURRENT_TIMESTAMP)::int AS sessions
+          FROM users u ORDER BY u.last_login_at DESC NULLS LAST, u.id DESC`);
+      return ok({
+        users: r.rows.map(u => Object.assign(u, {
+          is_admin: auth.isAdminUsername(u.username),
+          is_library_owner: !!libraryId && u.id === libraryId
+        }))
+      });
+    }
+
+    if (action === 'user_detail') {
+      const t = await loadTarget(pool, body);
+      if (!t) return fail(404, 'Kullanıcı bulunamadı.');
+      const [words, study, stats, progress, lesson] = await Promise.all([
+        pool.query('SELECT id, english, turkish, created_at FROM user_words WHERE user_id = $1 ORDER BY id DESC LIMIT 2000', [t.id]),
+        pool.query('SELECT english, created_at FROM user_study_list WHERE user_id = $1 ORDER BY english', [t.id]),
+        pool.query('SELECT game_type, score, wrong_words, updated_at FROM user_statistics WHERE user_id = $1 ORDER BY updated_at DESC', [t.id]),
+        pool.query(`SELECT word_key, stage, due_at, streak, correct_total, wrong_total, last_seen_at
+                      FROM word_progress WHERE user_id = $1 ORDER BY last_seen_at DESC NULLS LAST LIMIT 3000`, [t.id]),
+        pool.query('SELECT level_number, completed_word_ids FROM lesson_progress WHERE user_id = $1', [t.id])
+      ]);
+      const hard = new Set();
+      stats.rows.forEach(r => (Array.isArray(r.wrong_words) ? r.wrong_words : []).forEach(w => {
+        const k = typeof w === 'string' ? w : (w && w.english);
+        if (k) hard.add(String(k).toLowerCase());
+      }));
+      const stages = [0, 0, 0, 0, 0];
+      progress.rows.forEach(p => { const s = Math.max(0, Math.min(4, Number(p.stage) || 0)); stages[s]++; });
+      await logAction(pool, admin, 'view_user', t.username, 'ilerleme görüntülendi');
+      return ok({
+        user: t,
+        own_words: words.rows,
+        study_list: study.rows.map(r => r.english),
+        hard_words: Array.from(hard).sort(),
+        games: stats.rows.filter(r => r.game_type !== 'difficult_words').map(r => ({ game_type: r.game_type, score: r.score, updated_at: r.updated_at })),
+        progress: progress.rows,
+        stages,
+        lesson_level: lesson.rows[0] ? lesson.rows[0].level_number : null
+      });
+    }
+
+    if (['set_password', 'send_reset', 'logout_user', 'set_disabled', 'delete_user'].includes(action)) {
+      const t = await loadTarget(pool, body);
+      if (!t) return fail(404, 'Kullanıcı bulunamadı.');
+      const self = t.id === admin.id;
+
+      if (action === 'set_password') {
+        const next = String(body.new_password || '');
+        const err = auth.passwordPolicyError(next);
+        if (err) return fail(400, err);
+        await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(next), t.id]);
+        await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [t.id]);
+        await auth.clearAttempts(pool, 'login_user', t.username);
+        await logAction(pool, admin, 'set_password', t.username, '');
+        return ok({ message: `${t.username} için yeni şifre kaydedildi. Açık oturumları kapatıldı.` });
+      }
+
+      if (action === 'send_reset') {
+        if (!mail.mailConfigured()) return fail(503, 'E-posta gönderimi ayarlı değil (SMTP_USER / SMTP_PASS).');
+        if (!t.email_verified || !t.email) return fail(400, 'Bu kullanıcının doğrulanmış bir e-postası yok. "Şifre belirle" seçeneğini kullan.');
+        await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset' AND used_at IS NULL`, [t.id]);
+        const token = await auth.createEmailToken(pool, t.id, 'reset', t.email, 30);
+        try {
+          await mail.sendPasswordReset(t.email, t.username, token);
+        } catch (e) {
+          console.error('Yönetici yenileme e-postası gönderilemedi:', e && e.message);
+          return fail(502, 'E-posta gönderilemedi.');
+        }
+        await logAction(pool, admin, 'send_reset', t.username, t.email);
+        return ok({ message: `${t.email} adresine şifre yenileme bağlantısı gönderildi.` });
+      }
+
+      if (action === 'logout_user') {
+        const r = await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [t.id]);
+        await logAction(pool, admin, 'logout_user', t.username, `${r.rowCount} oturum`);
+        return ok({ message: `${t.username}: ${r.rowCount} oturum kapatıldı.` });
+      }
+
+      if (action === 'set_disabled') {
+        if (self) return fail(400, 'Kendi hesabını donduramazsın.');
+        const disabled = !!body.disabled;
+        await pool.query('UPDATE users SET disabled = $1 WHERE id = $2', [disabled, t.id]);
+        if (disabled) await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [t.id]);
+        await logAction(pool, admin, disabled ? 'disable_user' : 'enable_user', t.username, '');
+        return ok({ message: disabled ? `${t.username} donduruldu; giriş yapamaz.` : `${t.username} yeniden açıldı.` });
+      }
+
+      if (action === 'delete_user') {
+        if (self) return fail(400, 'Kendi hesabını buradan silemezsin.');
+        if (libraryId && t.id === libraryId) return fail(400, 'Bu hesap ortak kütüphanenin sahibi. Silinirse tüm kütüphane kelimeleri de silinir; bu işlem panelden yapılamaz.');
+        if (String(body.confirm_username || '').trim().toLowerCase() !== t.username) {
+          return fail(400, 'Onay için kullanıcı adını aynen yazmalısın.');
+        }
+        await pool.query('DELETE FROM users WHERE id = $1', [t.id]);   // ON DELETE CASCADE: kelimeler, ilerleme, oturumlar
+        await logAction(pool, admin, 'delete_user', t.username, t.email || '');
+        return ok({ message: `${t.username} ve tüm verileri silindi.` });
+      }
+    }
+
+    // ---------------------------------------------------------------- kütüphane
+    if (action.startsWith('library_')) {
+      if (!libraryId) return fail(400, 'Ortak kütüphane tanımlı değil (Vercel: LIBRARY_OWNER_USERNAME).');
+
+      if (action === 'library_list') {
+        const r = await pool.query(
+          `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech
+             FROM user_words WHERE user_id = $1 ORDER BY english ASC, id ASC`, [libraryId]);
+        return ok({ words: r.rows });
+      }
+
+      if (action === 'library_add') {
+        const input = (Array.isArray(body.words) ? body.words : []).slice(0, 1000);
+        const existing = new Set((await pool.query('SELECT english, turkish FROM user_words WHERE user_id = $1', [libraryId]))
+          .rows.map(w => (w.english + '|' + w.turkish).toLowerCase()));
+        let added = 0, skipped = 0;
+        for (const w of input) {
+          const english = clean(w && w.english, 255), turkish = clean(w && w.turkish, 255);
+          if (!english || !turkish) { skipped++; continue; }
+          const key = (english + '|' + turkish).toLowerCase();
+          if (existing.has(key)) { skipped++; continue; }
+          existing.add(key);
+          const cls = yds.classifyWord({ english, turkish, pos: clean(w.pos, 50) }, []);
+          await pool.query(
+            `INSERT INTO user_words (user_id, english, turkish, pronunciation, example_en, example_tr, pos, yds_level, part_of_speech, synonyms)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [libraryId, english, turkish, clean(w.pronunciation, 255),
+             clean(w.example_en, 2000) || cls.example_en, clean(w.example_tr, 2000) || cls.example_tr,
+             cls.part_of_speech, cls.yds_level, cls.part_of_speech, JSON.stringify(cls.synonyms || [])]
+          );
+          added++;
+        }
+        await logAction(pool, admin, 'library_add', `${added} kelime`, input.slice(0, 20).map(w => w && w.english).join(', '));
+        return ok({ added, skipped });
+      }
+
+      if (action === 'library_update') {
+        const id = parseInt(body.id, 10);
+        const english = clean(body.english, 255), turkish = clean(body.turkish, 255);
+        if (!english || !turkish) return fail(400, 'İngilizce ve Türkçe alanları boş olamaz.');
+        const lvl = parseInt(body.yds_level, 10);
+        const before = (await pool.query('SELECT english, turkish FROM user_words WHERE id = $1 AND user_id = $2', [id, libraryId])).rows[0];
+        if (!before) return fail(404, 'Kelime kütüphanede bulunamadı.');
+        await pool.query(
+          `UPDATE user_words SET english = $1, turkish = $2, pronunciation = $3, example_en = $4, example_tr = $5,
+                  yds_level = CASE WHEN $6::int BETWEEN 1 AND 5 THEN $6::int ELSE yds_level END
+            WHERE id = $7 AND user_id = $8`,
+          [english, turkish, clean(body.pronunciation, 255), clean(body.example_en, 2000), clean(body.example_tr, 2000),
+           Number.isInteger(lvl) ? lvl : 0, id, libraryId]
+        );
+        await logAction(pool, admin, 'library_update', english, `${before.english} = ${before.turkish}  →  ${english} = ${turkish}`);
+        return ok({ message: 'Kelime güncellendi.' });
+      }
+
+      if (action === 'library_delete') {
+        const ids = (Array.isArray(body.ids) ? body.ids : []).map(v => parseInt(v, 10)).filter(n => Number.isInteger(n) && n > 0).slice(0, 1000);
+        if (!ids.length) return fail(400, 'Silinecek kelime seçilmedi.');
+        const r = await pool.query('DELETE FROM user_words WHERE user_id = $1 AND id = ANY($2::int[]) RETURNING english', [libraryId, ids]);
+        await logAction(pool, admin, 'library_delete', `${r.rowCount} kelime`, r.rows.slice(0, 30).map(x => x.english).join(', '));
+        return ok({ deleted: r.rowCount });
+      }
+    }
+
+    if (action === 'log') {
+      const r = await pool.query('SELECT admin_username, action, target, detail, created_at FROM admin_log ORDER BY id DESC LIMIT 200');
+      return ok({ log: r.rows });
+    }
+
+    return fail(400, 'Geçersiz işlem.');
+  } catch (err) {
+    console.error('Admin error:', err);
+    return res.status(500).json({ success: false, error: 'Yönetim işlemi sırasında bir sunucu hatası oluştu.' });
+  }
+};
