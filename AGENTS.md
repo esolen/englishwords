@@ -87,6 +87,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Ayarlar `QuizSettings` (`mc_quiz_settings_v1`): yön (`en-to-tr`/`tr-to-en`/`mixed`) + klavye kısayolları.
 - Çeldiriciler `pickDistractorWords()` ile aynı `resolveWordPos` türünden seçilir (yoksa diğerlerinden).
 - Klavye dinleyicisi constructor'da eklenir, `destroy()`'da kaldırılır (bellek sızıntısı yok).
+- **3D görünüm** (`.mc3d-*`, CSS 3D; WebGL değil): deste + dikey dönen soru kartı, basılınca çöken kalın şık tuşları, madalya.
+  Yüzler aynı ızgara hücresinde olduğundan kart uzun anlama göre büyür; anlam kesilmez. Telefonda kart + 4 şık kaydırmadan sığmalı.
+- Soru YALNIZCA `_ensureQuestion()` ile üretilir; `render()` mevcut soruyu çizer. Yıldız/ayar değişikliği şıkları karıştırmamalı;
+  soru yönü değişikliği sonraki sorudan itibaren geçerlidir.
+- Doğruda kendiliğinden ilerler; **yanlışta "Devam" (Enter/Boşluk/karta dokunma) beklenir**, arka yüzde tüm anlamlar ve seçilen
+  yanlış şıkkın anlamı gösterilir. Klavye dinleyicisi Ctrl/Cmd/Alt'lı tuşları yok sayar (Ctrl+R çalışmalı).
+- Puan: `10 * (1 + min(4, floor(seri/3)))`. Havuz bitince döngü baştan başlar, test 15 soruya tamamlanır.
 
 ## Eşleştirme (matching)
 

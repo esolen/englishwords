@@ -977,3 +977,127 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .syn-note { margin-top: .75rem; min-height: 1.25rem; font-size: .85rem; font-weight: 600; text-align: center; color: #cbd5e1; line-height: 1.35; }
 .syn-note.ok { color: #6ee7b7; }
 .syn-note.bad { color: #fcd34d; }
+
+/* === Çoktan Seçmeli 3D === (yazılar net kalsın diye CSS 3D; WebGL yok) */
+.mc3d-chipbtn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; transition: background .2s; }
+.mc3d-chipbtn:hover { background: #334155; }
+.mc3d-streak { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #94a3b8; }
+.mc3d-streak em { font-style: normal; padding: 1px 6px; border-radius: 6px; background: rgba(245,158,11,.2); }
+.mc3d-streak.hot { color: #fbbf24; }
+.mc3d-rail { width: 100%; display: flex; gap: 4px; margin-bottom: 16px; }
+.mc3d-rail span { flex: 1; height: 6px; border-radius: 4px; background: #334155; }
+.mc3d-rail .now { background: #3b82f6; }
+.mc3d-rail .ok { background: #10b981; }
+.mc3d-rail .bad { background: #f43f5e; }
+.mc3d-panel { width: 100%; margin-bottom: 16px; padding: 16px; text-align: left; border-radius: 16px; background: rgba(15,23,42,.95); border: 1px solid #334155; }
+.mc3d-panel.hidden { display: none; }
+
+.mc3d-scene { position: relative; width: 100%; perspective: 1200px; perspective-origin: 50% 30%; margin-bottom: 38px; }
+.mc3d-ghost {
+  position: absolute; inset: 0; border-radius: 22px; border: 1px solid rgba(147,197,253,.16);
+  background: linear-gradient(160deg, #1e3a8a, #172554);
+  transform: translate3d(0, calc(var(--d) * 11px), calc(var(--d) * -30px));
+  opacity: calc(1 - var(--d) * .22);
+}
+.mc3d-card {
+  --rx: 0deg; --ry: 0deg; position: relative; z-index: 2; transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .25s ease-out;
+}
+.mc3d-flip { display: grid; position: relative; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,1.25,.5,1); }
+.mc3d-flip.flipped { transform: rotateX(-180deg); }
+.mc3d-flip.no-anim { transition: none; }
+.mc3d-layer { position: absolute; inset: 0; border-radius: 22px; background: #1e40af; transform: translateZ(var(--z)); }
+/* İki yüz aynı ızgara hücresinde: kart, uzun olan yüze göre büyür; anlam hiç kesilmez */
+.mc3d-face {
+  grid-area: 1 / 1; min-height: 232px; min-width: 0; position: relative; overflow: hidden; border-radius: 22px; padding: 14px 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 10px;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 26px 50px -24px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.mc3d-front { transform: translateZ(2px); background: linear-gradient(155deg, #1d4ed8 0%, #1e3a8a 48%, #0f172a 100%); }
+.mc3d-back { transform: rotateX(180deg) translateZ(10px); background: linear-gradient(155deg, #047857 0%, #064e3b 50%, #0f172a 100%); }
+.mc3d-back.bad { background: linear-gradient(155deg, #9f1239 0%, #4c0519 50%, #0f172a 100%); }
+/* Görünmeyen yüzün butonları tıklanmasın */
+.mc3d-back, .mc3d-flip.flipped .mc3d-front { pointer-events: none; }
+.mc3d-flip.flipped .mc3d-back { pointer-events: auto; }
+.mc3d-glow { position: absolute; width: 300px; height: 300px; border-radius: 50%; top: -90px; right: -60px; opacity: .45; background: radial-gradient(circle, var(--g, #38bdf8), transparent 68%); pointer-events: none; }
+.mc3d-back .mc3d-glow { --g: #34d399; }
+.mc3d-back.bad .mc3d-glow { --g: #fb7185; }
+.mc3d-tag { font-size: 11px; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); color: #e2e8f0; }
+.mc3d-icon { padding: 6px; border-radius: 10px; color: #cbd5e1; background: rgba(15,23,42,.35); border: 1px solid rgba(255,255,255,.18); }
+.mc3d-icon.on { color: #fbbf24; border-color: rgba(251,191,36,.5); }
+.mc3d-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #bfdbfe; }
+.mc3d-word { font-size: min(2.9rem, calc((min(100vw, 576px) - 84px) / (var(--len, 8) * .6))); font-weight: 800; line-height: 1.12; color: #fff; overflow-wrap: break-word; }
+.mc3d-word.tr { font-size: clamp(1.2rem, 5.2vw, 1.75rem); line-height: 1.25; }
+.mc3d-ipa { font-family: ui-monospace, monospace; font-size: 14px; color: #bfdbfe; }
+.mc3d-listen { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; font-weight: 600; color: #fff; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); }
+.mc3d-listen:hover { background: rgba(255,255,255,.22); }
+.mc3d-verdict { position: relative; font-weight: 800; font-size: 14px; color: #a7f3d0; }
+.mc3d-verdict.bad { color: #fecdd3; }
+.mc3d-back-en { font-size: 1.55rem; font-weight: 800; color: #fff; line-height: 1.2; overflow-wrap: anywhere; }
+.mc3d-approx { color: #a5f3fc; }
+.mc3d-back-tr { margin-top: 4px; font-size: 1.05rem; font-weight: 600; color: #f1f5f9; line-height: 1.35; overflow-wrap: anywhere; }
+.mc3d-back .syn-note { margin-top: 6px; color: #f1f5f9; }
+.mc3d-back-hint { margin-top: 10px; font-size: .82rem; color: #fecdd3; line-height: 1.35; overflow-wrap: anywhere; }
+.mc3d-continue { padding: 9px 22px; border-radius: 12px; font-weight: 700; font-size: 14px; color: #4c0519; background: #fff; box-shadow: 0 4px 0 #fda4af; }
+.mc3d-continue:active { transform: translateY(3px); box-shadow: 0 1px 0 #fda4af; }
+.mc3d-continue span { font-size: 11px; font-weight: 600; opacity: .65; }
+@media (hover: none) { .mc3d-continue span { display: none; } }
+
+/* Şıklar: basılınca çöken kalın tuşlar */
+.mc3d-options { width: 100%; display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 640px) { .mc3d-options { grid-template-columns: 1fr 1fr; } }
+.mc3d .mc3d-key, .mc3d .mc3d-key:hover:not(:disabled) { display: block; padding: 0; border: 0; border-radius: 15px; background: #0b1220; transform: none; animation: none; text-align: left; }
+.mc3d .mc3d-key.correct { background: #065f46 !important; animation: none; }
+.mc3d .mc3d-key.wrong { background: #881337 !important; animation: none; }
+.mc3d-cap {
+  display: flex; align-items: center; gap: 10px; height: 100%; min-height: 54px; padding: 10px 14px; border-radius: 15px;
+  background: linear-gradient(180deg, #334155, #1e293b); border: 1px solid #475569; color: #f1f5f9;
+  transform: translateY(-7px); transition: transform .12s ease, background .2s, border-color .2s;
+}
+@media (hover: hover) { .mc3d-key:hover:not(:disabled) .mc3d-cap { transform: translateY(-10px); border-color: #60a5fa; } }
+.mc3d-key:active:not(:disabled) .mc3d-cap { transform: translateY(-1px); }
+.mc3d-key:focus-visible .mc3d-cap { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.mc3d-letter { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(15,23,42,.6); color: #cbd5e1; }
+.mc3d-text { min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.mc3d-key.correct .mc3d-cap { transform: translateY(-10px); background: linear-gradient(180deg, #10b981, #047857); border-color: #6ee7b7; color: #fff; }
+.mc3d-key.wrong .mc3d-cap { transform: translateY(-1px); background: linear-gradient(180deg, #be123c, #881337); border-color: #fb7185; color: #fff; }
+.mc3d-key.dim .mc3d-cap { opacity: .5; }
+
+.mc3d-enter { animation: mc3d-in .4s cubic-bezier(.2,.9,.3,1.15); }
+.mc3d-out { animation: mc3d-out .26s ease-in forwards; }
+.mc3d-shake { animation: mc3d-shake .4s ease; }
+.mc3d-pop { animation: mc3d-pop .4s ease; }
+@keyframes mc3d-in { from { transform: translate3d(0, 22px, -90px); opacity: .4; } }
+@keyframes mc3d-out { to { transform: translate3d(70%, -20px, 40px) rotateZ(9deg) rotateY(24deg); opacity: 0; } }
+@keyframes mc3d-shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+@keyframes mc3d-pop { 45% { transform: translateZ(50px); } }
+.mc3d-float { position: absolute; z-index: 5; top: 40%; left: 50%; font-size: 2rem; font-weight: 800; color: #6ee7b7; opacity: 0; pointer-events: none; }
+.mc3d-float.show { animation: mc3d-float .9s ease-out; }
+@keyframes mc3d-float { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110px) scale(1.15); } }
+
+.mc3d-medal-scene { perspective: 700px; margin-bottom: 18px; }
+.mc3d-medal { --c: #d97706; --rim: #92400e; width: 124px; height: 124px; border-radius: 50%; padding: 10px; background: conic-gradient(var(--c) calc(var(--pct) * 1%), #334155 0); box-shadow: 0 9px 0 var(--rim), 0 24px 30px -8px rgba(0,0,0,.6); transform: rotateX(18deg); animation: mc3d-medal 1s cubic-bezier(.2,.9,.3,1.1); }
+.mc3d-medal.gold { --c: #fbbf24; --rim: #a16207; }
+.mc3d-medal.silver { --c: #cbd5e1; --rim: #64748b; }
+@keyframes mc3d-medal { from { transform: rotateX(18deg) rotateY(-360deg) scale(.5); opacity: 0; } }
+.mc3d-medal-face { width: 100%; height: 100%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f172a; }
+.mc3d-medal-pct { font-size: 1.7rem; font-weight: 800; color: #fff; line-height: 1; }
+.mc3d-medal-sub { margin-top: 3px; font-size: 11px; color: #94a3b8; }
+.mc3d-stat { padding: 10px; text-align: center; border-radius: 14px; background: linear-gradient(180deg, #334155, #1e293b); border: 1px solid #475569; box-shadow: 0 6px 0 #0b1220; }
+.mc3d-stat p { font-size: 11px; color: #cbd5e1; }
+.mc3d-stat b { font-size: 1.25rem; }
+.mc3d-still *, .mc3d-still { animation: none !important; transition: none !important; }
+/* Telefon: kart + 4 şık kaydırmadan sığsın */
+@media (max-width: 639px) {
+  .mc3d-rail { margin-bottom: 10px; }
+  .mc3d-scene { margin-bottom: 30px; }
+  .mc3d-ghost { transform: translate3d(0, calc(var(--d) * 8px), calc(var(--d) * -26px)); }
+  .mc3d-face { min-height: 158px; padding: 10px 12px; gap: 6px; }
+  .mc3d-word { font-size: min(2.2rem, calc((min(100vw, 576px) - 84px) / (var(--len, 8) * .6))); }
+  .mc3d-label { margin-bottom: 2px; }
+  .mc3d-options { gap: 12px; }
+  .mc3d-cap { min-height: 46px; padding: 7px 12px; }
+}
+@media (hover: none) { .mc3d-kbd { display: none; } }
