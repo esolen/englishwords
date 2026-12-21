@@ -1,15 +1,11 @@
 const { getPool, ensureTables } = require('../_db');
+const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
 
   if (req.method !== 'GET') {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
-  }
-
-  const userId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
-  if (!userId) {
-    return res.status(401).json({ success: false, error: 'user_id gereklidir.', studyList: [] });
   }
 
   const pool = getPool();
@@ -19,6 +15,9 @@ module.exports = async function handler(req, res) {
 
   try {
     await ensureTables();
+    const authUser = await requireUser(req, res, pool);
+    if (!authUser) return;
+    const userId = authUser.id;
     const result = await pool.query(
       'SELECT english FROM user_study_list WHERE user_id = $1 ORDER BY id DESC',
       [userId]

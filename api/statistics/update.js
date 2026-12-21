@@ -1,4 +1,5 @@
 const { getPool, ensureTables, parseBody, incrementWrongWords } = require('../_db');
+const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -15,7 +16,9 @@ module.exports = async function handler(req, res) {
   try {
     await ensureTables();
     const body = parseBody(req);
-    const userId = body.user_id ? parseInt(body.user_id, 10) : null;
+    const authUser = await requireUser(req, res, pool);
+    if (!authUser) return;
+    const userId = authUser.id;
     const gameType = (body.game_type || '').trim();
     const score = typeof body.score === 'number' ? body.score : 0;
     const wrongWords = Array.isArray(body.wrong_words) ? body.wrong_words : [];

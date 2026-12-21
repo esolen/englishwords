@@ -20,7 +20,7 @@ function getPool() {
       ssl: { rejectUnauthorized: false },
       max: 10,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000
+      connectionTimeoutMillis: 10000  // Neon uyku modundan uyanırken birkaç saniye sürebilir
     });
     global.__neon_pool = cachedPool;
   }
@@ -109,6 +109,24 @@ async function ensureTables() {
     );
 
     CREATE INDEX IF NOT EXISTS idx_user_study_list_uid ON user_study_list(user_id);
+
+    -- Oturum anahtarları (yalnızca SHA-256 özeti saklanır)
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      token_hash CHAR(64) PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id);
+
+    -- Kaba kuvvet koruması için giriş/kayıt denemeleri
+    CREATE TABLE IF NOT EXISTS auth_attempts (
+      id SERIAL PRIMARY KEY,
+      kind VARCHAR(20) NOT NULL,
+      key VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts(kind, key, created_at);
   `;
 
   await p.query(createQuery);

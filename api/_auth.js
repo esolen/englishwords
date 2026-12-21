@@ -1,0 +1,159 @@
+// ============================================================================
+// Kimlik doğrulama yardımcıları (DB'ye bağımlı, saf Node `crypto`)
+// ----------------------------------------------------------------------------
+//  * Şifreler kullanıcıya özel tuzla scrypt ile saklanır:
+//      scrypt$<N>$<r>$<p>$<salt_b64>$<hash_b64>
+//    Eski SHA-256 (sabit tuzlu) kayıtlar girişte doğrulanır ve otomatik olarak
+//    scrypt'e yükseltilir (kullanıcı hiçbir şey yapmaz).
+//  * Oturum: girişte rastgele 32 baytlık anahtar üretilir; DB'de yalnızca SHA-256
+//    özeti tutulur. İstemci her istekte `Authorization: Bearer <anahtar>` gönderir.
+//    Sunucu kullanıcıyı YALNIZCA bu anahtardan çözer; istekteki `user_id`
+//    alanlarına asla güvenilmez.
+// ============================================================================
+const crypto = require('crypto');
+
+const SESSION_DAYS = 90;
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
+const LEGACY_SALT = '_englishwords_salt';
+
+function scryptAsync(password, salt, keylen, opts) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key)));
+  });
+}
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const key = await scryptAsync(String(password), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${key.toString('base64')}`;
+}
+
+function safeEqual(a, b) {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+}
+
+// { ok: boolean, needsRehash: boolean }
+async function verifyPassword(password, stored) {
+  const s = String(stored || '');
+  if (s.startsWith('scrypt$')) {
+    const parts = s.split('$');
+    if (parts.length !== 6) return { ok: false, needsRehash: false };
+    const [, N, r, p, saltB64, hashB64] = parts;
+    const expected = Buffer.from(hashB64, 'base64');
+    const key = await scryptAsync(String(password), Buffer.from(saltB64, 'base64'), expected.length, {
+      N: Number(N), r: Number(r), p: Number(p)
+    });
+    return { ok: crypto.timingSafeEqual(key, expected), needsRehash: false };
+  }
+  // Eski biçim: sha256(şifre + sabit tuz) hex
+  const legacy = crypto.createHash('sha256').update(String(password) + LEGACY_SALT).digest('hex');
+  const ok = safeEqual(legacy, s);
+  return { ok, needsRehash: ok };
+}
+
+// Yeni şifreler için kural: en az 8 karakter, en az bir harf ve bir rakam.
+function passwordPolicyError(password) {
+  const p = String(password || '');
+  if (p.length < 8) return 'Şifre en az 8 karakter olmalıdır.';
+  if (p.length > 128) return 'Şifre en fazla 128 karakter olabilir.';
+  if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(p) || !/[0-9]/.test(p)) return 'Şifre en az bir harf ve bir rakam içermelidir.';
+  const lower = p.toLowerCase();
+  const common = ['12345678', 'password1', 'qwerty123', 'abc12345', 'sifre123', 'parola123', '1q2w3e4r', 'asdf1234'];
+  if (common.includes(lower)) return 'Bu şifre çok yaygın, lütfen daha güçlü bir şifre seçin.';
+  return null;
+}
+
+function usernamePolicyError(username) {
+  const u = String(username || '');
+  if (u.length < 3 || u.length > 30) return 'Kullanıcı adı 3-30 karakter olmalıdır.';
+  if (!/^[a-z0-9_.-]+$/.test(u)) return 'Kullanıcı adı yalnızca küçük harf (a-z), rakam, nokta, tire ve alt çizgi içerebilir.';
+  return null;
+}
+
+function tokenDigest(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+async function createSession(pool, userId) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  await pool.query(
+    `INSERT INTO user_sessions (token_hash, user_id, expires_at)
+     VALUES ($1, $2, CURRENT_TIMESTAMP + ($3 || ' days')::interval)`,
+    [tokenDigest(token), userId, String(SESSION_DAYS)]
+  );
+  return token;
+}
+
+function readBearer(req) {
+  const h = (req.headers && (req.headers.authorization || req.headers.Authorization)) || '';
+  const m = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/.exec(String(h).trim());
+  return m ? m[1] : null;
+}
+
+// Oturumu doğrular; geçersizse 401 yanıtı gönderip null döner.
+async function requireUser(req, res, pool) {
+  const token = readBearer(req);
+  if (token) {
+    const r = await pool.query(
+      `SELECT s.user_id, u.username
+         FROM user_sessions s JOIN users u ON u.id = s.user_id
+        WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP`,
+      [tokenDigest(token)]
+    );
+    if (r.rows.length > 0) return { id: r.rows[0].user_id, username: r.rows[0].username };
+  }
+  res.status(401).json({ success: false, error: 'Oturum geçersiz veya süresi dolmuş. Lütfen tekrar giriş yapın.', auth_required: true });
+  return null;
+}
+
+async function deleteSession(pool, req) {
+  const token = readBearer(req);
+  if (!token) return;
+  await pool.query('DELETE FROM user_sessions WHERE token_hash = $1', [tokenDigest(token)]);
+}
+
+function clientIp(req) {
+  const xf = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
+  return xf || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+// Basit kaba kuvvet koruması: son `windowMin` dakikada `kind`+`key` için kayıtlı
+// deneme sayısı `max`'a ulaştıysa true döner.
+async function isRateLimited(pool, kind, key, max, windowMin) {
+  const r = await pool.query(
+    `SELECT COUNT(*)::int AS c FROM auth_attempts
+      WHERE kind = $1 AND key = $2 AND created_at > CURRENT_TIMESTAMP - ($3 || ' minutes')::interval`,
+    [kind, String(key), String(windowMin)]
+  );
+  return r.rows[0].c >= max;
+}
+
+async function recordAttempt(pool, kind, key) {
+  await pool.query('INSERT INTO auth_attempts (kind, key) VALUES ($1, $2)', [kind, String(key)]);
+  // Eski kayıtları ara sıra temizle
+  if (Math.random() < 0.05) {
+    await pool.query(`DELETE FROM auth_attempts WHERE created_at < CURRENT_TIMESTAMP - interval '1 day'`);
+    await pool.query('DELETE FROM user_sessions WHERE expires_at < CURRENT_TIMESTAMP');
+  }
+}
+
+async function clearAttempts(pool, kind, key) {
+  await pool.query('DELETE FROM auth_attempts WHERE kind = $1 AND key = $2', [kind, String(key)]);
+}
+
+module.exports = {
+  hashPassword,
+  verifyPassword,
+  passwordPolicyError,
+  usernamePolicyError,
+  createSession,
+  requireUser,
+  deleteSession,
+  clientIp,
+  isRateLimited,
+  recordAttempt,
+  clearAttempts
+};

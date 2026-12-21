@@ -1,4 +1,5 @@
 const { getPool, ensureTables, parseBody } = require('../_db');
+const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -15,7 +16,9 @@ module.exports = async function handler(req, res) {
   try {
     await ensureTables();
     const body = parseBody(req);
-    const userId = (req.query.user_id ? parseInt(req.query.user_id, 10) : null) || (body.user_id ? parseInt(body.user_id, 10) : null);
+    const authUser = await requireUser(req, res, pool);
+    if (!authUser) return;
+    const userId = authUser.id;
     const english = (body.english || body.word || req.query.english || req.query.word || '').trim().toLowerCase();
 
     if (!userId || !english) {

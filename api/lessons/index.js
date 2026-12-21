@@ -1,4 +1,5 @@
 const { getPool, ensureTables, parseBody } = require('../_db');
+const { requireUser } = require('../_auth');
 const engine = require('./_engine');
 
 const { LEVEL_SIZE, LEVEL_COUNT, PASS_RATIO, normalizeWord } = engine;
@@ -146,7 +147,9 @@ async function fetchActivePool(pool, userId, { studyOnly = false, difficultOnly 
 // GET: Dinamik ders üretimi (5 seviyeli)
 // ---------------------------------------------------------------------------
 async function handleGet(req, res, pool) {
-  const userId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+  const authUser = await requireUser(req, res, pool);
+  if (!authUser) return;
+  const userId = authUser.id;
   const requestedLevel = req.query.level ? parseInt(req.query.level, 10) : 1;
   const studyOnly = req.query.study_only === 'true' || req.query.study_only === '1';
   const difficultOnly = req.query.difficult_only === 'true' || req.query.difficult_only === '1';
@@ -288,7 +291,9 @@ async function handlePost(req, res, pool) {
   const body = parseBody(req);
   const action = String(body.action || 'complete').toLowerCase();
 
-  const userId = body.user_id ? parseInt(body.user_id, 10) : null;
+  const authUser = await requireUser(req, res, pool);
+  if (!authUser) return;
+  const userId = authUser.id;
   if (!userId) {
     return res.status(401).json({ success: false, error: 'user_id gereklidir.' });
   }

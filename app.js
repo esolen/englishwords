@@ -438,6 +438,19 @@ function showToast(message, type = 'info') {
 }
 
 // 4.1. Güvenli HTML kaçışı ve tek kelimelik İngilizce havuz filtreleri
+// Tüm /api çağrıları bu yardımcıyla yapılır: oturum anahtarını (Bearer) ekler.
+// Sunucu 401 dönerse (oturum geçersiz/süresi dolmuş) kullanıcı giriş ekranına alınır.
+async function apiFetch(url, options = {}) {
+  const headers = Object.assign({}, options.headers || {});
+  const token = AuthStore && AuthStore.user && AuthStore.user.token;
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const resp = await fetch(url, Object.assign({}, options, { headers }));
+  if (resp.status === 401 && !String(url).startsWith('/api/auth/')) {
+    AuthStore.sessionExpired();
+  }
+  return resp;
+}
+
 function escapeHtml(str) {
   return String(str == null ? '' : str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -528,17 +541,17 @@ function renderWordsTable(filterText = '') {
       <tr class="hover:bg-slate-800/50 transition">
         <td class="p-2.5 font-semibold text-white flex items-center gap-2">
           <!-- Özel Çalışma Listesi Yıldız / Bookmark Butonu -->
-          <button onclick="toggleStudyListHandler('${w.en.replace(/'/g, "\\'")}')" class="p-1 transition ${isStarred ? 'text-amber-400' : 'text-slate-600 hover:text-amber-400'}" title="${isStarred ? 'Özel Listemden Çıkar' : 'Özel Listeme Ekle'}">
+          <button onclick="toggleStudyListHandler('${escapeHtml(w.en.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" class="p-1 transition ${isStarred ? 'text-amber-400' : 'text-slate-600 hover:text-amber-400'}" title="${isStarred ? 'Özel Listemden Çıkar' : 'Özel Listeme Ekle'}">
             <i data-lucide="star" class="w-4 h-4 ${isStarred ? 'fill-amber-400' : ''}"></i>
           </button>
 
-          <button onclick="AudioService.speak('${w.en.replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-brand-400" title="Dinle">
+          <button onclick="AudioService.speak('${escapeHtml(w.en.replace(/\\/g, '\\\\').replace(/'/g, "\\'"))}')" class="text-slate-400 hover:text-brand-400" title="Dinle">
             <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
           </button>
-          <span>${w.en}</span>
+          <span>${escapeHtml(w.en)}</span>
         </td>
-        <td class="p-2.5 text-slate-300">${w.tr}</td>
-        <td class="p-2.5 text-slate-400 font-mono hidden sm:table-cell">${w.ipa ? `[${w.ipa}]` : '-'}</td>
+        <td class="p-2.5 text-slate-300">${escapeHtml(w.tr)}</td>
+        <td class="p-2.5 text-slate-400 font-mono hidden sm:table-cell">${w.ipa ? `[${escapeHtml(w.ipa)}]` : '-'}</td>
         <td class="p-2.5 text-center">
           ${isDiff
             ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">Zorlu (${w.wrongCount})</span>`
@@ -684,6 +697,7 @@ function setupModals() {
       // 200'erli paketlerle Vercel 10s zaman aşımına uğramadan yükleme
       const CHUNK_SIZE = 200;
       let totalAdded = 0;
+      let totalFailed = 0;
       const totalWords = parsed.length;
 
       try {
@@ -698,18 +712,20 @@ function setupModals() {
             }))
           };
 
-          const resp = await fetch('/api/words/add', {
+          const resp = await apiFetch('/api/words/add', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
 
-          if (resp.ok) {
-            const data = await resp.json();
+          let data = null;
+          try { data = await resp.json(); } catch (e) { data = null; }
+          if (resp.ok && data && data.success) {
             totalAdded += (data.addedCount || chunk.length);
           } else {
-            // Offline fallback
-            totalAdded += chunk.length;
+            // Paket kaydedilemedi: başarılı sayma, kullanıcıya bildir
+            totalFailed += chunk.length;
+            if (resp.status === 401) break;
           }
 
           const percent = Math.min(100, Math.round(((i + chunk.length) / totalWords) * 100));
@@ -718,7 +734,11 @@ function setupModals() {
           if (progressLabel) progressLabel.textContent = `${Math.min(i + chunk.length, totalWords)} / ${totalWords} kelime yüklendi...`;
         }
 
-        showToast(`${totalAdded} kelime başarıyla Neon veritabanına aktarıldı!`, 'success');
+        if (totalFailed > 0) {
+          showToast(`${totalAdded} kelime kaydedildi, ${totalFailed} kelime KAYDEDİLEMEDİ. Lütfen tekrar deneyin.`, 'error');
+        } else {
+          showToast(`${totalAdded} kelime başarıyla Neon veritabanına aktarıldı!`, 'success');
+        }
         bulkInput.value = '';
         if (lineCountBadge) lineCountBadge.textContent = '0 satır tespit edildi';
         AudioService.playSfx('correct');
@@ -5830,7 +5850,7 @@ class StepByStepLessonsGame {
     const isDifficultOnly = WordStore.useOnlyDifficult;
     let data = null;
     try {
-      const resp = await fetch(`/api/lessons?user_id=${this.userId}&level=${levelNum}&study_only=${isStudyOnly}&difficult_only=${isDifficultOnly}`);
+      const resp = await apiFetch(`/api/lessons?user_id=${this.userId}&level=${levelNum}&study_only=${isStudyOnly}&difficult_only=${isDifficultOnly}`);
       if (!resp.ok) throw new Error(`Sunucu hatası (${resp.status})`);
       data = await resp.json();
     } catch (err) {
@@ -6276,7 +6296,7 @@ class StepByStepLessonsGame {
     // --- Sunucuya ilerleme ve sonucu bildir (asenkron) ---
     let serverResult = null;
     try {
-      const resp = await fetch('/api/lessons', {
+      const resp = await apiFetch('/api/lessons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -6451,7 +6471,7 @@ class StepByStepLessonsGame {
   async resetProgress() {
     this.renderLoading('İlerleme sıfırlanıyor...');
     try {
-      await fetch('/api/lessons', {
+      await apiFetch('/api/lessons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reset', user_id: this.userId })
@@ -6488,10 +6508,18 @@ const AuthStore = {
   user: null,
 
   init() {
+    let legacySession = false;
     try {
       const stored = localStorage.getItem(this.USER_STORAGE_KEY);
       if (stored) {
-        this.user = JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        // Güvenlik güncellemesi: oturum anahtarı (token) olmayan eski oturumlar geçersizdir
+        if (parsed && parsed.id && parsed.token) {
+          this.user = parsed;
+        } else {
+          legacySession = true;
+          localStorage.removeItem(this.USER_STORAGE_KEY);
+        }
       }
     } catch (e) {
       console.warn('Auth session read error:', e);
@@ -6504,7 +6532,104 @@ const AuthStore = {
       this.fetchUserWords();
     } else {
       this.showGate();
+      if (legacySession) this.showGateError('Güvenlik güncellemesi yapıldı. Lütfen kullanıcı adı ve şifrenizle tekrar giriş yapın.');
     }
+  },
+
+  showGateError(message) {
+    const errorBox = document.getElementById('gate-auth-error');
+    const errorText = document.getElementById('gate-auth-error-text');
+    if (errorBox && errorText) {
+      errorText.textContent = message;
+      errorBox.classList.remove('hidden');
+    }
+  },
+
+  // Sunucu oturumu reddettiğinde (401) yerel oturumu kapatıp giriş ekranına döner
+  sessionExpired() {
+    if (!this.user) return;
+    this.user = null;
+    localStorage.removeItem(this.USER_STORAGE_KEY);
+    if (typeof closeGame === 'function' && currentGameInstance) { try { closeGame(); } catch (e) { /* yoksay */ } }
+    WordStore.setWords([]);
+    this.showGate();
+    this.showGateError('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
+  },
+
+  openChangePasswordModal(forcedMessage) {
+    let modal = document.getElementById('change-password-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'change-password-modal';
+      modal.className = 'modal-backdrop';
+      modal.innerHTML = `
+        <div class="modal-container max-w-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-display font-bold text-white text-lg">Şifremi Değiştir</h3>
+            <button type="button" id="cp-close-btn" class="p-1 rounded text-slate-400 hover:text-white" title="Kapat">✕</button>
+          </div>
+          <p id="cp-info" class="text-xs text-amber-300 mb-3 hidden"></p>
+          <form id="cp-form" class="space-y-3">
+            <input type="password" id="cp-current" required autocomplete="current-password" placeholder="Mevcut şifre" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="password" id="cp-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <input type="password" id="cp-new2" required autocomplete="new-password" placeholder="Yeni şifre (tekrar)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <p id="cp-error" class="text-xs text-rose-400 hidden"></p>
+            <button type="submit" id="cp-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Şifreyi Güncelle</button>
+          </form>
+        </div>`;
+      document.body.appendChild(modal);
+      const close = () => modal.classList.add('hidden');
+      modal.querySelector('#cp-close-btn').addEventListener('click', close);
+      modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+      modal.querySelector('#cp-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = modal.querySelector('#cp-error');
+        const btn = modal.querySelector('#cp-submit');
+        const current = modal.querySelector('#cp-current').value;
+        const next = modal.querySelector('#cp-new').value;
+        const next2 = modal.querySelector('#cp-new2').value;
+        const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
+        errEl.classList.add('hidden');
+        if (next !== next2) return showErr('Yeni şifreler birbiriyle aynı değil.');
+        const policy = AuthStore.passwordPolicyError(next);
+        if (policy) return showErr(policy);
+        btn.disabled = true;
+        try {
+          const resp = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'change_password', current_password: current, new_password: next })
+          });
+          let data = null;
+          try { data = await resp.json(); } catch (err) { data = null; }
+          if (data && data.success && data.token) {
+            AuthStore.user.token = data.token;
+            localStorage.setItem(AuthStore.USER_STORAGE_KEY, JSON.stringify(AuthStore.user));
+            modal.querySelector('#cp-form').reset();
+            close();
+            showToast('Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.', 'success');
+          } else {
+            showErr((data && data.error) || 'Şifre güncellenemedi. Lütfen tekrar deneyin.');
+          }
+        } catch (err) {
+          showErr('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+    const info = modal.querySelector('#cp-info');
+    if (forcedMessage) { info.textContent = forcedMessage; info.classList.remove('hidden'); }
+    else info.classList.add('hidden');
+    modal.classList.remove('hidden');
+  },
+
+  // Sunucudaki kuralla aynı: en az 8 karakter, en az bir harf ve bir rakam
+  passwordPolicyError(password) {
+    const p = String(password || '');
+    if (p.length < 8) return 'Şifre en az 8 karakter olmalıdır.';
+    if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(p) || !/[0-9]/.test(p)) return 'Şifre en az bir harf ve bir rakam içermelidir.';
+    return null;
   },
 
   showGate() {
@@ -6550,6 +6675,8 @@ const AuthStore = {
             ? 'Yeni bir hesap oluşturarak kelime havuzunuzu oluşturun.'
             : 'Kelime havuzunuza ve oyunlara erişmek için lütfen giriş yapın.';
         }
+        const pwInput = document.getElementById('gate-password');
+        if (pwInput) pwInput.placeholder = isRegisterMode ? 'En az 8 karakter, harf + rakam' : '••••••••';
         toggleBtn.textContent = isRegisterMode
           ? 'Zaten hesabınız var mı? Giriş Yapın'
           : 'Hesabınız yok mu? Hemen Ücretsiz Kayıt Olun';
@@ -6565,6 +6692,13 @@ const AuthStore = {
 
         if (errorBox) errorBox.classList.add('hidden');
 
+        if (isRegisterMode) {
+          const policy = this.passwordPolicyError(password);
+          if (policy) { this.showGateError(policy); return; }
+        }
+
+        const submitBtn = document.getElementById('gate-auth-submit-btn');
+        if (submitBtn) submitBtn.disabled = true;
         try {
           const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
           const resp = await fetch(endpoint, {
@@ -6573,31 +6707,40 @@ const AuthStore = {
             body: JSON.stringify({ username, password })
           });
 
-          const data = await resp.json();
-          if (data.success && data.user) {
-            this.user = data.user;
+          let data = null;
+          try { data = await resp.json(); } catch (parseErr) { data = null; }
+
+          if (data && data.success && data.user && data.token) {
+            this.user = { id: data.user.id, username: data.user.username, token: data.token };
             localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
             showToast(isRegisterMode ? 'Kayıt başarılı, hoş geldiniz!' : 'Giriş başarılı!', 'success');
             this.showApp();
             await this.fetchUserWords();
-          } else {
-            if (errorBox && errorText) {
-              errorText.textContent = data.error || 'İşlem başarısız oldu.';
-              errorBox.classList.remove('hidden');
+            if (data.weak_password) {
+              this.openChangePasswordModal('Şifreniz yeni güvenlik kuralına uymuyor. Hesabınızı korumak için lütfen daha güçlü bir şifre belirleyin.');
             }
+          } else {
+            // ÖNEMLİ: Hata durumunda ASLA başka bir hesaba (ör. id=1) düşülmez.
+            this.showGateError((data && data.error) ||
+              `Sunucu şu an yanıt vermiyor (kod ${resp.status}). Lütfen birkaç saniye sonra tekrar deneyin.`);
           }
         } catch (err) {
-          // Çevrimdışı ya da API henüz ayakta değilse fallback session
-          this.user = { id: 1, username: username };
-          localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
-          showToast('Giriş yapıldı.', 'success');
-          this.showApp();
-          await this.fetchUserWords();
+          this.showGateError('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
         }
       });
     }
 
     const handleLogout = () => {
+      // Sunucudaki oturumu da sonlandır (yanıt beklenmez)
+      if (this.user && this.user.token) {
+        apiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'logout' })
+        }).catch(() => {});
+      }
       this.user = null;
       localStorage.removeItem(this.USER_STORAGE_KEY);
       WordStore.setWords([]);
@@ -6608,6 +6751,10 @@ const AuthStore = {
     if (logoutBtn) {
       logoutBtn.addEventListener('click', handleLogout);
     }
+
+    document.querySelectorAll('.change-password-btn').forEach(btn => {
+      btn.addEventListener('click', () => this.openChangePasswordModal());
+    });
 
     const inlineLogoutBtn = document.getElementById('inline-logout-btn');
     if (inlineLogoutBtn) {
@@ -6622,7 +6769,7 @@ const AuthStore = {
     let fetched = false;
     try {
       // 1. Kullanıcının Kelimelerini Çek
-      const resp = await fetch(`/api/words?user_id=${this.user.id}`);
+      const resp = await apiFetch(`/api/words?user_id=${this.user.id}`);
       if (resp.ok) {
         const data = await resp.json();
         if (data.success && Array.isArray(data.words)) {
@@ -6645,7 +6792,7 @@ const AuthStore = {
 
       // 2. Neon DB'den Zorlu (Yanlış Bilinen) Kelimeleri Çek ve Eşle
       try {
-        const wrongResp = await fetch(`/api/words/wrong?user_id=${this.user.id}`);
+        const wrongResp = await apiFetch(`/api/words/wrong?user_id=${this.user.id}`);
         if (wrongResp.ok) {
           const wrongData = await wrongResp.json();
           if (wrongData.success && Array.isArray(wrongData.wrongWords)) {
@@ -6663,7 +6810,7 @@ const AuthStore = {
 
       // 3. Neon DB'den Kullanıcının Özel Çalışma Listesini Çek
       try {
-        const studyResp = await fetch(`/api/study-list?user_id=${this.user.id}`);
+        const studyResp = await apiFetch(`/api/study-list?user_id=${this.user.id}`);
         if (studyResp.ok) {
           const studyData = await studyResp.json();
           if (studyData.success && Array.isArray(studyData.studyList)) {
@@ -6691,7 +6838,7 @@ const AuthStore = {
     if (!this.user || !this.user.id || !wordEn) return;
     try {
       const endpoint = action === 'remove' ? '/api/study-list/remove' : '/api/study-list/add';
-      await fetch(endpoint, {
+      await apiFetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -6708,7 +6855,7 @@ const AuthStore = {
     if (!this.user || !this.user.id || !wordEn) return;
     try {
       if (action === 'remove') {
-        await fetch('/api/statistics/remove-wrong', {
+        await apiFetch('/api/statistics/remove-wrong', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -6717,7 +6864,7 @@ const AuthStore = {
           })
         });
       } else {
-        await fetch('/api/words/wrong', {
+        await apiFetch('/api/words/wrong', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -6735,7 +6882,7 @@ const AuthStore = {
   async recordStatToBackend(gameType, score, wrongWords = []) {
     if (!this.user || !this.user.id) return;
     try {
-      await fetch('/api/statistics/update', {
+      await apiFetch('/api/statistics/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

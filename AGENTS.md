@@ -25,6 +25,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `yds_level` (1..5), `part_of_speech`, `synonyms`, YDS bağlamlı doğal `example_en/tr`.
   `classifyWord(word, allWords)` tek giriş noktasıdır.
 - `api/_db.js` — `getPool`, `ensureTables`, `parseBody`, `backfillYdsLevels`, `ydsDistribution`.
+- `api/_auth.js` — scrypt şifre, oturum anahtarı (`user_sessions`), `requireUser`, kaba kuvvet koruması (`auth_attempts`).
 - `scripts/backfill-yds.js` — kalıcı migrasyon: `DATABASE_URL=... node scripts/backfill-yds.js`
   (`--user`, `--force`, `--dry-run`). Hiçbir satırı SİLMEZ; yalnızca YDS alanlarını doldurur.
 
@@ -137,3 +138,20 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Hedef kelime YDS seviyesi süreyle artar: `maxLevel = 1 + floor(t/60)` (`word.ydsLevel`).
 - Oyun sonunda yalnızca skor gönderilir (`recordStatToBackend('word-arena', score, [])`); yanlışlar tekrar gönderilmez.
 - Rekor: `localStorage.word_arena_best_v1`. `destroy()` rAF + tüm dinleyicileri (`this.listeners`) temizler.
+
+## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)
+
+- Sunucu kullanıcıyı **yalnızca** `Authorization: Bearer <token>` başlığından çözer:
+  `const authUser = await requireUser(req, res, pool); if (!authUser) return; const userId = authUser.id;`
+  İstekteki `user_id` (query/body) alanlarına **asla güvenmeyin**; yeni uçlar da bu kalıbı kullanmalı.
+- İstemcide tüm `/api` çağrıları `apiFetch()` ile yapılır (token ekler, 401'de `AuthStore.sessionExpired()`).
+  Düz `fetch('/api/...')` yalnızca giriş/kayıt formunda kullanılır.
+- Giriş/kayıt hata verirse istemci **asla** varsayılan bir hesaba (ör. `id: 1`) düşmez; hata mesajı gösterir.
+- Şifreler: `scrypt$N$r$p$salt$hash`. Eski SHA-256 kayıtlar girişte otomatik yükseltilir. Yeni şifre kuralı:
+  en az 8 karakter, en az bir harf + bir rakam (`passwordPolicyError`, istemci ve sunucuda aynı).
+- Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
+- Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 5 kayıt.
+- Çıkış ve şifre değiştirme `POST /api/auth/login` içinde `action: 'logout' | 'change_password'` ile işlenir.
+  **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an 11: `_` ile başlayanlar sayılmaz);
+  yeni dosya eklemeden önce sayıyı kontrol edin, gerekirse mevcut bir uca `action` ekleyin.
+- Kullanıcı içeriği (`w.en`, `w.tr`) HTML'e basılırken `escapeHtml()` kullanın.

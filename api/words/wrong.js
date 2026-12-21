@@ -1,4 +1,5 @@
 const { getPool, ensureTables, parseBody } = require('../_db');
+const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -13,7 +14,9 @@ module.exports = async function handler(req, res) {
 
     // GET /api/words/wrong?user_id=123
     if (req.method === 'GET') {
-      const userId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+      const authUser = await requireUser(req, res, pool);
+      if (!authUser) return;
+      const userId = authUser.id;
       if (!userId) {
         return res.status(401).json({ success: false, error: 'user_id gereklidir.', wrongWords: [] });
       }
@@ -42,7 +45,9 @@ module.exports = async function handler(req, res) {
     // POST /api/words/wrong (Zorlu kelime ekleme / silme)
     if (req.method === 'POST') {
       const body = parseBody(req);
-      const userId = body.user_id ? parseInt(body.user_id, 10) : null;
+      const authUser = await requireUser(req, res, pool);
+      if (!authUser) return;
+      const userId = authUser.id;
       const word = (body.word || '').trim().toLowerCase();
       const action = body.action || 'add'; // 'add' veya 'remove'
 
