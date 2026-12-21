@@ -71,9 +71,9 @@ module.exports = async function handler(req, res) {
       return res.status(401).json({ success: false, error: 'Kullanıcı adı veya şifre hatalı.' });
     }
 
-    // Eski SHA-256 kaydı → sessizce scrypt'e yükselt
+    // Eski SHA-256 / NFC olmayan kayıt → sessizce NFC + scrypt'e yükselt
     if (check.needsRehash) {
-      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(password), user.id]);
+      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(check.matched || password), user.id]);
     }
     await auth.clearAttempts(pool, 'login_user', username);
 

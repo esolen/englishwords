@@ -148,7 +148,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - İstemcide tüm `/api` çağrıları `apiFetch()` ile yapılır (token ekler, 401'de `AuthStore.sessionExpired()`).
   Düz `fetch('/api/...')` yalnızca giriş/kayıt formunda kullanılır.
 - Giriş/kayıt hata verirse istemci **asla** varsayılan bir hesaba (ör. `id: 1`) düşmez; hata mesajı gösterir.
-- Şifreler: `scrypt$N$r$p$salt$hash`. Eski SHA-256 kayıtlar girişte otomatik yükseltilir. Yeni şifre kuralı:
+- Şifreler: `scrypt$N$r$p$salt$hash`. Eski SHA-256 kayıtlar girişte otomatik yükseltilir. Şifre her zaman Unicode NFC
+  biçimine çevrilip saklanır/karşılaştırılır (Türkçe harfler bazı klavyelerde NFD gelir); doğrulama NFC, ham, NFD ve
+  baş/son boşluksuz hâli dener, eski biçimle eşleşirse `matched` ile yeniden kaydeder (şifre değişmez). Yeni şifre kuralı:
   en az 8 karakter, en az bir harf + bir rakam (`passwordPolicyError`, istemci ve sunucuda aynı).
 - Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 5 kayıt.

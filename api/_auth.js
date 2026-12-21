@@ -22,9 +22,24 @@ function scryptAsync(password, salt, keylen, opts) {
   });
 }
 
+// Türkçe harfler (ş, ç, ğ, ı, ö, ü, İ) bazı klavyelerde tek karakter (NFC), bazılarında
+// "harf + işaret" (NFD) olarak gönderilir. Aynı şifre her cihazda aynı sayılsın diye
+// şifreler her zaman NFC biçimine çevrilerek saklanır ve karşılaştırılır.
+function normPassword(password) {
+  return String(password == null ? '' : password).normalize('NFC');
+}
+
+// Doğrulamada denenecek biçimler: önce NFC (yeni kayıtlar), sonra eski kayıtlar için
+// girildiği gibi ve NFD; son olarak mobil klavyenin eklediği baş/son boşluksuz hâli.
+function passwordCandidates(password) {
+  const raw = String(password == null ? '' : password);
+  const list = [raw.normalize('NFC'), raw, raw.normalize('NFD'), raw.trim().normalize('NFC')];
+  return list.filter((v, i) => v && list.indexOf(v) === i);
+}
+
 async function hashPassword(password) {
   const salt = crypto.randomBytes(16);
-  const key = await scryptAsync(String(password), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
+  const key = await scryptAsync(normPassword(password), salt, SCRYPT.keylen, { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p });
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
@@ -35,28 +50,38 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(ba, bb);
 }
 
-// { ok: boolean, needsRehash: boolean }
+// { ok: boolean, needsRehash: boolean, matched?: string }
+// matched: eşleşen biçim (yeniden kaydederken bu kullanılır; kullanıcının şifresi değişmez).
+// needsRehash: eşleşme eski bir biçimle olduysa (SHA-256 ya da NFC olmayan kayıt) şifre
+// girişte NFC + scrypt olarak yeniden kaydedilir. Kayıt tutarlı hâle gelir.
 async function verifyPassword(password, stored) {
   const s = String(stored || '');
+  const candidates = passwordCandidates(password);
+  const nfc = normPassword(password);
   if (s.startsWith('scrypt$')) {
     const parts = s.split('$');
     if (parts.length !== 6) return { ok: false, needsRehash: false };
     const [, N, r, p, saltB64, hashB64] = parts;
     const expected = Buffer.from(hashB64, 'base64');
-    const key = await scryptAsync(String(password), Buffer.from(saltB64, 'base64'), expected.length, {
-      N: Number(N), r: Number(r), p: Number(p)
-    });
-    return { ok: crypto.timingSafeEqual(key, expected), needsRehash: false };
+    for (const c of candidates) {
+      const key = await scryptAsync(c, Buffer.from(saltB64, 'base64'), expected.length, {
+        N: Number(N), r: Number(r), p: Number(p)
+      });
+      if (crypto.timingSafeEqual(key, expected)) return { ok: true, needsRehash: c !== nfc, matched: c };
+    }
+    return { ok: false, needsRehash: false };
   }
   // Eski biçim: sha256(şifre + sabit tuz) hex
-  const legacy = crypto.createHash('sha256').update(String(password) + LEGACY_SALT).digest('hex');
-  const ok = safeEqual(legacy, s);
-  return { ok, needsRehash: ok };
+  for (const c of candidates) {
+    const legacy = crypto.createHash('sha256').update(c + LEGACY_SALT).digest('hex');
+    if (safeEqual(legacy, s)) return { ok: true, needsRehash: true, matched: c };
+  }
+  return { ok: false, needsRehash: false };
 }
 
 // Yeni şifreler için kural: en az 8 karakter, en az bir harf ve bir rakam.
 function passwordPolicyError(password) {
-  const p = String(password || '');
+  const p = normPassword(password);
   if (p.length < 8) return 'Şifre en az 8 karakter olmalıdır.';
   if (p.length > 128) return 'Şifre en fazla 128 karakter olabilir.';
   if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(p) || !/[0-9]/.test(p)) return 'Şifre en az bir harf ve bir rakam içermelidir.';
