@@ -837,7 +837,7 @@ function setupModals() {
         } else if (filter === 'interactive') {
           card.classList.toggle('hidden', !['matching', 'handwriting', 'pronunciation', 'fill-blanks'].includes(gameId));
         } else if (filter === 'speed') {
-          card.classList.toggle('hidden', !['hangman', 'time-attack', 'word-bomb'].includes(gameId));
+          card.classList.toggle('hidden', !['hangman', 'time-attack', 'word-bomb', 'word-arena'].includes(gameId));
         }
       });
       AudioService.playSfx('click');
@@ -1155,7 +1155,7 @@ const DashboardLayoutUI = {
 const DEFAULT_CARD_ORDER = [
   'flashcards', 'multiple-choice', 'difficult-words', 'fill-blanks', 'word-bomb',
   'time-attack', 'hangman', 'step-by-step-lessons', 'matching', 'true-false',
-  'handwriting', 'pronunciation'
+  'handwriting', 'pronunciation', 'word-arena'
 ];
 
 // 8. Oyun Yöneticisi (Game Manager)
@@ -4678,6 +4678,1019 @@ class WordBombGame {
 }
 
 GAMES['word-bomb'] = WordBombGame;
+
+// ============================================================================
+// MODÜL: KELİME ARENASI (HAYATTA KALMA — PROTOTİP)
+// ----------------------------------------------------------------------------
+//  * Oyuncu arenada dolaşır (dokunmatik sanal joystick / WASD / ok tuşları),
+//    silah en yakın düşmana OTOMATİK ateş eder; düşen XP kristalleri toplanır.
+//  * Periyodik "Kelime Dalgası": ekranın üstünde İngilizce hedef kelime çıkar,
+//    arenaya Türkçe anlam taşıyan ALTIN paralar düşer. Doğru anlamı taşıyan
+//    parayı topla → +1 altın kelime, can yenilenir, şok dalgası çevreyi temizler.
+//    Yanlış para → hasar + patlama; süre biterse kelime kaçırılmış sayılır.
+//  * Seviye atlayınca 3 güç kartı çıkar; seçilen kartın üstündeki kelimenin
+//    anlamı bilinirse güç kazanılır, bilinmezse güç kaçar.
+//  * Hedef kelimelerin YDS seviyesi süre ilerledikçe yükselir (1 → 5).
+//  * Yanlışlar anında WordStore.recordMistake(id, 'word-arena') ile işlenir;
+//    oyun sonunda tekrar kaydedilmez (mükerrer sayım olmaz).
+// ============================================================================
+class WordArenaGame {
+  constructor() {
+    this.pool = WordStore.getWords();
+    this.BEST_KEY = 'word_arena_best_v1';
+    this.raf = null;
+    this.running = false;
+    this.paused = false;
+    this.ended = false;
+    this.listeners = [];
+    this.upgradeDefs = [
+      { id: 'rate', icon: '⚡', name: 'Ateş Hızı', desc: '+%25 atış hızı', apply: s => { s.fireRate *= 1.25; } },
+      { id: 'multi', icon: '🔱', name: 'Çoklu Atış', desc: '+1 mermi', ok: s => s.projectiles < 5, apply: s => { s.projectiles += 1; } },
+      { id: 'dmg', icon: '💥', name: 'Güçlü Mermi', desc: '+%30 hasar', apply: s => { s.damage *= 1.3; } },
+      { id: 'pierce', icon: '🗡️', name: 'Delici Mermi', desc: 'Mermi +1 düşmanı deler', ok: s => s.pierce < 4, apply: s => { s.pierce += 1; } },
+      { id: 'speed', icon: '👟', name: 'Çeviklik', desc: '+%12 hareket hızı', ok: s => s.speed < 300, apply: s => { s.speed *= 1.12; } },
+      { id: 'magnet', icon: '🧲', name: 'Mıknatıs', desc: 'Toplama alanı +40', ok: s => s.magnet < 260, apply: s => { s.magnet += 40; } },
+      { id: 'hp', icon: '❤️', name: 'Dayanıklılık', desc: '+20 maksimum can', apply: (s, g) => { s.maxHp += 20; g.player.hp = Math.min(s.maxHp, g.player.hp + 20); } },
+      { id: 'regen', icon: '🌿', name: 'Yenilenme', desc: '+1 can / saniye', ok: s => s.regen < 5, apply: s => { s.regen += 1; } }
+    ];
+  }
+
+  get stage() { return document.getElementById('game-stage'); }
+
+  init() {
+    setGameHeader('Kelime Arenası', 'Hayatta kal, doğru anlamı taşıyan altın kelimeleri topla!');
+    updateGameScore(0);
+    const livesContainer = document.getElementById('game-lives-container');
+    if (livesContainer) livesContainer.classList.add('hidden');
+    if (!this.pool || this.pool.length < 3) {
+      const stage = this.stage;
+      if (stage) {
+        stage.innerHTML = `
+          <div class="text-center p-6 max-w-md">
+            <h3 class="text-xl font-bold text-white mb-2">Yeterli kelime yok</h3>
+            <p class="text-slate-400 text-sm mb-4">Kelime Arenası için aktif havuzda en az 3 kelime olmalı.</p>
+            <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+          </div>`;
+      }
+      return;
+    }
+    this.renderStart();
+  }
+
+  loadBest() {
+    try {
+      const b = JSON.parse(localStorage.getItem(this.BEST_KEY) || 'null');
+      return b && typeof b === 'object' ? b : null;
+    } catch (e) { return null; }
+  }
+
+  saveBest(rec) {
+    try { localStorage.setItem(this.BEST_KEY, JSON.stringify(rec)); } catch (e) { /* yoksay */ }
+  }
+
+  fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  // --- Başlangıç ekranı ---------------------------------------------------
+  renderStart() {
+    const stage = this.stage;
+    if (!stage) return;
+    const best = this.loadBest();
+    stage.innerHTML = `
+      <div class="w-full max-w-xl flex flex-col items-center text-center animate-pop">
+        <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-300 mx-auto flex items-center justify-center mb-4 text-3xl">🛡️</div>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Kelime Arenası</h3>
+        <p class="text-slate-400 text-sm mb-5">Düşman dalgalarına karşı hayatta kal. Silahın kendiliğinden ateş eder; sen hareket et ve doğru kelimeleri topla.</p>
+        <div class="w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-5">
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-lg mb-1">🕹️</div>
+            <div class="text-xs font-bold text-white mb-0.5">Hareket</div>
+            <div class="text-[11px] text-slate-400">Parmağını arenada sürükle ya da WASD / ok tuşlarını kullan.</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-amber-500/40">
+            <div class="text-lg mb-1">🪙</div>
+            <div class="text-xs font-bold text-amber-300 mb-0.5">Altın Kelimeler</div>
+            <div class="text-[11px] text-slate-400">Üstte çıkan İngilizce kelimenin <b>doğru Türkçe anlamını</b> taşıyan parayı topla. Yanlış para patlar!</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+            <div class="text-lg mb-1">⬆️</div>
+            <div class="text-xs font-bold text-white mb-0.5">Güçlen</div>
+            <div class="text-[11px] text-slate-400">Seviye atlayınca güç kartı seç; kartın kelimesini bilirsen güç senin.</div>
+          </div>
+        </div>
+        ${best ? `<div class="mb-5 text-xs text-slate-400">En iyi rekor: <span class="text-white font-bold font-mono">${this.fmtTime(best.time)}</span> · <span class="text-amber-300 font-bold">${best.gold || 0} 🪙</span></div>` : ''}
+        <div class="text-[11px] text-slate-500 mb-4">Aktif havuz: ${this.pool.length} kelime · Kelime zorluğu süre ilerledikçe artar (YDS 1 → 5)</div>
+        <div class="flex items-center gap-3">
+          <button id="arena-start-btn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition transform active:scale-95">Arenaya Gir</button>
+          <button onclick="closeGame()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
+        </div>
+      </div>`;
+    const btn = document.getElementById('arena-start-btn');
+    if (btn) btn.addEventListener('click', () => { AudioService.playSfx('click'); this.startRun(); });
+  }
+
+  // --- Oturum kurulumu ---------------------------------------------------
+  startRun() {
+    this.cleanupRun();
+    const stage = this.stage;
+    if (!stage) return;
+    this.ended = false;
+    this.paused = false;
+    this.t = 0;
+    this.kills = 0;
+    this.gold = 0;
+    this.level = 1;
+    this.xp = 0;
+    this.xpNeed = this.xpFor(1);
+    this.stats = { fireRate: 1.6, damage: 10, projectiles: 1, pierce: 0, bulletSpeed: 420, speed: 170, magnet: 70, maxHp: 100, regen: 0 };
+    this.player = { x: 0, y: 0, r: 13, hp: 100, hurtFlash: 0, dirX: 1, dirY: 0 };
+    this.enemies = [];
+    this.bullets = [];
+    this.gems = [];
+    this.particles = [];
+    this.texts = [];
+    this.shockwaves = [];
+    this.wave = null;
+    this.nextWaveAt = 4;
+    this.spawnAcc = 0;
+    this.fireAcc = 0;
+    this.nextBossAt = 60;
+    this.collected = [];
+    this.missed = [];
+    this.missedIds = new Set();
+    this.usedIds = new Set();
+    this.queue = prioritizedShuffle(this.pool);
+    this.keys = {};
+    this.joy = null;
+    this.pendingLevelUps = 0;
+    this.scoreTick = 0;
+
+    stage.innerHTML = `
+      <div id="arena-wrap" class="relative w-full select-none" style="touch-action:none;">
+        <canvas id="arena-canvas" class="block w-full rounded-xl" style="touch-action:none; background:#0b1020;"></canvas>
+
+        <!-- HUD -->
+        <div class="absolute inset-x-0 top-0 p-2 pointer-events-none">
+          <div class="flex items-center gap-2">
+            <div class="flex-1 max-w-[180px]">
+              <div class="h-3 bg-slate-900/90 rounded-full overflow-hidden border border-rose-500/40">
+                <div id="arena-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-red-500" style="width:100%"></div>
+              </div>
+              <div class="text-[10px] text-rose-200 font-mono mt-0.5" id="arena-hp-text">100 / 100</div>
+            </div>
+            <div class="flex-1 text-center text-white font-mono font-bold text-sm drop-shadow" id="arena-time">0:00</div>
+            <div class="px-2 py-0.5 rounded-lg bg-slate-900/80 border border-amber-500/40 text-amber-300 text-xs font-bold" id="arena-gold">0 🪙</div>
+            <button id="arena-pause-btn" class="pointer-events-auto w-8 h-8 rounded-lg bg-slate-900/80 border border-slate-600 text-white text-sm font-bold">II</button>
+          </div>
+          <div class="mt-1.5 flex items-center gap-2">
+            <span class="text-[10px] font-bold text-cyan-300 font-mono" id="arena-level">Sv 1</span>
+            <div class="flex-1 h-1.5 bg-slate-900/90 rounded-full overflow-hidden border border-cyan-500/30">
+              <div id="arena-xp-bar" class="h-full bg-cyan-400" style="width:0%"></div>
+            </div>
+          </div>
+          <div id="arena-target" class="hidden mt-2 mx-auto w-fit max-w-full px-4 py-2 rounded-xl bg-slate-950/85 border-2 border-amber-400/70 text-center shadow-lg shadow-amber-500/20">
+            <div class="text-[10px] uppercase tracking-widest text-amber-300/90 font-bold">🎯 Bu kelimenin anlamını topla</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white font-display leading-tight" id="arena-target-word"></div>
+            <div class="mt-1 h-1 bg-slate-800 rounded-full overflow-hidden"><div id="arena-target-bar" class="h-full bg-amber-400" style="width:100%"></div></div>
+          </div>
+          <div id="arena-notice" class="hidden mt-2 mx-auto w-fit max-w-full px-3 py-1.5 rounded-lg text-xs font-bold text-center"></div>
+        </div>
+
+        <!-- Kaplama (seviye atlama / duraklatma) -->
+        <div id="arena-overlay" class="hidden absolute inset-0 rounded-xl bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3"></div>
+      </div>`;
+
+    this.wrap = document.getElementById('arena-wrap');
+    this.canvas = document.getElementById('arena-canvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.resize();
+    this.player.x = this.W / 2;
+    this.player.y = this.H / 2 + 20;
+
+    this.bindRunEvents();
+    this.running = true;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(ts => this.loop(ts));
+  }
+
+  xpFor(level) { return 5 + level * 4 + Math.floor(level * level * 0.6); }
+
+  on(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    this.listeners.push(() => target.removeEventListener(type, fn, opts));
+  }
+
+  bindRunEvents() {
+    const isGameKey = (k) => ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k);
+    this.on(window, 'keydown', (e) => {
+      const k = String(e.key || '').toLowerCase();
+      if (k === 'escape' || k === 'p') { this.togglePause(); return; }
+      if (isGameKey(k)) { this.keys[k] = true; e.preventDefault(); }
+    });
+    this.on(window, 'keyup', (e) => {
+      const k = String(e.key || '').toLowerCase();
+      if (isGameKey(k)) this.keys[k] = false;
+    });
+    this.on(window, 'resize', () => this.resize());
+    this.on(document, 'visibilitychange', () => { if (document.hidden && !this.paused && !this.ended) this.togglePause(true); });
+
+    const c = this.canvas;
+    const pos = (e) => {
+      const r = c.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    this.on(c, 'pointerdown', (e) => {
+      if (this.paused || this.ended) return;
+      const p = pos(e);
+      this.joy = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
+      try { c.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+      e.preventDefault();
+    });
+    this.on(c, 'pointermove', (e) => {
+      if (!this.joy || this.joy.id !== e.pointerId) return;
+      const p = pos(e);
+      this.joy.x = p.x; this.joy.y = p.y;
+      e.preventDefault();
+    });
+    const end = (e) => { if (this.joy && this.joy.id === e.pointerId) this.joy = null; };
+    this.on(c, 'pointerup', end);
+    this.on(c, 'pointercancel', end);
+
+    const pauseBtn = document.getElementById('arena-pause-btn');
+    if (pauseBtn) this.on(pauseBtn, 'click', () => this.togglePause());
+  }
+
+  resize() {
+    if (!this.canvas || !this.wrap) return;
+    const w = Math.max(280, Math.floor(this.wrap.clientWidth || 600));
+    const h = Math.floor(Math.max(380, Math.min(window.innerHeight * 0.7, 640)));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.W = w; this.H = h;
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
+    this.canvas.style.height = h + 'px';
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.player) {
+      this.player.x = Math.min(Math.max(this.player.x, 20), w - 20);
+      this.player.y = Math.min(Math.max(this.player.y, 20), h - 20);
+    }
+  }
+
+  // --- Ana döngü ---------------------------------------------------------
+  loop(ts) {
+    if (!this.running) return;
+    const dt = Math.min(0.05, Math.max(0, (ts - this.last) / 1000));
+    this.last = ts;
+    if (!this.paused && !this.ended) this.update(dt);
+    this.draw();
+    this.raf = requestAnimationFrame(t => this.loop(t));
+  }
+
+  update(dt) {
+    this.t += dt;
+    const p = this.player;
+    const s = this.stats;
+
+    // Hareket
+    let mx = 0, my = 0;
+    if (this.keys.a || this.keys.arrowleft) mx -= 1;
+    if (this.keys.d || this.keys.arrowright) mx += 1;
+    if (this.keys.w || this.keys.arrowup) my -= 1;
+    if (this.keys.s || this.keys.arrowdown) my += 1;
+    if (this.joy) {
+      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy;
+      const d = Math.hypot(dx, dy);
+      if (d > 6) { const m = Math.min(1, d / 50); mx = dx / d * m; my = dy / d * m; }
+    }
+    const ml = Math.hypot(mx, my);
+    if (ml > 1) { mx /= ml; my /= ml; }
+    if (ml > 0.01) { p.dirX = mx; p.dirY = my; }
+    p.x = Math.min(Math.max(p.x + mx * s.speed * dt, p.r), this.W - p.r);
+    p.y = Math.min(Math.max(p.y + my * s.speed * dt, p.r), this.H - p.r);
+
+    // Yenilenme
+    if (s.regen > 0) p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
+    if (p.hurtFlash > 0) p.hurtFlash -= dt;
+
+    // Düşman üretimi (zamanla hızlanır)
+    const interval = Math.max(0.22, 1.1 - this.t * 0.0075);
+    this.spawnAcc += dt;
+    while (this.spawnAcc >= interval) {
+      this.spawnAcc -= interval;
+      if (this.enemies.length < 150) this.spawnEnemy(false);
+    }
+    if (this.t >= this.nextBossAt) {
+      this.nextBossAt += 60;
+      this.spawnEnemy(true);
+      this.notice('⚠️ Dev düşman geliyor!', 'rose');
+    }
+
+    // Kelime dalgası
+    if (!this.wave && this.t >= this.nextWaveAt) this.startWave();
+    if (this.wave) this.updateWave(dt);
+
+    // Otomatik ateş
+    this.fireAcc += dt;
+    const fireInterval = 1 / s.fireRate;
+    if (this.fireAcc >= fireInterval) {
+      const target = this.nearestEnemy(340);
+      if (target) {
+        this.fireAcc = 0;
+        this.fire(target);
+      } else {
+        this.fireAcc = fireInterval;
+      }
+    }
+
+    // Mermiler
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      let remove = b.life <= 0 || b.x < -20 || b.y < -20 || b.x > this.W + 20 || b.y > this.H + 20;
+      if (!remove) {
+        for (let j = 0; j < this.enemies.length; j++) {
+          const e = this.enemies[j];
+          if (e.dead || b.hit.has(e)) continue;
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 4) {
+            b.hit.add(e);
+            e.hp -= b.dmg;
+            e.flash = 0.08;
+            if (e.hp <= 0) this.killEnemy(e);
+            if (b.pierceLeft-- <= 0) { remove = true; break; }
+          }
+        }
+      }
+      if (remove) this.bullets.splice(i, 1);
+    }
+
+    // Düşmanlar
+    let contactDps = 0;
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.dead) { this.enemies.splice(i, 1); continue; }
+      const dx = p.x - e.x, dy = p.y - e.y;
+      const d = Math.hypot(dx, dy) || 1;
+      e.x += dx / d * e.speed * dt;
+      e.y += dy / d * e.speed * dt;
+      if (e.flash > 0) e.flash -= dt;
+      if (d < e.r + p.r) contactDps += e.dps;
+    }
+    if (contactDps > 0) {
+      p.hp -= contactDps * dt;
+      p.hurtFlash = 0.12;
+    }
+
+    // XP kristalleri
+    for (let i = this.gems.length - 1; i >= 0; i--) {
+      const g = this.gems[i];
+      const dx = p.x - g.x, dy = p.y - g.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < s.magnet || g.pull) {
+        g.pull = true;
+        const sp = 360;
+        g.x += dx / d * sp * dt; g.y += dy / d * sp * dt;
+      }
+      if (d < p.r + 6) {
+        this.gems.splice(i, 1);
+        this.addXp(g.v);
+      }
+    }
+
+    // Efektler
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const q = this.particles[i];
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; q.life -= dt;
+      if (q.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.texts.length - 1; i >= 0; i--) {
+      const tx = this.texts[i];
+      tx.y -= 30 * dt; tx.life -= dt;
+      if (tx.life <= 0) this.texts.splice(i, 1);
+    }
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const w = this.shockwaves[i];
+      w.r += 520 * dt; w.life -= dt;
+      if (w.life <= 0) this.shockwaves.splice(i, 1);
+    }
+
+    if (p.hp <= 0) { p.hp = 0; this.gameOver(); return; }
+    if (this.pendingLevelUps > 0 && !this.paused) this.openLevelUp();
+
+    this.scoreTick -= dt;
+    if (this.scoreTick <= 0) { this.scoreTick = 0.25; this.updateHud(); }
+  }
+
+  spawnEnemy(boss) {
+    const side = Math.floor(Math.random() * 4);
+    const m = 24;
+    let x, y;
+    if (side === 0) { x = Math.random() * this.W; y = -m; }
+    else if (side === 1) { x = this.W + m; y = Math.random() * this.H; }
+    else if (side === 2) { x = Math.random() * this.W; y = this.H + m; }
+    else { x = -m; y = Math.random() * this.H; }
+    const minute = this.t / 60;
+    if (boss) {
+      const hp = 260 + minute * 180;
+      this.enemies.push({ x, y, r: 26, hp, maxHp: hp, speed: 48 + minute * 4, dps: 40, boss: true, flash: 0, hue: 0 });
+      return;
+    }
+    const fast = this.t > 40 && Math.random() < 0.22;
+    const tank = this.t > 75 && Math.random() < 0.15;
+    const baseHp = 10 + this.t * 0.18;
+    const e = { x, y, r: 10, hp: baseHp, maxHp: baseHp, speed: 62 + Math.min(50, this.t * 0.25), dps: 18, boss: false, flash: 0, hue: 270 };
+    if (fast) { e.r = 8; e.speed *= 1.6; e.hp *= 0.6; e.hue = 190; }
+    if (tank) { e.r = 15; e.speed *= 0.7; e.hp *= 3; e.dps = 28; e.hue = 340; }
+    e.maxHp = e.hp;
+    this.enemies.push(e);
+  }
+
+  nearestEnemy(range) {
+    const p = this.player;
+    let best = null, bd = range;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  fire(target) {
+    const p = this.player, s = this.stats;
+    const base = Math.atan2(target.y - p.y, target.x - p.x);
+    const n = s.projectiles;
+    const spread = 0.16;
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * spread;
+      this.bullets.push({
+        x: p.x, y: p.y, vx: Math.cos(a) * s.bulletSpeed, vy: Math.sin(a) * s.bulletSpeed,
+        life: 1.2, dmg: s.damage, pierceLeft: s.pierce, hit: new Set()
+      });
+    }
+  }
+
+  killEnemy(e) {
+    if (e.dead) return;
+    e.dead = true;
+    this.kills++;
+    this.burst(e.x, e.y, e.boss ? '#f43f5e' : `hsl(${e.hue},80%,65%)`, e.boss ? 30 : 7);
+    if (e.boss) {
+      for (let i = 0; i < 14; i++) this.gems.push({ x: e.x + (Math.random() - 0.5) * 60, y: e.y + (Math.random() - 0.5) * 60, v: 2 });
+      this.floatText(e.x, e.y - 20, 'DEV DÜŞMAN YENİLDİ!', '#fda4af');
+    } else {
+      this.gems.push({ x: e.x, y: e.y, v: e.r > 12 ? 3 : 1 });
+    }
+    if (this.gems.length > 220) this.gems.splice(0, this.gems.length - 220);
+  }
+
+  addXp(v) {
+    this.xp += v;
+    while (this.xp >= this.xpNeed) {
+      this.xp -= this.xpNeed;
+      this.level++;
+      this.xpNeed = this.xpFor(this.level);
+      this.pendingLevelUps++;
+    }
+  }
+
+  burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160;
+      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.3, color });
+    }
+    if (this.particles.length > 400) this.particles.splice(0, this.particles.length - 400);
+  }
+
+  floatText(x, y, text, color) {
+    this.texts.push({ x, y, text, color, life: 1.1 });
+  }
+
+  // --- Kelime seçimi ------------------------------------------------------
+  // Süre ilerledikçe izin verilen en yüksek YDS seviyesi artar (her dakika +1).
+  pickWord() {
+    if (this.queue.length === 0) {
+      this.queue = prioritizedShuffle(this.pool);
+      this.usedIds.clear();
+    }
+    const maxLevel = Math.min(5, 1 + Math.floor(this.t / 60));
+    const scan = Math.min(this.queue.length, 400);
+    let idx = -1;
+    for (let i = 0; i < scan; i++) {
+      const w = this.queue[i];
+      if ((Number(w.ydsLevel) || 1) <= maxLevel) { idx = i; break; }
+    }
+    if (idx < 0) idx = 0;
+    const word = this.queue.splice(idx, 1)[0];
+    this.usedIds.add(String(word.id));
+    return word;
+  }
+
+  shortLabel(text) {
+    const t = String(text || '').trim();
+    return t.length > 22 ? t.slice(0, 21).trim() + '…' : t;
+  }
+
+  // --- Kelime dalgası -----------------------------------------------------
+  startWave() {
+    const word = this.pickWord();
+    const count = this.t < 90 ? 3 : 4;
+    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, count - 1, 'tr');
+    const labels = [{ text: this.shortLabel(word.tr), correct: true }];
+    const seen = new Set([labels[0].text.toLowerCase()]);
+    distractors.forEach(d => {
+      const lbl = this.shortLabel(d.tr);
+      if (!seen.has(lbl.toLowerCase())) { seen.add(lbl.toLowerCase()); labels.push({ text: lbl, correct: false }); }
+    });
+    if (labels.length < 2) { this.nextWaveAt = this.t + 3; return; }
+
+    const placed = [];
+    const orbs = shuffleArray(labels).map(l => {
+      let x = this.W / 2, y = this.H / 2;
+      for (let tries = 0; tries < 40; tries++) {
+        // Üstteki HUD + hedef kelime paneli etiketleri örtmesin diye paralar y>=175'te doğar
+        x = 60 + Math.random() * (this.W - 120);
+        y = 175 + Math.random() * Math.max(40, this.H - 215);
+        const farFromPlayer = Math.hypot(x - this.player.x, y - this.player.y) > 120;
+        const farFromOthers = placed.every(o => Math.hypot(o.x - x, o.y - y) > 120);
+        if (farFromPlayer && farFromOthers) break;
+      }
+      const o = { x, y, r: 15, text: l.text, correct: l.correct, alive: true, bob: Math.random() * 6 };
+      placed.push(o);
+      return o;
+    });
+
+    this.wave = { word, orbs, timeLeft: 14, duration: 14, mistake: false, reveal: 0 };
+    const tEl = document.getElementById('arena-target');
+    const wEl = document.getElementById('arena-target-word');
+    if (wEl) wEl.textContent = word.en;
+    if (tEl) tEl.classList.remove('hidden');
+    AudioService.playSfx('pop');
+  }
+
+  updateWave(dt) {
+    const w = this.wave;
+    const p = this.player;
+    if (w.reveal > 0) {
+      // Süre doldu: doğru parayı kısa süre göster, sonra dalgayı kapat
+      w.reveal -= dt;
+      if (w.reveal <= 0) this.endWave(this.t < 120 ? 7 : 6);
+      return;
+    }
+    w.timeLeft -= dt;
+    const bar = document.getElementById('arena-target-bar');
+    if (bar) bar.style.width = `${Math.max(0, w.timeLeft / w.duration) * 100}%`;
+
+    for (const o of w.orbs) {
+      if (!o.alive) continue;
+      o.bob += dt * 3;
+      if (Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r) {
+        if (o.correct) { this.collectCorrect(o); return; }
+        this.hitWrong(o);
+      }
+    }
+
+    if (w.timeLeft <= 0) {
+      this.registerMiss(w.word);
+      w.orbs.forEach(o => { if (!o.correct) o.alive = false; });
+      w.reveal = 1.6;
+      this.notice(`⏰ Süre doldu! ${w.word.en} = ${w.word.tr}`, 'rose');
+    }
+  }
+
+  collectCorrect(o) {
+    const w = this.wave;
+    const p = this.player;
+    o.alive = false;
+    this.gold++;
+    this.collected.push(w.word);
+    if (!w.mistake) WordStore.recordSuccess(w.word.id);
+    p.hp = Math.min(this.stats.maxHp, p.hp + 15);
+    this.addXp(6);
+    this.shockwaves.push({ x: o.x, y: o.y, r: 10, life: 0.35 });
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (Math.hypot(e.x - o.x, e.y - o.y) < 150) {
+        if (e.boss) { e.hp -= 60; e.flash = 0.1; if (e.hp <= 0) this.killEnemy(e); }
+        else this.killEnemy(e);
+      }
+    }
+    this.burst(o.x, o.y, '#fbbf24', 24);
+    this.floatText(o.x, o.y - 24, '+1 🪙  +15 ❤️', '#fde68a');
+    this.notice(`✨ ${w.word.en} = ${w.word.tr}`, 'amber');
+    AudioService.playSfx('correct');
+    try { AudioService.speak(w.word.en); } catch (e) { /* yoksay */ }
+    this.endWave(this.t < 120 ? 7 : 6);
+  }
+
+  hitWrong(o) {
+    const w = this.wave;
+    const p = this.player;
+    o.alive = false;
+    p.hp -= 20;
+    p.hurtFlash = 0.3;
+    this.burst(o.x, o.y, '#f43f5e', 20);
+    this.floatText(o.x, o.y - 24, '-20 ❤️', '#fda4af');
+    for (let i = 0; i < 4; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const baseHp = 10 + this.t * 0.18;
+      this.enemies.push({ x: o.x + Math.cos(a) * 40, y: o.y + Math.sin(a) * 40, r: 10, hp: baseHp, maxHp: baseHp, speed: 70, dps: 18, boss: false, flash: 0, hue: 0 });
+    }
+    if (!w.mistake) {
+      w.mistake = true;
+      this.registerMiss(w.word);
+    }
+    this.notice(`❌ "${o.text}" yanlış anlam!`, 'rose');
+    AudioService.playSfx('wrong');
+  }
+
+  // Yanlış/kaçırılan kelime: anında tek kaynaktan kaydedilir (oyun sonunda tekrar edilmez)
+  registerMiss(word) {
+    const key = String(word.id);
+    if (this.missedIds.has(key)) return;
+    this.missedIds.add(key);
+    this.missed.push(word);
+    WordStore.recordMistake(word.id, 'word-arena');
+  }
+
+  endWave(delay) {
+    this.wave = null;
+    this.nextWaveAt = this.t + delay;
+    const tEl = document.getElementById('arena-target');
+    if (tEl) tEl.classList.add('hidden');
+  }
+
+  notice(text, tone) {
+    const el = document.getElementById('arena-notice');
+    if (!el) return;
+    const tones = {
+      amber: 'bg-amber-500/90 text-slate-950',
+      rose: 'bg-rose-600/90 text-white',
+      cyan: 'bg-cyan-500/90 text-slate-950'
+    };
+    el.className = `mt-2 mx-auto w-fit max-w-full px-3 py-1.5 rounded-lg text-xs font-bold text-center ${tones[tone] || tones.cyan}`;
+    el.textContent = text;
+    clearTimeout(this._noticeTimer);
+    this._noticeTimer = setTimeout(() => { if (el) el.classList.add('hidden'); }, 2200);
+  }
+
+  updateHud() {
+    const p = this.player, s = this.stats;
+    const hpBar = document.getElementById('arena-hp-bar');
+    const hpText = document.getElementById('arena-hp-text');
+    const time = document.getElementById('arena-time');
+    const gold = document.getElementById('arena-gold');
+    const lvl = document.getElementById('arena-level');
+    const xp = document.getElementById('arena-xp-bar');
+    if (hpBar) hpBar.style.width = `${Math.max(0, p.hp / s.maxHp) * 100}%`;
+    if (hpText) hpText.textContent = `${Math.ceil(p.hp)} / ${Math.round(s.maxHp)}`;
+    if (time) time.textContent = this.fmtTime(this.t);
+    if (gold) gold.textContent = `${this.gold} 🪙`;
+    if (lvl) lvl.textContent = `Sv ${this.level}`;
+    if (xp) xp.style.width = `${Math.min(100, this.xp / this.xpNeed * 100)}%`;
+    updateGameScore(this.score());
+  }
+
+  score() { return Math.floor(this.t) + this.kills * 2 + this.gold * 50; }
+
+  // --- Seviye atlama: güç kartı + kelime sorusu ------------------------------
+  openLevelUp() {
+    this.pendingLevelUps--;
+    this.paused = true;
+    this.joy = null;
+    this.keys = {};
+    const s = this.stats;
+    const avail = this.upgradeDefs.filter(u => !u.ok || u.ok(s));
+    const picks = shuffleArray(avail).slice(0, 3).map(u => ({ u, word: this.pickWord() }));
+    const ov = document.getElementById('arena-overlay');
+    if (!ov) return;
+    AudioService.playSfx('win');
+    ov.innerHTML = `
+      <div class="w-full max-w-lg text-center animate-pop">
+        <div class="text-amber-300 text-xs font-bold uppercase tracking-widest mb-1">Seviye ${this.level}!</div>
+        <h3 class="text-xl font-extrabold text-white font-display mb-1">Bir güç kartı seç</h3>
+        <p class="text-[11px] text-slate-400 mb-4">Kartın üstündeki kelimenin anlamını bilirsen güç senin olur.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          ${picks.map((pk, i) => `
+            <button class="arena-card p-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 hover:border-amber-400 transition text-center" data-idx="${i}">
+              <div class="text-3xl mb-1">${pk.u.icon}</div>
+              <div class="text-sm font-bold text-white">${escapeHtml(pk.u.name)}</div>
+              <div class="text-[11px] text-slate-400 mb-2">${escapeHtml(pk.u.desc)}</div>
+              <div class="inline-block px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-bold">🔑 ${escapeHtml(pk.word.en)}</div>
+            </button>`).join('')}
+        </div>
+      </div>`;
+    ov.classList.remove('hidden');
+    ov.querySelectorAll('.arena-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        AudioService.playSfx('click');
+        this.askUpgradeQuestion(picks[Number(btn.getAttribute('data-idx'))]);
+      });
+    });
+  }
+
+  askUpgradeQuestion(pick) {
+    const ov = document.getElementById('arena-overlay');
+    if (!ov) return;
+    const word = pick.word;
+    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, 'tr');
+    const options = shuffleArray([
+      { text: word.tr, correct: true },
+      ...distractors.map(d => ({ text: d.tr, correct: false }))
+    ]);
+    ov.innerHTML = `
+      <div class="w-full max-w-md text-center animate-pop">
+        <div class="text-3xl mb-1">${pick.u.icon}</div>
+        <div class="text-xs text-slate-400 mb-3">${escapeHtml(pick.u.name)} için anlamı seç</div>
+        <h3 class="text-3xl font-extrabold text-white font-display mb-4">${escapeHtml(word.en)}</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="arena-q-options">
+          ${options.map(o => `<button class="game-option-btn" data-correct="${o.correct}"><span>${escapeHtml(o.text)}</span></button>`).join('')}
+        </div>
+        <div id="arena-q-result" class="mt-3 text-sm font-bold min-h-[20px]"></div>
+      </div>`;
+    const btns = ov.querySelectorAll('#arena-q-options .game-option-btn');
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        btns.forEach(b => { b.disabled = true; if (b.getAttribute('data-correct') === 'true') b.classList.add('correct'); });
+        const ok = btn.getAttribute('data-correct') === 'true';
+        const res = document.getElementById('arena-q-result');
+        if (ok) {
+          pick.u.apply(this.stats, this);
+          WordStore.recordSuccess(word.id);
+          AudioService.playSfx('correct');
+          if (res) { res.className = 'mt-3 text-sm font-bold text-emerald-400'; res.textContent = `✅ ${pick.u.name} kazanıldı!`; }
+        } else {
+          btn.classList.add('wrong');
+          this.registerMiss(word);
+          AudioService.playSfx('wrong');
+          if (res) { res.className = 'mt-3 text-sm font-bold text-rose-400'; res.textContent = `❌ Güç kaçtı. ${word.en} = ${word.tr}`; }
+        }
+        setTimeout(() => this.closeOverlay(), ok ? 900 : 1900);
+      });
+    });
+  }
+
+  closeOverlay() {
+    if (this.ended) return;
+    const ov = document.getElementById('arena-overlay');
+    if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
+    this.paused = false;
+    this.last = performance.now();
+  }
+
+  togglePause(force) {
+    if (this.ended || !this.canvas) return;
+    const ov = document.getElementById('arena-overlay');
+    if (!ov) return;
+    // Seviye atlama kaplaması açıkken duraklatma menüsü açılmaz
+    if (this.paused && !this._pauseMenu) return;
+    if (this.paused && this._pauseMenu && force !== true) {
+      this._pauseMenu = false;
+      this.closeOverlay();
+      return;
+    }
+    if (this.paused) return;
+    this.paused = true;
+    this._pauseMenu = true;
+    this.joy = null;
+    this.keys = {};
+    ov.innerHTML = `
+      <div class="text-center animate-pop">
+        <h3 class="text-2xl font-extrabold text-white font-display mb-1">Duraklatıldı</h3>
+        <p class="text-xs text-slate-400 mb-4">${this.fmtTime(this.t)} · ${this.gold} 🪙 · Sv ${this.level}</p>
+        <div class="flex items-center justify-center gap-3">
+          <button id="arena-resume-btn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Devam Et</button>
+          <button id="arena-quit-btn" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Oturumu Bitir</button>
+        </div>
+      </div>`;
+    ov.classList.remove('hidden');
+    const r = document.getElementById('arena-resume-btn');
+    const q = document.getElementById('arena-quit-btn');
+    if (r) r.addEventListener('click', () => { this._pauseMenu = false; this.closeOverlay(); });
+    if (q) q.addEventListener('click', () => { this._pauseMenu = false; this.gameOver(); });
+  }
+
+  // --- Oyun sonu -----------------------------------------------------------
+  gameOver() {
+    if (this.ended) return;
+    this.ended = true;
+    this.running = false;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    const score = this.score();
+    updateGameScore(score);
+
+    const best = this.loadBest();
+    const isRecord = !best || this.t > (best.time || 0);
+    if (isRecord) this.saveBest({ time: Math.floor(this.t), gold: this.gold, level: this.level });
+
+    // Yalnızca skor kaydı: yanlışlar oyun içinde zaten anında işlendi.
+    try {
+      if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('word-arena', score, []);
+    } catch (e) { /* yoksay */ }
+
+    AudioService.playSfx(isRecord ? 'win' : 'wrong');
+    const listHtml = (arr, tone) => arr.length === 0
+      ? `<div class="text-[11px] text-slate-500 italic">—</div>`
+      : arr.map(w => `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs">
+            <span class="font-bold text-${tone}-300">${escapeHtml(w.en)}</span>
+            <span class="text-slate-400 text-right">${escapeHtml(w.tr)}</span>
+          </div>`).join('');
+
+    this.cleanupRun();
+    const stage = this.stage;
+    if (!stage) return;
+    stage.innerHTML = `
+      <div class="w-full max-w-2xl animate-pop">
+        <div class="text-center mb-5">
+          <div class="text-4xl mb-1">${isRecord ? '🏆' : '💀'}</div>
+          <h3 class="text-2xl font-extrabold text-white font-display">${isRecord ? 'Yeni Rekor!' : 'Arena Sona Erdi'}</h3>
+          <p class="text-slate-400 text-sm">Skor: <span class="text-white font-bold font-mono">${score}</span></p>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-white font-mono">${this.fmtTime(this.t)}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Hayatta Kalma</div></div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-amber-500/40 text-center"><div class="text-lg font-extrabold text-amber-300 font-mono">${this.gold} 🪙</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Altın Kelime</div></div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-cyan-300 font-mono">${this.level}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Seviye</div></div>
+          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-violet-300 font-mono">${this.kills}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Düşman</div></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+          <div>
+            <div class="text-xs font-bold text-amber-300 mb-2">🪙 Toplanan Altın Kelimeler (${this.collected.length})</div>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">${listHtml(this.collected, 'amber')}</div>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-rose-300 mb-2">❌ Kaçırılan Kelimeler (${this.missed.length})</div>
+            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">${listHtml(this.missed, 'rose')}</div>
+            ${this.missed.length ? `<div class="text-[10px] text-slate-500 mt-2">Bu kelimeler Zorlu Kelimeler listene eklendi.</div>` : ''}
+          </div>
+        </div>
+        <div class="flex items-center justify-center gap-3">
+          <button id="arena-again-btn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm">Tekrar Oyna</button>
+          <button onclick="closeGame()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const again = document.getElementById('arena-again-btn');
+    if (again) again.addEventListener('click', () => this.startRun());
+  }
+
+  // --- Çizim ----------------------------------------------------------------
+  draw() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const W = this.W, H = this.H, p = this.player;
+
+    ctx.fillStyle = '#0b1020';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = 0; y <= H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+
+    // Mıknatıs alanı
+    ctx.strokeStyle = 'rgba(34,211,238,0.08)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, this.stats.magnet, 0, Math.PI * 2); ctx.stroke();
+
+    // XP kristalleri
+    for (const g of this.gems) {
+      ctx.fillStyle = g.v > 1 ? '#a78bfa' : '#22d3ee';
+      ctx.beginPath();
+      ctx.moveTo(g.x, g.y - 5); ctx.lineTo(g.x + 4, g.y); ctx.lineTo(g.x, g.y + 5); ctx.lineTo(g.x - 4, g.y);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Kelime paraları
+    if (this.wave) {
+      const reveal = this.wave.reveal > 0;
+      for (const o of this.wave.orbs) {
+        if (!o.alive) continue;
+        const y = o.y + Math.sin(o.bob) * 3;
+        const glow = reveal && o.correct ? '#34d399' : '#fbbf24';
+        ctx.save();
+        ctx.shadowColor = glow; ctx.shadowBlur = 18;
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(o.x, y, o.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = reveal && o.correct ? '#065f46' : '#92400e';
+        ctx.beginPath(); ctx.arc(o.x, y, o.r - 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 11px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('₺', o.x, y + 0.5);
+
+        // Etiket balonu
+        ctx.font = '600 12px system-ui, sans-serif';
+        const tw = ctx.measureText(o.text).width + 14;
+        let lx = Math.min(Math.max(o.x - tw / 2, 4), W - tw - 4);
+        const ly = y - o.r - 26;
+        ctx.fillStyle = 'rgba(2,6,23,0.88)';
+        ctx.strokeStyle = reveal && o.correct ? '#34d399' : 'rgba(251,191,36,0.7)';
+        ctx.lineWidth = 1.5;
+        this.roundRect(ctx, lx, ly, tw, 20, 6);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.textAlign = 'left';
+        ctx.fillText(o.text, lx + 7, ly + 10.5);
+      }
+    }
+
+    // Düşmanlar
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      ctx.fillStyle = e.flash > 0 ? '#ffffff' : (e.boss ? '#e11d48' : `hsl(${e.hue},70%,55%)`);
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(15,23,42,0.85)';
+      ctx.beginPath();
+      ctx.arc(e.x - e.r * 0.35, e.y - e.r * 0.15, Math.max(1.5, e.r * 0.18), 0, Math.PI * 2);
+      ctx.arc(e.x + e.r * 0.35, e.y - e.r * 0.15, Math.max(1.5, e.r * 0.18), 0, Math.PI * 2);
+      ctx.fill();
+      if (e.boss) {
+        ctx.fillStyle = 'rgba(15,23,42,0.9)';
+        ctx.fillRect(e.x - 26, e.y - e.r - 10, 52, 5);
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(e.x - 26, e.y - e.r - 10, 52 * Math.max(0, e.hp / e.maxHp), 5);
+      }
+    }
+
+    // Mermiler
+    ctx.fillStyle = '#fde047';
+    for (const b of this.bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2); ctx.fill(); }
+
+    // Oyuncu
+    ctx.save();
+    ctx.shadowColor = '#3b82f6'; ctx.shadowBlur = 16;
+    ctx.fillStyle = p.hurtFlash > 0 ? '#fca5a5' : '#3b82f6';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath(); ctx.arc(p.x + p.dirX * 7, p.y + p.dirY * 7, 3, 0, Math.PI * 2); ctx.fill();
+
+    // Şok dalgaları, parçacıklar, yazılar
+    for (const w of this.shockwaves) {
+      ctx.strokeStyle = `rgba(251,191,36,${Math.max(0, w.life / 0.35)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (const q of this.particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.5));
+      ctx.fillStyle = q.color;
+      ctx.fillRect(q.x - 2, q.y - 2, 4, 4);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    for (const tx of this.texts) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, tx.life));
+      ctx.fillStyle = tx.color;
+      ctx.fillText(tx.text, tx.x, tx.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Sanal joystick
+    if (this.joy) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(this.joy.ox, this.joy.oy, 50, 0, Math.PI * 2); ctx.stroke();
+      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy;
+      const d = Math.hypot(dx, dy), k = d > 50 ? 50 / d : 1;
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath(); ctx.arc(this.joy.ox + dx * k, this.joy.oy + dy * k, 18, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  cleanupRun() {
+    this.running = false;
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    this.listeners.forEach(off => { try { off(); } catch (e) { /* yoksay */ } });
+    this.listeners = [];
+    clearTimeout(this._noticeTimer);
+    this._pauseMenu = false;
+  }
+
+  destroy() {
+    this.ended = true;
+    this.cleanupRun();
+    this.canvas = null;
+    this.ctx = null;
+  }
+}
+
+GAMES['word-arena'] = WordArenaGame;
 
 
 

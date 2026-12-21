@@ -95,9 +95,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch).
 - Düzenleme modu kapalıyken kart tıklaması normal çalışır; açıkken `editing` guard tıklamayı engeller.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (12 kart): flashcards, multiple-choice,
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (13 kart): flashcards, multiple-choice,
   difficult-words, fill-blanks, word-bomb, time-attack, hangman, step-by-step-lessons, matching,
-  true-false, handwriting, pronunciation. `resetLayout()` bu diziye göre sıralar.
+  true-false, handwriting, pronunciation, word-arena. `resetLayout()` bu diziye göre sıralar.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
 
@@ -125,3 +125,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   **mini ders** (tüm aktif havuz) üretilir ve `warning`/`is_mini` döner.
 - İstenen seviye boşsa kelime içeren en yakın seviyeye düşülür (`effectiveLevel` fallback).
 - POST `/api/lessons` → `difficult_only` gövde alanını kabul eder; seviye tamamlanması aktif havuzdan hesaplanır.
+
+## Kelime Arenası (`word-arena`, hayatta kalma — prototip)
+
+- `WordArenaGame` (app.js, `GAMES['word-arena']`): canvas tabanlı; oyuncu joystick (pointer) / WASD / ok
+  tuşlarıyla hareket eder, silah en yakın düşmana otomatik ateş eder, XP kristalleri toplanır.
+- Kelime dalgası: hedef İngilizce kelime HUD'da, arenada Türkçe anlam taşıyan altın paralar
+  (`pickDistractorWords(..., 'tr')`). Doğru para → `recordSuccess` (dalgada hata yoksa), +altın, can, şok dalgası.
+  Yanlış para / süre dolması → `registerMiss` → `WordStore.recordMistake(id, 'word-arena')` (kelime başına 1 kez).
+- Seviye atlama: 3 güç kartı; kartın kelimesi bilinirse güç uygulanır, bilinmezse kaçar (yanlış kaydedilir).
+- Hedef kelime YDS seviyesi süreyle artar: `maxLevel = 1 + floor(t/60)` (`word.ydsLevel`).
+- Oyun sonunda yalnızca skor gönderilir (`recordStatToBackend('word-arena', score, [])`); yanlışlar tekrar gönderilmez.
+- Rekor: `localStorage.word_arena_best_v1`. `destroy()` rAF + tüm dinleyicileri (`this.listeners`) temizler.
