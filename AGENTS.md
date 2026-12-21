@@ -306,7 +306,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Parantez içindeki "(örnek cümle = çeviri)" örnekleri alınmaz; "(fiil)/(isim)" ayrı girdiler tek kelimede birleştirilir.
 - Birleştirme kuralı (kullanıcı isteği): kütüphanede OLMAYAN kelime eklenir; zaten olan kelimenin **anlamına dokunulmaz**,
   yalnızca eksik eş/zıt anlamlıları eklenir; aynıysa değişiklik yok. Eşleştirme küçük harf + boşluk normalize +
-  parantez varyantları ("a great deal (of)" = "a great deal of" = "a great deal"). İşlem idempotenttir.
+  parantez varyantı ("a great deal (of)" = "a great deal of"). Parantezli kısım ATILMAZ: "aim (at)" (hedeflemek) ile
+  "aim" (hedef) ayrı kelimelerdir. İşlem idempotenttir.
+- Veri temizliği (dosya üretilirken): PDF'te fiil/isim olarak iki kez geçen 248 başlık tek kelimede birleştirildi (tekrar
+  eden anlamlar atıldı), 5 kopya birleştirildi (adapt oneself to→adapt to, recognise (as)→recognise, rid (oneself) of→rid of,
+  split (into)→split, foetal→fetal), sözlükteki 2 eş/zıt çelişkisi (virtue/merit, evenly/uniformly) zıt listesinden çıkarıldı.
+  Sonuç: 9.239 ayrı kelime (3.379 temel + 5.860 teknik), aynı başlık 0.
+- **Eş anlamlılar YALNIZCA Kelime Kartları'nda gösterilir** (kullanıcı isteği: diğer oyunlarda sığmaz, kafa karıştırır).
+  Başka ekrana eş/zıt anlamlı EKLEMEYİN.
 - `dry_run:true` önizleme yalnızca sayar. İstek başına en çok 400 kayıt; istemci paketler. Yeni kelimeye otomatik örnek
   cümle YAZILMAZ (motor cümleleri güvenilir değil), YDS seviyesi `classifyWord` ile atanır. `admin_log`'a yazılır.
 - `user_words.antonyms` (JSONB) eklendi; `turkish` TEXT'e genişletildi (uzun anlamlar kesilmez). `backfillYdsLevels`

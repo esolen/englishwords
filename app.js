@@ -7645,7 +7645,7 @@ class StepByStepLessonsGame {
     const ydsLevel = Number(word.yds_level) >= 1 && Number(word.yds_level) <= this.TOTAL_LEVELS
       ? Number(word.yds_level)
       : this.currentLevel;
-    const synonyms = Array.isArray(word.synonyms) ? word.synonyms : [];
+    // Eş anlamlılar yalnızca Kelime Kartları'nda gösterilir (kullanıcı isteği).
     // Karttaki kelime Zorlu Kelimeler listesindeyse "Bunu Öğrendim" butonu gösterilir.
     const learnableWord = WordStore.getDistractorPool().find(
       w => String(w.en).toLowerCase() === String(word.english).toLowerCase()
@@ -7708,12 +7708,6 @@ class StepByStepLessonsGame {
                       <i data-lucide="quote" class="w-3.5 h-3.5 inline -mt-0.5 mr-1 text-blue-200"></i>${word.example_en}
                     </p>
                     <p class="text-[10px] sm:text-xs text-blue-200/80 mt-1 italic">${word.example_tr || ''}</p>
-                  </div>
-                ` : ''}
-                ${synonyms.length > 0 ? `
-                  <div class="mt-2.5 pt-2 border-t border-blue-400/20 text-left">
-                    <p class="text-[10px] uppercase tracking-wider text-blue-300/80 font-semibold mb-1">Eş Anlamlılar (Synonym)</p>
-                    <p class="text-[10px] sm:text-xs text-blue-100/90 leading-relaxed">${synonyms.join(' · ')}</p>
                   </div>
                 ` : ''}
               </div>

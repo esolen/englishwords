@@ -228,10 +228,11 @@ module.exports = async function handler(req, res) {
       if (action === 'library_import') {
         const dryRun = !!body.dry_run;
         const norm = (v) => String(v == null ? '' : v).normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
-        // "a great deal (of)" → "a great deal (of)", "a great deal of", "a great deal"
+        // "a great deal (of)" = "a great deal of". Parantezli kısım ATILMAZ: "aim (at)" (hedeflemek) ile
+        // "aim" (hedef) farklı kelimelerdir; biri diğerinin yerine geçmemeli.
         const variants = (en) => {
           const k = norm(en);
-          return Array.from(new Set([k, norm(k.replace(/[()]/g, '')), norm(k.replace(/\([^)]*\)/g, ''))])).filter(Boolean);
+          return Array.from(new Set([k, norm(k.replace(/[()]/g, ''))])).filter(Boolean);
         };
         const cleanList = (arr) => {
           const out = [];
