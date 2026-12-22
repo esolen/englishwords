@@ -9846,9 +9846,11 @@ class StepByStepLessonsGame {
     for (let list = this._pending(); list.length; list = this._pending()) {
       try {
         const resp = await apiFetch('/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list[0]) });
-        const data = resp.ok ? await resp.json() : null;
-        if (!data || data.success !== true) return null;
-        last = data;
+        if (resp.status !== 400) {      // 400: sunucunun hiç kabul etmeyeceği kayıt; sırayı tıkamasın diye atlanır
+          const data = resp.ok ? await resp.json() : null;
+          if (!data || data.success !== true) return null;
+          last = data;
+        }
       } catch (e) { return null; }
       this._setPending(this._pending().slice(1));
     }
@@ -9934,7 +9936,7 @@ class StepByStepLessonsGame {
     if (run !== this.run || this.phase === 'destroyed') return;
     if (!Array.isArray(data.levels)) { this._error('Kelime Yok', data.error || 'Seçili havuzda kelime yok.'); return; }
     this._setLevels(data.levels, data.user_level);
-    if (first || !this._open(this.level)) this.level = this._suggest();
+    if (first || !this._open(this.level)) this.level = this._last() || this._suggest();
     this._renderMap();
   }
 
@@ -9945,6 +9947,14 @@ class StepByStepLessonsGame {
   }
 
   _open(n) { const l = this.levels[n - 1]; return !!l && l.total > 0; }
+
+  // En son çalışılan seviye (bitmediyse harita onunla açılır; kullanıcı her seferinde yeniden seçmesin)
+  get _lastKey() { return `lesson_last_level_v1_${this._uid}`; }
+  _last() {
+    let n = 0;
+    try { n = Number(localStorage.getItem(this._lastKey)) || 0; } catch (e) { /* yoksay */ }
+    return this._open(n) && this.levels[n - 1].done < this.levels[n - 1].total ? n : 0;
+  }
 
   // Önerilen seviye: kullanıcının seviyesi; o bitmiş ya da boşsa bitmemiş en yakın seviye
   _suggest() {
@@ -9973,7 +9983,7 @@ class StepByStepLessonsGame {
             }).join('')}
           </div>
           <button id="lesson-start-btn" class="ls3d-go"></button>
-          <p class="ls3d-hint">10 kart öğren · 10 soruda en az 8 doğru yap · basamakları çık</p>
+          <p class="ls3d-hint" id="lesson-hint"></p>
           ${allDone ? '<button id="lesson-reset-btn" class="ls3d-link">Bütün seviyeler bitti! Baştan başla</button>' : ''}
         </div>
       </div>`, 'max-w-4xl'));
@@ -9989,6 +9999,8 @@ class StepByStepLessonsGame {
     document.querySelectorAll('.ls3d-level').forEach(b => { const on = Number(b.dataset.level) === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
     const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn');
     if (go) go.textContent = l.done >= l.total ? `Seviye ${n} · Tekrar Dersi` : `Seviye ${n} · Derse Başla`;
+    const hint = document.getElementById('lesson-hint'), left = l.total - l.done;
+    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime · yaklaşık ${Math.ceil(left / 10)} ders · kolaydan zora sırayla` : 'Bu seviye bitti; istediğin kadar tekrar edebilirsin';
     if (this.scene3d) this.scene3d.map(n);
   }
 
@@ -10022,6 +10034,7 @@ class StepByStepLessonsGame {
     if (!data.lesson || !data.lesson.words_data || !data.lesson.words_data.length) { this._error('Kelime Yok', data.error || 'Bu seviyede kelime bulunamadı.', () => this.openMap()); return; }
     this._setLevels(data.levels, data.user_level);
     this.level = data.lesson.level_number || level;
+    try { localStorage.setItem(this._lastKey, String(this.level)); } catch (e) { /* yoksay */ }
     // Ders kelimeleri istemcideki kayıtlarla eşleşir (ilerleme, yıldız, tüm anlamlar oradan)
     const byId = new Map(), byKey = new Map();
     WordStore.getAllWords().forEach(w => { byId.set(String(w.id), w); if (!byKey.has(normEn(w.en))) byKey.set(normEn(w.en), w); });
@@ -10033,7 +10046,10 @@ class StepByStepLessonsGame {
     this.missed = new Map();      // bu derste yanlış yapılmış kelimeler
     if (this.review) showToast('Bu seviyenin bütün kelimelerini bitirdin; tekrar dersi açıldı.', 'success');
     else if (data.lesson.is_mini) showToast(`Bu derste ${this.lessonWords.length} kelime var (mini ders).`, 'info');
-    this.startCards(this.lessonWords);
+    // Hafıza motorunda zaten "Biliyor" ve üstü olan (zorlu listesinde olmayan) kelimelere kart gösterilmez; yalnızca testte sorulur
+    const learn = this.lessonWords.filter(w => WordProgress.stageOf(w) < 2 || isWordInHardList(w));
+    if (learn.length < this.lessonWords.length && !this.review) showToast(learn.length ? `${this.lessonWords.length - learn.length} kelimeyi zaten biliyorsun; onlar yalnızca testte sorulacak.` : 'Bu derste kelimelerin hepsini biliyorsun; doğrudan teste geçildi.', 'info');
+    if (learn.length) this.startCards(learn); else this.startQuiz();
   }
 
   // ---------------------------------------------------------------- KARTLAR
@@ -11819,7 +11835,9 @@ const AdminPanel = {
       const g = (s) => d.querySelector(s).value;
       await this.call('library_update', {
         id, english: g('#ed-en'), turkish: g('#ed-tr'), pronunciation: g('#ed-pr'),
-        example_en: g('#ed-exen'), example_tr: g('#ed-extr'), yds_level: Number(g('#ed-lvl'))
+        example_en: g('#ed-exen'), example_tr: g('#ed-extr'),
+        // Seviye yalnızca değiştirildiyse gönderilir: elle verilen seviye otomatik olanın yerine geçer
+        ...(Number(g('#ed-lvl')) !== Number(w.yds_level) ? { yds_level: Number(g('#ed-lvl')) } : {})
       });
       showToast('Kelime güncellendi.', 'success');
       await this.renderLibrary(true);

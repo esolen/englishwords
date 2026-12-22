@@ -15,7 +15,7 @@
 //   { action: 'delete_user', user_id, confirm_username }  → hesabı ve tüm verisini sil
 //   { action: 'library_list' }
 //   { action: 'library_add', words: [{english, turkish, ...}] }
-//   { action: 'library_update', id, english, turkish, pronunciation, example_en, example_tr, yds_level }
+//   { action: 'library_update', id, english, turkish, pronunciation, example_en, example_tr, yds_level? }  (seviye yalnızca elle değiştirildiyse gönderilir)
 //   { action: 'library_delete', ids: [..] }
 //   { action: 'library_import', entries: [{english, turkish, synonyms, antonyms}], dry_run }
 //        → sözlük içe aktarma (en çok 400/istek). Yeni kelime eklenir; kütüphanede zaten olan kelimenin
@@ -26,6 +26,7 @@ const { getPool, ensureTables, parseBody, getLibraryOwnerId } = require('./_db')
 const auth = require('./_auth');
 const mail = require('./_mail');
 const yds = require('./_yds');
+const { MANUAL, levelOf } = require('./_levels');
 
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
@@ -201,7 +202,7 @@ module.exports = async function handler(req, res) {
                   COALESCE((to_jsonb(user_words)->>'created_at')::timestamptz >=
                     (SELECT MIN(created_at) FROM admin_log WHERE action = 'library_import') - INTERVAL '1 minute', FALSE) AS after_import
              FROM user_words WHERE user_id = $1 ORDER BY english ASC, id ASC`, [libraryId]);
-        return ok({ words: r.rows });
+        return ok({ words: r.rows.map(w => ({ ...w, yds_level: levelOf(w) })) });
       }
 
       if (action === 'library_add') {
@@ -351,10 +352,10 @@ module.exports = async function handler(req, res) {
         if (!before) return fail(404, 'Kelime kütüphanede bulunamadı.');
         await pool.query(
           `UPDATE user_words SET english = $1, turkish = $2, pronunciation = $3, example_en = $4, example_tr = $5,
-                  yds_level = CASE WHEN $6::int BETWEEN 1 AND 5 THEN $6::int ELSE yds_level END
+                  yds_level = CASE WHEN $6::int > 0 THEN $6::int ELSE yds_level END
             WHERE id = $7 AND user_id = $8`,
           [english, turkish, clean(body.pronunciation, 255), clean(body.example_en, 2000), clean(body.example_tr, 2000),
-           Number.isInteger(lvl) ? lvl : 0, id, libraryId]
+           lvl >= 1 && lvl <= 5 ? MANUAL + lvl : 0, id, libraryId]
         );
         await logAction(pool, admin, 'library_update', english, `${before.english} = ${before.turkish}  →  ${english} = ${turkish}`);
         return ok({ message: 'Kelime güncellendi.' });

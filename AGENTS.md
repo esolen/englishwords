@@ -19,7 +19,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
 - `api/lessons/index.js` — GET `?overview=1` (seviye haritası) / `?level=N` (10 kelime); POST `complete` / `reset`.
-- `api/lessons/_engine.js` — SAF motor: `levelOf`, `buildFiveLevels`, `nearestLevel`, tekrarsız seçim. **Hardcoded kelime dizisi
+- `api/_levels.js` + `api/_levels.json` — kelime zorluk seviyesinin TEK KAYNAĞI (aşağıda "Zorluk seviyeleri").
+- `api/lessons/_engine.js` — SAF motor: `buildFiveLevels`, `nearestLevel`, tekrarsız seçim. **Hardcoded kelime dizisi
   içermez**; soru/şık/cümle üretmez (istemcinin işi), dış servis çağırmaz.
 - `api/_yds.js` — **YDS sınıflandırma & zenginleştirme motoru** (saf, DB'siz):
   `yds_level` (1..5), `part_of_speech`, `synonyms`, YDS bağlamlı doğal `example_en/tr`.
@@ -152,6 +153,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Tüm oyunlara ve `StepByStepLessonsGame` (kart + test aşaması) enjekte edilmiştir. DifficultWordsGame'in
   kendi butonu (`#diff-mastered-btn`) da `learnHardWord` kullanır.
 
+## Zorluk seviyeleri (`api/_levels.js`)
+
+- Eski otomatik seviye (harf uzunluğu/ek) güvenilir değildi: edatlı her kelime 5, "sloth" 1 idi. Bütün liste elden geçirildi: 1 = A1-A2,
+  2 = B1, 3 = B2, 4 = C1/YDS, 5 = nadir/ileri. Deyimde sözcüklerin kolaylığına değil anlama bakılır ("make off" = 5, "agree with" = 1).
+- `_levels.json` seviye başına kolaydan zora SIRALI, kelimenin kendisi yerine FNV-1a özeti (7 karakter base36) tutar: kelime listesi repoya
+  açık yazılmaz. Teknik terimler listede en az 4. seviyededir (elle gözden geçirilmedi).
+- Seviye okunurken hesaplanır (`levelOf(satır)`), **veritabanına YAZILMAZ**. `yds_level` sütununu doğrudan istemciye göndermeyin; kelime dönen her uç
+  `levelOf` kullanmalı (`/api/words`, `/api/lessons`, admin `library_list`). `_yds.js classifyLevel` yalnızca listede olmayan tek sözcükler için yedektir.
+- Yönetici bir kelimenin seviyesini panelden değiştirirse `yds_level = 10 + seviye` yazılır ve listenin önüne geçer.
+
 ## Kolaydan Zora · Zirve Tırmanışı (`step-by-step-lessons`, 3D)
 
 - Akış: harita (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
@@ -159,6 +170,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   EN→TR (`recognition`) / TR→EN (`recall`). 4 şık. Yanlışta ve cümle sorusunda "Devam"; yanlış kelime sonda bir kez daha (`practice`, puansız).
 - Geçme: ilk seferde ≥%80. Yalnızca ilk seferde bilinen kelimeler `completed_words` olur; kaçırılanlar yeni derste gelir. Kalınca AYNI 10
   kelime tekrar edilir (önce kaçırılanların kartları); ikinci denemenin doğruları `practice`.
+- Ders seçimi seviye içinde de kolaydan zora: bitmemişlerin en kolay 25'inden 10'u (yanlış yapılmışlar öncelikli). Seviyenin son dersi, bitmiş
+  kelimelerden tekrarlarla 10'a tamamlanır (`new_words`). Hafızada "Biliyor"+ olan (ve zorlu olmayan) kelimeye kart gösterilmez, testte sorulur.
+- Harita en son çalışılan seviyeyle açılır (`lesson_last_level_v1_<uid>`); seviyeler kilitli değildir.
 - **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
   bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
 - GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.

@@ -2,11 +2,13 @@
  * Kolaydan Zora - Ders Motoru (5 seviye)
  *
  * Sabit kelime dizisi içermez; kelimeler çağıran taraftan (veritabanı havuzu) gelir. İşleri:
- *   1. Kelimenin seviyesi (1..5): kalıcı `yds_level`, yoksa otomatik zorluk puanı
- *   2. Tekrarsız kelime seçimi (zorlu kelimelere öncelik)
+ *   1. Havuzu 5 seviyeye bölmek (seviye yalnızca kelimeye bağlıdır: ../_levels.js; filtreye göre DEĞİŞMEZ)
+ *   2. Seviye içinde de kolaydan zora, tekrarsız kelime seçimi (yanlış yapılmış kelimelere öncelik)
  * Test soruları, şıklar ve cümleler istemcide üretilir (app.js → StepByStepLessonsGame): cümleler yalnızca elle
  * yazılmış sentences.json bankasından gelir. Şablon/otomatik örnek cümle ve dış servis çağrısı KULLANILMAZ.
  */
+
+const { levelOf, difficultyOf } = require('../_levels');
 
 const LEVEL_SIZE = 10;       // Her ders oturumundaki kelime sayısı
 const LEVEL_COUNT = 5;       // Kolaydan Zora toplam seviye sayısı
@@ -47,93 +49,8 @@ function weightedSample(pool, weightFn, count) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Otomatik zorluk sınıflandırma (5 seviye)
+// 1. Seviyeler
 // ---------------------------------------------------------------------------
-const COMMON_A1_A2 = new Set([
-  'daily', 'study', 'accept', 'achieve', 'improve', 'decide', 'important', 'modern',
-  'learn', 'begin', 'start', 'finish', 'create', 'change', 'choose', 'listen',
-  'speak', 'write', 'read', 'think', 'understand', 'remember', 'travel', 'follow',
-  'happen', 'provide', 'continue', 'include', 'expect', 'develop', 'require',
-  'simple', 'useful', 'future', 'friend', 'family', 'people', 'action', 'reason',
-  'water', 'house', 'school', 'happy', 'small', 'great', 'place', 'time', 'work',
-  'book', 'food', 'money', 'music', 'city', 'country', 'problem', 'answer', 'question'
-]);
-
-const ACADEMIC_C1_C2 = new Set([
-  'furthermore', 'nevertheless', 'subsequently', 'notwithstanding', 'consequently',
-  'moreover', 'nonetheless', 'predominantly', 'inevitably', 'comprehensive',
-  'sustainability', 'implementation', 'sophistication', 'accommodation', 'hypothesis',
-  'paradigm', 'ubiquitous', 'meticulous', 'ambiguous', 'coherent', 'empirical',
-  'resilient', 'courageous', 'preliminary', 'inherent', 'arbitrary', 'profound'
-]);
-
-const ACADEMIC_SUFFIXES = [
-  'tion', 'sion', 'ment', 'ance', 'ence', 'ible', 'able', 'tude', 'logy',
-  'eous', 'ious', 'ness', 'ship', 'ical', 'ism', 'ity', 'ency', 'ate', 'ous'
-];
-
-/**
- * Bir kelimenin dinamik zorluk puanını üretir (yüksek puan = zor).
- * Puan; harf uzunluğu, phrasal/türemiş yapı, YDS akademik ağırlığı ve
- * kullanıcının geçmiş yanlış istatistiklerinden hesaplanır.
- */
-function difficultyScore(word) {
-  const en = normalizeWord(word.english || word.en || '');
-  const letters = en.replace(/[^a-z]/g, '');
-  const len = letters.length;
-  const wrongCount = Number(word.wrongCount || word.wrong_count || 0);
-
-  let score = 0;
-
-  // 1) Harf uzunluğu (temel ayraç)
-  if (len <= 5) score += 0;
-  else if (len <= 7) score += 1;
-  else if (len <= 9) score += 2;
-  else if (len <= 11) score += 3;
-  else score += 4;
-
-  // 2) Phrasal / birleşik yapılar (take off, well-known ...)
-  if (en.includes(' ') || en.includes('-')) score += 2;
-
-  // 3) Akademik / türetilmiş yapı
-  if (ACADEMIC_SUFFIXES.some(s => letters.endsWith(s))) score += 1;
-
-  // 4) Sıklık (CEFR) ipuçları
-  if (COMMON_A1_A2.has(en)) score -= 2;
-  if (ACADEMIC_C1_C2.has(en)) score += 4;
-
-  // 5) Kullanıcının geçmiş yanlış istatistikleri (zorlu kelimeler üst seviyeye taşınır)
-  score += Math.min(3, wrongCount);
-
-  return score;
-}
-
-/**
- * Kelimeyi tam olarak 1..5 arası bir seviyeye atar.
- *   Seviye 1 (Başlangıç):  en temel, kısa ve yaygın kelimeler
- *   Seviye 2 (Temel-Orta): temel fiil/sıfat/isimler
- *   Seviye 3 (Orta):       birden fazla anlamlı / bağlaç-zarf yapıları
- *   Seviye 4 (Orta-İleri): soyut ve YDS düzeyinde akademik kelimeler
- *   Seviye 5 (İleri):      en zorlu, nadir akademik ve phrasal yapılar
- */
-function classifyDifficultyLevel(word) {
-  const score = difficultyScore(word);
-  if (score <= 0) return 1;
-  if (score <= 2) return 2;
-  if (score <= 4) return 3;
-  if (score <= 6) return 4;
-  return 5;
-}
-
-/**
- * Kelimenin seviyesi yalnızca kelimenin kendisine bağlıdır; havuzun (filtrenin) büyüklüğüne göre DEĞİŞMEZ.
- * (Eskiden küçük havuzlar beş parçaya bölünüyor, aynı kelime filtreye göre başka seviyede sayılıyordu.)
- */
-function levelOf(word) {
-  const y = Number(word && word.yds_level);
-  return y >= 1 && y <= LEVEL_COUNT ? y : classifyDifficultyLevel(word || {});
-}
-
 // Havuzu seviyelere böler; aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) tek kelime sayılır.
 // Döndürülen: [{ levelNumber, words }, ...] (her zaman 5 eleman; seviye boş olabilir)
 function buildFiveLevels(words) {
@@ -159,24 +76,28 @@ function nearestLevel(levels, wanted) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Tekrarsız kelime seçimi (zorlu kelime öncelikli)
+// 2. Ders kelimelerinin seçimi
 // ---------------------------------------------------------------------------
+// Seviye içinde de kolaydan zora gidilir: bitmemiş kelimeler zorluk sırasına dizilir ve ders, sıradaki ilk WINDOW kelimeden
+// seçilir (dersler hep aynı olmasın diye küçük bir pencere). Yanlış yapılmış kelimeler pencerede öne çıkar.
+// Seviyenin son kelimeleri bir dersi doldurmuyorsa ders, o seviyenin bitmiş kelimelerinden tekrarlarla tamamlanır.
+const WINDOW = 25;
+
 function selectSessionWords(pool, completedSet, wrongCounts, size) {
   const limit = size || LEVEL_SIZE;
-  const weightFn = (word) => {
-    const key = normalizeWord(word.english);
-    const wc = Number((wrongCounts && wrongCounts[key]) || word.wrongCount || 0);
-    return 1 + wc * 2; // "Zorlu Kelimeler" öncelik kazanır
-  };
+  const weightFn = (word) => 1 + 2 * Number((wrongCounts && wrongCounts[normalizeWord(word.english)]) || 0);
+  const isDone = (w) => completedSet.has(normalizeWord(w.english));
+  const rank = (w) => { const d = difficultyOf(w); return d.level * 1e7 + d.rank; };
 
-  const unseen = pool.filter(w => !completedSet.has(normalizeWord(w.english)));
+  const unseen = pool.filter(w => !isDone(w)).map(w => ({ w, r: rank(w) })).sort((a, b) => a.r - b.r).map(x => x.w);
   if (unseen.length === 0) {
     // Tüm kelimeler tamamlandı: tekrar dersi. Tamamlanma kaydı SİLİNMEZ.
-    return { words: fisherYates(weightedSample(pool, weightFn, limit)), review: true };
+    return { words: fisherYates(weightedSample(pool, weightFn, limit)), review: true, fresh: 0 };
   }
-
-  const words = fisherYates(weightedSample(unseen, weightFn, limit));
-  return { words, review: false };
+  const words = weightedSample(unseen.slice(0, Math.max(WINDOW, limit)), weightFn, limit);
+  const fresh = words.length;
+  if (fresh < limit) words.push(...weightedSample(pool.filter(isDone), weightFn, limit - fresh));
+  return { words: fisherYates(words), review: false, fresh };
 }
 
 module.exports = {

@@ -188,7 +188,7 @@ async function handleGet(req, res, pool) {
   }
 
   const wrongCounts = await fetchWrongCounts(pool, userId);
-  const { words, review } = engine.selectSessionWords(sessionPool, completed, wrongCounts, LEVEL_SIZE);
+  const { words, review, fresh } = engine.selectSessionWords(sessionPool, completed, wrongCounts, LEVEL_SIZE);
 
   return res.status(200).json({
     success: true,
@@ -196,6 +196,7 @@ async function handleGet(req, res, pool) {
     lesson: {
       level_number: level,
       review,
+      new_words: fresh,
       is_mini: words.length < LEVEL_SIZE,
       words_data: words.map(w => ({
         id: w.id,

@@ -1,5 +1,6 @@
 const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress } = require('./_db');
 const { requireUser } = require('./_auth');
+const { levelOf } = require('./_levels');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -55,7 +56,7 @@ module.exports = async function handler(req, res) {
       example_en: r.example_en || '',
       example_tr: r.example_tr || '',
       pos: r.part_of_speech || r.pos || '',
-      yds_level: Number(r.yds_level) >= 1 && Number(r.yds_level) <= 5 ? Number(r.yds_level) : 1,
+      yds_level: levelOf(r),
       part_of_speech: r.part_of_speech || r.pos || '',
       synonyms: Array.isArray(r.synonyms) ? r.synonyms : [],
       antonyms: Array.isArray(r.antonyms) ? r.antonyms : [],
