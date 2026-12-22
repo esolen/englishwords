@@ -281,100 +281,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
   animation: pulseCorrect 0.35s ease;
 }
 
-/* Eşleştirme Kartları (Mobil Uyumlu & Esnek Padding) */
-.match-card {
-  min-height: 3.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0.625rem 0.75rem;
-  font-weight: 600;
-  border-radius: 0.75rem;
-  cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  user-select: none;
-  width: 100%;
-  position: relative;
-  word-break: break-word;
-}
-
-.match-card.unmatched {
-  background: rgba(30, 41, 59, 0.85);
-  border: 1.5px solid rgba(71, 85, 105, 0.6);
-  color: #f1f5f9;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-}
-
-.match-card.unmatched:hover {
-  border-color: #60a5fa;
-  background: rgba(30, 41, 59, 1);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 12px -2px rgba(59, 130, 246, 0.25);
-}
-
-.match-card.selected {
-  background: rgba(37, 99, 235, 0.3);
-  border: 2px solid #3b82f6;
-  color: #93c5fd;
-  transform: scale(1.02);
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.45);
-}
-
-.match-card.match-success {
-  background: rgba(16, 185, 129, 0.3) !important;
-  border: 2px solid #10b981 !important;
-  color: #6ee7b7 !important;
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.5) !important;
-  transform: scale(1.04);
-}
-
-.match-card.matched-hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.85);
-  visibility: hidden;
-  transition: all 0.3s ease;
-}
-
-.match-card.wrong {
-  background: rgba(239, 68, 68, 0.3) !important;
-  border: 2px solid #ef4444 !important;
-  color: #fca5a5 !important;
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important;
-  animation: shakeWrong 0.4s ease;
-}
-
-/* Aktif Eşleşmeler Rozetleri */
-.active-match-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  background: rgba(15, 23, 42, 0.7);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  border-radius: 0.5rem;
-  color: #e2e8f0;
-  font-size: 0.875rem;
-  animation: pulseCorrect 0.3s ease-out;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.active-match-badge .en-word {
-  color: #60a5fa;
-  font-weight: 600;
-}
-
-.active-match-badge .arrow {
-  color: #10b981;
-  font-weight: bold;
-}
-
-.active-match-badge .tr-word {
-  color: #34d399;
-  font-weight: 600;
-}
-
 /* Wordle Hücreleri */
 .wordle-cell {
   width: 3.25rem;
@@ -1257,3 +1163,69 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .ta3d-word { font-size: min(2rem, calc((100vw - 196px) / (var(--len, 8) * .6))); }
   .ta3d-count { font-size: 4.5rem; }
 }
+
+/* === Kelime Kulesi (Eşleştirme) 3D === (kule: TowerScene3D; kartlar .mc3d-key ile ortak) */
+.mt3d-levels { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.mt3d .mt3d-level { flex-direction: column; justify-content: flex-end; gap: 2px; padding: 14px 8px; text-align: center; }
+.mt3d-level b { font-size: 1.1rem; color: #fff; }
+.mt3d-level span { font-size: .85rem; }
+.mt3d-level small { font-size: .75rem; color: #fcd34d; }
+.mt3d-levels .mc3d-key:disabled { opacity: .45; }
+.mt3d-mini { height: 128px; margin-bottom: 8px; display: flex; flex-direction: column-reverse; align-items: center; }
+.mt3d-mini i { width: 40px; height: 8px; border-radius: 2px; border-bottom: 1.5px solid #0f172a; background: color-mix(in srgb, #22d3ee calc(var(--n) * 100%), #8b5cf6); }
+.mt3d-hud { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 28px; }
+.mt3d-info { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 14px; color: #cbd5e1; }
+.mt3d-info b { color: #fff; font-variant-numeric: tabular-nums; }
+.mt3d-time { display: inline-flex; align-items: center; gap: 6px; color: #fcd34d; }
+.mt3d-info .mt3d-time b { color: #fcd34d; font-size: 1.1rem; }
+.mt3d-best { color: #94a3b8; }
+.mt3d-time em { font-style: normal; font-weight: 800; color: #fda4af; opacity: 0; }
+.mt3d-time em.show { animation: ta3dDelta 1.5s ease-out; }
+.mt3d-tools { display: flex; gap: 8px; font-size: 12px; }
+.mt3d-canvas { width: 100%; height: 100%; display: block; }
+.mt3d-play { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 214px; perspective: 1300px; }
+.mt3d-hud .mt3d-tower { position: absolute; left: 50%; top: calc(100% + 18px); width: 206px; height: 480px; transform: translateX(-50%); pointer-events: none; }
+.mt3d:has(.mt3d-tower.hidden) .mt3d-play { column-gap: 18px; }
+.mt3d-col { min-width: 0; display: grid; grid-template-rows: repeat(6, minmax(68px, 1fr)); gap: 13px; transform-style: preserve-3d; }
+.mt3d-col.en { transform: rotateY(9deg); transform-origin: 100% 50%; }
+.mt3d-col.tr { transform: rotateY(-9deg); transform-origin: 0 50%; }
+.mt3d-slot { position: relative; min-width: 0; border-radius: 15px; background: rgba(15,23,42,.45); box-shadow: inset 0 2px 6px rgba(0,0,0,.5); }
+/* Eski .match-card kuralları (yatay ortalama, kenarlık) burada geçersizdir */
+.mt3d .match-card-3d.mc3d-key, .mt3d .match-card-3d.mc3d-key:hover:not(:disabled) { position: relative; width: 100%; height: 100%; min-height: 0; box-shadow: none; cursor: pointer; animation: mt3d-in .38s cubic-bezier(.2,.9,.3,1.15) var(--d, 0ms) backwards; }
+@keyframes mt3d-in { from { transform: translate3d(0, -26px, 120px) rotateX(50deg); opacity: 0; } }
+.mt3d .match-card-3d .mc3d-cap { padding: 6px 12px; min-height: 0; }
+.mt3d .match-card-3d .mc3d-text { flex: 1; text-align: center; line-height: 1.22; font-size: 14px; }
+.mt3d-col.en .match-card-3d .mc3d-cap { background: linear-gradient(180deg, #4338ca, #312e81); border-color: #6366f1; }
+.mt3d-col.en .match-card-3d { background: #1e1b4b; }
+.mt3d-col.en .match-card-3d .mc3d-text { font-size: 17px; font-weight: 700; }
+.mt3d .match-card-3d.sm .mc3d-text { font-size: 13px; }
+.mt3d .match-card-3d.xs .mc3d-text { font-size: 12px; font-weight: 500; }
+.mt3d .match-card-3d.selected { background: #92400e !important; }
+.mt3d .match-card-3d.selected .mc3d-cap { transform: translateY(-13px); background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #fde68a; color: #fff; }
+.mt3d .match-card-3d.wrong .mc3d-cap { background: linear-gradient(180deg, #be123c, #881337); border-color: #fb7185; }
+.mt3d .match-card-3d.correct .mc3d-cap { background: linear-gradient(180deg, #10b981, #047857); border-color: #6ee7b7; }
+.mt3d .match-card-3d.wrong { animation: mc3d-shake .4s ease; }
+.mt3d-explain { position: absolute; z-index: 6; left: 50%; top: 50%; width: min(460px, 100%); transform: translate(-50%, -50%); padding: 18px 20px 20px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 9px 0 #4c0519, 0 26px 40px rgba(0,0,0,.6); }
+.mt3d-explain.hidden { display: none; }
+.mt3d-top { font-size: .85rem; font-weight: 600; color: #fecdd3; }
+.mt3d-row { margin-top: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(0,0,0,.28); font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.mt3d-explain .mc3d-continue { margin-top: 14px; }
+.mt3d-final { width: 260px; height: 300px; margin: -8px 0 4px; }
+.mt3d-final.hidden { display: none; }
+@media (max-width: 760px) {
+  .mt3d-hud { flex-wrap: nowrap; gap: 10px; margin: -8px 0 12px; }
+  .mt3d-hud .mt3d-tower { position: static; transform: none; flex: 0 0 76px; width: 76px; height: 88px; }
+  .mt3d-info { gap: 2px 12px; font-size: 13px; }
+  .mt3d-tools { flex-direction: column; font-size: 11px; }
+  .mt3d-play { column-gap: 10px; }
+  .mt3d-col { grid-template-rows: repeat(6, minmax(50px, auto)); gap: 10px; }
+  .mt3d-col.en, .mt3d-col.tr { transform: none; }
+  .mt3d .match-card-3d .mc3d-cap { padding: 5px 8px; }
+  .mt3d .match-card-3d .mc3d-text { font-size: 13px; }
+  .mt3d-col.en .match-card-3d .mc3d-text { font-size: min(15.5px, calc((50vw - 58px) / (var(--len, 8) * .6))); }
+  .mt3d .match-card-3d.xs .mc3d-text { font-size: 11.5px; }
+  .mt3d-mini { height: 116px; }
+  .mt3d-levels { gap: 9px; }
+  .mt3d-final { height: 230px; }
+}
+@media (prefers-reduced-motion: reduce) { .mt3d-time em.show { opacity: 1; } }

@@ -111,11 +111,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Cümle sorusunda doğruda da "Devam" beklenir. Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki
   işaretli kelimenin eş anlamlısı sorulur. 3D: `.fb3d-*`; seçilen blok boşluğa uçar. `destroy()` zamanlayıcıları temizler.
 
-## Eşleştirme (matching)
+## Kelime Kulesi (`matching`, eski Eşleştirme, 3D)
 
-- Zorluk: kolay 6 / orta 10 / zor 14 çift. Rekorlar `matching_best_times_v1` (zorluk bazlı).
-- Kronometre `_startTimer`/`_stopTimer`; `destroy()` timer + `_matchTimeout` temizler.
-- İngilizce karta tıklayınca `AudioService.speak()`; doğru → yeşil kilit, yanlış → `shakeWrong`.
+- Zorluk: kolay 6 / orta 10 / zor 14 çift = kule katı. Rekor (en kısa süre) `matching_best_times_v1`; eksik turda yazılmaz.
+- Tahtada en çok 6 çift durur; 2 yer boşalınca 2 yeni çift gelir (`_refill`; tek çift gelirse eşi belli olur). Telefonda kart + kule
+  kaydırmadan sığmalı. Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez; uçuş sürerken oynanabilir (`gone`).
+- **Aynı sütundan ikinci kart yanlış SAYILMAZ**, seçim değişir. Yanlışta yalnızca ilk seçilen (sorulan) kelime, turda bir kez
+  `recordMistake` edilir; süre durur, +3 sn ceza, iki kelimenin tüm anlamları "Devam" denene kadar kalır.
+- Cevabı açıklamada görülen kelimeler (`revealed`) ve mecburen doğru olan son çift `practice` ile kaydedilir.
+- `_clash`: aynı kelime, ortak anlam ya da birbirinin eş anlamlısı olan iki kelime aynı turda olmaz (iki doğru cevap doğar).
+- Eş anlamlı modunda (`SYN_GAMES`) kelime ≈ eş anlamlısı eşleştirilir; havuzda en az 6 uygun kelime yoksa normal açılır.
+- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-6 / QWERTY / Enter. Sekme gizlenince süre durur.
+- 3D: `TowerScene3D` (Three.js; yalnızca çizer: `add/wrong/finish/attach`; tuval bitiş ekranına taşınır) + CSS `.mt3d-*`.
+  WebGL yoksa kule gizlenir, oyun çalışır. Skor `_save()` ile bir kez; `destroy()`/`_reset()` zamanlayıcı ve sahneyi temizler.
 
 ## Dashboard kart düzeni
 
@@ -236,7 +244,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kelime olamaz ve doğru kelimeyle **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
-- Eşleştirme turunda aynı İngilizce kelime veya ortak anlamlı iki kelime birlikte seçilmez.
+- Kelime Kulesi turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 
@@ -382,7 +390,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb, matching.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
