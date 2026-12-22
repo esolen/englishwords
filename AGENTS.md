@@ -358,6 +358,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Sonuç: 9.239 ayrı kelime (3.379 temel + 5.860 teknik), aynı başlık 0.
 - **Eş anlamlılar YALNIZCA Kelime Kartları'nda gösterilir** (kullanıcı isteği: diğer oyunlarda sığmaz, kafa karıştırır).
   Başka ekrana eş/zıt anlamlı EKLEMEYİN.
+- Edat farkı (`AdminPanel.splitSimilar`, istemci; varsayılan açık): "adequate for" varken **ortak Türkçe anlamı olan** "adequate"
+  yeni kelime olarak eklenmez, yalnızca eş/zıt anlamlıları mevcut kayda gider. Anlamı farklıysa ("account" / "account for") eklenir.
+- Toplu silme: sayfa kutusu, Shift aralığı, "Arama sonucunun tümünü seç". Silmeden önce yedek (`silinen-kelimeler.json`, içe
+  aktarılabilir) iner; 100+ kelimede "SİL" yazılır; istemci 1000'lik paketler (sunucu fazlasını sessizce keser).
 - `dry_run:true` önizleme yalnızca sayar. İstek başına en çok 400 kayıt; istemci paketler. Yeni kelimeye otomatik örnek
   cümle YAZILMAZ (motor cümleleri güvenilir değil), YDS seviyesi `classifyWord` ile atanır. `admin_log`'a yazılır.
 - `user_words.antonyms` (JSONB) eklendi; `turkish` TEXT'e genişletildi (uzun anlamlar kesilmez). `backfillYdsLevels`

@@ -10804,6 +10804,8 @@ const AdminPanel = {
         <input type="file" id="lib-import-file" class="admin-input mt-2" accept=".json,application/json">
         <label class="admin-check mt-2"><input type="checkbox" id="lib-import-terms">
           Teknik terimleri de ekle <span class="text-slate-500">(sözlükte siyah olanlar; sözlük ezber gerektirmediğini belirtir)</span></label>
+        <label class="admin-check mt-2"><input type="checkbox" id="lib-import-similar" checked>
+          Yalnızca edatı farklı olan tekrarları ekleme <span class="text-slate-500">("adequate for" varken aynı anlamdaki "adequate")</span></label>
         <div class="admin-add-row mt-2">
           <button class="admin-btn" id="lib-import-preview" disabled>Önizle</button>
           <button class="admin-btn primary" id="lib-import-run" disabled>İçe aktar</button>
@@ -10812,13 +10814,18 @@ const AdminPanel = {
       </div>
       <div class="admin-section">
         <h5>Kelime listesini indir</h5>
-        <p class="admin-note">Kütüphanedeki ${this.library.length} kelimeyi tek dosyaya yazar (İngilizce, Türkçe, eş anlamlılar).
+        <p class="admin-note">Kütüphanedeki bütün kelimeleri tek dosyaya yazar (İngilizce, Türkçe, eş anlamlılar).
           Yalnızca okur; hiçbir kelimeyi değiştirmez. Dosyada kullanıcı bilgisi yoktur.</p>
         <div class="admin-add-row mt-2"><button class="admin-btn primary" id="lib-export">Listeyi indir</button></div>
       </div>
       <div class="admin-lib-bar">
         <input id="lib-search" class="admin-input" placeholder="Kütüphanede ara (${this.library.length} kelime)…" value="${escapeHtml(this.libFilter)}">
         <button class="admin-btn danger" id="lib-del-sel" disabled>Seçilenleri sil</button>
+      </div>
+      <div class="admin-sel-bar">
+        <button class="admin-btn" id="lib-sel-all"></button>
+        <button class="admin-btn" id="lib-sel-none" disabled>Seçimi temizle</button>
+        <span id="lib-sel-info"></span>
       </div>
       <div id="lib-list"></div>`;
     const b = this.body();
@@ -10839,6 +10846,8 @@ const AdminPanel = {
       this.addWords(words);
     });
     b.querySelector('#lib-del-sel').addEventListener('click', () => this.deleteWords(Array.from(this.libSelected)));
+    b.querySelector('#lib-sel-all').addEventListener('click', () => { this.filteredLibrary().forEach(w => this.libSelected.add(w.id)); this.drawLibrary(); });
+    b.querySelector('#lib-sel-none').addEventListener('click', () => { this.libSelected.clear(); this.drawLibrary(); });
     b.querySelector('#lib-export').addEventListener('click', () => this.exportLibrary());
     this.bindImport(b);
     this.drawLibrary();
@@ -10848,20 +10857,25 @@ const AdminPanel = {
   exportLibrary() {
     const words = this.library.slice().sort((a, b) => a.id - b.id)
       .map(w => ({ id: w.id, en: w.english, tr: w.turkish, syn: w.synonyms || [] }));
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: 'kelime-listesi-1', words })], { type: 'application/json' }));
+    this.saveJson('kelime-listesi.json', { format: 'kelime-listesi-1', words });
+    showToast(`${words.length} kelime dosyaya yazıldı.`, 'success');
+  },
+
+  saveJson(name, data) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'kelime-listesi.json';
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    showToast(`${words.length} kelime dosyaya yazıldı.`, 'success');
   },
 
   // Sözlük içe aktarma: dosya → (çekirdek / +teknik) → 400'lük paketlerle library_import.
   bindImport(b) {
     const fileEl = b.querySelector('#lib-import-file'), termsEl = b.querySelector('#lib-import-terms');
+    const simEl = b.querySelector('#lib-import-similar');
     const prevBtn = b.querySelector('#lib-import-preview'), runBtn = b.querySelector('#lib-import-run');
     const status = b.querySelector('#lib-import-status');
     let all = null;
@@ -10873,21 +10887,27 @@ const AdminPanel = {
     const run = async (dryRun) => {
       const list = selected();
       if (!list.length) { setStatus('<p class="admin-note">Seçimde kelime yok.</p>'); return null; }
-      prevBtn.disabled = runBtn.disabled = true; fileEl.disabled = termsEl.disabled = true;
-      const sum = { added: 0, enriched: 0, unchanged: 0, invalid: 0, samples: { added: [], enriched: [] } };
-      try {
-        for (let i = 0; i < list.length; i += 400) {
-          setStatus(`<p class="admin-note">${dryRun ? 'Karşılaştırılıyor' : 'İçe aktarılıyor'}… ${Math.min(i + 400, list.length)} / ${list.length}</p>`);
-          const r = await this.call('library_import', { entries: list.slice(i, i + 400), dry_run: dryRun });
-          for (const k of ['added', 'enriched', 'unchanged', 'invalid']) sum[k] += r[k] || 0;
+      prevBtn.disabled = runBtn.disabled = true; fileEl.disabled = termsEl.disabled = simEl.disabled = true;
+      const { rest, similar, enrich } = simEl.checked ? this.splitSimilar(list) : { rest: list, similar: [], enrich: [] };
+      const sum = { added: 0, enriched: 0, unchanged: 0, invalid: 0, similar, samples: { added: [], enriched: [] } };
+      const total = rest.length + enrich.length;
+      const send = async (items, offset, keys) => {
+        for (let i = 0; i < items.length; i += 400) {
+          setStatus(`<p class="admin-note">${dryRun ? 'Karşılaştırılıyor' : 'İçe aktarılıyor'}… ${offset + Math.min(i + 400, items.length)} / ${total}</p>`);
+          const r = await this.call('library_import', { entries: items.slice(i, i + 400), dry_run: dryRun });
+          for (const k of keys) sum[k] += r[k] || 0;
           for (const k of ['added', 'enriched']) sum.samples[k].push(...((r.samples && r.samples[k]) || []));
         }
+      };
+      try {
+        await send(rest, 0, ['added', 'enriched', 'unchanged', 'invalid']);
+        await send(enrich, rest.length, ['enriched']);
         return sum;
       } catch (e) {
         setStatus(`<p class="admin-note danger-text">${escapeHtml(e.message)}</p>`);
         return null;
       } finally {
-        fileEl.disabled = termsEl.disabled = false; prevBtn.disabled = !all;
+        fileEl.disabled = termsEl.disabled = simEl.disabled = false; prevBtn.disabled = !all;
       }
     };
     const report = (sum, dryRun, total) => {
@@ -10898,6 +10918,8 @@ const AdminPanel = {
           <div class="ok-text">＋ <b>${sum.added}</b> yeni kelime ${dryRun ? 'eklenecek' : 'eklendi'}</div>
           <div class="info-text">↻ <b>${sum.enriched}</b> mevcut kelimeye eksik eş/zıt anlamlı ${dryRun ? 'eklenecek' : 'eklendi'}</div>
           <div class="muted-text">= <b>${sum.unchanged}</b> kelime zaten aynı; değişiklik yok</div>
+          ${sum.similar.length ? `<div class="muted-text">≈ <b>${sum.similar.length}</b> kelime zaten edatlı/edatsız yazımıyla var; tekrar ${dryRun ? 'eklenmeyecek' : 'eklenmedi'}</div>
+            <details><summary>Tekrar sayılanların tamamı</summary><ul class="admin-similar">${sum.similar.map(x => `<li>${escapeHtml(x.en)} → kütüphanede: ${escapeHtml(x.have.join(' / '))}</li>`).join('')}</ul></details>` : ''}
           ${sum.added ? `<details><summary>Yeni kelimelerden örnekler</summary><ul>${ex(sum.samples.added)}</ul></details>` : ''}
           ${sum.enriched ? `<details><summary>Zenginleşen kelimelerden örnekler</summary><ul>${ex(sum.samples.enriched)}</ul></details>` : ''}
         </div>`);
@@ -10918,7 +10940,7 @@ const AdminPanel = {
         setStatus(`<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`);
       }
     });
-    termsEl.addEventListener('change', () => { runBtn.disabled = true; if (all) setStatus(`<p class="admin-note">Seçim değişti: ${selected().length} kelime. Yeniden önizle.</p>`); });
+    for (const el of [termsEl, simEl]) el.addEventListener('change', () => { runBtn.disabled = true; if (all) setStatus(`<p class="admin-note">Seçim değişti: ${selected().length} kelime. Yeniden önizle.</p>`); });
     prevBtn.addEventListener('click', async () => {
       const sum = await run(true);
       if (!sum) return;
@@ -10945,6 +10967,40 @@ const AdminPanel = {
     });
   },
 
+  // "adequate for" ile "adequate" gibi yalnızca sondaki edatı farklı VE ortak Türkçe anlamı olan kayıtlar tekrardır.
+  // Anlamı farklıysa ("account for" / "account") ayrı kelimedir, eklenir. up/out/off/down deyimsel fiil kurar; edat sayılmaz.
+  splitSimilar(list) {
+    const PREP = new Set(['to', 'from', 'by', 'in', 'on', 'for', 'with', 'as', 'of', 'about', 'at', 'against', 'over', 'between', 'into', 'upon', 'toward', 'towards']);
+    const norm = (v) => String(v || '').normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    const flat = (v) => norm(norm(v).replace(/[()]/g, ''));
+    const base = (v) => {
+      const t = norm(v).replace(/\(all prepositions\)/g, ' ').split(/[\s,/()]+/).filter(Boolean);
+      while (t.length > 1 && PREP.has(t[t.length - 1])) t.pop();
+      return t.join(' ');
+    };
+    const exact = new Set(), byBase = new Map();
+    for (const w of this.library) {
+      exact.add(norm(w.english)); exact.add(flat(w.english));
+      const k = base(w.english);
+      if (!byBase.has(k)) byBase.set(k, []);
+      byBase.get(k).push({ english: w.english, meanings: meaningSet(w.turkish) });
+    }
+    const rest = [], similar = [], enrich = [], skipped = new Map();   // skipped: "serve (to)" / "serve to" tek kayıttır
+    for (const e of list) {
+      let have = skipped.get(flat(e.english)) || [];
+      if (!have.length && !exact.has(norm(e.english)) && !exact.has(flat(e.english))) {
+        const m = meaningSet(e.turkish);
+        have = (byBase.get(base(e.english)) || []).filter(w => Array.from(w.meanings).some(x => m.has(x)));
+      }
+      if (!have.length) { rest.push(e); continue; }
+      skipped.set(flat(e.english), have);
+      similar.push({ en: e.english, have: have.map(w => w.english) });
+      // Kelime eklenmez; eş/zıt anlamlıları kütüphanedeki yazıma eklenir.
+      if (e.synonyms.length || e.antonyms.length) for (const w of have) enrich.push({ ...e, english: w.english });
+    }
+    return { rest, similar, enrich };
+  },
+
   async addWords(words) {
     try {
       const r = await this.call('library_add', { words });
@@ -10954,34 +11010,70 @@ const AdminPanel = {
     } catch (e) { showToast(e.message, 'error'); }
   },
 
+  // Toplu silme geri alınamaz: yedek dosyası (içe aktarılabilir biçimde) indirilir, 100+ kelimede yazılı onay istenir.
   deleteWords(ids) {
     if (!ids.length) return;
-    const names = ids.map(id => (this.library.find(w => w.id === id) || {}).english).filter(Boolean);
+    const chosen = new Set(ids);
+    const words = this.library.filter(w => chosen.has(w.id));
+    const names = words.map(w => w.english);
+    const many = ids.length > 1, typed = ids.length >= 100;
     this.dialog('Kütüphaneden sil', `
       <p><b>${ids.length}</b> kelime ortak kütüphaneden silinecek; hiçbir kullanıcı artık görmeyecek.</p>
-      <p class="admin-note">${escapeHtml(names.slice(0, 12).join(', '))}${names.length > 12 ? '…' : ''}</p>`, async () => {
-      const r = await this.call('library_delete', { ids });
-      this.libSelected.clear();
-      showToast(`${r.deleted} kelime silindi.`, 'success');
+      <p class="admin-note">${escapeHtml(names.slice(0, 12).join(', '))}${names.length > 12 ? ` … ve ${names.length - 12} kelime daha` : ''}</p>
+      ${many ? `<label class="admin-check mt-2"><input type="checkbox" id="ad-backup" checked>
+        Önce silineceklerin yedeğini indir <span class="text-slate-500">("Sözlükten içe aktar" ile geri yüklenebilir)</span></label>` : ''}
+      ${typed ? `<p class="admin-note">Onaylamak için <b>SİL</b> yaz:</p><input id="ad-confirm-del" class="admin-input" autocomplete="off">` : ''}`, async (d) => {
+      if (typed && !/^s[iıİI]l$/i.test(d.querySelector('#ad-confirm-del').value.trim())) throw new Error('Onay için SİL yazmalısın.');
+      const backup = d.querySelector('#ad-backup');
+      if (backup && backup.checked) {
+        this.saveJson('silinen-kelimeler.json', { format: 1, entries: words.map(w => ({ en: w.english, tr: w.turkish, syn: w.synonyms || [], ant: w.antonyms || [], core: true })) });
+        backup.checked = false;   // hata sonrası yeniden denemede dosya ikinci kez inmesin
+      }
+      let deleted = 0;
+      // Sunucu istek başına en çok 1000 kelime siler
+      for (let i = 0; i < ids.length; i += 1000) deleted += (await this.call('library_delete', { ids: ids.slice(i, i + 1000) })).deleted;
+      ids.forEach(id => this.libSelected.delete(id));
+      showToast(`${deleted} kelime silindi.`, 'success');
       await this.renderLibrary(true);
       if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
     }, 'Sil', true);
   },
 
+  filteredLibrary() {
+    const q = this.libFilter.trim().toLowerCase();
+    return this.library.filter(w => !q || String(w.english).toLowerCase().includes(q) || String(w.turkish).toLowerCase().includes(q));
+  },
+
+  // Seçim sayacı ve düğmeler. Arama değişince seçim korunur; görünmeyen seçililer burada belirtilir.
+  updateSelection(list) {
+    const b = this.body(), n = this.libSelected.size;
+    const del = b.querySelector('#lib-del-sel'), all = b.querySelector('#lib-sel-all'), none = b.querySelector('#lib-sel-none');
+    del.disabled = none.disabled = !n;
+    del.textContent = `Seçilenleri sil${n ? ` (${n})` : ''}`;
+    all.textContent = this.libFilter.trim() ? `Arama sonucunun tümünü seç (${list.length})` : `Tümünü seç (${list.length})`;
+    all.disabled = !list.length;
+    const shown = list.filter(w => this.libSelected.has(w.id)).length;
+    b.querySelector('#lib-sel-info').textContent = !n ? 'Aralık seçmek için: ilk kutuya tıkla, Shift ile son kutuya tıkla.'
+      : `${n} kelime seçili${n > shown ? ` (${n - shown} tanesi bu aramada görünmüyor)` : ''}`;
+    const page = Array.from(b.querySelectorAll('.lib-check')), head = b.querySelector('#lib-check-page');
+    if (head) {
+      const on = page.filter(c => c.checked).length;
+      head.checked = on > 0 && on === page.length;
+      head.indeterminate = on > 0 && on < page.length;
+    }
+  },
+
   drawLibrary() {
     const box = this.body() && this.body().querySelector('#lib-list');
     if (!box) return;
-    const q = this.libFilter.trim().toLowerCase();
-    const list = this.library.filter(w => !q || String(w.english).toLowerCase().includes(q) || String(w.turkish).toLowerCase().includes(q));
+    const list = this.filteredLibrary();
     const PER = 100;
     const pages = Math.max(1, Math.ceil(list.length / PER));
     this.libPage = Math.min(this.libPage, pages - 1);
     const slice = list.slice(this.libPage * PER, this.libPage * PER + PER);
-    const delBtn = this.body().querySelector('#lib-del-sel');
-    if (delBtn) { delBtn.disabled = !this.libSelected.size; delBtn.textContent = `Seçilenleri sil${this.libSelected.size ? ` (${this.libSelected.size})` : ''}`; }
-    if (!list.length) { box.innerHTML = '<div class="admin-empty">Kelime bulunamadı.</div>'; return; }
+    if (!list.length) { box.innerHTML = '<div class="admin-empty">Kelime bulunamadı.</div>'; this.updateSelection(list); return; }
     box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table">
-      <thead><tr><th style="width:28px"></th><th>İngilizce</th><th>Türkçe</th><th>YDS</th><th></th></tr></thead>
+      <thead><tr><th style="width:28px"><input type="checkbox" id="lib-check-page" title="Bu sayfadakileri seç" aria-label="Bu sayfadakileri seç"></th><th>İngilizce</th><th>Türkçe</th><th>YDS</th><th></th></tr></thead>
       <tbody>${slice.map(w => `
         <tr data-id="${w.id}">
           <td><input type="checkbox" class="lib-check" ${this.libSelected.has(w.id) ? 'checked' : ''}></td>
@@ -10993,12 +11085,25 @@ const AdminPanel = {
       ${pages > 1 ? `<div class="admin-pager"><button class="admin-btn" id="lib-prev" ${this.libPage ? '' : 'disabled'}>‹ Önceki</button>
         <span>${this.libPage + 1} / ${pages} · ${list.length} kelime</span>
         <button class="admin-btn" id="lib-next" ${this.libPage < pages - 1 ? '' : 'disabled'}>Sonraki ›</button></div>` : ''}`;
+    const checks = Array.from(box.querySelectorAll('.lib-check'));
+    const mark = (i, on) => {
+      checks[i].checked = on;
+      if (on) this.libSelected.add(slice[i].id); else this.libSelected.delete(slice[i].id);
+    };
+    let last = -1;
+    checks.forEach((c, i) => c.addEventListener('click', (e) => {
+      const from = e.shiftKey && last >= 0 ? last : i;
+      for (let k = Math.min(from, i); k <= Math.max(from, i); k++) mark(k, c.checked);
+      last = i;
+      this.updateSelection(list);
+    }));
+    box.querySelector('#lib-check-page').addEventListener('change', (e) => {
+      checks.forEach((c, i) => mark(i, e.target.checked));
+      this.updateSelection(list);
+    });
+    this.updateSelection(list);
     box.querySelectorAll('tr[data-id]').forEach(tr => {
       const id = Number(tr.dataset.id);
-      tr.querySelector('.lib-check').addEventListener('change', (e) => {
-        if (e.target.checked) this.libSelected.add(id); else this.libSelected.delete(id);
-        if (delBtn) { delBtn.disabled = !this.libSelected.size; delBtn.textContent = `Seçilenleri sil${this.libSelected.size ? ` (${this.libSelected.size})` : ''}`; }
-      });
       tr.querySelector('.lib-edit').addEventListener('click', () => this.editWord(id));
       tr.querySelector('.lib-del').addEventListener('click', () => this.deleteWords([id]));
     });
