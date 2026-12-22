@@ -360,6 +360,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Başka ekrana eş/zıt anlamlı EKLEMEYİN.
 - Edat farkı (`AdminPanel.splitSimilar`, istemci; varsayılan açık): "adequate for" varken **ortak Türkçe anlamı olan** "adequate"
   yeni kelime olarak eklenmez, yalnızca eş/zıt anlamlıları mevcut kayda gider. Anlamı farklıysa ("account" / "account for") eklenir.
+- İngiliz/Amerikan yazımı ("favor"/"favour") ve ortak anlamlı tire/boşluk farkı da aynı kontrolle tekrar sayılır.
+- "Fazlalıkları sil" (`findExtras`): dosya seçilince, o dosyadan eklenmiş teknik terimleri ve yazım tekrarlarını bulur. Yalnızca
+  İngilizce + Türkçe **birebir** eşleşen kayıtlar; kullanıcının kendi listesi asla seçilmez.
 - Toplu silme: sayfa kutusu, Shift aralığı, "Arama sonucunun tümünü seç". Silmeden önce yedek (`silinen-kelimeler.json`, içe
   aktarılabilir) iner; 100+ kelimede "SİL" yazılır; istemci 1000'lik paketler (sunucu fazlasını sessizce keser).
 - `dry_run:true` önizleme yalnızca sayar. İstek başına en çok 400 kayıt; istemci paketler. Yeni kelimeye otomatik örnek

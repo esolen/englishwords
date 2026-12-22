@@ -10805,12 +10805,13 @@ const AdminPanel = {
         <label class="admin-check mt-2"><input type="checkbox" id="lib-import-terms">
           Teknik terimleri de ekle <span class="text-slate-500">(sözlükte siyah olanlar; sözlük ezber gerektirmediğini belirtir)</span></label>
         <label class="admin-check mt-2"><input type="checkbox" id="lib-import-similar" checked>
-          Yalnızca edatı farklı olan tekrarları ekleme <span class="text-slate-500">("adequate for" varken aynı anlamdaki "adequate")</span></label>
+          Yalnızca edatı ya da yazımı farklı olan tekrarları ekleme <span class="text-slate-500">("adequate for" varken "adequate", "favor" varken "favour")</span></label>
         <div class="admin-add-row mt-2">
           <button class="admin-btn" id="lib-import-preview" disabled>Önizle</button>
           <button class="admin-btn primary" id="lib-import-run" disabled>İçe aktar</button>
         </div>
         <div id="lib-import-status" class="admin-import-status"></div>
+        <div id="lib-clean" class="admin-import-status"></div>
       </div>
       <div class="admin-section">
         <h5>Kelime listesini indir</h5>
@@ -10875,7 +10876,7 @@ const AdminPanel = {
   // Sözlük içe aktarma: dosya → (çekirdek / +teknik) → 400'lük paketlerle library_import.
   bindImport(b) {
     const fileEl = b.querySelector('#lib-import-file'), termsEl = b.querySelector('#lib-import-terms');
-    const simEl = b.querySelector('#lib-import-similar');
+    const simEl = b.querySelector('#lib-import-similar'), cleanEl = b.querySelector('#lib-clean');
     const prevBtn = b.querySelector('#lib-import-preview'), runBtn = b.querySelector('#lib-import-run');
     const status = b.querySelector('#lib-import-status');
     let all = null;
@@ -10918,14 +10919,14 @@ const AdminPanel = {
           <div class="ok-text">＋ <b>${sum.added}</b> yeni kelime ${dryRun ? 'eklenecek' : 'eklendi'}</div>
           <div class="info-text">↻ <b>${sum.enriched}</b> mevcut kelimeye eksik eş/zıt anlamlı ${dryRun ? 'eklenecek' : 'eklendi'}</div>
           <div class="muted-text">= <b>${sum.unchanged}</b> kelime zaten aynı; değişiklik yok</div>
-          ${sum.similar.length ? `<div class="muted-text">≈ <b>${sum.similar.length}</b> kelime zaten edatlı/edatsız yazımıyla var; tekrar ${dryRun ? 'eklenmeyecek' : 'eklenmedi'}</div>
+          ${sum.similar.length ? `<div class="muted-text">≈ <b>${sum.similar.length}</b> kelime kütüphanede başka yazımıyla zaten var; tekrar ${dryRun ? 'eklenmeyecek' : 'eklenmedi'}</div>
             <details><summary>Tekrar sayılanların tamamı</summary><ul class="admin-similar">${sum.similar.map(x => `<li>${escapeHtml(x.en)} → kütüphanede: ${escapeHtml(x.have.join(' / '))}</li>`).join('')}</ul></details>` : ''}
           ${sum.added ? `<details><summary>Yeni kelimelerden örnekler</summary><ul>${ex(sum.samples.added)}</ul></details>` : ''}
           ${sum.enriched ? `<details><summary>Zenginleşen kelimelerden örnekler</summary><ul>${ex(sum.samples.enriched)}</ul></details>` : ''}
         </div>`);
     };
     fileEl.addEventListener('change', async () => {
-      all = null; prevBtn.disabled = runBtn.disabled = true; setStatus('');
+      all = null; prevBtn.disabled = runBtn.disabled = true; setStatus(''); cleanEl.innerHTML = '';
       const f = fileEl.files && fileEl.files[0];
       if (!f) return;
       try {
@@ -10936,6 +10937,7 @@ const AdminPanel = {
         const core = entries.filter(e => e.core !== false).length;
         prevBtn.disabled = false;
         setStatus(`<p class="admin-note">${entries.length} kelime okundu: <b>${core}</b> temel (kırmızı), ${entries.length - core} teknik terim.</p>`);
+        this.drawCleanup(cleanEl, entries);
       } catch (e) {
         setStatus(`<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`);
       }
@@ -10948,9 +10950,10 @@ const AdminPanel = {
       runBtn.disabled = !(sum.added || sum.enriched);
     });
     runBtn.addEventListener('click', () => {
-      const n = selected().length;
+      const n = selected().length, terms = termsEl.checked ? all.filter(e => e.core === false).length : 0;
       this.dialog('Sözlüğü içe aktar', `
         <p><b>${n}</b> sözlük kelimesi ortak kütüphaneyle birleştirilecek.</p>
+        ${terms ? `<div class="admin-warn">Dikkat: bunların <b>${terms}</b> tanesi teknik terim. Yalnızca temel YDS kelimelerini istiyorsan vazgeçip "Teknik terimleri de ekle" kutusunun işaretini kaldır.</div>` : ''}
         <p class="admin-note">Mevcut kelimelerin anlamları değişmez; yalnızca yeni kelimeler ve eksik eş/zıt anlamlılar eklenir.
           Aynı dosyayı tekrar içe aktarmak bir şey değiştirmez.</p>`, async () => {
         const sum = await run(false);
@@ -10969,7 +10972,9 @@ const AdminPanel = {
 
   // "adequate for" ile "adequate" gibi yalnızca sondaki edatı farklı VE ortak Türkçe anlamı olan kayıtlar tekrardır.
   // Anlamı farklıysa ("account for" / "account") ayrı kelimedir, eklenir. up/out/off/down deyimsel fiil kurar; edat sayılmaz.
-  splitSimilar(list) {
+  // Yazım farkı da tekrardır: "favor" / "favour" (her zaman), "near-sighted" / "nearsighted" (ortak anlam varsa;
+  // "break down" / "breakdown" ayrı kelimelerdir).
+  splitSimilar(list, library = this.library) {
     const PREP = new Set(['to', 'from', 'by', 'in', 'on', 'for', 'with', 'as', 'of', 'about', 'at', 'against', 'over', 'between', 'into', 'upon', 'toward', 'towards']);
     const norm = (v) => String(v || '').normalize('NFC').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
     const flat = (v) => norm(norm(v).replace(/[()]/g, ''));
@@ -10978,19 +10983,25 @@ const AdminPanel = {
       while (t.length > 1 && PREP.has(t[t.length - 1])) t.pop();
       return t.join(' ');
     };
-    const exact = new Set(), byBase = new Map();
-    for (const w of this.library) {
-      exact.add(norm(w.english)); exact.add(flat(w.english));
-      const k = base(w.english);
-      if (!byBase.has(k)) byBase.set(k, []);
-      byBase.get(k).push({ english: w.english, meanings: meaningSet(w.turkish) });
+    const joined = (v) => flat(v).replace(/[\s\-'.]/g, '');
+    const british = (v) => flat(v).replace(/[a-z]{6,}/g, t => t
+      .replace(/our(?=$|s$|ed$|ing$|a|e|i)/g, 'or').replace(/is(e|es|ed|ing|ation|er)$/, 'iz$1').replace(/yse(d?)$/, 'yze$1')
+      .replace(/ae|oe/g, 'e').replace(/ogue$/, 'og').replace(/tre$/, 'ter').replace(/ence$/, 'ense').replace(/mme$/, 'm'));
+    const exact = new Set(), byBase = new Map(), byJoined = new Map(), byBritish = new Map();
+    const put = (map, k, w) => { if (map.has(k)) map.get(k).push(w); else map.set(k, [w]); };
+    for (const x of library) {
+      exact.add(norm(x.english)); exact.add(flat(x.english));
+      const w = { english: x.english, meanings: meaningSet(x.turkish) };
+      put(byBase, base(w.english), w); put(byJoined, joined(w.english), w); put(byBritish, british(w.english), w);
     }
     const rest = [], similar = [], enrich = [], skipped = new Map();   // skipped: "serve (to)" / "serve to" tek kayıttır
     for (const e of list) {
       let have = skipped.get(flat(e.english)) || [];
       if (!have.length && !exact.has(norm(e.english)) && !exact.has(flat(e.english))) {
         const m = meaningSet(e.turkish);
-        have = (byBase.get(base(e.english)) || []).filter(w => Array.from(w.meanings).some(x => m.has(x)));
+        have = byBritish.get(british(e.english)) || [];
+        if (!have.length) have = [].concat(byJoined.get(joined(e.english)) || [], byBase.get(base(e.english)) || [])
+          .filter((w, i, arr) => arr.indexOf(w) === i && meaningsOverlap(w.meanings, m));
       }
       if (!have.length) { rest.push(e); continue; }
       skipped.set(flat(e.english), have);
@@ -10999,6 +11010,42 @@ const AdminPanel = {
       if (e.synonyms.length || e.antonyms.length) for (const w of have) enrich.push({ ...e, english: w.english });
     }
     return { rest, similar, enrich };
+  },
+
+  // Daha önce sözlükten eklenmiş fazlalıklar. Yalnızca İngilizcesi VE Türkçesi dosyayla birebir aynı olan kayıtlar
+  // sayılır: kullanıcının kendi listesi ve sonradan düzenlenen kelimeler hiçbir zaman seçilmez.
+  findExtras(entries) {
+    const key = (en, tr) => String(en || '').trim().slice(0, 255) + '\n' + String(tr || '').trim().slice(0, 2000);
+    const core = new Map(entries.map(e => [key(e.en != null ? e.en : e.english, e.tr != null ? e.tr : e.turkish), e.core !== false]));
+    const own = [], coreWords = [], terms = [];
+    for (const w of this.library) {
+      const c = core.get(key(w.english, w.turkish));
+      (c === undefined ? own : c ? coreWords : terms).push(w);
+    }
+    const list = coreWords.map(w => ({ id: w.id, english: w.english, turkish: w.turkish, synonyms: [], antonyms: [] }));
+    const have = new Map(this.splitSimilar(list, own).similar.map(x => [x.en, x.have]));
+    return { terms, doubles: list.filter(w => have.has(w.english)).map(w => ({ ...w, have: have.get(w.english) })) };
+  },
+
+  drawCleanup(el, entries) {
+    const { terms, doubles } = this.findExtras(entries);
+    if (!terms.length && !doubles.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="admin-import-sum">
+      <div><b>Kütüphanede bu dosyadan eklenmiş fazlalıklar var</b></div>
+      ${terms.length ? `<label class="admin-check"><input type="checkbox" id="lib-clean-terms" checked>
+        <span><b>${terms.length}</b> teknik terim <span class="text-slate-500">(sözlük ezber gerektirmediğini belirtir)</span></span></label>
+        <details><summary>Teknik terimlerin tamamı</summary><ul class="admin-similar">${terms.map(w => `<li>${escapeHtml(w.english)} = ${escapeHtml(w.turkish)}</li>`).join('')}</ul></details>` : ''}
+      ${doubles.length ? `<label class="admin-check"><input type="checkbox" id="lib-clean-doubles" checked>
+        <span><b>${doubles.length}</b> yazımı farklı tekrar</span></label>
+        <details><summary>Tekrarların tamamı</summary><ul class="admin-similar">${doubles.map(w => `<li>${escapeHtml(w.english)} (silinecek) → kalan: ${escapeHtml(w.have.join(' / '))}</li>`).join('')}</ul></details>` : ''}
+      <p class="admin-note">Kendi listen ve sonradan düzenlediğin kelimeler bu sayılara girmez, silinmez.</p>
+      <button class="admin-btn danger" id="lib-clean-run">Fazlalıkları sil</button></div>`;
+    el.querySelector('#lib-clean-run').addEventListener('click', () => {
+      const on = (id) => { const c = el.querySelector(id); return !!c && c.checked; };
+      const ids = [].concat(on('#lib-clean-terms') ? terms : [], on('#lib-clean-doubles') ? doubles : []).map(w => w.id);
+      if (!ids.length) { showToast('Silinecek grup seçilmedi.', 'warning'); return; }
+      this.deleteWords(ids);
+    });
   },
 
   async addWords(words) {
