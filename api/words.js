@@ -69,10 +69,20 @@ module.exports = async function handler(req, res) {
       console.warn('Progress fetch skipped:', progErr && progErr.message);
     }
 
+    // Ana ekrandaki "Kolaydan Zora" rozeti için kullanıcının seviyesi
+    let lessonLevel = 1;
+    try {
+      const lr = await pool.query('SELECT level_number FROM lesson_progress WHERE user_id = $1', [userId]);
+      if (lr.rows[0]) lessonLevel = lr.rows[0].level_number || 1;
+    } catch (lvErr) {
+      console.warn('Lesson level skipped:', lvErr && lvErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       words: userWords,
       count: userWords.length,
+      lesson_level: lessonLevel,
       progress
     });
   } catch (err) {

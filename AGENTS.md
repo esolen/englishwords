@@ -12,16 +12,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
     `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
-  - `StepByStepLessonsGame` — "Kolaydan Zora" modülü (kartlar + 5 şıklı test).
+  - `StepByStepLessonsGame` + `MountainScene3D` — "Kolaydan Zora" (harita → kartlar → 4 şıklı test).
   - `WordBombGame` (Kelime Bombası) — bağımsız modül; TÜM aktif havuzu kullanır (uzun kelimeler/kalıplar dahil).
     kelimelik İngilizce kelimeleri (ve aktifse study-list filtresini) kullanır.
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
   - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
-- `api/lessons/index.js` — GET (ders üret) / POST (sonuç, seviye ilerlemesi, reset).
-- `api/lessons/_engine.js` — SAF motor: zorluk sınıflandırma, örnek cümle, 5 şıklı test,
-  tekrarsız seçim. **Hardcoded kelime dizisi içermez**; havuz çağıran taraftan gelir.
-  Kelimede kalıcı `yds_level` (1..5) varsa seviye bölünmesi doğrudan onu kullanır.
+- `api/lessons/index.js` — GET `?overview=1` (seviye haritası) / `?level=N` (10 kelime); POST `complete` / `reset`.
+- `api/lessons/_engine.js` — SAF motor: `levelOf`, `buildFiveLevels`, `nearestLevel`, tekrarsız seçim. **Hardcoded kelime dizisi
+  içermez**; soru/şık/cümle üretmez (istemcinin işi), dış servis çağırmaz.
 - `api/_yds.js` — **YDS sınıflandırma & zenginleştirme motoru** (saf, DB'siz):
   `yds_level` (1..5), `part_of_speech`, `synonyms`, YDS bağlamlı doğal `example_en/tr`.
   `classifyWord(word, allWords)` tek giriş noktasıdır.
@@ -153,12 +152,21 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Tüm oyunlara ve `StepByStepLessonsGame` (kart + test aşaması) enjekte edilmiştir. DifficultWordsGame'in
   kendi butonu (`#diff-mastered-btn`) da `learnHardWord` kullanır.
 
-## Kolaydan Zora (Dersler) API
+## Kolaydan Zora · Zirve Tırmanışı (`step-by-step-lessons`, 3D)
 
-- GET `/api/lessons` → `study_only` + `difficult_only` (birleşim) destekler. Seçili havuz < 10 kelime ise
-  **mini ders** (tüm aktif havuz) üretilir ve `warning`/`is_mini` döner.
-- İstenen seviye boşsa kelime içeren en yakın seviyeye düşülür (`effectiveLevel` fallback).
-- POST `/api/lessons` → `difficult_only` gövde alanını kabul eder; seviye tamamlanması aktif havuzdan hesaplanır.
+- Akış: harita (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
+- Test: bankada cümlesi olan kelime cümle içinde (`recall`; cümle az önce kartta görüldüğü için `context` GÖNDERMEYİN), diğerleri yarı yarıya
+  EN→TR (`recognition`) / TR→EN (`recall`). 4 şık. Yanlışta ve cümle sorusunda "Devam"; yanlış kelime sonda bir kez daha (`practice`, puansız).
+- Geçme: ilk seferde ≥%80. Yalnızca ilk seferde bilinen kelimeler `completed_words` olur; kaçırılanlar yeni derste gelir. Kalınca AYNI 10
+  kelime tekrar edilir (önce kaçırılanların kartları); ikinci denemenin doğruları `practice`.
+- **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
+  bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
+- GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.
+- Filtreli havuz < 10 kelime ise mini ders; istenen seviye boşsa en yakın dolu seviye (eşitlikte yukarı).
+- Sonuç gönderilemezse `lesson_pending_v1_<uid>`'de bekler, haritada/"Şimdi dene"de gönderilir; kaydedilmeden "seviye açıldı" denmez.
+- `run` sayacı geç gelen yanıtların başka oyunun üstüne yazmasını önler. Ana ekran rozeti `/api/words` → `lesson_level`.
+- 3D: `MountainScene3D` yalnızca çizer (`map/camp/climb/slip/celebrate/attach/detach`); 50 basamak = 5 seviye x 10, 8. basamak altın (geçme
+  çizgisi). WebGL yoksa `#ls3d-view` gizli kalır, oyun çalışır. Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez.
 
 ## Kelime Arenası (`word-arena`, 3D hayatta kalma)
 

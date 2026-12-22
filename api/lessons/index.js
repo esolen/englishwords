@@ -126,32 +126,32 @@ async function fetchActivePool(pool, userId, { studyOnly = false, difficultOnly 
   return { all, active: active || [] };
 }
 
+// Tamamlanan kelimelerin tek kümesi (kelime hangi seviye altında kaydedilmiş olursa olsun)
+function completedSetOf(progress) {
+  return new Set(Object.values(progress.level_completed).flat());
+}
+
+// Her seviye için aktif havuzdaki toplam ve tamamlanan kelime sayısı
+function levelSummary(levels, completed) {
+  return levels.map(l => ({
+    level: l.levelNumber,
+    total: l.words.length,
+    done: l.words.filter(w => completed.has(normalizeWord(w.english))).length
+  }));
+}
+
 // ---------------------------------------------------------------------------
-// GET: Dinamik ders üretimi (5 seviyeli)
+// GET ?overview=1 → seviye haritası · GET ?level=N → 10 kelimelik ders. GET hiçbir ilerlemeyi SİLMEZ.
 // ---------------------------------------------------------------------------
 async function handleGet(req, res, pool) {
   const authUser = await requireUser(req, res, pool);
   if (!authUser) return;
   const userId = authUser.id;
-  const requestedLevel = req.query.level ? parseInt(req.query.level, 10) : 1;
-  const studyOnly = req.query.study_only === 'true' || req.query.study_only === '1';
-  const difficultOnly = req.query.difficult_only === 'true' || req.query.difficult_only === '1';
-
-  if (!userId) {
-    return res.status(401).json({ success: false, error: 'user_id gereklidir.', lesson: null });
-  }
+  const flag = (v) => v === 'true' || v === '1';
+  const studyOnly = flag(req.query.study_only);
+  const difficultOnly = flag(req.query.difficult_only);
 
   const { all: allPool, active: activePool } = await fetchActivePool(pool, userId, { studyOnly, difficultOnly });
-  if (allPool.length === 0) {
-    return res.status(200).json({
-      success: true,
-      lesson: null,
-      total_words: 0,
-      total_levels: LEVEL_COUNT,
-      error: 'Henüz kelime eklemediniz. Lütfen önce kelime havuzunuza kelime ekleyin.'
-    });
-  }
-
   const baseMeta = {
     study_only: studyOnly,
     difficult_only: difficultOnly,
@@ -161,108 +161,49 @@ async function handleGet(req, res, pool) {
   };
 
   if (activePool.length === 0) {
-    let emptyError = 'Kelime havuzu boş.';
-    if (studyOnly && difficultOnly) {
-      emptyError = 'Seçili havuzlarda (Özel + Zorlu) kelime yok. Lütfen kelime seçin veya testlerde yanlış yapın.';
-    } else if (studyOnly) {
-      emptyError = 'Özel çalışma listenizde kelime yok. Lütfen kelime tablosundan yıldız ikonuna basarak kelime seçin.';
-    } else if (difficultOnly) {
-      emptyError = 'Zorlu Kelimeler listenizde kelime yok. Önce testlerde yanlış yaparak zorlu kelime oluşturun.';
+    let error = 'Henüz kelime eklemediniz. Lütfen önce kelime havuzunuza kelime ekleyin.';
+    if (allPool.length > 0) {
+      if (studyOnly && difficultOnly) error = 'Seçili havuzlarda (Özel + Zorlu) kelime yok. Lütfen kelime seçin veya testlerde yanlış yapın.';
+      else if (studyOnly) error = 'Özel çalışma listenizde kelime yok. Lütfen kelime tablosundan yıldız ikonuna basarak kelime seçin.';
+      else error = 'Zorlu Kelimeler listenizde kelime yok. Önce testlerde yanlış yaparak zorlu kelime oluşturun.';
     }
-    return res.status(200).json({ success: true, lesson: null, ...baseMeta, error: emptyError });
+    return res.status(200).json({ success: true, lesson: null, ...baseMeta, error });
   }
-
-  // Otomatik zorluk sınıflandırması ile TAM 5 seviye
-  const levels = engine.buildFiveLevels(activePool);
 
   const progress = await getLessonProgress(pool, userId);
+  const completed = completedSetOf(progress);
+  const levels = engine.buildFiveLevels(activePool);
+  const meta = { ...baseMeta, user_level: progress.level_number, levels: levelSummary(levels, completed) };
+
+  if (flag(req.query.overview)) return res.status(200).json({ success: true, ...meta });
+
+  const wanted = Math.min(Math.max(1, parseInt(req.query.level, 10) || progress.level_number), LEVEL_COUNT);
+  const level = engine.nearestLevel(levels, wanted);
+
+  // Seçili havuz bir tam dersten küçükse mini ders: seviyelere dağılmış kelimeler dışarıda kalmasın
+  const pooled = levels.flatMap(l => l.words);
+  const sessionPool = pooled.length < LEVEL_SIZE ? pooled : (level ? levels[level - 1].words : []);
+  if (sessionPool.length === 0) {
+    return res.status(200).json({ success: true, lesson: null, ...meta, error: 'Ders için uygun kelime bulunamadı.' });
+  }
+
   const wrongCounts = await fetchWrongCounts(pool, userId);
-
-  // İstenen seviyeyi 1..5 aralığına sınırla
-  let effectiveLevel = Math.min(Math.max(1, requestedLevel || progress.level_number || 1), LEVEL_COUNT);
-  let levelWords = levels[effectiveLevel - 1].words;
-
-  // Seçili havuz küçük olduğunda istenen seviye boş kalabilir; kelime içeren
-  // en yakın seviyeye düş (önce yukarı, sonra aşağı).
-  if (levelWords.length === 0) {
-    const fallback = levels.findIndex(l => l.words.length > 0);
-    if (fallback >= 0) {
-      effectiveLevel = fallback + 1;
-      levelWords = levels[fallback].words;
-    }
-  }
-
-  if (levelWords.length === 0) {
-    return res.status(200).json({
-      success: true,
-      lesson: null,
-      ...baseMeta,
-      user_level: progress.level_number,
-      error: `Seviye ${effectiveLevel} için kelime bulunamadı. Diğer seviyeleri deneyin veya havuza kelime ekleyin.`
-    });
-  }
-
-  // Seviyeye özel tamamlanan kelimeler
-  const completedSet = new Set(progress.level_completed[effectiveLevel] || []);
-
-  // Seçili havuz bir tam dersten (10 kelime) küçükse mini ders: tüm aktif
-  // havuzu kullan ki farklı seviyelere dağılmış kelimeler dışarıda kalmasın.
-  const sessionPool = activePool.length < LEVEL_SIZE ? activePool : levelWords;
-  const sessionCompleted = sessionPool === activePool ? new Set() : completedSet;
-
-  // Tekrarsız, zorlu kelime öncelikli seçim
-  const selection = engine.selectSessionWords(sessionPool, sessionCompleted, wrongCounts, LEVEL_SIZE);
-
-  // Havuzdaki tüm kelimeler tamamlandıysa döngü sıfırlanır
-  let poolReset = selection.poolReset;
-  if (poolReset) {
-    if (sessionPool === activePool) {
-      // Mini ders: tamamlanan kelimeleri tüm seviyelerden temizle ve turu sıfırla
-      Object.keys(progress.level_completed).forEach(lvl => { progress.level_completed[lvl] = []; });
-      progress.current_cycle += 1;
-      await saveLessonProgress(pool, userId, progress.level_number, progress.level_completed, progress.current_cycle);
-    } else {
-      progress.level_completed[effectiveLevel] = [];
-      progress.current_cycle += 1;
-      await saveLessonProgress(pool, userId, progress.level_number, progress.level_completed, progress.current_cycle);
-    }
-  }
-
-  const selectedWords = selection.words;
-  if (selectedWords.length === 0) {
-    return res.status(200).json({ success: true, lesson: null, ...baseMeta, error: 'Ders için uygun kelime bulunamadı.' });
-  }
-
-  // Örnek cümleler: Gemini varsa dinamik üret, yoksa doğal şablon havuzuna düş
-  await engine.enrichWithGemini(selectedWords);
-
-  const lesson = engine.buildLesson(selectedWords, activePool, effectiveLevel, LEVEL_COUNT);
-
-  const isMini = selectedWords.length < LEVEL_SIZE;
-  const filterLabel = (studyOnly && difficultOnly) ? 'Seçili (Özel + Zorlu)' : (studyOnly ? 'Özel' : 'Zorlu');
-  const warning = ((studyOnly || difficultOnly) && activePool.length < LEVEL_SIZE)
-    ? `${filterLabel} listenizde yalnızca ${activePool.length} kelime var. Mini ders oluşturuldu; tam ders için en az ${LEVEL_SIZE} kelime seçin.`
-    : (levelWords.length < LEVEL_SIZE
-      ? `Seviye ${effectiveLevel} havuzunda ${levelWords.length} kelime var. Mini ders oluşturuldu.`
-      : null);
-
-  const completedThisLevel = (progress.level_completed[effectiveLevel] || []).length;
+  const { words, review } = engine.selectSessionWords(sessionPool, completed, wrongCounts, LEVEL_SIZE);
 
   return res.status(200).json({
     success: true,
-    ...baseMeta,
-    user_level: progress.level_number,
-    completed_count: completedThisLevel,
-    completed_word_ids: progress.level_completed[effectiveLevel] || [],
-    level_words_total: levelWords.length,
-    current_cycle: progress.current_cycle,
-    pool_reset: poolReset,
-    is_mini: isMini,
-    warning,
+    ...meta,
     lesson: {
-      ...lesson,
-      is_mini: isMini,
-      word_count: selectedWords.length
+      level_number: level,
+      review,
+      is_mini: words.length < LEVEL_SIZE,
+      words_data: words.map(w => ({
+        id: w.id,
+        english: w.english,
+        turkish: w.turkish,
+        pronunciation: w.pronunciation || '',
+        yds_level: engine.levelOf(w)
+      }))
     }
   });
 }
@@ -271,128 +212,69 @@ async function handleGet(req, res, pool) {
 // POST: Ders sonucu / seviye ilerlemesi / sıfırlama
 // ---------------------------------------------------------------------------
 async function handlePost(req, res, pool) {
-  const body = parseBody(req);
-  const action = String(body.action || 'complete').toLowerCase();
-
   const authUser = await requireUser(req, res, pool);
   if (!authUser) return;
   const userId = authUser.id;
-  if (!userId) {
-    return res.status(401).json({ success: false, error: 'user_id gereklidir.' });
-  }
+  const body = parseBody(req);
+  const action = String(body.action || 'complete').toLowerCase();
 
-  // --- Sıfırlama: tüm seviye ilerlemesini temizle, yeni tura başla ---
+  // --- Sıfırlama: tüm seviye ilerlemesini temizle (yalnızca kullanıcı isteyince) ---
   if (action === 'reset') {
     await getLessonProgress(pool, userId);
-    const emptyCompleted = {};
-    for (let i = 1; i <= LEVEL_COUNT; i++) emptyCompleted[i] = [];
-    await saveLessonProgress(pool, userId, 1, emptyCompleted, 1);
-    return res.status(200).json({
-      success: true,
-      reset: true,
-      new_level: 1,
-      completed_count: 0,
-      message: 'İlerleme sıfırlandı. Yeni tura Seviye 1\'den başlayabilirsiniz.'
+    await saveLessonProgress(pool, userId, 1, parseLevelCompleted(null), 1);
+    return res.status(200).json({ success: true, reset: true, new_level: 1 });
+  }
+  if (action !== 'complete') return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
+
+  // --- Sonuç ---
+  const level = Math.min(Math.max(1, parseInt(body.level_number, 10) || 1), LEVEL_COUNT);
+  const correct = Number(body.correct_count) || 0;
+  const total = Number(body.total_questions) || 0;
+  const passed = total > 0 && correct / total >= PASS_RATIO;
+  const sent = (Array.isArray(body.completed_words) ? body.completed_words : []).slice(0, 50)
+    .map(w => normalizeWord(typeof w === 'string' ? w : (w && w.english))).filter(Boolean);
+
+  const { all, active } = await fetchActivePool(pool, userId, {
+    studyOnly: body.study_only === true,
+    difficultOnly: body.difficult_only === true
+  });
+  const allLevels = engine.buildFiveLevels(all);
+  const progress = await getLessonProgress(pool, userId);
+  const done = progress.level_completed;
+
+  // Yalnızca %80+ başarıda ve yalnızca havuzda gerçekten bulunan kelimeler, KENDİ seviyelerine işlenir
+  if (passed) {
+    const levelByKey = new Map();
+    allLevels.forEach(l => l.words.forEach(w => levelByKey.set(normalizeWord(w.english), l.levelNumber)));
+    const already = completedSetOf(progress);
+    sent.forEach(k => {
+      if (!levelByKey.has(k) || already.has(k)) return;
+      already.add(k);
+      done[levelByKey.get(k)].push(k);
     });
   }
 
-  // --- Sonuç işleme ---
-  const completedLevel = Math.min(Math.max(1, body.level_number ? parseInt(body.level_number, 10) : 1), LEVEL_COUNT);
-  const correctCount = Number.isFinite(body.correct_count) ? body.correct_count : 0;
-  const totalQuestions = Number.isFinite(body.total_questions) && body.total_questions > 0
-    ? body.total_questions
-    : LEVEL_SIZE;
-  const completedWords = Array.isArray(body.completed_words) ? body.completed_words : [];
-  const studyOnly = body.study_only === true;
-  const difficultOnly = body.difficult_only === true;
-
-  const ratio = totalQuestions > 0 ? correctCount / totalQuestions : 0;
-  const passed = ratio >= PASS_RATIO; // %80 eşiği
-
-  // Yanlış cevaplanan kelimelerin "Zorlu Kelimeler" istatistiği istemci tarafından
-  // api/statistics/update.js üzerinden +1 olarak işlenir (tek kaynak).
-
-  const progress = await getLessonProgress(pool, userId);
-  const levelCompleted = progress.level_completed;
-  const completedSet = new Set(levelCompleted[completedLevel] || []);
-
-  // Sadece %80+ başarıda kelimeler "tamamlandı" olarak işaretlenir
-  if (passed) {
-    completedWords
-      .map(w => normalizeWord(typeof w === 'string' ? w : (w && w.english)))
-      .filter(Boolean)
-      .forEach(w => completedSet.add(w));
-  }
-  levelCompleted[completedLevel] = Array.from(completedSet);
-
-  // Bu seviyenin tamamı bitti mi?
-  const { active: activePool } = await fetchActivePool(pool, userId, { studyOnly, difficultOnly });
-  const planSource = activePool.length > 0 ? activePool : await fetchWordPool(pool, userId, false);
-  const levels = engine.buildFiveLevels(planSource);
-  const levelWords = levels[completedLevel - 1] ? levels[completedLevel - 1].words : [];
-  const levelKeys = levelWords.map(w => normalizeWord(w.english));
-  const levelComplete = levelKeys.length > 0 && levelKeys.every(key => completedSet.has(key));
-
-  // Seviye ilerlemesi: yalnızca başarılı testte VE ilgili seviyedeki tüm
-  // kelimeler tamamlandığında bir üst seviyeye geçilir. Aksi halde kullanıcı
-  // aynı seviyede bir sonraki 10 yeni kelimeye devam eder.
+  // Seviye, filtreye değil TÜM kelimelere göre tamamlanır: yıldızlı 3 kelime bitti diye seviye atlanmaz
+  const completed = completedSetOf(progress);
+  const summary = levelSummary(allLevels, completed);
+  const finished = (n) => summary[n - 1].done >= summary[n - 1].total;   // boş seviye bitmiş sayılır
+  const levelComplete = summary[level - 1].total > 0 && finished(level);
   let newLevel = progress.level_number;
-  let leveledUp = false;
-  if (passed && levelComplete && completedLevel < LEVEL_COUNT) {
-    newLevel = Math.max(completedLevel + 1, progress.level_number);
-    leveledUp = newLevel > progress.level_number;
-  }
+  if (passed && levelComplete) newLevel = Math.max(newLevel, Math.min(LEVEL_COUNT, level + 1));
+  while (passed && newLevel < LEVEL_COUNT && finished(newLevel)) newLevel++;
 
-  // Tüm seviyeler tamamlandı mı? (yalnızca son seviye tamamen bitince)
-  const allLevelsComplete = passed && completedLevel === LEVEL_COUNT && levelComplete;
-
-  await saveLessonProgress(pool, userId, newLevel, levelCompleted, progress.current_cycle);
-
-  // user_statistics ile de senkronize tut (genel istatistik / yedek)
-  const completedFlat = Object.values(levelCompleted).flat();
-  const stat = await pool.query(
-    'SELECT id FROM user_statistics WHERE user_id = $1 AND game_type = $2 ORDER BY id ASC LIMIT 1',
-    [userId, 'lessons']
-  );
-  if (stat.rows.length > 0) {
-    await pool.query(
-      `UPDATE user_statistics
-          SET current_level = $1, completed_word_ids = $2, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $3`,
-      [newLevel, JSON.stringify(completedFlat), stat.rows[0].id]
-    );
-  } else {
-    await pool.query(
-      `INSERT INTO user_statistics (user_id, game_type, score, current_level, completed_word_ids)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [userId, 'lessons', correctCount, newLevel, JSON.stringify(completedFlat)]
-    );
-  }
-
-  let message;
-  if (!passed) {
-    message = 'Başarı oranı %80 altında kaldı. Eksik kelimeleri tekrar edin.';
-  } else if (allLevelsComplete) {
-    message = 'Tebrikler! Tüm seviyeleri tamamladınız. Yeni tura başlayabilirsiniz.';
-  } else if (levelComplete) {
-    message = `Seviye ${completedLevel} tamamlandı! Seviye ${newLevel} açıldı.`;
-  } else {
-    message = 'Tebrikler! Testi geçtiniz.';
-  }
+  await saveLessonProgress(pool, userId, newLevel, done, progress.current_cycle);
 
   return res.status(200).json({
     success: true,
     passed,
-    leveled_up: leveledUp,
+    leveled_up: newLevel > progress.level_number,
     level_complete: levelComplete,
-    all_levels_complete: allLevelsComplete,
+    all_levels_complete: summary.every(l => l.done >= l.total),
     new_level: newLevel,
-    completed_level: completedLevel,
-    total_levels: LEVEL_COUNT,
-    completed_count: (levelCompleted[completedLevel] || []).length,
-    completed_word_ids: levelCompleted[completedLevel] || [],
-    pool_reset: false,
-    message
+    completed_level: level,
+    // Haritada gösterilen sayılar aktif filtreye göredir
+    levels: levelSummary(engine.buildFiveLevels(active.length ? active : all), completed)
   });
 }
 

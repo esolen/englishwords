@@ -1082,7 +1082,7 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .fb3d-fly { position: fixed; z-index: 60; padding: 6px 14px; border-radius: 10px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #475569, #334155); box-shadow: 0 6px 0 #0b1220, 0 16px 20px rgba(0,0,0,.45); pointer-events: none; }
 .fb3d-tr { font-size: .98rem; font-weight: 500; line-height: 1.45; color: #ccfbf1; }
 .fb3d-mean { margin-top: 8px; font-size: .95rem; line-height: 1.4; color: #fff; overflow-wrap: anywhere; }
-.fb3d .mc3d-continue.ok { color: #064e3b; box-shadow: 0 4px 0 #6ee7b7; }
+.mc3d-continue.ok { color: #064e3b; box-shadow: 0 4px 0 #6ee7b7; }
 .fb3d-options { grid-template-columns: 1fr 1fr; }
 @media (hover: hover) { .fb3d .mc3d-key:hover:not(:disabled) .mc3d-cap { border-color: #2dd4bf; } }
 @media (max-width: 639px) {
@@ -1309,4 +1309,74 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .ar3d-level .mc3d-options { gap: 11px; }
   .ar3d-level .mc3d-cap { min-height: 46px; padding: 7px 12px; }
   .ar3d-level .ar3d-ask { font-size: 1.4rem; margin-bottom: 14px; }
+}
+
+/* === Kolaydan Zora · Zirve Tırmanışı 3D === (dağ: MountainScene3D; kart .fc3d-*, test .mc3d-* ile ortak) */
+.ls3d-canvas { width: 100%; height: 100%; display: block; }
+.ls3d-view { position: relative; width: 100%; overflow: hidden; border-radius: 20px; border: 1px solid rgba(148,163,184,.25); background: linear-gradient(180deg, #1e3a8a 0%, #6366f1 45%, #f0abfc 78%, #fed7aa 100%); }
+.ls3d-view.hidden { display: none; }
+.ls3d-map { width: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: center; }
+.ls3d-map .ls3d-view { height: 470px; }
+.ls3d-map:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.ls3d-side { min-width: 0; }
+.ls3d-note { margin-bottom: 10px; font-size: 12px; color: #fcd34d; }
+.ls3d-levels { display: grid; gap: 10px; }
+.ls3d-level { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; color: #e2e8f0; border-radius: 14px; border: 1px solid #475569; background: linear-gradient(180deg, #334155, #1e293b); box-shadow: 0 5px 0 #0b1220; transition: transform .12s, box-shadow .12s, border-color .2s; }
+.ls3d-level.on { border-color: var(--c); transform: translateY(3px); box-shadow: 0 2px 0 #0b1220, 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
+.ls3d-level:disabled { opacity: .45; cursor: not-allowed; }
+.ls3d-level:focus-visible, .ls3d-go:focus-visible, .ls3d-sub:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.ls3d-num { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; font-weight: 800; color: #0f172a; background: var(--c); }
+.ls3d-body { flex: 1; min-width: 0; }
+.ls3d-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ls3d-name small { font-size: 12px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.ls3d-bar { display: block; height: 6px; margin-top: 6px; border-radius: 4px; overflow: hidden; background: #0f172a; }
+.ls3d-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); }
+.ls3d-go { width: 100%; margin-top: 16px; padding: 13px 20px; border-radius: 14px; font-weight: 800; color: #052e1c; background: linear-gradient(180deg, #6ee7b7, #10b981); box-shadow: 0 6px 0 #065f46; }
+.ls3d-go:active, .ls3d-sub:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1220; }
+.ls3d-hint { margin-top: 14px; text-align: center; font-size: 12px; color: #94a3b8; }
+.ls3d-link { display: block; margin: 8px auto 0; font-size: 13px; color: #fcd34d; text-decoration: underline; }
+/* Kart arkası: anlamların tamamı + örnek cümle; uzunsa içeride kayar, kesilmez */
+.ls3d-cardscene { height: 330px; }
+.ls3d-backbody { width: 100%; flex: 1; min-height: 0; margin: 8px 0; overflow-y: auto; display: flex; flex-direction: column; text-align: center; }
+.ls3d-backbody > :first-child { margin-top: auto; }
+.ls3d-backbody > :last-child { margin-bottom: auto; }
+.ls3d-mean { font-size: clamp(1.15rem, 5vw, 1.6rem); font-weight: 800; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+.ls3d-ex { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.2); font-size: .95rem; line-height: 1.45; color: #f0f9ff; }
+.ls3d-ex .tr { margin-top: 4px; font-size: .85rem; color: #bae6fd; }
+/* Test */
+.ls3d-quiz { width: 100%; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.ls3d-quiz .ls3d-view { height: 500px; }
+.ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 576px); justify-content: center; }
+.ls3d-main { min-width: 0; }
+.ls3d-goal { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(15,23,42,.7); }
+.ls3d-sent { font-size: 1.2rem; font-weight: 600; line-height: 1.6; color: #fff; overflow-wrap: anywhere; }
+.ls3d-sent.small { font-size: 1.05rem; line-height: 1.45; }
+.ls3d-senttr { margin-top: 3px; font-size: .9rem; line-height: 1.4; color: #d1fae5; }
+.mc3d-back.bad .ls3d-senttr { color: #ffe4e6; }
+.ls3d-gap { display: inline-block; width: 86px; height: 1.15em; vertical-align: -0.2em; border-radius: 7px; border: 2px dashed #93c5fd; background: rgba(15,23,42,.45); }
+.ls3d-options { grid-template-columns: 1fr 1fr; }
+/* Sonuç */
+.ls3d-view.end { height: 240px; }
+.ls3d-warn { width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.4; color: #fde68a; border-radius: 12px; border: 1px solid rgba(251,191,36,.4); background: rgba(120,53,15,.35); }
+.ls3d-warn button { flex-shrink: 0; padding: 7px 12px; border-radius: 9px; font-weight: 700; color: #422006; background: #fbbf24; }
+.ls3d-missed { width: 100%; max-height: 190px; overflow-y: auto; padding: 12px 14px; margin-bottom: 6px; border-radius: 14px; font-size: 14px; line-height: 1.45; color: #cbd5e1; background: rgba(15,23,42,.8); border: 1px solid rgba(244,63,94,.3); }
+.ls3d-missed h4 { margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #fda4af; }
+.ls3d-missed b { color: #fff; }
+.ls3d-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 0 12px; }
+.ls3d-sub { flex: 1 1 40%; margin-top: 14px; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; color: #e2e8f0; background: #334155; box-shadow: 0 5px 0 #0b1220; }
+@media (max-width: 767px) {
+  .ls3d-map, .ls3d-quiz, .ls3d-map:has(.ls3d-view.hidden), .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ls3d-map .ls3d-view { height: 136px; }
+  .ls3d-levels { gap: 8px; }
+  .ls3d-level { padding: 3px 10px; }
+  .ls3d-go { margin-top: 13px; }
+  .ls3d-hint { margin-top: 11px; }
+  .ls3d-cardscene { height: 310px; }
+  .ls3d-quiz .ls3d-view { height: 118px; }
+  .ls3d-sent { font-size: 1.05rem; line-height: 1.5; }
+  .ls3d-sent.small { font-size: .95rem; }
+  .ls3d-options .mc3d-letter { display: none; }
+  .ls3d-options .mc3d-cap { padding: 8px 10px; justify-content: center; text-align: center; }
+  .ls3d-options .mc3d-text { font-size: 14px; }
+  .ls3d-view.end { height: 170px; }
 }
