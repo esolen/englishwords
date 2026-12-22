@@ -3715,7 +3715,7 @@ class MatchingGame {
 // ============================================================================
 // MODÜL 8: BOŞLUK DOLDURMA (FILL IN THE BLANKS)
 // ============================================================================
-// Cümle bankası: `sentences.json` ({ kelime: [[cümle, çeviri, [3 çeldirici]], …] }, boşluk "_").
+// Cümle bankası: `sentences.json` ({ kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …] }, boşluk "_").
 // Cümleler bu uygulama için özgün yazıldı; kelime listesi DEĞİLDİR: soru havuzu her zaman WordStore'dan
 // gelir, bankada karşılığı olmayan kelime anlamından sorulur.
 const SentenceBank = {
@@ -3737,8 +3737,9 @@ const SentenceBank = {
     const k = String((word && word.en) || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const list = this.map.get(k) || this.map.get(k.replace(/[()]/g, ''));
     if (!list || !list.length) return null;
-    const [text, tr, distractors] = list[Math.floor(Math.random() * list.length)];
-    return { text, tr, distractors, answer: this.map.has(k) ? k : k.replace(/[()]/g, '') };
+    // 4. alan (isteğe bağlı): kayıt edatlıysa ("accuse of", "abduct by, from") boşluğa gelen sözcük.
+    const [text, tr, distractors, answer] = list[Math.floor(Math.random() * list.length)];
+    return { text, tr, distractors, answer: answer || (this.map.has(k) ? k : k.replace(/[()]/g, '')) };
   }
 };
 
@@ -10809,6 +10810,12 @@ const AdminPanel = {
         </div>
         <div id="lib-import-status" class="admin-import-status"></div>
       </div>
+      <div class="admin-section">
+        <h5>Kelime listesini indir</h5>
+        <p class="admin-note">Kütüphanedeki ${this.library.length} kelimeyi tek dosyaya yazar (İngilizce, Türkçe, eş anlamlılar).
+          Yalnızca okur; hiçbir kelimeyi değiştirmez. Dosyada kullanıcı bilgisi yoktur.</p>
+        <div class="admin-add-row mt-2"><button class="admin-btn primary" id="lib-export">Listeyi indir</button></div>
+      </div>
       <div class="admin-lib-bar">
         <input id="lib-search" class="admin-input" placeholder="Kütüphanede ara (${this.library.length} kelime)…" value="${escapeHtml(this.libFilter)}">
         <button class="admin-btn danger" id="lib-del-sel" disabled>Seçilenleri sil</button>
@@ -10832,8 +10839,24 @@ const AdminPanel = {
       this.addWords(words);
     });
     b.querySelector('#lib-del-sel').addEventListener('click', () => this.deleteWords(Array.from(this.libSelected)));
+    b.querySelector('#lib-export').addEventListener('click', () => this.exportLibrary());
     this.bindImport(b);
     this.drawLibrary();
+  },
+
+  // Kelime listesini dosyaya yazar (cümle bankasına yeni cümle hazırlamak için). Salt okunur, sunucuya istek atmaz.
+  exportLibrary() {
+    const words = this.library.slice().sort((a, b) => a.id - b.id)
+      .map(w => ({ id: w.id, en: w.english, tr: w.turkish, syn: w.synonyms || [] }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ format: 'kelime-listesi-1', words })], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kelime-listesi.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast(`${words.length} kelime dosyaya yazıldı.`, 'success');
   },
 
   // Sözlük içe aktarma: dosya → (çekirdek / +teknik) → 400'lük paketlerle library_import.

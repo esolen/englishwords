@@ -98,9 +98,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Boşluk Doldurma 3D (`fill-blanks`) ve cümle bankası
 
-- `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici]], …]}`, boşluk `_`. 577 YDS temel kelimesi için özgün cümle
+- `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …]}`, boşluk `_`. Özgün cümleler
   (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.
   Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.
+- 4. alan `cevap` yalnızca edatlı kayıtlarda vardır ("accuse of", "abduct by, from"): boşluğa `accuse` gelir, edat cümlede görünür.
+  Anahtar her zaman kaydın tam yazımıdır; "regard" (saygı) ile "regard as" (saymak) ayrı kelimelerdir.
 - Cümle ekleme kuralları: boşluğa kelimenin SÖZLÜK HÂLİ aynen gelir (ek almaz; cevap ek yüzünden belli olmaz); çeldiriciler elle
   seçilir ve cümleye anlamca uymamalıdır; `a/an` cevabı ele vermemeli; anlam sözlükteki anlamla aynı olmalı.
   Cümlede çeldirici olarak `pickDistractorWords` KULLANMAYIN: rastgele kelime cümleye uyabilir (iki doğru şık).
@@ -333,6 +335,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   (kullanıcı adını yazarak onay; CASCADE). Yönetici kendini donduramaz/silemez; kütüphane sahibi panelden silinemez.
 - Kütüphane işlemleri: listele / tekli-toplu ekle (aynı EN|TR atlanır, YDS sınıflandırması) / düzenle / sil —
   SQL her zaman `user_id = kütüphane sahibi` koşulludur; başka kullanıcının kelimesine dokunamaz (404 / 0 satır).
+- "Listeyi indir" (`exportLibrary`, yalnızca istemci): kütüphaneyi `kelime-listesi.json` olarak indirir; cümle bankasına cümle
+  yazılırken anlamlar bu dosyadan alınır. Dosya repoya KONMAZ.
 - Değişiklik yapan her işlem ve ilerleme görüntüleme `admin_log` tablosuna yazılır. Yanıtlarda şifre özeti asla yoktur.
 - Panel stilleri `style.css` içindeki `.admin-*` sınıflarıdır (Tailwind'e bağımlı değil; dinamik eklenen DOM'da JIT gecikmesi olmasın).
 
