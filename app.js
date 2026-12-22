@@ -324,6 +324,61 @@ const WordStore = {
 // Hesaplama istemcide yapılır; kayıtlar toplu olarak POST /api/words {action:'progress'} ile
 // kullanıcının kendi word_progress satırlarına yazılır. Kütüphane kelimeleri değişmez.
 // ============================================================================
+// "Yeni kelimeler seviyemden": oyunlarda YENİ kelimelerin çoğu kullanıcının Kolaydan Zora seviyesinden gelir.
+//  * Yalnızca seviyesi bilinen kullanıcıda çalışır (Seviyemi Bul testini çözmüş ya da 2. seviyeye ulaşmış); yoksa anahtar gizlidir.
+//  * Yalnızca SIRAYI etkiler: hiçbir kelime havuzdan çıkmaz; tekrar zamanı gelenler ve zorlular eskisi gibi gelir.
+//  * Özel / Zorlu filtresi açıkken devre dışıdır: kullanıcı kelimelerini zaten kendi seçmiştir.
+const LevelFocus = {
+  MIX: { 0: 0.7, 1: 0.2, '-1': 0.1 },     // kendi seviyesi, bir üstü, bir altı
+  level: 0,                               // 0 = bilinmiyor
+  on: true,
+
+  get _key() { return `level_focus_v1_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },
+
+  update(level, ready) {
+    const n = Math.min(5, Math.max(1, Number(level) || 1));
+    this.level = ready || n > 1 ? n : 0;
+    try { this.on = localStorage.getItem(this._key) !== '0'; } catch (e) { this.on = true; }
+    this.render();
+  },
+
+  set(on) {
+    this.on = !!on;
+    try { localStorage.setItem(this._key, this.on ? '1' : '0'); } catch (e) { /* yoksay */ }
+    this.render();
+  },
+
+  reset() { this.level = 0; this.render(); },
+
+  // Oyunların kullanacağı seviye; 0 ise eski düzen (bütün seviyelerden karışık)
+  current() { return this.on && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult ? this.level : 0; },
+
+  render() {
+    const box = document.getElementById('level-focus-box'), t = document.getElementById('level-focus-toggle'), b = document.getElementById('level-focus-badge');
+    if (box) box.classList.toggle('hidden', !this.level);
+    if (t) t.checked = this.on;
+    if (b) b.textContent = `Seviye ${this.level || 1}`;
+  },
+
+  // Karışık listeyi seviyeye göre yeniden dizer. Yakın üç seviye MIX oranında çekilir; onlar bitince diğerleri en yakından başlar.
+  arrange(list) {
+    const L = this.current();
+    if (!L) return list;
+    const by = [1, 2, 3, 4, 5].map(n => list.filter(w => (Number(w.ydsLevel) || 1) === n));
+    const near = Object.keys(this.MIX).map(d => ({ words: by[L + Number(d) - 1] || [], share: this.MIX[d], i: 0 }));
+    const out = [];
+    for (;;) {
+      const open = near.filter(x => x.i < x.words.length);
+      if (!open.length) break;
+      let r = Math.random() * open.reduce((a, x) => a + x.share, 0), k = 0;
+      while (k < open.length - 1 && (r -= open[k].share) > 0) k++;
+      out.push(open[k].words[open[k].i++]);
+    }
+    [2, 3, 4].forEach(d => [L + d, L - d].forEach(n => { if (by[n - 1]) out.push(...by[n - 1]); }));
+    return out;
+  }
+};
+
 const WordProgress = {
   STAGE_NAMES: ['Yeni', 'Tanıdık', 'Biliyor', 'Bağlamda', 'Usta'],
   STAGE_COLORS: ['#475569', '#b45309', '#94a3b8', '#eab308', '#a855f7'],
@@ -394,6 +449,7 @@ const WordProgress = {
     this.map = new Map();
     this.dirty.clear();
     clearTimeout(this.flushTimer);
+    LevelFocus.reset();
   },
 
   _blank() {
@@ -491,7 +547,8 @@ const WordProgress = {
     const now = Date.now();
     const s = this.skillFor(gameType, skill);
     const cap = this.SKILL_CAP[s];
-    const due = [], fresh = [], fit = [], rest = [], recent = [];
+    const due = [], fit = [], rest = [], recent = [];
+    let fresh = [];
     shuffleArray(arr).forEach(w => {
       const p = this.get(w);
       if (!p || !p.seen) { fresh.push(w); return; }
@@ -501,6 +558,7 @@ const WordProgress = {
       if (cap > 0 && p.stage < cap && p.stage >= Math.max(1, Math.min(2, cap - 1))) fit.push(w);
       else rest.push(w);
     });
+    fresh = LevelFocus.arrange(fresh);
     due.sort((a, b) => this.get(a).due - this.get(b).due);
     rest.sort((a, b) => this.get(a).seen - this.get(b).seen); // en uzun süredir görülmeyen önce
 
@@ -1124,6 +1182,13 @@ function setupModals() {
       AudioService.playSfx('click');
     });
   }
+
+  const focusToggle = document.getElementById('level-focus-toggle');
+  if (focusToggle) focusToggle.addEventListener('change', (e) => {
+    LevelFocus.set(e.target.checked);
+    showToast(LevelFocus.on ? `Oyunlarda yeni kelimelerin çoğu Seviye ${LevelFocus.level} kelimelerinden gelecek.` : 'Oyunlarda yeni kelimeler bütün seviyelerden karışık gelecek.', 'info');
+    AudioService.playSfx('click');
+  });
 
   // Kaydedilmiş filtre durumunu geri yükle (state + checkbox senkron kalır).
   const savedFilters = WordStore.loadPersistedFilters();
@@ -6325,7 +6390,7 @@ class WordArenaGame {
     const due = this.repeats.findIndex(r => r.at <= this.asked);
     if (due >= 0) return this.repeats.splice(due, 1)[0].word;
     if (!this.queue.length) this.queue = WordProgress.order(this.pool, { gameType: 'word-arena', limit: 400 }).slice();
-    const max = Math.min(5, 1 + Math.floor(this.t / 45));
+    const max = Math.min(5, (LevelFocus.current() || 1) + Math.floor(this.t / 45));
     let i = this.queue.findIndex(w => (Number(w.ydsLevel) || 1) <= max && WordProgress.key(w) !== this.lastKey);
     if (i < 0) i = 0;
     const w = this.queue.splice(i, 1)[0];
@@ -9948,14 +10013,14 @@ class StepByStepLessonsGame {
     }
     if (run !== this.run || this.phase === 'destroyed') return;
     if (!Array.isArray(data.levels)) { this._error('Kelime Yok', data.error || 'Seçili havuzda kelime yok.'); return; }
-    this._setLevels(data.levels, data.user_level);
+    this._setLevels(data.levels, data.user_level, data.level_ready);
     if (first || !this._open(this.level)) this.level = this._last() || this._suggest();
     this._renderMap();
   }
 
-  _setLevels(levels, userLevel) {
+  _setLevels(levels, userLevel, ready) {
     if (Array.isArray(levels)) this.levels = levels;
-    if (userLevel) { this.userLevel = userLevel; StepByStepLessonsGame.badge(userLevel); }
+    if (userLevel) { this.userLevel = userLevel; StepByStepLessonsGame.badge(userLevel); LevelFocus.update(userLevel, ready); }
     if (this.scene3d) this.scene3d.setLevels(this.levels);
   }
 
@@ -10048,7 +10113,7 @@ class StepByStepLessonsGame {
     }
     if (run !== this.run || this.phase === 'destroyed') return;
     if (!data.lesson || !data.lesson.words_data || !data.lesson.words_data.length) { this._error('Kelime Yok', data.error || 'Bu seviyede kelime bulunamadı.', () => this.openMap()); return; }
-    this._setLevels(data.levels, data.user_level);
+    this._setLevels(data.levels, data.user_level, data.level_ready);
     this.level = data.lesson.level_number || level;
     try { localStorage.setItem(this._lastKey, String(this.level)); } catch (e) { /* yoksay */ }
     // Ders kelimeleri istemcideki kayıtlarla eşleşir (ilerleme, yıldız, tüm anlamlar oradan)
@@ -10371,7 +10436,7 @@ class StepByStepLessonsGame {
     AuthStore.recordStatToBackend('lessons', this.score * 10, []);
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
-    if (res) this._setLevels(res.levels, res.new_level);
+    if (res) this._setLevels(res.levels, res.new_level, res.level_ready);
     this._renderResult(passed, res);
   }
 
@@ -10411,7 +10476,7 @@ class StepByStepLessonsGame {
       const run = this.run, r = await this._sync();
       if (run !== this.run || this.phase !== 'result') return;
       b.disabled = false;
-      if (r) { this._setLevels(r.levels, r.new_level); this._renderResult(passed, r); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
+      if (r) { this._setLevels(r.levels, r.new_level, r.level_ready); this._renderResult(passed, r); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
     });
   }
 
@@ -10685,7 +10750,7 @@ class LevelTestGame extends StepByStepLessonsGame {
     this._setPending([...this._pending(), { action: 'set_level', level_number: est.level }]);
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
-    if (res) this._setLevels(res.levels, res.new_level);
+    if (res) this._setLevels(res.levels, res.new_level, true); else LevelFocus.update(est.level, true);
     this._renderVerdict(!!res);
   }
 
@@ -10703,7 +10768,7 @@ class LevelTestGame extends StepByStepLessonsGame {
         <div class="lt3d-levels">
           ${r.known.map((p, i) => (this.sizes[i] ? `<div class="${i === L - 1 ? 'on' : ''}" style="--c:${MountainScene3D.COLORS[i]}"><span class="ls3d-num">${i + 1}</span><b>${StepByStepLessonsGame.LEVELS[i]}</b><span class="ls3d-bar"><i style="width:${p}%"></i></span><small>%${p}</small></div>` : '')).join('')}
         </div>
-        <p class="text-xs text-slate-400 text-center mt-2">Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsun (${r.n} sorudan tahmin).</p>
+        <p class="text-xs text-slate-400 text-center mt-2">Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsun (${r.n} sorudan tahmin). Oyunlarda da yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsin.</p>
         ${saved ? '' : '<div class="ls3d-warn mt-3" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span></div>'}
         <div class="ls3d-actions">
           <button id="lt-go" class="ls3d-go">Seviye ${L} derslerine başla</button>
@@ -11301,6 +11366,7 @@ const AuthStore = {
           // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları
           WordProgress.load(data.progress || {});
           StepByStepLessonsGame.badge(data.lesson_level);
+          LevelFocus.update(data.lesson_level, data.level_ready);
         }
       }
 

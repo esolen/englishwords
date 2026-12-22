@@ -106,6 +106,9 @@ async function ensureTables() {
       UNIQUE(user_id)
     );
 
+    -- Seviye "Seviyemi bul" testiyle belirlendi mi (1. seviye çıkanı hiç başlamamış olandan ayırır)
+    ALTER TABLE lesson_progress ADD COLUMN IF NOT EXISTS level_set BOOLEAN NOT NULL DEFAULT FALSE;
+
     CREATE INDEX IF NOT EXISTS idx_lesson_progress_user ON lesson_progress(user_id);
 
     CREATE TABLE IF NOT EXISTS user_study_list (

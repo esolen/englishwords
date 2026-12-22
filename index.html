@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=7.5">
+  <link rel="stylesheet" href="style.css?v=7.6">
   <script>
     tailwind.config = {
       theme: {
@@ -336,6 +336,17 @@
               <span id="synonym-count-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">0</span>
             </label>
             <input type="checkbox" id="synonym-mode-toggle" class="w-4 h-4 rounded text-sky-500 focus:ring-sky-400 bg-slate-900 border-slate-600 cursor-pointer">
+          </div>
+
+          <!-- Yeni kelimeler seviyemden: yalnızca seviyesi bilinen kullanıcıda görünür (LevelFocus) -->
+          <div id="level-focus-box" class="hidden flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 border border-emerald-500/30 shadow-sm self-start sm:self-auto"
+               title="Açıkken oyunlarda yeni kelimelerin çoğu senin seviyenden gelir. Tekrar zamanı gelen kelimeler değişmez. Özel ya da Zorlu filtresi açıkken etkisizdir.">
+            <label for="level-focus-toggle" class="cursor-pointer flex items-center gap-2 text-xs font-semibold text-slate-200 select-none">
+              <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i>
+              <span>Yeni Kelimeler Seviyemden</span>
+              <span id="level-focus-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Seviye 1</span>
+            </label>
+            <input type="checkbox" id="level-focus-toggle" class="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-400 bg-slate-900 border-slate-600 cursor-pointer" checked>
           </div>
         </div>
 
@@ -674,6 +685,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=7.5"></script>
+  <script src="app.js?v=7.6"></script>
 </body>
 </html>

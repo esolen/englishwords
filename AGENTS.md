@@ -196,6 +196,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Sonuç `POST /api/lessons {action:'set_level'}` ile `level_number`'a yazılır; tamamlanan kelimelere dokunulmaz, seviyeler kilitlenmez. Bağlantı
   yoksa `lesson_pending_v1_<uid>` sırasında bekler. Son sonuç cihazda: `level_test_v1_<uid>`. Eş anlamlı moduna uygun değildir.
 
+## Yeni Kelimeler Seviyemden (`LevelFocus`)
+
+- Oyunlarda **yeni** (hiç görülmemiş) kelimelerin ~%70'i kullanıcının Kolaydan Zora seviyesinden, %20'si bir üst, %10'u bir alt seviyeden gelir;
+  bunlar bitince en yakın seviyeler. Tek nokta: `WordProgress.order` → `LevelFocus.arrange(fresh)`. Yalnızca SIRA değişir, hiçbir kelime havuzdan
+  çıkmaz; tekrar zamanı gelenler ve öğrenilmekte olanlar etkilenmez. Yeni oyun `WordProgress.order` kullanırsa kendiliğinden uyar.
+- Seviye bilinmiyorsa (`level_ready` false: test çözülmemiş ve 1. seviyede) çalışmaz, anahtar (`#level-focus-box`) gizlidir. `level_ready` =
+  `lesson_progress.level_set` (testle belirlendi; `reset` siler) ya da seviye > 1; `/api/words` ve `/api/lessons` döner.
+- Özel / Zorlu filtresi açıkken devre dışıdır (kullanıcı kelimesini kendi seçmiştir). Anahtar cihazda: `level_focus_v1_<uid>` (varsayılan açık).
+- Kelime Arenası'nın süreyle artan zorluğu bu seviyeden başlar (`(LevelFocus.current() || 1) + floor(t/45)`).
+
 ## Kelime Arenası (`word-arena`, 3D hayatta kalma)
 
 - `WordArenaGame` = mantık (dünya birimi, ada yarıçapı `R=17`); `ArenaScene3D` (Three.js, InstancedMesh düşmanlar) yalnızca durumu okuyup
@@ -207,7 +217,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Seviye atlama kelime anıyla üst üste binmez. Önce güç seçilir, SONRA kelime sorulur (kartta kelime gösterilmez). "Biliyor"+ kelimelerde yarı
   yarıya TR→EN (`recall`). Eş anlamlı modunda tüm sorular "≈ ?".
 - Her duraklamadan dönüşte `resume()`: yakın düşmanlar itilir, 1,6 sn koruma. Temas hasarı saniyede en çok 42.
-- Hedef YDS seviyesi süreyle artar (`1 + floor(t/45)`). Denge (simülasyon): orta oyuncu ~2,5-3,5 dk; sayıları değiştirirseniz yeniden ölçün.
+- Hedef YDS seviyesi süreyle artar (45 sn'de bir; başlangıç için `LevelFocus`). Denge (simülasyon): orta oyuncu ~2,5-3,5 dk; sayıları değiştirirseniz yeniden ölçün.
 - Skor/rekor `_save()` ile bir kez (yarıda çıkılırsa da); rekor `word_arena_best_v1` tam saniye. `cleanupRun()` sahne, dinleyici, zamanlayıcıyı temizler.
 
 ## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)

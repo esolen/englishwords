@@ -65,7 +65,7 @@ function parseLevelCompleted(raw) {
 
 async function getLessonProgress(pool, userId) {
   const res = await pool.query(
-    'SELECT id, level_number, completed_word_ids, current_cycle FROM lesson_progress WHERE user_id = $1',
+    'SELECT id, level_number, completed_word_ids, current_cycle, level_set FROM lesson_progress WHERE user_id = $1',
     [userId]
   );
   let row;
@@ -76,7 +76,7 @@ async function getLessonProgress(pool, userId) {
       `INSERT INTO lesson_progress (user_id, level_number, completed_word_ids, current_cycle)
        VALUES ($1, 1, '{}'::jsonb, 1)
        ON CONFLICT (user_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP
-       RETURNING id, level_number, completed_word_ids, current_cycle`,
+       RETURNING id, level_number, completed_word_ids, current_cycle, level_set`,
       [userId]
     );
     row = inserted.rows[0];
@@ -86,16 +86,18 @@ async function getLessonProgress(pool, userId) {
     id: row.id,
     level_number: Math.min(Math.max(1, row.level_number || 1), LEVEL_COUNT),
     level_completed: parseLevelCompleted(row.completed_word_ids),
-    current_cycle: row.current_cycle || 1
+    current_cycle: row.current_cycle || 1,
+    level_set: row.level_set === true
   };
 }
 
-async function saveLessonProgress(pool, userId, levelNumber, levelCompleted, cycle) {
+// levelSet verilmezse "testle belirlendi" işareti olduğu gibi kalır
+async function saveLessonProgress(pool, userId, levelNumber, levelCompleted, cycle, levelSet = null) {
   await pool.query(
     `UPDATE lesson_progress
-        SET level_number = $1, completed_word_ids = $2, current_cycle = $3, updated_at = CURRENT_TIMESTAMP
+        SET level_number = $1, completed_word_ids = $2, current_cycle = $3, level_set = COALESCE($5, level_set), updated_at = CURRENT_TIMESTAMP
       WHERE user_id = $4`,
-    [levelNumber, JSON.stringify(levelCompleted), cycle, userId]
+    [levelNumber, JSON.stringify(levelCompleted), cycle, userId, levelSet]
   );
 }
 
@@ -173,7 +175,7 @@ async function handleGet(req, res, pool) {
   const progress = await getLessonProgress(pool, userId);
   const completed = completedSetOf(progress);
   const levels = engine.buildFiveLevels(activePool);
-  const meta = { ...baseMeta, user_level: progress.level_number, levels: levelSummary(levels, completed) };
+  const meta = { ...baseMeta, user_level: progress.level_number, level_ready: progress.level_set || progress.level_number > 1, levels: levelSummary(levels, completed) };
 
   if (flag(req.query.overview)) return res.status(200).json({ success: true, ...meta });
 
@@ -222,7 +224,7 @@ async function handlePost(req, res, pool) {
   // --- Sıfırlama: tüm seviye ilerlemesini temizle (yalnızca kullanıcı isteyince) ---
   if (action === 'reset') {
     await getLessonProgress(pool, userId);
-    await saveLessonProgress(pool, userId, 1, parseLevelCompleted(null), 1);
+    await saveLessonProgress(pool, userId, 1, parseLevelCompleted(null), 1, false);
     return res.status(200).json({ success: true, reset: true, new_level: 1 });
   }
 
@@ -231,9 +233,9 @@ async function handlePost(req, res, pool) {
     const wanted = Number(body.level_number);
     if (!Number.isInteger(wanted) || wanted < 1 || wanted > LEVEL_COUNT) return res.status(400).json({ success: false, error: 'Geçersiz seviye.' });
     const progress = await getLessonProgress(pool, userId);
-    await saveLessonProgress(pool, userId, wanted, progress.level_completed, progress.current_cycle);
+    await saveLessonProgress(pool, userId, wanted, progress.level_completed, progress.current_cycle, true);
     const words = await fetchWordPool(pool, userId, false);
-    return res.status(200).json({ success: true, new_level: wanted, levels: levelSummary(engine.buildFiveLevels(words), completedSetOf(progress)) });
+    return res.status(200).json({ success: true, new_level: wanted, level_ready: true, levels: levelSummary(engine.buildFiveLevels(words), completedSetOf(progress)) });
   }
   if (action !== 'complete') return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
 
@@ -283,6 +285,7 @@ async function handlePost(req, res, pool) {
     level_complete: levelComplete,
     all_levels_complete: summary.every(l => l.done >= l.total),
     new_level: newLevel,
+    level_ready: progress.level_set || newLevel > 1,
     completed_level: level,
     // Haritada gösterilen sayılar aktif filtreye göredir
     levels: levelSummary(engine.buildFiveLevels(active.length ? active : all), completed)

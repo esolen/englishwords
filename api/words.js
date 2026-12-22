@@ -71,10 +71,10 @@ module.exports = async function handler(req, res) {
     }
 
     // Ana ekrandaki "Kolaydan Zora" rozeti için kullanıcının seviyesi
-    let lessonLevel = 1;
+    let lessonLevel = 1, levelReady = false;
     try {
-      const lr = await pool.query('SELECT level_number FROM lesson_progress WHERE user_id = $1', [userId]);
-      if (lr.rows[0]) lessonLevel = lr.rows[0].level_number || 1;
+      const lr = await pool.query('SELECT level_number, level_set FROM lesson_progress WHERE user_id = $1', [userId]);
+      if (lr.rows[0]) { lessonLevel = lr.rows[0].level_number || 1; levelReady = lr.rows[0].level_set === true || lessonLevel > 1; }
     } catch (lvErr) {
       console.warn('Lesson level skipped:', lvErr && lvErr.message);
     }
@@ -84,6 +84,7 @@ module.exports = async function handler(req, res) {
       words: userWords,
       count: userWords.length,
       lesson_level: lessonLevel,
+      level_ready: levelReady,      // seviye biliniyor: test çözülmüş ya da 2. seviyeye ulaşılmış
       progress
     });
   } catch (err) {
