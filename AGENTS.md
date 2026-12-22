@@ -103,6 +103,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.
 - 4. alan `cevap` yalnızca edatlı kayıtlarda vardır ("accuse of", "abduct by, from"): boşluğa `accuse` gelir, edat cümlede görünür.
   Anahtar her zaman kaydın tam yazımıdır; "regard" (saygı) ile "regard as" (saymak) ayrı kelimelerdir.
+- Beş seviyedeki bütün kelimelerin (7.763) cümlesi vardır. Anlamdan sorma yolu, sonradan eklenen kelimeler ve cümle dosyasının
+  yüklenemediği durum için durur; SİLMEYİN.
 - Cümle ekleme kuralları: boşluğa kelimenin SÖZLÜK HÂLİ aynen gelir (ek almaz; cevap ek yüzünden belli olmaz); çeldiriciler elle
   seçilir ve cümleye anlamca uymamalıdır; `a/an` cevabı ele vermemeli; anlam sözlükteki anlamla aynı olmalı.
   Cümlede çeldirici olarak `pickDistractorWords` KULLANMAYIN: rastgele kelime cümleye uyabilir (iki doğru şık).
