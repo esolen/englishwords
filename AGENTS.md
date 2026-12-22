@@ -362,7 +362,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   yeni kelime olarak eklenmez, yalnızca eş/zıt anlamlıları mevcut kayda gider. Anlamı farklıysa ("account" / "account for") eklenir.
 - İngiliz/Amerikan yazımı ("favor"/"favour") ve ortak anlamlı tire/boşluk farkı da aynı kontrolle tekrar sayılır.
 - "Fazlalıkları sil" (`findExtras`): dosya seçilince, o dosyadan eklenmiş teknik terimleri ve yazım tekrarlarını bulur. Yalnızca
-  İngilizce + Türkçe **birebir** eşleşen kayıtlar; kullanıcının kendi listesi asla seçilmez.
+  İngilizce + Türkçe **birebir** eşleşen VE ilk içe aktarmadan sonra eklenmiş (`library_list` → `after_import`) kayıtlar; iki koşulu da
+  KALDIRMAYIN (eski listede ~190 kelime dosyadakiyle yalnızca büyük harfle ayrılır). Silmeden önce liste tazelenir, tekrarların eş/zıt
+  anlamlıları kalan yazıma aktarılır, bağlantı koparsa kaldığı yerden sürer.
 - Toplu silme: sayfa kutusu, Shift aralığı, "Arama sonucunun tümünü seç". Silmeden önce yedek (`silinen-kelimeler.json`, içe
   aktarılabilir) iner; 100+ kelimede "SİL" yazılır; istemci 1000'lik paketler (sunucu fazlasını sessizce keser).
 - `dry_run:true` önizleme yalnızca sayar. İstek başına en çok 400 kayıt; istemci paketler. Yeni kelimeye otomatik örnek

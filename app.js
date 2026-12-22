@@ -11013,16 +11013,17 @@ const AdminPanel = {
   },
 
   // Daha önce sözlükten eklenmiş fazlalıklar. Yalnızca İngilizcesi VE Türkçesi dosyayla birebir aynı olan kayıtlar
-  // sayılır: kullanıcının kendi listesi ve sonradan düzenlenen kelimeler hiçbir zaman seçilmez.
+  // VE ilk içe aktarmadan sonra eklenmiş (sunucudan after_import) olanlar sayılır. İki koşul birden şarttır: eski listedeki
+  // ~190 kelime dosyadakiyle yalnızca büyük harf farkıyla ayrılıyor ("Katkı maddesi" / "katkı maddesi").
   findExtras(entries) {
     const key = (en, tr) => String(en || '').trim().slice(0, 255) + '\n' + String(tr || '').trim().slice(0, 2000);
     const core = new Map(entries.map(e => [key(e.en != null ? e.en : e.english, e.tr != null ? e.tr : e.turkish), e.core !== false]));
     const own = [], coreWords = [], terms = [];
     for (const w of this.library) {
-      const c = core.get(key(w.english, w.turkish));
+      const c = w.after_import === true ? core.get(key(w.english, w.turkish)) : undefined;
       (c === undefined ? own : c ? coreWords : terms).push(w);
     }
-    const list = coreWords.map(w => ({ id: w.id, english: w.english, turkish: w.turkish, synonyms: [], antonyms: [] }));
+    const list = coreWords.map(w => ({ id: w.id, english: w.english, turkish: w.turkish, synonyms: w.synonyms || [], antonyms: w.antonyms || [] }));
     const have = new Map(this.splitSimilar(list, own).similar.map(x => [x.en, x.have]));
     return { terms, doubles: list.filter(w => have.has(w.english)).map(w => ({ ...w, have: have.get(w.english) })) };
   },
@@ -11040,11 +11041,23 @@ const AdminPanel = {
         <details><summary>Tekrarların tamamı</summary><ul class="admin-similar">${doubles.map(w => `<li>${escapeHtml(w.english)} (silinecek) → kalan: ${escapeHtml(w.have.join(' / '))}</li>`).join('')}</ul></details>` : ''}
       <p class="admin-note">Kendi listen ve sonradan düzenlediğin kelimeler bu sayılara girmez, silinmez.</p>
       <button class="admin-btn danger" id="lib-clean-run">Fazlalıkları sil</button></div>`;
-    el.querySelector('#lib-clean-run').addEventListener('click', () => {
+    const btn = el.querySelector('#lib-clean-run');
+    btn.addEventListener('click', async () => {
       const on = (id) => { const c = el.querySelector(id); return !!c && c.checked; };
-      const ids = [].concat(on('#lib-clean-terms') ? terms : [], on('#lib-clean-doubles') ? doubles : []).map(w => w.id);
-      if (!ids.length) { showToast('Silinecek grup seçilmedi.', 'warning'); return; }
-      this.deleteWords(ids);
+      const useTerms = on('#lib-clean-terms'), useDoubles = on('#lib-clean-doubles');
+      if (!useTerms && !useDoubles) { showToast('Silinecek grup seçilmedi.', 'warning'); return; }
+      btn.disabled = true;
+      try {
+        // Panel açıkken başka yerden değişen kelime olabilir: silinecekler güncel listeden yeniden hesaplanır.
+        this.library = (await this.call('library_list')).words;
+        const now = this.findExtras(entries), dbl = useDoubles ? now.doubles : [];
+        const ids = [].concat(useTerms ? now.terms : [], dbl).map(w => w.id);
+        if (!ids.length) { showToast('Silinecek fazlalık kalmadı.', 'success'); await this.renderLibrary(true); return; }
+        // Silinen yazımın eş/zıt anlamlıları kalan yazıma aktarılır ("favour" → "favor").
+        const carry = dbl.flatMap(w => w.have.map(en => ({ english: en, turkish: w.turkish, synonyms: w.synonyms, antonyms: w.antonyms })));
+        this.deleteWords(ids, carry.length ? () => this.call('library_import', { entries: carry.slice(0, 400), dry_run: false }) : null);
+      } catch (e) { showToast(e.message, 'error'); }
+      finally { btn.disabled = false; }
     });
   },
 
@@ -11058,8 +11071,9 @@ const AdminPanel = {
   },
 
   // Toplu silme geri alınamaz: yedek dosyası (içe aktarılabilir biçimde) indirilir, 100+ kelimede yazılı onay istenir.
-  deleteWords(ids) {
+  deleteWords(ids, before = null) {
     if (!ids.length) return;
+    let rest = ids.slice(), deleted = 0;   // bağlantı koparsa "Sil"e yeniden basınca kaldığı yerden sürer
     const chosen = new Set(ids);
     const words = this.library.filter(w => chosen.has(w.id));
     const names = words.map(w => w.english);
@@ -11076,9 +11090,16 @@ const AdminPanel = {
         this.saveJson('silinen-kelimeler.json', { format: 1, entries: words.map(w => ({ en: w.english, tr: w.turkish, syn: w.synonyms || [], ant: w.antonyms || [], core: true })) });
         backup.checked = false;   // hata sonrası yeniden denemede dosya ikinci kez inmesin
       }
-      let deleted = 0;
-      // Sunucu istek başına en çok 1000 kelime siler
-      for (let i = 0; i < ids.length; i += 1000) deleted += (await this.call('library_delete', { ids: ids.slice(i, i + 1000) })).deleted;
+      try {
+        if (before) { await before(); before = null; }
+        // Sunucu istek başına en çok 1000 kelime siler
+        while (rest.length) {
+          deleted += (await this.call('library_delete', { ids: rest.slice(0, 1000) })).deleted;
+          rest = rest.slice(1000);
+        }
+      } catch (e) {
+        throw new Error(`${e.message} ${ids.length - rest.length} kelime silindi, ${rest.length} kelime kaldı. "Sil"e yeniden basarsan kaldığı yerden devam eder.`);
+      }
       ids.forEach(id => this.libSelected.delete(id));
       showToast(`${deleted} kelime silindi.`, 'success');
       await this.renderLibrary(true);

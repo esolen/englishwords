@@ -194,8 +194,12 @@ module.exports = async function handler(req, res) {
       if (!libraryId) return fail(400, 'Ortak kütüphane tanımlı değil (Vercel: LIBRARY_OWNER_USERNAME).');
 
       if (action === 'library_list') {
+        // after_import: kelime, ilk sözlük içe aktarmasından sonra mı eklendi? "Fazlalıkları sil" yalnızca bunları seçebilir.
+        // Tarih bilinmiyorsa FALSE (dokunma). to_jsonb: created_at sütunu olmayan eski tabloda sorgu hata vermesin.
         const r = await pool.query(
-          `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech, synonyms, antonyms
+          `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech, synonyms, antonyms,
+                  COALESCE((to_jsonb(user_words)->>'created_at')::timestamptz >=
+                    (SELECT MIN(created_at) FROM admin_log WHERE action = 'library_import') - INTERVAL '1 minute', FALSE) AS after_import
              FROM user_words WHERE user_id = $1 ORDER BY english ASC, id ASC`, [libraryId]);
         return ok({ words: r.rows });
       }
