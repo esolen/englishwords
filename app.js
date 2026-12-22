@@ -1834,7 +1834,7 @@ class FlashcardsGame {
     return `
       <div class="my-auto text-center px-2 relative w-full">
         <div class="text-[10px] uppercase tracking-[0.3em] text-sky-200 font-bold mb-2">Türkçe Anlamı</div>
-        <h2 class="fc3d-meaning font-display">${escapeHtml(word.tr)}</h2>
+        <h2 class="fc3d-meaning font-display">${escapeHtml(synonyms ? word.tr : askTr(word))}</h2>
         ${synonyms ? this.synonymsHtml(word) : ''}
       </div>`;
   }
@@ -2264,6 +2264,17 @@ function meaningsOverlap(a, b) {
   for (const x of a) if (b.has(x)) return true;
   return false;
 }
+// SORU ve ŞIKLARDA kullanılacak Türkçe metin: "(çoğul: diagnoses) teşhis" gibi parantezler İngilizce kelimeyi yazıp
+// cevabı ele verir; yalnızca o İngilizce sözcük "…" olur, anlamlar aynen kalır. Açıklamalarda her zaman w.tr gösterilir.
+function askTr(w) {
+  const tr = String((w && w.tr) || '');
+  if (!tr.includes('(')) return tr;
+  const stems = String(w.en || '').toLowerCase().split(/[^a-z']+/).filter(x => x.length > 2 && !/^(for|from|with|into|upon|the)$/.test(x));
+  const own = (x) => stems.some(s => x === s || (x.startsWith(s) && /^(s|es|d|ed|ing)$/.test(x.slice(s.length))) || (s.endsWith('y') && x === s.slice(0, -1) + 'ies'));
+  return tr.replace(/\([^)]*\)/g, m => m
+    .replace(/(çoğul|tekil):\s*[a-z][a-z' -]*/gi, '$1: …')
+    .replace(/[a-zA-Z']+(?![a-zA-ZçğıöşüÇĞİÖŞÜâîû])/g, x => (own(x.toLowerCase()) ? '…' : x)));
+}
 const normEn = (s) => String(s == null ? '' : s).trim().toLowerCase();
 
 // Bir kelime, doğru cevapla karıştırılmadan çeldirici olabilir mi?
@@ -2320,7 +2331,7 @@ function pickDistractorWords(pool, correctWord, count, side) {
 // Kapalıyken eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür. Açıkken ana ekranda yalnızca bu
 // moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Günlük Tekrar, Zamana Karşı (klasik) ve Kelime Bombası
 // kelimenin Türkçesi yerine İngilizce eş anlamlısını sorar ve yalnızca eş anlamlısı kayıtlı kelimeleri kullanır.
-const SYN_GAMES = ['flashcards', 'multiple-choice', 'review-center', 'fill-blanks', 'time-attack', 'word-bomb', 'matching'];
+const SYN_GAMES = ['flashcards', 'multiple-choice', 'review-center', 'fill-blanks', 'time-attack', 'word-bomb', 'matching', 'word-arena'];
 const SynonymMode = {
   KEY: 'synonym_mode_v1',
   on: false,
@@ -2647,8 +2658,8 @@ class MultipleChoiceGame {
       WordStore.getQuizDistractorPool(), word, MultipleChoiceGame.OPTION_COUNT - 1, side
     );
     const options = shuffleArray([
-      { text: isEnToTr ? word.tr : word.en, isCorrect: true, word },
-      ...distractors.map(w => ({ text: isEnToTr ? w.tr : w.en, isCorrect: false, word: w }))
+      { text: isEnToTr ? askTr(word) : word.en, isCorrect: true, word },
+      ...distractors.map(w => ({ text: isEnToTr ? askTr(w) : w.en, isCorrect: false, word: w }))
     ]);
     return { word, isEnToTr, options };
   }
@@ -2705,7 +2716,7 @@ class MultipleChoiceGame {
     const q = this._ensureQuestion();
     const w = q.word;
     const isEnToTr = q.isEnToTr;
-    const asked = isEnToTr ? w.en : w.tr;
+    const asked = isEnToTr ? w.en : askTr(w);
     const longest = String(asked).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
     const total = this.words.length;
     const left = total - this.currentIndex - 1;
@@ -3631,7 +3642,7 @@ class MatchingGame {
     const tryAdd = (w) => {
       if (out.length >= n) return;
       const syns = synonymsOf(w);
-      const right = this.synMode ? shuffleArray(syns)[0] : w.tr;
+      const right = this.synMode ? shuffleArray(syns)[0] : askTr(w);
       if (!right || !w.en) return;
       const p = { word: w, key: normEn(w.en), right, meanings: meaningSet(w.tr), syns: new Set(syns.map(normEn)) };
       if (!out.some(o => this._clash(o, p))) out.push(p);
@@ -4109,7 +4120,7 @@ class FillBlanksGame {
 
   _sentenceHtml(q) {
     const slot = '<span class="fb3d-slot" id="blank-placeholder" aria-label="boşluk">&nbsp;</span>';
-    if (q.kind === 'meaning') return `<p class="fb3d-text tr">${escapeHtml(q.word.tr)}</p><p class="fb3d-text">${slot}</p>`;
+    if (q.kind === 'meaning') return `<p class="fb3d-text tr">${escapeHtml(askTr(q.word))}</p><p class="fb3d-text">${slot}</p>`;
     if (q.kind === 'syn') {
       if (!q.sentence) return `<p class="fb3d-text"><b class="fb3d-mark">${escapeHtml(q.word.en)}</b> ≈ ${slot}</p>`;
       const [a, b] = q.sentence.text.split('_');
@@ -4951,12 +4962,6 @@ class WordBombGame {
     this.nextQuestion();
   }
 
-  // Türkçe karşılığın TAMAMI (çok anlamlı kelimelerde tüm anlamlar)
-  displayMeaning(word) {
-    const tr = String(word.tr || '').trim();
-    return tr || '(anlam yok)';
-  }
-
   buildQuestion() {
     // Soru kelimesi: zorlu kelimeler öncelikli bir kuyruktan alınır.
     // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler ve "≈ ?" sorusu.
@@ -4971,7 +4976,7 @@ class WordBombGame {
     }
     // "Biliyor" ve üstü kelimelerin yarısı Türkçeden İngilizceye sorulur (hatırlama)
     const dir = WordProgress.stageOf(word) >= 2 && Math.random() < 0.5 ? 'tr-en' : 'en-tr';
-    const label = (w) => (dir === 'tr-en' ? w.en : this.displayMeaning(w));
+    const label = (w) => (dir === 'tr-en' ? w.en : askTr(w));
     const correctText = label(word);
 
     // Çeldiriciler: doğru kelimeyle ortak anlamı olmayan 3 kelime (aynı tür öncelikli)
@@ -5125,7 +5130,7 @@ class WordBombGame {
     if (livesDisplay) livesDisplay.textContent = this.lives;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('bomb-target-word', q.dir === 'tr-en' ? q.word.tr : q.word.en);
+    set('bomb-target-word', q.dir === 'tr-en' ? askTr(q.word) : q.word.en);
     set('bomb-ask', q.syn ? 'Eş anlamlısı hangi kabloda?' : q.dir === 'tr-en' ? 'İngilizcesi hangi kabloda?' : 'Türkçesi hangi kabloda?');
     const target = document.getElementById('bomb-target-word');
     if (target) target.classList.toggle('bomb-target-tr', q.dir === 'tr-en');
@@ -5492,202 +5497,592 @@ class WordBombGame {
 GAMES['word-bomb'] = WordBombGame;
 
 // ============================================================================
-// MODÜL: KELİME ARENASI (HAYATTA KALMA — PROTOTİP)
+// MODÜL: KELİME ARENASI (word-arena) — 3D hayatta kalma + kelime toplama
 // ----------------------------------------------------------------------------
-//  * Oyuncu arenada dolaşır (dokunmatik sanal joystick / WASD / ok tuşları),
-//    silah en yakın düşmana OTOMATİK ateş eder; düşen XP kristalleri toplanır.
-//  * Periyodik "Kelime Dalgası": ekranın üstünde İngilizce hedef kelime çıkar,
-//    arenaya Türkçe anlam taşıyan ALTIN paralar düşer. Doğru anlamı taşıyan
-//    parayı topla → +1 altın kelime, can yenilenir, şok dalgası çevreyi temizler.
-//    Yanlış para → hasar + patlama; süre biterse kelime kaçırılmış sayılır.
-//  * Seviye atlayınca 3 güç kartı çıkar; seçilen kartın üstündeki kelimenin
-//    anlamı bilinirse güç kazanılır, bilinmezse güç kaçar.
-//  * Hedef kelimelerin YDS seviyesi süre ilerledikçe yükselir (1 → 5).
-//  * Yanlışlar anında WordStore.recordMistake(id, 'word-arena') ile işlenir;
-//    oyun sonunda tekrar kaydedilmez (mükerrer sayım olmaz).
+//  * Oyuncu yüzen adada dolaşır (sürükle / WASD / oklar), silah kendiliğinden ateş eder.
+//  * "Kelime anı": üstte kelime ve şıklar çıkar, adada aynı renkte daireler belirir; düşmanlar yavaşlar.
+//    Cevap, dairenin İÇİNDE KISA SÜRE DURARAK verilir (üstünden geçmek cevap sayılmaz). Şıkka dokunmak ya da
+//    1-4 tuşu karakteri o daireye kendiliğinden götürür.
+//  * Yanlışta / süre dolunca oyun durur, tüm anlamlar gösterilir ve "Devam" beklenir; kelime sonra tekrar gelir.
+//  * Seviye atlayınca önce güç seçilir, SONRA kelimesi sorulur (kolay kelime görülüp seçilmesin).
+//  * Yanlış kelime turda bir kez recordMistake edilir; turda ikinci kez sorulan kelime 'practice' sayılır.
+//  * Sahne (ArenaScene3D / yedeği ArenaScene2D) yalnızca durumu okuyup çizer; oyun mantığını sahneye taşımayın.
 // ============================================================================
+class ArenaScene3D {
+  constructor(T, wrap, game) {
+    this.T = T;
+    this.game = game;
+    this.wrap = wrap;
+    this.t = 0;
+    this.shake = 0;
+    this.shift = 0;               // üstteki soru paneli kadar görüntü aşağı kayar
+    this.frames = [];
+    this.low = false;
+    this.disposables = [];
+    this.mobile = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
+    const r = this.renderer = new T.WebGLRenderer({ antialias: !this.mobile, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2));
+    r.toneMapping = T.ACESFilmicToneMapping;
+    r.outputColorSpace = T.SRGBColorSpace;
+    r.shadowMap.enabled = true;
+    this.canvas = r.domElement;
+    this.canvas.className = 'ar3d-canvas';
+    wrap.insertBefore(this.canvas, wrap.firstChild);
+    this.scene = new T.Scene();
+    this.scene.background = this._tex(4, 256, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      ['#0b1030', '#1e1b4b', '#4c1d95', '#0f172a'].forEach((k, i) => g.addColorStop([0, 0.4, 0.75, 1][i], k));
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+    });
+    this.camera = new T.PerspectiveCamera(42, 1, 0.1, 140);
+    this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.v = new T.Vector3(); this.s = new T.Vector3();
+    this.e = new T.Euler(); this.c = new T.Color();
+    this._world();
+    this._enemies();
+    this._items();
+    this._pads();
+    this._hero();
+    this._effects();
+    try {
+      this.composer = new T.EffectComposer(r);
+      this.composer.addPass(new T.RenderPass(this.scene, this.camera));
+      this.bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), this.mobile ? 0.3 : 0.36, 0.45, 0.95);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new T.OutputPass());
+    } catch (e) { this.composer = null; }
+  }
+
+  _keep(o) { this.disposables.push(o); return o; }
+
+  _tex(w, h, draw) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = this._keep(new this.T.CanvasTexture(c));
+    t.colorSpace = this.T.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+
+  _world() {
+    const T = this.T, R = WordArenaGame.R, sc = this.scene;
+    sc.add(new T.HemisphereLight(0xc4b5fd, 0x1e1b4b, 1.5));
+    const sun = this.sun = new T.DirectionalLight(0xfff1d6, 2.4);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
+    sun.shadow.bias = -0.002;
+    sc.add(sun, sun.target);
+    // Altıgen karolu zemin
+    const tiles = (line, fill) => (c, w) => {
+      c.fillStyle = fill[0]; c.fillRect(0, 0, w, w);
+      const a = 34, hx = a * Math.sqrt(3), hy = a * 1.5;
+      for (let r = -1; r * hy < w + a; r++) for (let q = -1; q * hx < w + hx; q++) {
+        const x = q * hx + (r & 1 ? hx / 2 : 0), y = r * hy;
+        c.beginPath();
+        for (let k = 0; k < 6; k++) { const t = Math.PI / 3 * k + Math.PI / 6; c.lineTo(x + Math.cos(t) * (a - 2), y + Math.sin(t) * (a - 2)); }
+        c.closePath();
+        c.fillStyle = fill[1 + Math.abs((q * 7 + r * 13) % (fill.length - 1))]; c.fill();
+        c.strokeStyle = line; c.lineWidth = 2; c.stroke();
+      }
+    };
+    const map = this._tex(1024, 1024, tiles('#4338ca', ['#1e1b4b', '#312e81', '#2e2a78', '#37348c', '#2a2670']));
+    const glow = this._tex(1024, 1024, tiles('#241f6b', ['#000', '#000', '#000', '#060515', '#000']));
+    const floor = new T.Mesh(this._keep(new T.CircleGeometry(R + 0.5, 96)),
+      this._keep(new T.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.75, metalness: 0.1 })));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    const rock = this._keep(new T.MeshStandardMaterial({ color: 0x3b3566, roughness: 0.95, flatShading: true }));
+    const body = new T.Mesh(this._keep(new T.CylinderGeometry(R + 0.5, R * 0.55, 6, 40, 3)), rock);
+    body.position.y = -3.02;
+    const rim = new T.Mesh(this._keep(new T.TorusGeometry(R + 0.5, 0.13, 10, 128)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(1.3, 0.75, 2.4) })));
+    rim.rotation.x = Math.PI / 2;
+    sc.add(floor, body, rim);
+    // Kenar kristalleri ve uçuşan kayalar
+    const put = (mesh, n, fn) => { for (let i = 0; i < n; i++) { fn(i); this.m.compose(this.v, this.q, this.s); mesh.setMatrixAt(i, this.m); } sc.add(mesh); };
+    const cry = new T.InstancedMesh(this._keep(new T.ConeGeometry(0.28, 1, 5)), this._keep(new T.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0e7490, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true })), 54);
+    put(cry, 54, (i) => {
+      const a = Math.floor(i / 3) / 18 * Math.PI * 2 + (i % 3) * 0.035, h = 0.5 + ((i * 37) % 10) / 11;
+      this.v.set(Math.cos(a) * (R + 0.1), h / 2, Math.sin(a) * (R + 0.1));
+      this.q.setFromEuler(this.e.set(((i * 13) % 7 - 3) * 0.08, i, ((i * 29) % 7 - 3) * 0.08));
+      this.s.set(1, h, 1);
+    });
+    const rocks = new T.InstancedMesh(this._keep(new T.IcosahedronGeometry(1, 0)), rock, 40);
+    put(rocks, 40, (i) => {
+      const a = i * 2.4, d = R + 5 + (i * 7) % 22;
+      this.v.set(Math.cos(a) * d, -3 - (i * 5) % 9, Math.sin(a) * d);
+      this.q.setFromEuler(this.e.set(i, i * 2, i * 3));
+      this.s.setScalar(0.4 + (i % 5) * 0.35);
+    });
+    const N = 260, p = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, d = R + 4 + Math.random() * 45; p.set([Math.cos(a) * d, -14 + Math.random() * 12, Math.sin(a) * d], i * 3); }
+    const g = this._keep(new T.BufferGeometry());
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    sc.add(new T.Points(g, this._keep(new T.PointsMaterial({ color: 0xddd6fe, size: 0.16, transparent: true, opacity: 0.8 }))));
+  }
+
+  // Basit parçaları tek geometride birleştirir (renk köşelerde durur; tek çizimde yüzlerce düşman)
+  _merge(parts) {
+    const T = this.T, pos = [], nor = [], col = [];
+    for (const [geo, color, at, sc, rot] of parts) {
+      const g = geo.toNonIndexed();
+      this.m.compose(this.v.set(...at), this.q.setFromEuler(this.e.set(...(rot || [0, 0, 0]))), this.s.set(...(Array.isArray(sc) ? sc : [sc, sc, sc])));
+      g.applyMatrix4(this.m);
+      const c = Array.isArray(color) ? color : this.c.set(color).toArray();
+      const p = g.attributes.position.array, n = g.attributes.normal.array;
+      for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c[0], c[1], c[2]); }
+      g.dispose(); geo.dispose();
+    }
+    const out = this._keep(new T.BufferGeometry());
+    out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    return out;
+  }
+
+  _inst(geo, mat, n, shadow) {
+    const m = new this.T.InstancedMesh(geo, mat, n);
+    m.instanceMatrix.setUsage(this.T.DynamicDrawUsage);
+    m.setColorAt(0, this.c.set(0xffffff));
+    m.count = 0;
+    m.frustumCulled = false;
+    m.castShadow = !!shadow;
+    this.scene.add(m);
+    return m;
+  }
+
+  _enemies() {
+    const T = this.T, S = (r, a = 14, b = 10) => new T.SphereGeometry(r, a, b);
+    // Gözler +Z yönüne bakar
+    const eyes = (y, z, dx, r, glow) => [-1, 1].flatMap(k => [
+      [S(r, 10, 8), glow || [0.8, 0.8, 0.85], [k * dx, y, z], 1],
+      ...(glow ? [] : [[S(r * 0.55, 8, 6), '#0b0620', [k * dx, y, z + r * 0.62], 1]])
+    ]);
+    const cone = (r, h, n = 6) => new T.ConeGeometry(r, h, n);
+    const mat = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 }));
+    const slime = this._merge([[S(1, 20, 14), '#a855f7', [0, 0.72, 0], [1, 0.8, 1]], [S(1, 16, 8), '#7e22ce', [0, 0.18, 0], [1.13, 0.22, 1.13]], ...eyes(0.95, 0.8, 0.36, 0.24),
+      [cone(0.16, 0.5), '#e9d5ff', [0, 1.65, 0], 1]]);
+    const bat = this._merge([[S(0.75, 14, 10), '#fb7185', [0, 1.1, 0], [0.9, 0.85, 1.15]], [new T.TetrahedronGeometry(0.95), '#e11d48', [-1, 1.25, -0.2], [1, 0.16, 0.7], [0, 0.5, 0.25]], [new T.TetrahedronGeometry(0.95), '#e11d48', [1, 1.25, -0.2], [1, 0.16, 0.7], [0, -0.5, -0.25]],
+      ...eyes(1.25, 0.72, 0.28, 0.17, [2.4, 1.9, 0.5]), [cone(0.16, 0.45, 5), '#9f1239', [-0.38, 1.8, 0], 1], [cone(0.16, 0.45, 5), '#9f1239', [0.38, 1.8, 0], 1]]);
+    const golem = this._merge([[new T.DodecahedronGeometry(1), '#64748b', [0, 1, 0], [1, 0.95, 0.9]], [new T.DodecahedronGeometry(0.42), '#475569', [-1.05, 0.7, 0.2], 1], [new T.DodecahedronGeometry(0.42), '#475569', [1.05, 0.7, 0.2], 1],
+      ...eyes(1.25, 0.82, 0.33, 0.15, [3, 0.9, 0.2]), [new T.BoxGeometry(0.7, 0.12, 0.2), [2.4, 0.6, 0.15], [0, 0.75, 0.86], 1]]);
+    const spikes = [];
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; spikes.push([cone(0.17, 0.62, 5), '#fecdd3', [Math.cos(a) * 1.05, 0.85, Math.sin(a) * 1.05], 1, [0, -a, -Math.PI / 2]]); }
+    const crown = [-0.4, 0, 0.4].map(x => [cone(0.17, 0.5, 4), [1.9, 1.2, 0.25], [x, 2.02 - Math.abs(x) * 0.25, 0.1], 1]);
+    const boss = this._merge([[S(1, 26, 18), '#be123c', [0, 1, 0], [1, 0.95, 1]], ...spikes, ...crown, ...eyes(1.3, 0.84, 0.34, 0.24), [new T.TorusGeometry(0.34, 0.07, 6, 14, Math.PI), '#4c0519', [0, 0.72, 0.93], 1]]);
+    this.kinds = { slime: this._inst(slime, mat, 170, true), bat: this._inst(bat, mat, 170, true), golem: this._inst(golem, mat, 170, true), boss: this._inst(boss, mat, 8, true) };
+  }
+
+  _items() {
+    const T = this.T;
+    this.bullets = this._inst(this._keep(new T.SphereGeometry(0.15, 8, 6)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(2.6, 2.1, 0.7) })), 260);
+    this.gems = this._inst(this._keep(new T.OctahedronGeometry(0.2)), this._keep(new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x155e75, roughness: 0.15, metalness: 0.4, flatShading: true })), 240);
+    this.orbs = this._inst(this._keep(new T.OctahedronGeometry(0.34)), this._keep(new T.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 1.2, roughness: 0.15, metalness: 0.3, flatShading: true })), 4);
+  }
+
+  _pads() {
+    const T = this.T;
+    const beamTex = this._tex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.75)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const PR = WordArenaGame.PAD_R;
+    const base = this._keep(new T.CylinderGeometry(PR, PR + 0.12, 0.12, 40)), ring = this._keep(new T.TorusGeometry(PR, 0.08, 8, 48));
+    const disc = this._keep(new T.CircleGeometry(PR - 0.05, 40)), beam = this._keep(new T.CylinderGeometry(PR * 0.94, PR, 3.4, 32, 1, true));
+    this.pads = WordArenaGame.COLORS.map(col => {
+      const c = new T.Color(col), g = new T.Group();
+      const b = new T.Mesh(base, this._keep(new T.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.35), roughness: 0.5 })));
+      b.position.y = 0.06; b.receiveShadow = true;
+      const r = new T.Mesh(ring, this._keep(new T.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.7) })));
+      r.rotation.x = Math.PI / 2; r.position.y = 0.13;
+      const d = new T.Mesh(disc, this._keep(new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 })));
+      d.rotation.x = -Math.PI / 2; d.position.y = 0.14;
+      const l = new T.Mesh(beam, this._keep(new T.MeshBasicMaterial({ color: c, map: beamTex, transparent: true, opacity: 0.4, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })));
+      l.position.y = 1.8;
+      g.add(b, r, d, l);
+      g.visible = false;
+      this.scene.add(g);
+      return { g, disc: d, beam: l };
+    });
+  }
+
+  _hero() {
+    const T = this.T, h = this.hero = new T.Group();
+    const M = (o) => this._keep(new T.MeshStandardMaterial(o)), G = (g) => this._keep(g);
+    const white = M({ color: 0xaab8cc, roughness: 0.3, metalness: 0.2 }), blue = M({ color: 0x2563eb, roughness: 0.35, metalness: 0.3 }), dark = M({ color: 0x0f172a, roughness: 0.25, metalness: 0.5 });
+    const cyan = this._keep(new T.MeshBasicMaterial({ color: new T.Color(0.5, 1.9, 2.3) }));
+    const add = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new T.Mesh(G(geo), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; this.bodyG.add(m); return m; };
+    this.bodyG = new T.Group();
+    add(new T.SphereGeometry(0.42, 20, 14), blue, 0, 0.62, 0, 1, 0.95, 0.9);
+    add(new T.SphereGeometry(0.46, 22, 16), white, 0, 1.24, 0, 1.08, 0.9, 1);
+    add(new T.SphereGeometry(0.36, 18, 12), dark, 0, 1.24, 0.2, 1.1, 0.72, 0.9);
+    [-0.15, 0.15].forEach(x => add(new T.SphereGeometry(0.07, 8, 8), cyan, x, 1.27, 0.51, 1, 1.5, 0.6));
+    add(new T.CylinderGeometry(0.02, 0.02, 0.3, 6), white, 0, 1.8, 0);
+    add(new T.SphereGeometry(0.08, 10, 8), cyan, 0, 1.98, 0);
+    add(new T.TorusGeometry(0.3, 0.06, 8, 24), cyan, 0, 0.2, 0).rotation.x = Math.PI / 2;
+    this.gun = new T.Group();
+    const gun = new T.Mesh(G(new T.CylinderGeometry(0.1, 0.14, 0.6, 10)), dark);
+    gun.rotation.x = Math.PI / 2; gun.position.set(0.55, 0.75, 0.25); gun.castShadow = true;
+    const tip = new T.Mesh(G(new T.SphereGeometry(0.1, 8, 8)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.6, 0.4) })));
+    tip.position.set(0.55, 0.75, 0.58);
+    this.gun.add(gun, tip);
+    h.add(this.bodyG, this.gun);
+    this.shield = new T.Mesh(G(new T.SphereGeometry(1.15, 24, 16)), this._keep(new T.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.2, depthWrite: false, blending: T.AdditiveBlending })));
+    this.shield.position.y = 0.85;
+    h.add(this.shield);
+    this.lamp = new T.PointLight(0x7dd3fc, 12, 8, 1.6);
+    this.lamp.position.set(0, 3.4, 0);
+    h.add(this.lamp);
+    this.scene.add(h);
+  }
+
+  _effects() {
+    const T = this.T;
+    this.rings = Array.from({ length: 6 }, () => {
+      const m = new T.Mesh(this.ringGeo || (this.ringGeo = this._keep(new T.RingGeometry(0.88, 1, 64))),
+        this._keep(new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.25; m.visible = false;
+      m.userData.life = 0;
+      this.scene.add(m);
+      return m;
+    });
+    const N = this.N = 420;
+    this.p = { pos: new Float32Array(N * 3).fill(-99), vel: new Float32Array(N * 3), col: new Float32Array(N * 3), life: new Float32Array(N), i: 0 };
+    const g = this._keep(new T.BufferGeometry());
+    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
+    g.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
+    this.pts = new T.Points(g, this._keep(new T.PointsMaterial({ size: 0.2, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
+    this.pts.frustumCulled = false;
+    this.scene.add(this.pts);
+  }
+
+  burst(x, z, color, n, speed = 5) {
+    const P = this.p;
+    this.c.set(color);
+    for (let k = 0; k < (this.game.reducedMotion ? Math.ceil(n / 3) : n); k++) {
+      const i = P.i = (P.i + 1) % this.N, j = i * 3, a = Math.random() * 6.283, s = speed * (0.3 + Math.random() * 0.8);
+      P.pos[j] = x; P.pos[j + 1] = 0.7; P.pos[j + 2] = z;
+      P.vel[j] = Math.cos(a) * s; P.vel[j + 1] = 1.5 + Math.random() * speed * 0.7; P.vel[j + 2] = Math.sin(a) * s;
+      P.col[j] = this.c.r; P.col[j + 1] = this.c.g; P.col[j + 2] = this.c.b;
+      P.life[i] = 0.4 + Math.random() * 0.45;
+    }
+  }
+
+  ring(x, z, radius, color) {
+    const m = this.rings.find(r => !r.visible) || this.rings[0];
+    m.visible = true; m.position.x = x; m.position.z = z;
+    m.material.color.set(color);
+    Object.assign(m.userData, { life: 1, radius });
+  }
+
+  // Oyun olayları (yalnızca görüntü)
+  fx(type, d) {
+    if (type === 'kill') this.burst(d.x, d.z, { slime: '#c084fc', bat: '#fb7185', golem: '#94a3b8', boss: '#fda4af' }[d.kind], d.kind === 'boss' ? 60 : 9, d.kind === 'boss' ? 10 : 5);
+    else if (type === 'correct') { this.ring(d.x, d.z, 7, d.color); this.burst(d.x, d.z, d.color, 60, 9); this.burst(d.x, d.z, '#ffffff', 20, 6); }
+    else if (type === 'wrong') { this.burst(d.x, d.z, '#f43f5e', 40, 8); this.shake = 0.7; }
+    else if (type === 'nova') this.ring(d.x, d.z, d.r, '#22d3ee');
+    else if (type === 'level') { this.ring(d.x, d.z, 5, '#fbbf24'); this.burst(d.x, d.z, '#fde68a', 40, 7); }
+    else if (type === 'boss') this.shake = 0.8;
+    else if (type === 'dead') { this.hero.visible = false; this.burst(d.x, d.z, '#60a5fa', 90, 10); this.ring(d.x, d.z, 6, '#60a5fa'); this.shake = 1; }
+  }
+
+  resize(w, h) {
+    this.W = w; this.H = h;
+    this.renderer.setSize(w, h, false);
+    this.canvas.style.height = h + 'px';
+    this.camera.aspect = w / h;
+    // Dar ekranda da çevre görünsün: yatayda en az ~15 birim
+    const half = Math.tan(this.camera.fov * Math.PI / 360);
+    this.dist = Math.max(18.5, 7.6 / half / (w / h));
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+  }
+
+  // Dünya noktasının ekrandaki yeri (px)
+  project(x, z, y = 0) {
+    this.v.set(x, y, z).project(this.camera);
+    return { x: (this.v.x + 1) / 2 * this.W, y: (1 - this.v.y) / 2 * this.H };
+  }
+
+  _set(mesh, i, x, y, z, ry, sx, sy, light) {
+    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(0, ry, 0)), this.s.set(sx, sy, sx));
+    mesh.setMatrixAt(i, this.m);
+    mesh.setColorAt(i, light == null ? this.c.setRGB(1, 1, 1) : typeof light === 'number' ? this.c.setRGB(light, light, light) : this.c.set(light));
+  }
+
+  render(dt, raw) {
+    const g = this.game, p = g.player, still = g.reducedMotion;
+    this.t += dt;
+    const t = this.t, n = { slime: 0, bat: 0, golem: 0, boss: 0 };
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      const m = this.kinds[e.kind], hop = still ? 0 : Math.abs(Math.sin(t * 6 * e.pace + e.seed)), grow = Math.min(1, e.age * 3);
+      const y = e.kind === 'bat' ? 0.25 + hop * 0.3 : e.kind === 'golem' ? hop * 0.08 : hop * e.r * 0.45, sq = e.kind === 'slime' ? 0.86 + hop * 0.24 : 1;
+      this._set(m, n[e.kind]++, e.x, y, e.z, Math.atan2(p.x - e.x, p.z - e.z), e.r * grow * (2 - sq) * 1.02, e.r * grow * sq, e.flash > 0 ? 3.2 : 1);
+    }
+    for (const k in this.kinds) this._flush(this.kinds[k], n[k]);
+    g.bullets.forEach((b, i) => this._set(this.bullets, i, b.x, 0.75, b.z, Math.atan2(b.vx, b.vz), 1, 1));
+    this._flush(this.bullets, Math.min(260, g.bullets.length));
+    g.gems.forEach((b, i) => this._set(this.gems, i, b.x, 0.42 + (still ? 0 : Math.sin(t * 3 + i) * 0.1), b.z, t * 2 + i, b.v > 1 ? 1.35 : 1, b.v > 1 ? 1.35 : 1, b.v > 1 ? '#c4b5fd' : '#67e8f9'));
+    this._flush(this.gems, g.gems.length);
+    const orb = g.orbitPoints();
+    orb.forEach((o, i) => this._set(this.orbs, i, o.x, 0.8, o.z, t * 5, 1, 1));
+    this._flush(this.orbs, orb.length);
+
+    this.pads.forEach((pad, i) => {
+      const d = g.wave && g.wave.pads[i];
+      pad.g.visible = !!d;
+      if (!d) return;
+      pad.g.position.set(d.x, 0, d.z);
+      pad.disc.scale.setScalar(Math.max(0.001, d.charge));
+      pad.beam.material.opacity = 0.32 + (still ? 0 : Math.sin(t * 4 + i) * 0.08) + d.charge * 0.35;
+    });
+
+    const h = this.hero;
+    h.position.set(p.x, still ? 0.05 : 0.08 + Math.sin(t * 5) * 0.05, p.z);
+    const turn = (o, a, k) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * k); };
+    turn(this.bodyG, Math.atan2(p.dirX, p.dirZ), 12);
+    turn(this.gun, p.aim, 18);
+    this.bodyG.rotation.x += ((p.moving ? 0.2 : 0) - this.bodyG.rotation.x) * Math.min(1, dt * 8);
+    h.scale.setScalar(p.hurt > 0 ? 1.08 : 1);
+    this.lamp.color.set(p.hurt > 0 ? 0xff3355 : 0x7dd3fc);
+    this.shield.visible = p.grace > 0;
+    this.sun.position.set(p.x - 7, 17, p.z + 6);
+    this.sun.target.position.set(p.x, 0, p.z);
+
+    for (const r of this.rings) {
+      if (!r.visible) continue;
+      const u = r.userData;
+      u.life -= dt * 2.1;
+      if (u.life <= 0) { r.visible = false; continue; }
+      r.scale.setScalar(u.radius * (1 - u.life * u.life) + 0.1);
+      r.material.opacity = u.life;
+    }
+    const P = this.p;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3;
+      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
+      P.life[i] -= dt;
+      P.vel[j + 1] -= 13 * dt;
+      P.pos[j] += P.vel[j] * dt; P.pos[j + 1] = Math.max(0.05, P.pos[j + 1] + P.vel[j + 1] * dt); P.pos[j + 2] += P.vel[j + 2] * dt;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = true;
+    this.pts.geometry.attributes.color.needsUpdate = true;
+
+    // Kamera oyuncuyu izler
+    const cam = this.camera, k = this.placed ? Math.min(1, dt * 5) : 1;
+    this.placed = true;
+    this.fx0 = (this.fx0 || 0) + (p.x - (this.fx0 || 0)) * k;
+    this.fz0 = (this.fz0 || 0) + (p.z - (this.fz0 || 0)) * k;
+    this.shake = Math.max(0, this.shake - dt * 2);
+    const sh = still ? 0 : this.shake * 0.35;
+    cam.position.set(this.fx0 + (Math.random() - 0.5) * sh, this.dist * 0.86, this.fz0 + this.dist * 0.52 + (Math.random() - 0.5) * sh);
+    cam.lookAt(this.fx0, 0, this.fz0);
+    this.shift += (g.panelPx - this.shift) * Math.min(1, dt * 6);
+    cam.setViewOffset(this.W, this.H, 0, -this.shift / 2, this.W, this.H);
+    cam.updateMatrixWorld();
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
+
+    // Otomatik kalite: ilk saniyeler yavaşsa ışıma ve gölge kapanır, çözünürlük düşer
+    if (!this.low && this.frames.length < 90) {
+      this.frames.push(raw);
+      if (this.frames.length === 90 && this.frames.slice(30).reduce((a, b) => a + b, 0) / 60 > 0.027) {
+        this.low = true;
+        if (this.composer) { this.composer.dispose(); this.composer = null; }
+        this.sun.castShadow = false;
+        this.renderer.setPixelRatio(1);
+        this.resize(this.W, this.H);
+      }
+    }
+  }
+
+  _flush(mesh, n) {
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  dispose() {
+    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
+    this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
+    if (this.composer) this.composer.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.canvas.remove();
+  }
+}
+
+// WebGL yoksa: aynı oyunun kuş bakışı sade çizimi
+class ArenaScene2D {
+  constructor(wrap, game) {
+    this.game = game;
+    this.shift = 0;
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'ar3d-canvas';
+    this.ctx = this.canvas.getContext('2d');
+    wrap.insertBefore(this.canvas, wrap.firstChild);
+  }
+  fx() {}
+  resize(w, h) {
+    const d = Math.min(2, window.devicePixelRatio || 1);
+    this.W = w; this.H = h;
+    this.canvas.width = w * d; this.canvas.height = h * d;
+    this.canvas.style.height = h + 'px';
+    this.ctx.setTransform(d, 0, 0, d, 0, 0);
+    this.k = Math.min(30, w / 15);
+  }
+  project(x, z) {
+    const p = this.game.player;
+    return { x: this.W / 2 + (x - p.x) * this.k, y: this.H / 2 + this.shift / 2 + (z - p.z) * this.k };
+  }
+  render(dt) {
+    const g = this.game, c = this.ctx, p = g.player;
+    this.shift += (g.panelPx - this.shift) * Math.min(1, dt * 6);
+    const dot = (x, z, r, col, stroke) => { const q = this.project(x, z); c.beginPath(); c.arc(q.x, q.y, r * this.k, 0, 6.2832); if (stroke) { c.strokeStyle = col; c.lineWidth = stroke; c.stroke(); } else { c.fillStyle = col; c.fill(); } };
+    c.fillStyle = '#0b1030'; c.fillRect(0, 0, this.W, this.H);
+    dot(0, 0, WordArenaGame.R + 0.5, '#312e81');
+    dot(0, 0, WordArenaGame.R + 0.5, '#a78bfa', 4);
+    if (g.wave) g.wave.pads.forEach((d, i) => { const col = WordArenaGame.COLORS[i]; dot(d.x, d.z, WordArenaGame.PAD_R, col, 4); if (d.charge > 0) dot(d.x, d.z, WordArenaGame.PAD_R * d.charge, col); });
+    g.gems.forEach(b => dot(b.x, b.z, 0.16, '#67e8f9'));
+    g.enemies.forEach(e => dot(e.x, e.z, e.r, e.flash > 0 ? '#fff' : { slime: '#a855f7', bat: '#fb7185', golem: '#94a3b8', boss: '#e11d48' }[e.kind]));
+    g.bullets.forEach(b => dot(b.x, b.z, 0.14, '#fde047'));
+    g.orbitPoints().forEach(o => dot(o.x, o.z, 0.3, '#22d3ee'));
+    if (p.hp > 0) { dot(p.x, p.z, 0.5, p.hurt > 0 ? '#fca5a5' : '#3b82f6'); dot(p.x + p.dirX * 0.25, p.z + p.dirZ * 0.25, 0.14, '#fff'); }
+    if (p.grace > 0) dot(p.x, p.z, 1, '#67e8f9', 2);
+  }
+  dispose() { this.canvas.remove(); }
+}
+
 class WordArenaGame {
+  static BEST_KEY = 'word_arena_best_v1';
+  static R = 17;               // ada yarıçapı (birim)
+  static PAD_R = 1.35;         // cevap dairesi
+  static HOLD = 0.6;           // cevap için dairede durma süresi (sn)
+  static WAVE_SECONDS = 20;
+  static COLORS = ['#fbbf24', '#38bdf8', '#4ade80', '#f472b6'];
+  static UPGRADES = [
+    { id: 'rate', icon: '⚡', name: 'Seri Atış', desc: 'Silah %25 daha hızlı', max: 8, apply: g => { g.stats.fireRate *= 1.25; } },
+    { id: 'multi', icon: '🔱', name: 'Çoklu Atış', desc: 'Her atışta 1 mermi daha', max: 4, apply: g => { g.stats.projectiles++; } },
+    { id: 'dmg', icon: '💥', name: 'Güçlü Mermi', desc: 'Hasar %30 artar', max: 9, apply: g => { g.stats.damage *= 1.3; } },
+    { id: 'pierce', icon: '🗡️', name: 'Delici Mermi', desc: 'Mermi 1 düşman daha deler', max: 4, apply: g => { g.stats.pierce++; } },
+    { id: 'orbit', icon: '💠', name: 'Kristal Kalkan', desc: 'Çevrende dönen kristal', max: 4, apply: g => { g.stats.orbit++; } },
+    { id: 'nova', icon: '🌀', name: 'Şok Dalgası', desc: 'Birkaç saniyede bir iter ve vurur', max: 4, apply: g => { g.stats.nova++; } },
+    { id: 'speed', icon: '👟', name: 'Çeviklik', desc: '%10 daha hızlı koş', max: 4, apply: g => { g.stats.speed *= 1.1; } },
+    { id: 'magnet', icon: '🧲', name: 'Mıknatıs', desc: 'Kristalleri uzaktan topla', max: 4, apply: g => { g.stats.magnet += 1.5; } },
+    { id: 'hp', icon: '❤️', name: 'Dayanıklılık', desc: 'En çok can +25, hemen iyileş', max: 9, apply: g => { g.stats.maxHp += 25; g.player.hp = Math.min(g.stats.maxHp, g.player.hp + 45); } },
+    { id: 'regen', icon: '🌿', name: 'Yenilenme', desc: 'Saniyede 1 can dolar', max: 4, apply: g => { g.stats.regen++; } }
+  ];
+
   constructor() {
-    this.pool = WordStore.getWords();
-    this.BEST_KEY = 'word_arena_best_v1';
-    this.raf = null;
-    this.running = false;
-    this.paused = false;
-    this.ended = false;
+    const all = WordStore.getWords(), syn = synonymModeWords(all);
+    this.synMode = !!syn && uniqueWords(syn).length >= 6;
+    this.pool = uniqueWords(this.synMode ? syn : all);
+    this.phase = 'start';      // start | loading | play | explain | level | quiz | pause | dying | over | destroyed
     this.listeners = [];
-    this.upgradeDefs = [
-      { id: 'rate', icon: '⚡', name: 'Ateş Hızı', desc: '+%25 atış hızı', apply: s => { s.fireRate *= 1.25; } },
-      { id: 'multi', icon: '🔱', name: 'Çoklu Atış', desc: '+1 mermi', ok: s => s.projectiles < 5, apply: s => { s.projectiles += 1; } },
-      { id: 'dmg', icon: '💥', name: 'Güçlü Mermi', desc: '+%30 hasar', apply: s => { s.damage *= 1.3; } },
-      { id: 'pierce', icon: '🗡️', name: 'Delici Mermi', desc: 'Mermi +1 düşmanı deler', ok: s => s.pierce < 4, apply: s => { s.pierce += 1; } },
-      { id: 'speed', icon: '👟', name: 'Çeviklik', desc: '+%12 hareket hızı', ok: s => s.speed < 300, apply: s => { s.speed *= 1.12; } },
-      { id: 'magnet', icon: '🧲', name: 'Mıknatıs', desc: 'Toplama alanı +40', ok: s => s.magnet < 260, apply: s => { s.magnet += 40; } },
-      { id: 'hp', icon: '❤️', name: 'Dayanıklılık', desc: '+20 maksimum can', apply: (s, g) => { s.maxHp += 20; g.player.hp = Math.min(s.maxHp, g.player.hp + 20); } },
-      { id: 'regen', icon: '🌿', name: 'Yenilenme', desc: '+1 can / saniye', ok: s => s.regen < 5, apply: s => { s.regen += 1; } }
-    ];
+    this.timers = [];
+    this.raf = null;
+    this.scene = null;
+    this.saved = null;
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   get stage() { return document.getElementById('game-stage'); }
+  $(id) { return document.getElementById(id); }
+  _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
 
   init() {
-    setGameHeader('Kelime Arenası', 'Hayatta kal, doğru anlamı taşıyan altın kelimeleri topla!');
+    setGameHeader('Kelime Arenası', this.synMode ? 'Hayatta kal, eş anlamlının dairesine koş!' : 'Hayatta kal, doğru anlamın dairesine koş!');
     updateGameScore(0);
-    const livesContainer = document.getElementById('game-lives-container');
-    if (livesContainer) livesContainer.classList.add('hidden');
-    if (!this.pool || this.pool.length < 3) {
-      const stage = this.stage;
-      if (stage) {
-        stage.innerHTML = `
-          <div class="text-center p-6 max-w-md">
-            <h3 class="text-xl font-bold text-white mb-2">Yeterli kelime yok</h3>
-            <p class="text-slate-400 text-sm mb-4">Kelime Arenası için aktif havuzda en az 3 kelime olmalı.</p>
-            <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-          </div>`;
-      }
+    const lives = this.$('game-lives-container');
+    if (lives) lives.classList.add('hidden');
+    if (!this.stage) return;
+    if (this.pool.length < 3) {
+      this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><h3 class="text-xl font-bold text-white mb-2">Yeterli kelime yok</h3>
+        <p class="text-slate-400 text-sm mb-4">Kelime Arenası için seçili havuzda en az 3 kelime olmalı.</p>
+        <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
       return;
     }
+    NightCourierGame.loadThree();   // başlangıç ekranında 3D sahne insin
     this.renderStart();
   }
 
   loadBest() {
-    try {
-      const b = JSON.parse(localStorage.getItem(this.BEST_KEY) || 'null');
-      return b && typeof b === 'object' ? b : null;
-    } catch (e) { return null; }
+    try { const b = JSON.parse(localStorage.getItem(WordArenaGame.BEST_KEY) || 'null'); return b && typeof b === 'object' ? b : null; } catch (e) { return null; }
   }
+  fmtTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
-  saveBest(rec) {
-    try { localStorage.setItem(this.BEST_KEY, JSON.stringify(rec)); } catch (e) { /* yoksay */ }
-  }
-
-  fmtTime(sec) {
-    const s = Math.max(0, Math.floor(sec));
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }
-
-  // --- Başlangıç ekranı ---------------------------------------------------
   renderStart() {
-    const stage = this.stage;
-    if (!stage) return;
+    this.phase = 'start';
     const best = this.loadBest();
-    stage.innerHTML = `
-      <div class="w-full max-w-xl flex flex-col items-center text-center animate-pop">
-        <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-300 mx-auto flex items-center justify-center mb-4 text-3xl">🛡️</div>
-        <h3 class="text-2xl font-bold font-display text-white mb-1">Kelime Arenası</h3>
-        <p class="text-slate-400 text-sm mb-5">Düşman dalgalarına karşı hayatta kal. Silahın kendiliğinden ateş eder; sen hareket et ve doğru kelimeleri topla.</p>
-        <div class="w-full grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-5">
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
-            <div class="text-lg mb-1">🕹️</div>
-            <div class="text-xs font-bold text-white mb-0.5">Hareket</div>
-            <div class="text-[11px] text-slate-400">Parmağını arenada sürükle ya da WASD / ok tuşlarını kullan.</div>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-amber-500/40">
-            <div class="text-lg mb-1">🪙</div>
-            <div class="text-xs font-bold text-amber-300 mb-0.5">Altın Kelimeler</div>
-            <div class="text-[11px] text-slate-400">Üstte çıkan İngilizce kelimenin <b>doğru Türkçe anlamını</b> taşıyan parayı topla. Yanlış para patlar!</div>
-          </div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
-            <div class="text-lg mb-1">⬆️</div>
-            <div class="text-xs font-bold text-white mb-0.5">Güçlen</div>
-            <div class="text-[11px] text-slate-400">Seviye atlayınca güç kartı seç; kartın kelimesini bilirsen güç senin.</div>
-          </div>
+    const tip = (icon, title, text) => `<div class="ar3d-tip"><span>${icon}</span><div><b>${title}</b><p>${text}</p></div></div>`;
+    this.stage.innerHTML = `
+      <div class="mc3d ar3d w-full max-w-xl flex flex-col items-center text-center">
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Adada ne kadar dayanırsın?</h3>
+        <p class="text-slate-400 text-sm mb-4">Silahın kendiliğinden ateş eder. Sen kaç, kelimeleri bil, güçlen.</p>
+        <div class="w-full text-left space-y-2.5 mb-5">
+          ${tip('🕹️', 'Hareket', 'Parmağını ekranda sürükle ya da WASD / ok tuşlarını kullan.')}
+          ${tip('🎯', 'Kelime anı', `Üstte bir kelime çıkar, düşmanlar yavaşlar. ${this.synMode ? 'Eş anlamlısının' : 'Doğru anlamın'} rengindeki daireye gir ve bir an dur. Şıkka dokunursan karakterin oraya kendisi koşar.`)}
+          ${tip('⬆️', 'Güçlen', 'Seviye atlayınca bir güç seç; sorulan kelimeyi bilirsen senin olur.')}
         </div>
-        ${best ? `<div class="mb-5 text-xs text-slate-400">En iyi rekor: <span class="text-white font-bold font-mono">${this.fmtTime(best.time)}</span> · <span class="text-amber-300 font-bold">${best.gold || 0} 🪙</span></div>` : ''}
-        <div class="text-[11px] text-slate-500 mb-4">Aktif havuz: ${this.pool.length} kelime · Kelime zorluğu süre ilerledikçe artar (YDS 1 → 5)</div>
-        <div class="flex items-center gap-3">
-          <button id="arena-start-btn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition transform active:scale-95">Arenaya Gir</button>
-          <button onclick="closeGame()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
-        </div>
+        ${best ? `<p class="mb-4 text-sm text-slate-400">Rekorun <b class="text-amber-300">${this.fmtTime(best.time)}</b>, ${best.gold || 0} kelime</p>` : ''}
+        <button id="arena-start-btn" class="px-8 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Adaya İn</button>
       </div>`;
-    const btn = document.getElementById('arena-start-btn');
-    if (btn) btn.addEventListener('click', () => { AudioService.playSfx('click'); this.startRun(); });
+    this.$('arena-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this.startRun(); });
   }
 
-  // --- Oturum kurulumu ---------------------------------------------------
+  // --- Tur kurulumu ----------------------------------------------------------
   startRun() {
     this.cleanupRun();
-    const stage = this.stage;
-    if (!stage) return;
-    this.ended = false;
-    this.paused = false;
-    this.t = 0;
-    this.kills = 0;
-    this.gold = 0;
-    this.level = 1;
-    this.xp = 0;
-    this.xpNeed = this.xpFor(1);
-    this.stats = { fireRate: 1.6, damage: 10, projectiles: 1, pierce: 0, bulletSpeed: 420, speed: 170, magnet: 70, maxHp: 100, regen: 0 };
-    this.player = { x: 0, y: 0, r: 13, hp: 100, hurtFlash: 0, dirX: 1, dirY: 0 };
-    this.enemies = [];
-    this.bullets = [];
-    this.gems = [];
-    this.particles = [];
-    this.texts = [];
-    this.shockwaves = [];
-    this.wave = null;
-    this.nextWaveAt = 4;
-    this.spawnAcc = 0;
-    this.fireAcc = 0;
-    this.nextBossAt = 60;
-    this.collected = [];
-    this.missed = [];
-    this.missedIds = new Set();
-    this.usedIds = new Set();
-    this.queue = WordProgress.order(this.pool, { gameType: 'word-arena', limit: 400 });
-    this.keys = {};
-    this.joy = null;
-    this.pendingLevelUps = 0;
-    this.scoreTick = 0;
-
-    stage.innerHTML = `
-      <div id="arena-wrap" class="relative w-full select-none" style="touch-action:none;">
-        <canvas id="arena-canvas" class="block w-full rounded-xl" style="touch-action:none; background:#0b1020;"></canvas>
-
-        <!-- HUD -->
-        <div class="absolute inset-x-0 top-0 p-2 pointer-events-none">
-          <div class="flex items-center gap-2">
-            <div class="flex-1 max-w-[180px]">
-              <div class="h-3 bg-slate-900/90 rounded-full overflow-hidden border border-rose-500/40">
-                <div id="arena-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-red-500" style="width:100%"></div>
-              </div>
-              <div class="text-[10px] text-rose-200 font-mono mt-0.5" id="arena-hp-text">100 / 100</div>
-            </div>
-            <div class="flex-1 text-center text-white font-mono font-bold text-sm drop-shadow" id="arena-time">0:00</div>
-            <div class="px-2 py-0.5 rounded-lg bg-slate-900/80 border border-amber-500/40 text-amber-300 text-xs font-bold" id="arena-gold">0 🪙</div>
-            <button id="arena-pause-btn" class="pointer-events-auto w-8 h-8 rounded-lg bg-slate-900/80 border border-slate-600 text-white text-sm font-bold">II</button>
+    this.phase = 'loading';
+    this.saved = null;
+    this.t = 0; this.kills = 0; this.gold = 0; this.level = 1; this.xp = 0; this.xpNeed = this.xpFor(1);
+    this.stats = { fireRate: 1.7, damage: 10, projectiles: 1, pierce: 0, speed: 6.4, magnet: 2.8, maxHp: 100, regen: 0, orbit: 0, nova: 0 };
+    this.ups = {};
+    this.player = { x: 0, z: 0, r: 0.5, hp: 100, hurt: 0, grace: 1, dirX: 0, dirZ: 1, aim: 0, moving: false };
+    this.enemies = []; this.bullets = []; this.gems = [];
+    this.wave = null; this.nextWaveAt = 3; this.waveGap = 5;
+    this.spawnAcc = 0; this.fireAcc = 0; this.novaAcc = 0; this.nextBossAt = 60;
+    this.collected = []; this.missed = new Map(); this.seen = new Set(); this.repeats = []; this.asked = 0;
+    this.queue = []; this.pendingLevelUps = 0; this.hudAcc = 0; this.slow = 1; this.panelPx = 0;
+    this.keys = {}; this.joy = null; this.auto = null;
+    updateGameScore(0);
+    this.stage.innerHTML = `
+      <div id="arena-wrap" class="mc3d ar3d ar3d-wrap ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div id="arena-hurt" class="ar3d-hurt"></div>
+        <div id="arena-marks" aria-hidden="true"></div>
+        <div id="arena-joy" class="ar3d-joy hidden"><i></i></div>
+        <div class="ar3d-hud">
+          <div class="ar3d-row">
+            <div class="ar3d-hp"><i id="arena-hp-bar"></i><b id="arena-hp-text">100</b></div>
+            <b id="arena-time" class="ar3d-time">0:00</b>
+            <span class="ar3d-gold"><b id="arena-gold">0</b> kelime</span>
+            <button id="arena-pause-btn" class="ar3d-pause" aria-label="Duraklat">II</button>
           </div>
-          <div class="mt-1.5 flex items-center gap-2">
-            <span class="text-[10px] font-bold text-cyan-300 font-mono" id="arena-level">Sv 1</span>
-            <div class="flex-1 h-1.5 bg-slate-900/90 rounded-full overflow-hidden border border-cyan-500/30">
-              <div id="arena-xp-bar" class="h-full bg-cyan-400" style="width:0%"></div>
-            </div>
-          </div>
-          <div id="arena-target" class="hidden mt-2 mx-auto w-fit max-w-full px-4 py-2 rounded-xl bg-slate-950/85 border-2 border-amber-400/70 text-center shadow-lg shadow-amber-500/20">
-            <div class="text-[10px] uppercase tracking-widest text-amber-300/90 font-bold">🎯 Bu kelimenin anlamını topla</div>
-            <div class="text-xl sm:text-2xl font-extrabold text-white font-display leading-tight" id="arena-target-word"></div>
-            <div class="mt-1 h-1 bg-slate-800 rounded-full overflow-hidden"><div id="arena-target-bar" class="h-full bg-amber-400" style="width:100%"></div></div>
-          </div>
-          <div id="arena-notice" class="hidden mt-2 mx-auto w-fit max-w-full px-3 py-1.5 rounded-lg text-xs font-bold text-center"></div>
+          <div class="ar3d-row"><span id="arena-level" class="ar3d-lv">Sv 1</span><div class="ar3d-xp"><i id="arena-xp-bar"></i></div></div>
+          <div id="arena-boss" class="ar3d-boss hidden"><i></i></div>
+          <div id="arena-q" class="ar3d-q hidden"></div>
         </div>
-
-        <!-- Kaplama (seviye atlama / duraklatma) -->
-        <div id="arena-overlay" class="hidden absolute inset-0 rounded-xl bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3"></div>
+        <div id="arena-notice" class="ar3d-notice hidden"></div>
+        <div id="arena-overlay" class="ar3d-overlay hidden"></div>
+        <p id="arena-loading" class="ar3d-loading">Ada hazırlanıyor…</p>
       </div>`;
-
-    this.wrap = document.getElementById('arena-wrap');
-    this.canvas = document.getElementById('arena-canvas');
-    this.ctx = this.canvas.getContext('2d');
-    this.resize();
-    this.player.x = this.W / 2;
-    this.player.y = this.H / 2 + 20;
-
-    this.bindRunEvents();
-    this.running = true;
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(ts => this.loop(ts));
+    this.wrap = this.$('arena-wrap');
+    window.scrollTo(0, 0);
+    const run = this.run = (this.run || 0) + 1;
+    NightCourierGame.loadThree().then(T => {
+      if (run !== this.run || this.phase !== 'loading') return;
+      try { this.scene = T ? new ArenaScene3D(T, this.wrap, this) : null; } catch (e) {
+        console.warn('3D arena açılamadı:', e);
+        this.wrap.querySelectorAll('canvas').forEach(c => c.remove());
+      }
+      if (!this.scene) this.scene = new ArenaScene2D(this.wrap, this);
+      this.$('arena-loading').remove();
+      this.resize();
+      this.bindRunEvents();
+      this.phase = 'play';
+      this.last = performance.now();
+      this.notice(this.scene.canvas && window.matchMedia('(pointer: coarse)').matches ? 'Parmağını sürükleyerek koş' : 'WASD veya ok tuşlarıyla koş', 'cyan');
+      this.raf = requestAnimationFrame(ts => this.loop(ts));
+    });
   }
 
-  xpFor(level) { return 5 + level * 4 + Math.floor(level * level * 0.6); }
+  xpFor(level) { return 5 + level * 3 + Math.floor(level * level * 0.5); }
 
   on(target, type, fn, opts) {
     target.addEventListener(type, fn, opts);
@@ -5695,828 +6090,599 @@ class WordArenaGame {
   }
 
   bindRunEvents() {
-    const isGameKey = (k) => ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k);
+    const MOVE = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
     this.on(window, 'keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = String(e.key || '').toLowerCase();
+      if (MOVE.includes(k)) { if (this.phase === 'play') { this.keys[k] = true; e.preventDefault(); } return; }
+      if (e.repeat) return;
       if (k === 'escape' || k === 'p') { this.togglePause(); return; }
-      if (isGameKey(k)) { this.keys[k] = true; e.preventDefault(); }
+      if (k === 'enter' || k === ' ') {
+        const b = this.phase !== 'play' && this.wrap.querySelector('.ar3d-overlay [data-main]');
+        if (b) { e.preventDefault(); b.click(); }
+        return;
+      }
+      const n = Number(k);
+      if (n >= 1 && n <= 4) {
+        if (this.phase === 'play') this.walkTo(n - 1);
+        else { const b = this.wrap.querySelectorAll('.ar3d-overlay .mc3d-key')[n - 1]; if (b && !b.disabled) b.click(); }
+      }
     });
-    this.on(window, 'keyup', (e) => {
-      const k = String(e.key || '').toLowerCase();
-      if (isGameKey(k)) this.keys[k] = false;
-    });
+    this.on(window, 'keyup', (e) => { this.keys[String(e.key || '').toLowerCase()] = false; });
+    this.on(window, 'blur', () => this.releaseInput());     // tuş basılı kalmış gibi yürümesin
     this.on(window, 'resize', () => this.resize());
-    this.on(document, 'visibilitychange', () => { if (document.hidden && !this.paused && !this.ended) this.togglePause(true); });
-
-    const c = this.canvas;
-    const pos = (e) => {
-      const r = c.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
+    this.on(document, 'visibilitychange', () => { if (document.hidden) this.pause(); });
+    const c = this.scene.canvas;
+    const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     this.on(c, 'pointerdown', (e) => {
-      if (this.paused || this.ended) return;
+      if (this.phase !== 'play') return;
       const p = pos(e);
       this.joy = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
       try { c.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
       e.preventDefault();
     });
-    this.on(c, 'pointermove', (e) => {
-      if (!this.joy || this.joy.id !== e.pointerId) return;
-      const p = pos(e);
-      this.joy.x = p.x; this.joy.y = p.y;
-      e.preventDefault();
-    });
+    this.on(c, 'pointermove', (e) => { if (this.joy && this.joy.id === e.pointerId) Object.assign(this.joy, pos(e)); });
     const end = (e) => { if (this.joy && this.joy.id === e.pointerId) this.joy = null; };
     this.on(c, 'pointerup', end);
     this.on(c, 'pointercancel', end);
-
-    const pauseBtn = document.getElementById('arena-pause-btn');
-    if (pauseBtn) this.on(pauseBtn, 'click', () => this.togglePause());
+    this.on(this.$('arena-pause-btn'), 'click', () => this.togglePause());
+    this.on(this.$('arena-q'), 'click', (e) => { const b = e.target.closest('[data-pad]'); if (b) this.walkTo(Number(b.dataset.pad)); });
   }
+
+  releaseInput() { this.keys = {}; this.joy = null; }
 
   resize() {
-    if (!this.canvas || !this.wrap) return;
-    const w = Math.max(280, Math.floor(this.wrap.clientWidth || 600));
-    const h = Math.floor(Math.max(380, Math.min(window.innerHeight * 0.7, 640)));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.W = w; this.H = h;
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
-    this.canvas.style.height = h + 'px';
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (this.player) {
-      this.player.x = Math.min(Math.max(this.player.x, 20), w - 20);
-      this.player.y = Math.min(Math.max(this.player.y, 20), h - 20);
-    }
+    if (!this.scene || !this.wrap) return;
+    const top = this.wrap.getBoundingClientRect().top + window.scrollY;
+    const h = Math.round(Math.max(420, Math.min(window.innerHeight - top - (window.innerWidth < 640 ? 30 : 14), 720)));
+    this.scene.resize(Math.max(280, this.wrap.clientWidth), h);
   }
 
-  // --- Ana döngü ---------------------------------------------------------
+  // --- Döngü -------------------------------------------------------------------
   loop(ts) {
-    if (!this.running) return;
-    const dt = Math.min(0.05, Math.max(0, (ts - this.last) / 1000));
+    if (!this.scene) return;
+    const raw = Math.max(0, (ts - this.last) / 1000), dt = Math.min(0.05, raw);
     this.last = ts;
-    if (!this.paused && !this.ended) this.update(dt);
-    this.draw();
+    if (this.phase === 'play') this.update(dt);
+    if (!this.scene) return;
+    // Oyun durakken (açıklama, soru) sahne donuk kalır; ölürken efektler sürer
+    this.scene.render(this.phase === 'play' || this.phase === 'dying' ? dt : 0, raw);
+    this.drawMarks();
+    this.drawJoy();
     this.raf = requestAnimationFrame(t => this.loop(t));
   }
 
-  update(dt) {
-    this.t += dt;
-    const p = this.player;
-    const s = this.stats;
-
-    // Hareket
-    let mx = 0, my = 0;
-    if (this.keys.a || this.keys.arrowleft) mx -= 1;
-    if (this.keys.d || this.keys.arrowright) mx += 1;
-    if (this.keys.w || this.keys.arrowup) my -= 1;
-    if (this.keys.s || this.keys.arrowdown) my += 1;
+  _moveVector() {
+    const k = this.keys, p = this.player;
+    let x = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), z = (k.s || k.arrowdown ? 1 : 0) - (k.w || k.arrowup ? 1 : 0);
     if (this.joy) {
-      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy;
-      const d = Math.hypot(dx, dy);
-      if (d > 6) { const m = Math.min(1, d / 50); mx = dx / d * m; my = dy / d * m; }
+      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy, d = Math.hypot(dx, dy);
+      if (d > 7) { const m = Math.min(1, d / 42); x = dx / d * m; z = dy / d * m; }
     }
-    const ml = Math.hypot(mx, my);
-    if (ml > 1) { mx /= ml; my /= ml; }
-    if (ml > 0.01) { p.dirX = mx; p.dirY = my; }
-    p.x = Math.min(Math.max(p.x + mx * s.speed * dt, p.r), this.W - p.r);
-    p.y = Math.min(Math.max(p.y + my * s.speed * dt, p.r), this.H - p.r);
-
-    // Yenilenme
-    if (s.regen > 0) p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
-    if (p.hurtFlash > 0) p.hurtFlash -= dt;
-
-    // Düşman üretimi (zamanla hızlanır)
-    const interval = Math.max(0.22, 1.1 - this.t * 0.0075);
-    this.spawnAcc += dt;
-    while (this.spawnAcc >= interval) {
-      this.spawnAcc -= interval;
-      if (this.enemies.length < 150) this.spawnEnemy(false);
+    if (x || z) this.auto = null;                       // elle hareket kendiliğinden yürüyüşü bırakır
+    else if (this.auto != null && this.wave) {
+      const pad = this.wave.pads[this.auto], dx = pad.x - p.x, dz = pad.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.3) { x = dx / d; z = dz / d; }
     }
-    if (this.t >= this.nextBossAt) {
-      this.nextBossAt += 60;
-      this.spawnEnemy(true);
-      this.notice('⚠️ Dev düşman geliyor!', 'rose');
-    }
-
-    // Kelime dalgası
-    if (!this.wave && this.t >= this.nextWaveAt) this.startWave();
-    if (this.wave) this.updateWave(dt);
-
-    // Otomatik ateş
-    this.fireAcc += dt;
-    const fireInterval = 1 / s.fireRate;
-    if (this.fireAcc >= fireInterval) {
-      const target = this.nearestEnemy(340);
-      if (target) {
-        this.fireAcc = 0;
-        this.fire(target);
-      } else {
-        this.fireAcc = fireInterval;
-      }
-    }
-
-    // Mermiler
-    for (let i = this.bullets.length - 1; i >= 0; i--) {
-      const b = this.bullets[i];
-      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      let remove = b.life <= 0 || b.x < -20 || b.y < -20 || b.x > this.W + 20 || b.y > this.H + 20;
-      if (!remove) {
-        for (let j = 0; j < this.enemies.length; j++) {
-          const e = this.enemies[j];
-          if (e.dead || b.hit.has(e)) continue;
-          if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 4) {
-            b.hit.add(e);
-            e.hp -= b.dmg;
-            e.flash = 0.08;
-            if (e.hp <= 0) this.killEnemy(e);
-            if (b.pierceLeft-- <= 0) { remove = true; break; }
-          }
-        }
-      }
-      if (remove) this.bullets.splice(i, 1);
-    }
-
-    // Düşmanlar
-    let contactDps = 0;
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      if (e.dead) { this.enemies.splice(i, 1); continue; }
-      const dx = p.x - e.x, dy = p.y - e.y;
-      const d = Math.hypot(dx, dy) || 1;
-      e.x += dx / d * e.speed * dt;
-      e.y += dy / d * e.speed * dt;
-      if (e.flash > 0) e.flash -= dt;
-      if (d < e.r + p.r) contactDps += e.dps;
-    }
-    if (contactDps > 0) {
-      p.hp -= contactDps * dt;
-      p.hurtFlash = 0.12;
-    }
-
-    // XP kristalleri
-    for (let i = this.gems.length - 1; i >= 0; i--) {
-      const g = this.gems[i];
-      const dx = p.x - g.x, dy = p.y - g.y;
-      const d = Math.hypot(dx, dy) || 1;
-      if (d < s.magnet || g.pull) {
-        g.pull = true;
-        const sp = 360;
-        g.x += dx / d * sp * dt; g.y += dy / d * sp * dt;
-      }
-      if (d < p.r + 6) {
-        this.gems.splice(i, 1);
-        this.addXp(g.v);
-      }
-    }
-
-    // Efektler
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const q = this.particles[i];
-      q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; q.life -= dt;
-      if (q.life <= 0) this.particles.splice(i, 1);
-    }
-    for (let i = this.texts.length - 1; i >= 0; i--) {
-      const tx = this.texts[i];
-      tx.y -= 30 * dt; tx.life -= dt;
-      if (tx.life <= 0) this.texts.splice(i, 1);
-    }
-    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-      const w = this.shockwaves[i];
-      w.r += 520 * dt; w.life -= dt;
-      if (w.life <= 0) this.shockwaves.splice(i, 1);
-    }
-
-    if (p.hp <= 0) { p.hp = 0; this.gameOver(); return; }
-    if (this.pendingLevelUps > 0 && !this.paused) this.openLevelUp();
-
-    this.scoreTick -= dt;
-    if (this.scoreTick <= 0) { this.scoreTick = 0.25; this.updateHud(); }
+    const l = Math.hypot(x, z);
+    return l > 1 ? [x / l, z / l] : [x, z];
   }
 
-  spawnEnemy(boss) {
-    const side = Math.floor(Math.random() * 4);
-    const m = 24;
-    let x, y;
-    if (side === 0) { x = Math.random() * this.W; y = -m; }
-    else if (side === 1) { x = this.W + m; y = Math.random() * this.H; }
-    else if (side === 2) { x = Math.random() * this.W; y = this.H + m; }
-    else { x = -m; y = Math.random() * this.H; }
-    const minute = this.t / 60;
-    if (boss) {
-      const hp = 260 + minute * 180;
-      this.enemies.push({ x, y, r: 26, hp, maxHp: hp, speed: 48 + minute * 4, dps: 40, boss: true, flash: 0, hue: 0 });
-      return;
+  update(dt) {
+    const p = this.player, s = this.stats, R = WordArenaGame.R;
+    this.t += dt;
+    const [mx, mz] = this._moveVector();
+    p.moving = Math.hypot(mx, mz) > 0.05;
+    if (p.moving) { p.dirX = mx; p.dirZ = mz; }
+    p.x += mx * s.speed * dt; p.z += mz * s.speed * dt;
+    const pd = Math.hypot(p.x, p.z);
+    if (pd > R - 0.7) { p.x *= (R - 0.7) / pd; p.z *= (R - 0.7) / pd; }
+    p.hurt = Math.max(0, p.hurt - dt);
+    p.grace = Math.max(0, p.grace - dt);
+    if (s.regen) p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
+
+    // Kelime anında düşmanlar yavaşlar: okumaya zaman kalsın
+    this.slow += ((this.wave ? 0.32 : 1) - this.slow) * Math.min(1, dt * 5);
+    const every = Math.max(0.24, 1.15 - this.t * 0.0052);
+    this.spawnAcc += dt * this.slow;
+    while (this.spawnAcc >= every) { this.spawnAcc -= every; if (this.enemies.length < 140) this.spawnEnemy(); }
+    if (this.t >= this.nextBossAt && !this.wave) {
+      this.nextBossAt += 60;
+      this.spawnEnemy(true);
+      this.notice('Dev düşman geliyor!', 'rose');
+      this.scene.fx('boss');
     }
-    const fast = this.t > 40 && Math.random() < 0.22;
-    const tank = this.t > 75 && Math.random() < 0.15;
-    const baseHp = 10 + this.t * 0.18;
-    const e = { x, y, r: 10, hp: baseHp, maxHp: baseHp, speed: 62 + Math.min(50, this.t * 0.25), dps: 18, boss: false, flash: 0, hue: 270 };
-    if (fast) { e.r = 8; e.speed *= 1.6; e.hp *= 0.6; e.hue = 190; }
-    if (tank) { e.r = 15; e.speed *= 0.7; e.hp *= 3; e.dps = 28; e.hue = 340; }
+
+    if (this.wave) { this.updateWave(dt); if (this.phase !== 'play') return; }
+    else if (this.pendingLevelUps > 0) { this.openLevelUp(); return; }
+    else if (this.t >= this.nextWaveAt) this.startWave();
+
+    this._weapons(dt);
+    this._moveEnemies(dt);
+    if (p.hp <= 0) { p.hp = 0; this.die(); return; }
+
+    for (let i = this.gems.length - 1; i >= 0; i--) {
+      const g = this.gems[i], dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz) || 1;
+      if (g.pull || d < s.magnet) { g.pull = true; g.x += dx / d * 14 * dt; g.z += dz / d * 14 * dt; }
+      if (d < p.r + 0.35) { this.gems.splice(i, 1); this.addXp(g.v); }
+    }
+    this.hudAcc -= dt;
+    if (this.hudAcc <= 0) { this.hudAcc = 0.15; this.updateHud(); }
+  }
+
+  orbitPoints() {
+    const n = this.stats.orbit, p = this.player;
+    return Array.from({ length: n }, (_, i) => { const a = this.t * 2.6 + i / n * Math.PI * 2; return { x: p.x + Math.cos(a) * 2.3, z: p.z + Math.sin(a) * 2.3 }; });
+  }
+
+  _weapons(dt) {
+    const p = this.player, s = this.stats;
+    this.fireAcc += dt;
+    if (this.fireAcc >= 1 / s.fireRate) {
+      let best = null, bd = 11;
+      for (const e of this.enemies) { const d = Math.hypot(e.x - p.x, e.z - p.z) - e.r; if (!e.dead && d < bd) { bd = d; best = e; } }
+      if (best) {
+        this.fireAcc = 0;
+        p.aim = Math.atan2(best.x - p.x, best.z - p.z);
+        for (let i = 0; i < s.projectiles; i++) {
+          const a = p.aim + (i - (s.projectiles - 1) / 2) * 0.17;
+          this.bullets.push({ x: p.x, z: p.z, vx: Math.sin(a) * 17, vz: Math.cos(a) * 17, life: 0.85, pierce: s.pierce, hit: new Set() });
+        }
+      } else this.fireAcc = 1 / s.fireRate;
+    }
+    for (let i = this.bullets.length - 1; i >= 0; i--) {
+      const b = this.bullets[i];
+      b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
+      let gone = b.life <= 0;
+      if (!gone) for (const e of this.enemies) {
+        if (e.dead || b.hit.has(e) || Math.hypot(e.x - b.x, e.z - b.z) > e.r + 0.25) continue;
+        b.hit.add(e);
+        this.hurtEnemy(e, s.damage);
+        if (b.pierce-- <= 0) { gone = true; break; }
+      }
+      if (gone) this.bullets.splice(i, 1);
+    }
+    if (s.orbit) for (const o of this.orbitPoints()) for (const e of this.enemies) {
+      if (!e.dead && e.orbCd <= 0 && Math.hypot(e.x - o.x, e.z - o.z) < e.r + 0.4) { e.orbCd = 0.4; this.hurtEnemy(e, s.damage * 0.9); }
+    }
+    if (s.nova) {
+      this.novaAcc += dt;
+      if (this.novaAcc >= 6.5 - s.nova) {
+        this.novaAcc = 0;
+        const r = 3.6 + s.nova * 0.5;
+        this.scene.fx('nova', { x: p.x, z: p.z, r });
+        for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - p.x, e.z - p.z) < r + e.r) { this.hurtEnemy(e, s.damage * 1.2); this.push(e, 2.2); }
+      }
+    }
+  }
+
+  push(e, d) {
+    if (e.kind === 'boss') d *= 0.3;
+    const p = this.player, dx = e.x - p.x, dz = e.z - p.z, l = Math.hypot(dx, dz) || 1;
+    e.x += dx / l * d; e.z += dz / l * d;
+  }
+
+  _moveEnemies(dt) {
+    const p = this.player, list = this.enemies = this.enemies.filter(e => !e.dead), sd = dt * this.slow;
+    let dps = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i], dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
+      e.age += dt; e.flash -= dt; e.orbCd -= dt;
+      if (d > e.r + p.r * 0.6) { e.x += dx / d * e.speed * sd; e.z += dz / d * e.speed * sd; }
+      if (d < e.r + p.r) dps += e.dps;
+      // Üst üste binmesinler
+      for (let j = i + 1; j < list.length; j++) {
+        const o = list[j], ox = o.x - e.x, oz = o.z - e.z, m = (e.r + o.r) * 0.85;
+        if (Math.abs(ox) > m || Math.abs(oz) > m) continue;
+        const l = Math.hypot(ox, oz) || 0.01;
+        if (l < m) { const k = (m - l) / l * 0.25, w = e.r > o.r ? 0.2 : 0.8; e.x -= ox * k * w; e.z -= oz * k * w; o.x += ox * k * (1 - w); o.z += oz * k * (1 - w); }
+      }
+    }
+    if (dps > 0 && p.grace <= 0) { p.hp -= Math.min(42, dps) * dt; p.hurt = 0.15; }   // kalabalıkta bir anda ölünmesin
+  }
+
+  spawnEnemy(boss, at) {
+    const min = this.t / 60, p = this.player;
+    let x, z;
+    if (at) ({ x, z } = at);
+    else for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      x = Math.cos(a) * WordArenaGame.R; z = Math.sin(a) * WordArenaGame.R;
+      if (Math.hypot(x - p.x, z - p.z) > 8) break;
+    }
+    const e = { x, z, dead: false, flash: 0, age: 0, orbCd: 0, seed: Math.random() * 6, pace: 1 };
+    const hp = 10 + this.t * 0.17, sp = 2.35 + Math.min(1.7, this.t * 0.0085), roll = Math.random();
+    if (boss) Object.assign(e, { kind: 'boss', r: 1.35, hp: 240 + min * 190, speed: 2 + min * 0.12, dps: 34, pace: 0.6 });
+    else if (this.t > 40 && roll < 0.2) Object.assign(e, { kind: 'bat', r: 0.38, hp: hp * 0.6, speed: sp * 1.5, dps: 14, pace: 1.7 });
+    else if (this.t > 75 && roll > 0.86) Object.assign(e, { kind: 'golem', r: 0.68, hp: hp * 3, speed: sp * 0.7, dps: 24, pace: 0.7 });
+    else Object.assign(e, { kind: 'slime', r: 0.46, hp, speed: sp, dps: 16 });
     e.maxHp = e.hp;
     this.enemies.push(e);
   }
 
-  nearestEnemy(range) {
-    const p = this.player;
-    let best = null, bd = range;
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      const d = Math.hypot(e.x - p.x, e.y - p.y);
-      if (d < bd) { bd = d; best = e; }
-    }
-    return best;
-  }
-
-  fire(target) {
-    const p = this.player, s = this.stats;
-    const base = Math.atan2(target.y - p.y, target.x - p.x);
-    const n = s.projectiles;
-    const spread = 0.16;
-    for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * spread;
-      this.bullets.push({
-        x: p.x, y: p.y, vx: Math.cos(a) * s.bulletSpeed, vy: Math.sin(a) * s.bulletSpeed,
-        life: 1.2, dmg: s.damage, pierceLeft: s.pierce, hit: new Set()
-      });
-    }
-  }
+  hurtEnemy(e, dmg) { e.hp -= dmg; e.flash = 0.08; if (e.hp <= 0) this.killEnemy(e); }
 
   killEnemy(e) {
     if (e.dead) return;
     e.dead = true;
     this.kills++;
-    this.burst(e.x, e.y, e.boss ? '#f43f5e' : `hsl(${e.hue},80%,65%)`, e.boss ? 30 : 7);
-    if (e.boss) {
-      for (let i = 0; i < 14; i++) this.gems.push({ x: e.x + (Math.random() - 0.5) * 60, y: e.y + (Math.random() - 0.5) * 60, v: 2 });
-      this.floatText(e.x, e.y - 20, 'DEV DÜŞMAN YENİLDİ!', '#fda4af');
-    } else {
-      this.gems.push({ x: e.x, y: e.y, v: e.r > 12 ? 3 : 1 });
-    }
-    if (this.gems.length > 220) this.gems.splice(0, this.gems.length - 220);
+    this.scene.fx('kill', e);
+    const drop = (x, z, v) => { if (this.gems.length < 230) this.gems.push({ x, z, v }); };
+    if (e.kind === 'boss') for (let i = 0; i < 12; i++) drop(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, 2);
+    else drop(e.x, e.z, e.kind === 'golem' ? 3 : 1);
   }
 
   addXp(v) {
     this.xp += v;
-    while (this.xp >= this.xpNeed) {
-      this.xp -= this.xpNeed;
-      this.level++;
-      this.xpNeed = this.xpFor(this.level);
-      this.pendingLevelUps++;
-    }
+    while (this.xp >= this.xpNeed) { this.xp -= this.xpNeed; this.level++; this.xpNeed = this.xpFor(this.level); this.pendingLevelUps++; }
   }
 
-  burst(x, y, color, n) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160;
-      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.3, color });
-    }
-    if (this.particles.length > 400) this.particles.splice(0, this.particles.length - 400);
-  }
-
-  floatText(x, y, text, color) {
-    this.texts.push({ x, y, text, color, life: 1.1 });
-  }
-
-  // --- Kelime seçimi ------------------------------------------------------
-  // Süre ilerledikçe izin verilen en yüksek YDS seviyesi artar (her dakika +1).
+  // --- Sorular -----------------------------------------------------------------
+  // Önce tekrar zamanı gelen yanlışlar, sonra hafıza motorunun sırası; süre ilerledikçe zor (YDS) kelimeler de girer.
   pickWord() {
-    if (this.queue.length === 0) {
-      this.queue = WordProgress.order(this.pool, { gameType: 'word-arena', limit: 400 });
-      this.usedIds.clear();
-    }
-    const maxLevel = Math.min(5, 1 + Math.floor(this.t / 60));
-    const scan = Math.min(this.queue.length, 400);
-    let idx = -1;
-    for (let i = 0; i < scan; i++) {
-      const w = this.queue[i];
-      if ((Number(w.ydsLevel) || 1) <= maxLevel) { idx = i; break; }
-    }
-    if (idx < 0) idx = 0;
-    const word = this.queue.splice(idx, 1)[0];
-    this.usedIds.add(String(word.id));
-    return word;
+    this.asked++;
+    const due = this.repeats.findIndex(r => r.at <= this.asked);
+    if (due >= 0) return this.repeats.splice(due, 1)[0].word;
+    if (!this.queue.length) this.queue = WordProgress.order(this.pool, { gameType: 'word-arena', limit: 400 }).slice();
+    const max = Math.min(5, 1 + Math.floor(this.t / 45));
+    let i = this.queue.findIndex(w => (Number(w.ydsLevel) || 1) <= max && WordProgress.key(w) !== this.lastKey);
+    if (i < 0) i = 0;
+    const w = this.queue.splice(i, 1)[0];
+    this.lastKey = WordProgress.key(w);
+    return w;
   }
 
-  // Anlamın TAMAMI gösterilir (çok anlamlı kelimeler kesilmez); uzun metin çizimde satırlara bölünür
-  shortLabel(text) {
-    return String(text || '').trim();
-  }
-
-  wrapLabel(ctx, text, maxW) {
-    if (!this._wrapCache) this._wrapCache = new Map();
-    if (this._wrapCache.has(text)) return this._wrapCache.get(text);
-    const words = text.split(/\s+/);
-    const lines = [];
-    let line = '';
-    for (const w of words) {
-      const test = line ? line + ' ' + w : w;
-      if (line && ctx.measureText(test).width > maxW) { lines.push(line); line = w; }
-      else line = test;
-    }
-    if (line) lines.push(line);
-    this._wrapCache.set(text, lines);
-    return lines;
-  }
-
-  // --- Kelime dalgası -----------------------------------------------------
-  startWave() {
+  makeQuestion(count, allowRecall) {
     const word = this.pickWord();
-    const count = this.t < 90 ? 3 : 4;
-    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, count - 1, 'tr');
-    const labels = [{ text: this.shortLabel(word.tr), correct: true }];
-    const seen = new Set([labels[0].text.toLowerCase()]);
-    distractors.forEach(d => {
-      const lbl = this.shortLabel(d.tr);
-      if (!seen.has(lbl.toLowerCase())) { seen.add(lbl.toLowerCase()); labels.push({ text: lbl, correct: false }); }
-    });
-    if (labels.length < 2) { this.nextWaveAt = this.t + 3; return; }
+    const syn = this.synMode ? buildSynonymQuestion(word, count) : null;
+    if (syn) return { word, kind: 'syn', skill: '', prompt: word.en, options: syn.options, syn };
+    const toEn = allowRecall && WordProgress.stageOf(word) >= 2 && Math.random() < 0.5;
+    const others = pickDistractorWords(WordStore.getQuizDistractorPool(), word, count - 1, toEn ? 'en' : 'tr');
+    const opt = (w, correct) => ({ text: toEn ? w.en : askTr(w), correct, word: w });
+    return { word, kind: toEn ? 'tr-en' : 'en-tr', skill: toEn ? 'recall' : '', prompt: toEn ? askTr(word) : word.en, options: shuffleArray([opt(word, true), ...others.map(w => opt(w, false))]) };
+  }
 
-    const placed = [];
-    const orbs = shuffleArray(labels).map(l => {
-      let x = this.W / 2, y = this.H / 2;
-      for (let tries = 0; tries < 40; tries++) {
-        // Üstteki HUD + hedef kelime paneli etiketleri örtmesin diye paralar y>=175'te doğar
-        x = 60 + Math.random() * (this.W - 120);
-        y = 205 + Math.random() * Math.max(40, this.H - 245);
-        const farFromPlayer = Math.hypot(x - this.player.x, y - this.player.y) > 120;
-        const farFromOthers = placed.every(o => Math.hypot(o.x - x, o.y - y) > 120);
-        if (farFromPlayer && farFromOthers) break;
-      }
-      const o = { x, y, r: 15, text: l.text, correct: l.correct, alive: true, bob: Math.random() * 6 };
-      placed.push(o);
-      return o;
-    });
+  _right(q) {
+    const key = WordProgress.key(q.word), first = !this.seen.has(key);
+    this.seen.add(key);
+    WordStore.recordSuccess(q.word.id, 'word-arena', first ? q.skill : 'practice');
+    if (first) this.collected.push(q.word);
+    this.gold++;
+    if (this.scene) this.$('arena-gold').textContent = this.gold;
+  }
 
-    this.wave = { word, orbs, timeLeft: 14, duration: 14, mistake: false, reveal: 0 };
-    const tEl = document.getElementById('arena-target');
-    const wEl = document.getElementById('arena-target-word');
-    if (wEl) wEl.textContent = word.en;
-    if (tEl) tEl.classList.remove('hidden');
+  _wrong(q) {
+    const key = WordProgress.key(q.word);
+    this.seen.add(key);
+    if (!this.missed.has(key)) {
+      this.missed.set(key, { word: q.word, again: 0 });
+      WordStore.recordMistake(q.word.id, 'word-arena', q.skill);
+    }
+    const m = this.missed.get(key);
+    if (m.again++ < 2) this.repeats.push({ word: q.word, at: this.asked + 3 });
+  }
+
+  explainHtml(q, chosen, title) {
+    const w = q.word, line = (en, tr) => `<b>${escapeHtml(en)}</b> = ${escapeHtml(tr)}`;
+    const main = q.kind === 'syn'
+      ? `<b>${escapeHtml(w.en)}</b> ≈ <b>${escapeHtml(q.syn.correct)}</b>${q.syn.correctTr ? ` (${escapeHtml(q.syn.correctTr)})` : ''}<br>${line(w.en, w.tr)}`
+      : line(w.en, w.tr);
+    const c = chosen && (chosen.word || (chosen.tr ? { en: chosen.text, tr: chosen.tr } : null));
+    return `<p class="ar3d-top">${title}</p><p class="ar3d-main">${main}</p>${c ? `<p class="ar3d-sub">Senin seçtiğin: ${line(c.en, c.tr)}</p>` : ''}
+      <button class="mc3d-continue" data-main>Devam <span>(Enter)</span></button>`;
+  }
+
+  // --- Kelime anı ---------------------------------------------------------------
+  startWave() {
+    const q = this.makeQuestion(this.t < 90 ? 3 : 4, false);
+    if (q.options.length < 2) { this.nextWaveAt = this.t + 4; return; }
+    this.wave = { q, pads: this._placePads(q.options.length), left: WordArenaGame.WAVE_SECONDS };
+    this.auto = null;
+    const box = this.$('arena-q');
+    box.innerHTML = `
+      <p class="ar3d-word">${escapeHtml(q.prompt)}${q.kind === 'syn' ? ' <em>≈ ?</em>' : ''}</p>
+      <div class="ar3d-opts n${q.options.length}">${q.options.map((o, i) => `<button data-pad="${i}" style="--c:${WordArenaGame.COLORS[i]}"><b>${i + 1}</b><span>${escapeHtml(o.text)}</span></button>`).join('')}</div>
+      <div class="ar3d-left"><i id="arena-left"></i></div>`;
+    box.classList.remove('hidden');
+    this.panelPx = box.offsetTop + box.offsetHeight;
+    this.$('arena-marks').innerHTML = q.options.map((o, i) => `<b class="ar3d-mark" style="--c:${WordArenaGame.COLORS[i]}">${i + 1}</b>`).join('');
     AudioService.playSfx('pop');
+    AudioService.speak(q.word.en);
+  }
+
+  // Daireler oyuncudan 4,5-7,5 birim uzakta, birbirinden ayrı; mümkünse yukarıda (soru panelinin altında) değil
+  _placePads(n) {
+    const p = this.player, lim = WordArenaGame.R - 2.2;
+    for (let step = 0, sep = 5; ; step++) {
+      const up = step < 5 ? 2.5 : 99;
+      if (step === 5) sep = 5; else if (step) sep -= 0.25;
+      for (let k = 0; k < 40; k++) {
+        const out = [];
+        for (let i = 0; i < 60 && out.length < n; i++) {
+          const a = Math.random() * Math.PI * 2, d = 4.5 + Math.random() * 3, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+          if (Math.hypot(x, z) < lim && p.z - z < up && out.every(o => Math.hypot(o.x - x, o.z - z) > sep)) out.push({ x, z, charge: 0 });
+        }
+        if (out.length === n) return out;
+      }
+    }
+  }
+
+  walkTo(i) {
+    if (this.phase !== 'play' || !this.wave || !this.wave.pads[i]) return;
+    this.auto = i;
+    this.wrap.querySelectorAll('#arena-q [data-pad]').forEach((b, k) => b.classList.toggle('go', k === i));
   }
 
   updateWave(dt) {
-    const w = this.wave;
-    const p = this.player;
-    if (w.reveal > 0) {
-      // Süre doldu: doğru parayı kısa süre göster, sonra dalgayı kapat
-      w.reveal -= dt;
-      if (w.reveal <= 0) this.endWave(this.t < 120 ? 7 : 6);
+    const w = this.wave, p = this.player;
+    w.left -= dt;
+    const bar = this.$('arena-left');
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, w.left / WordArenaGame.WAVE_SECONDS)})`;
+    if (this.auto == null) this.wrap.querySelectorAll('#arena-q .go').forEach(b => b.classList.remove('go'));
+    let inside = false;
+    w.pads.forEach((d, i) => {
+      const on = Math.hypot(d.x - p.x, d.z - p.z) < WordArenaGame.PAD_R;
+      inside = inside || on;
+      d.charge = Math.min(1, Math.max(0, d.charge + (on ? dt / WordArenaGame.HOLD : -dt * 3)));
+      if (d.charge >= 1 && this.wave === w) this.answerWave(i);
+    });
+    if (this.wave === w && w.left <= 0 && !inside) this.answerWave(-1);     // dairede bekleyen cevabını tamamlasın
+  }
+
+  answerWave(i) {
+    const { q, pads } = this.wave, p = this.player, o = q.options[i];
+    this.closeWave();
+    if (o && o.correct) {
+      const at = pads[i];
+      this._right(q);
+      p.hp = Math.min(this.stats.maxHp, p.hp + 18);
+      this.scene.fx('correct', { x: at.x, z: at.z, color: WordArenaGame.COLORS[i] });
+      for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - at.x, e.z - at.z) < 7) { if (e.kind === 'boss') this.hurtEnemy(e, 70); else this.killEnemy(e); }
+      this.addXp(8);
+      AudioService.playSfx('correct');
+      this.notice(q.kind === 'syn' ? synonymExplainText(q.syn) : `${q.word.en} = ${q.word.tr}`, 'green');
+      this.updateHud();
       return;
     }
-    w.timeLeft -= dt;
-    const bar = document.getElementById('arena-target-bar');
-    if (bar) bar.style.width = `${Math.max(0, w.timeLeft / w.duration) * 100}%`;
-
-    for (const o of w.orbs) {
-      if (!o.alive) continue;
-      o.bob += dt * 3;
-      if (Math.hypot(o.x - p.x, o.y - p.y) < o.r + p.r) {
-        if (o.correct) { this.collectCorrect(o); return; }
-        this.hitWrong(o);
-      }
-    }
-
-    if (w.timeLeft <= 0) {
-      this.registerMiss(w.word);
-      w.orbs.forEach(o => { if (!o.correct) o.alive = false; });
-      w.reveal = 1.6;
-      this.notice(`⏰ Süre doldu! ${w.word.en} = ${w.word.tr}`, 'rose');
-    }
-  }
-
-  collectCorrect(o) {
-    const w = this.wave;
-    const p = this.player;
-    o.alive = false;
-    this.gold++;
-    this.collected.push(w.word);
-    if (!w.mistake) WordStore.recordSuccess(w.word.id, 'word-arena');
-    p.hp = Math.min(this.stats.maxHp, p.hp + 15);
-    this.addXp(6);
-    this.shockwaves.push({ x: o.x, y: o.y, r: 10, life: 0.35 });
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      if (Math.hypot(e.x - o.x, e.y - o.y) < 150) {
-        if (e.boss) { e.hp -= 60; e.flash = 0.1; if (e.hp <= 0) this.killEnemy(e); }
-        else this.killEnemy(e);
-      }
-    }
-    this.burst(o.x, o.y, '#fbbf24', 24);
-    this.floatText(o.x, o.y - 24, '+1 🪙  +15 ❤️', '#fde68a');
-    this.notice(`✨ ${w.word.en} = ${w.word.tr}`, 'amber');
-    AudioService.playSfx('correct');
-    try { AudioService.speak(w.word.en); } catch (e) { /* yoksay */ }
-    this.endWave(this.t < 120 ? 7 : 6);
-  }
-
-  hitWrong(o) {
-    const w = this.wave;
-    const p = this.player;
-    o.alive = false;
-    p.hp -= 20;
-    p.hurtFlash = 0.3;
-    this.burst(o.x, o.y, '#f43f5e', 20);
-    this.floatText(o.x, o.y - 24, '-20 ❤️', '#fda4af');
-    for (let i = 0; i < 4; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const baseHp = 10 + this.t * 0.18;
-      this.enemies.push({ x: o.x + Math.cos(a) * 40, y: o.y + Math.sin(a) * 40, r: 10, hp: baseHp, maxHp: baseHp, speed: 70, dps: 18, boss: false, flash: 0, hue: 0 });
-    }
-    if (!w.mistake) {
-      w.mistake = true;
-      this.registerMiss(w.word);
-    }
-    this.notice(`❌ "${o.text}" yanlış anlam!`, 'rose');
+    this._wrong(q);
+    p.hp = Math.max(5, p.hp - 15);                       // yanlış cevap tek başına öldürmez
     AudioService.playSfx('wrong');
+    this.scene.fx('wrong', i < 0 ? p : pads[i]);
+    this.updateHud();
+    this.phase = 'explain';
+    this.releaseInput();
+    this.showOverlay(`<div class="ar3d-box bad">${this.explainHtml(q, o, i < 0 ? 'Süre doldu. Doğrusu:' : 'Bu değildi. Doğrusu:')}</div>`);
+    this.$('arena-overlay').querySelector('[data-main]').addEventListener('click', () => this.resume());
   }
 
-  // Yanlış/kaçırılan kelime: anında tek kaynaktan kaydedilir (oyun sonunda tekrar edilmez)
-  registerMiss(word) {
-    const key = String(word.id);
-    if (this.missedIds.has(key)) return;
-    this.missedIds.add(key);
-    this.missed.push(word);
-    WordStore.recordMistake(word.id, 'word-arena');
-  }
-
-  endWave(delay) {
+  closeWave() {
     this.wave = null;
-    this.nextWaveAt = this.t + delay;
-    const tEl = document.getElementById('arena-target');
-    if (tEl) tEl.classList.add('hidden');
+    this.auto = null;
+    this.panelPx = 0;
+    this.nextWaveAt = this.t + this.waveGap;
+    this.$('arena-q').classList.add('hidden');
+    this.$('arena-marks').innerHTML = '';
+  }
+
+  // Dairelerin numaraları; ekran dışındaki daire kenarda gösterilir
+  drawMarks() {
+    if (!this.wave || !this.scene) return;
+    const { W, H } = this.scene, top = this.panelPx + 14;
+    this.$('arena-marks').querySelectorAll('.ar3d-mark').forEach((el, i) => {
+      const d = this.wave.pads[i], q = this.scene.project(d.x, d.z, 1.5);
+      const x = Math.min(W - 18, Math.max(18, q.x)), y = Math.min(H - 18, Math.max(top, q.y));
+      el.classList.toggle('edge', x !== q.x || y !== q.y);
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%,-50%)`;
+    });
+  }
+
+  // --- Kaplamalar ------------------------------------------------------------------
+  showOverlay(html) {
+    const ov = this.$('arena-overlay');
+    ov.innerHTML = html;
+    ov.classList.remove('hidden');
+    const b = ov.querySelector('[data-main]');
+    if (b) b.focus({ preventScroll: true });
+  }
+
+  // Oyuna dönüş: yakındaki düşmanlar itilir, kısa süre hasar alınmaz
+  resume() {
+    if (['play', 'dying', 'over', 'destroyed'].includes(this.phase)) return;
+    this.$('arena-overlay').classList.add('hidden');
+    this.$('arena-overlay').innerHTML = '';
+    this.player.grace = 1.6;
+    this.enemies.forEach(e => { if (Math.hypot(e.x - this.player.x, e.z - this.player.z) < 4) this.push(e, 2.5); });
+    this.phase = 'play';
+    this.updateHud();
+    if (document.hidden) this.pause();
+  }
+
+  togglePause() { if (this.phase === 'pause') this.resume(); else this.pause(); }
+
+  pause() {
+    if (this.phase !== 'play') return;
+    this.phase = 'pause';
+    this.releaseInput();
+    this.showOverlay(`<div class="ar3d-box">
+      <h3 class="text-xl font-bold text-white mb-1">Duraklatıldı</h3>
+      <p class="text-sm text-slate-300 mb-4">${this.fmtTime(this.t)}, ${this.gold} kelime, seviye ${this.level}</p>
+      <div class="flex justify-center gap-3"><button class="mc3d-continue" data-main>Devam <span>(Enter)</span></button>
+      <button id="arena-quit-btn" class="px-4 rounded-xl bg-slate-800 text-slate-200 text-sm border border-slate-600">Turu Bitir</button></div></div>`);
+    this.$('arena-overlay').querySelector('[data-main]').addEventListener('click', () => this.resume());
+    this.$('arena-quit-btn').addEventListener('click', () => { this.phase = 'dying'; this._save(); this.renderOver(); });
+  }
+
+  openLevelUp() {
+    this.pendingLevelUps--;
+    const avail = WordArenaGame.UPGRADES.filter(u => (this.ups[u.id] || 0) < u.max);
+    if (!avail.length) return;
+    this.phase = 'level';
+    this.releaseInput();
+    this.scene.fx('level', this.player);
+    AudioService.playSfx('win');
+    const picks = shuffleArray(avail).slice(0, 3);
+    this.showOverlay(`<div class="ar3d-level">
+      <h3>Seviye ${this.level - this.pendingLevelUps}! Bir güç seç</h3>
+      <div class="ar3d-cards">${picks.map((u, i) => `
+        <button class="mc3d-key arena-card"><span class="mc3d-cap"><i>${u.icon}</i><span><b>${u.name}${this.ups[u.id] ? ` <small>${this.ups[u.id] + 1}. kez</small>` : ''}</b><em>${u.desc}</em></span></span></button>`).join('')}</div>
+      <p class="mc3d-kbd">Klavye: 1, 2, 3</p></div>`);
+    this.$('arena-overlay').querySelectorAll('.arena-card').forEach((b, i) => b.addEventListener('click', () => {
+      if (this.phase !== 'level') return;
+      AudioService.playSfx('click');
+      this.askUpgrade(picks[i]);
+    }));
+  }
+
+  askUpgrade(u) {
+    this.phase = 'quiz';
+    const q = this.makeQuestion(4, true);
+    this.showOverlay(`<div class="ar3d-level">
+      <p class="ar3d-for">${u.icon} ${u.name} için ${q.kind === 'syn' ? 'eş anlamlısını' : q.kind === 'tr-en' ? 'İngilizcesini' : 'anlamını'} bil</p>
+      <h3 class="ar3d-ask">${escapeHtml(q.prompt)}${q.kind === 'syn' ? ' ≈ ?' : ''}</h3>
+      <div class="mc3d-options">${q.options.map((o, i) => `<button class="mc3d-key arena-opt"><span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${escapeHtml(o.text)}</span></span></button>`).join('')}</div>
+      <div id="arena-result"></div></div>`);
+    if (q.kind !== 'tr-en') AudioService.speak(q.word.en);
+    const btns = [...this.$('arena-overlay').querySelectorAll('.arena-opt')];
+    btns.forEach((b, i) => b.addEventListener('click', () => {
+      if (this.phase !== 'quiz' || b.disabled) return;
+      const o = q.options[i];
+      btns.forEach((x, k) => { x.disabled = true; x.classList.add(q.options[k].correct ? 'correct' : k === i ? 'wrong' : 'dim'); });
+      const res = this.$('arena-result');
+      if (o.correct) {
+        this._right(q);
+        u.apply(this);
+        this.ups[u.id] = (this.ups[u.id] || 0) + 1;
+        AudioService.playSfx('correct');
+        res.innerHTML = `<p class="ar3d-won">${u.icon} ${u.name} senin!</p>`;
+        this._later(() => { if (this.phase === 'quiz') this.resume(); }, 1000);
+      } else {
+        this._wrong(q);
+        AudioService.playSfx('wrong');
+        res.innerHTML = `<div class="ar3d-box bad">${this.explainHtml(q, o, `${u.name} bu sefer kaçtı. Doğrusu:`)}</div>`;
+        const go = res.querySelector('[data-main]');
+        go.addEventListener('click', () => this.resume());
+        go.focus({ preventScroll: true });
+        res.scrollIntoView({ block: 'nearest' });
+      }
+    }));
   }
 
   notice(text, tone) {
-    const el = document.getElementById('arena-notice');
+    const el = this.$('arena-notice');
     if (!el) return;
-    const tones = {
-      amber: 'bg-amber-500/90 text-slate-950',
-      rose: 'bg-rose-600/90 text-white',
-      cyan: 'bg-cyan-500/90 text-slate-950'
-    };
-    el.className = `mt-2 mx-auto w-fit max-w-full px-3 py-1.5 rounded-lg text-xs font-bold text-center ${tones[tone] || tones.cyan}`;
+    el.className = `ar3d-notice ${tone}`;
     el.textContent = text;
     clearTimeout(this._noticeTimer);
-    this._noticeTimer = setTimeout(() => { if (el) el.classList.add('hidden'); }, 2200);
+    this._noticeTimer = setTimeout(() => el.classList.add('hidden'), 3200);
   }
 
   updateHud() {
-    const p = this.player, s = this.stats;
-    const hpBar = document.getElementById('arena-hp-bar');
-    const hpText = document.getElementById('arena-hp-text');
-    const time = document.getElementById('arena-time');
-    const gold = document.getElementById('arena-gold');
-    const lvl = document.getElementById('arena-level');
-    const xp = document.getElementById('arena-xp-bar');
-    if (hpBar) hpBar.style.width = `${Math.max(0, p.hp / s.maxHp) * 100}%`;
-    if (hpText) hpText.textContent = `${Math.ceil(p.hp)} / ${Math.round(s.maxHp)}`;
-    if (time) time.textContent = this.fmtTime(this.t);
-    if (gold) gold.textContent = `${this.gold} 🪙`;
-    if (lvl) lvl.textContent = `Sv ${this.level}`;
-    if (xp) xp.style.width = `${Math.min(100, this.xp / this.xpNeed * 100)}%`;
+    const p = this.player, s = this.stats, bar = (id, v) => { this.$(id).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; };
+    if (!this.$('arena-hp-bar')) return;
+    bar('arena-hp-bar', p.hp / s.maxHp);
+    bar('arena-xp-bar', this.xp / this.xpNeed);
+    this.$('arena-hp-text').textContent = Math.ceil(p.hp);
+    this.$('arena-time').textContent = this.fmtTime(this.t);
+    this.$('arena-gold').textContent = this.gold;
+    this.$('arena-level').textContent = `Sv ${this.level}`;
+    this.$('arena-hurt').classList.toggle('on', p.hurt > 0 || p.hp < s.maxHp * 0.25);
+    const boss = this.enemies.find(e => e.kind === 'boss' && !e.dead), bb = this.$('arena-boss');
+    bb.classList.toggle('hidden', !boss || !!this.wave);
+    if (boss) bb.firstElementChild.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
     updateGameScore(this.score());
+  }
+
+  drawJoy() {
+    const j = this.$('arena-joy');
+    if (!j) return;
+    j.classList.toggle('hidden', !this.joy);
+    if (this.joy) {
+      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy, k = Math.min(1, 42 / (Math.hypot(dx, dy) || 1));
+      j.style.transform = `translate(${this.joy.ox}px, ${this.joy.oy}px)`;
+      j.firstElementChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    }
   }
 
   score() { return Math.floor(this.t) + this.kills * 2 + this.gold * 50; }
 
-  // --- Seviye atlama: güç kartı + kelime sorusu ------------------------------
-  openLevelUp() {
-    this.pendingLevelUps--;
-    this.paused = true;
-    this.joy = null;
-    this.keys = {};
-    const s = this.stats;
-    const avail = this.upgradeDefs.filter(u => !u.ok || u.ok(s));
-    const picks = shuffleArray(avail).slice(0, 3).map(u => ({ u, word: this.pickWord() }));
-    const ov = document.getElementById('arena-overlay');
-    if (!ov) return;
-    AudioService.playSfx('win');
-    ov.innerHTML = `
-      <div class="w-full max-w-lg text-center animate-pop">
-        <div class="text-amber-300 text-xs font-bold uppercase tracking-widest mb-1">Seviye ${this.level}!</div>
-        <h3 class="text-xl font-extrabold text-white font-display mb-1">Bir güç kartı seç</h3>
-        <p class="text-[11px] text-slate-400 mb-4">Kartın üstündeki kelimenin anlamını bilirsen güç senin olur.</p>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          ${picks.map((pk, i) => `
-            <button class="arena-card p-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 hover:border-amber-400 transition text-center" data-idx="${i}">
-              <div class="text-3xl mb-1">${pk.u.icon}</div>
-              <div class="text-sm font-bold text-white">${escapeHtml(pk.u.name)}</div>
-              <div class="text-[11px] text-slate-400 mb-2">${escapeHtml(pk.u.desc)}</div>
-              <div class="inline-block px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-bold">🔑 ${escapeHtml(pk.word.en)}</div>
-            </button>`).join('')}
-        </div>
-      </div>`;
-    ov.classList.remove('hidden');
-    ov.querySelectorAll('.arena-card').forEach(btn => {
-      btn.addEventListener('click', () => {
-        AudioService.playSfx('click');
-        this.askUpgradeQuestion(picks[Number(btn.getAttribute('data-idx'))]);
-      });
-    });
+  // --- Bitiş --------------------------------------------------------------------------
+  die() {
+    if (this.wave) this.closeWave();
+    this.updateHud();
+    this.phase = 'dying';
+    this.releaseInput();
+    this.scene.fx('dead', this.player);
+    AudioService.playSfx('wrong');
+    this._save();
+    this._later(() => this.renderOver(), this.reducedMotion ? 300 : 1300);
   }
 
-  askUpgradeQuestion(pick) {
-    const ov = document.getElementById('arena-overlay');
-    if (!ov) return;
-    const word = pick.word;
-    const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, 'tr');
-    const options = shuffleArray([
-      { text: word.tr, correct: true },
-      ...distractors.map(d => ({ text: d.tr, correct: false }))
-    ]);
-    ov.innerHTML = `
-      <div class="w-full max-w-md text-center animate-pop">
-        <div class="text-3xl mb-1">${pick.u.icon}</div>
-        <div class="text-xs text-slate-400 mb-3">${escapeHtml(pick.u.name)} için anlamı seç</div>
-        <h3 class="text-3xl font-extrabold text-white font-display mb-4">${escapeHtml(word.en)}</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="arena-q-options">
-          ${options.map(o => `<button class="game-option-btn" data-correct="${o.correct}"><span>${escapeHtml(o.text)}</span></button>`).join('')}
-        </div>
-        <div id="arena-q-result" class="mt-3 text-sm font-bold min-h-[20px]"></div>
-      </div>`;
-    const btns = ov.querySelectorAll('#arena-q-options .game-option-btn');
-    btns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        btns.forEach(b => { b.disabled = true; if (b.getAttribute('data-correct') === 'true') b.classList.add('correct'); });
-        const ok = btn.getAttribute('data-correct') === 'true';
-        const res = document.getElementById('arena-q-result');
-        if (ok) {
-          pick.u.apply(this.stats, this);
-          WordStore.recordSuccess(word.id, 'word-arena');
-          AudioService.playSfx('correct');
-          if (res) { res.className = 'mt-3 text-sm font-bold text-emerald-400'; res.textContent = `✅ ${pick.u.name} kazanıldı!`; }
-        } else {
-          btn.classList.add('wrong');
-          this.registerMiss(word);
-          AudioService.playSfx('wrong');
-          if (res) { res.className = 'mt-3 text-sm font-bold text-rose-400'; res.textContent = `❌ Güç kaçtı. ${word.en} = ${word.tr}`; }
-        }
-        setTimeout(() => this.closeOverlay(), ok ? 900 : 1900);
-      });
-    });
+  // Skor ve rekor tur başına bir kez yazılır (yarıda çıkılırsa da)
+  _save() {
+    if (this.saved) return this.saved;
+    const best = this.loadBest(), time = Math.floor(this.t), score = this.score();
+    const isRecord = time > (best ? Number(best.time) || 0 : 0);
+    this.saved = { time, score, isRecord, prev: best };
+    if (isRecord) try { localStorage.setItem(WordArenaGame.BEST_KEY, JSON.stringify({ time, gold: this.gold, level: this.level })); } catch (e) { /* yoksay */ }
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id && score > 0) AuthStore.recordStatToBackend('word-arena', score, []); } catch (e) { /* yoksay */ }
+    WordProgress.flush();
+    return this.saved;
   }
 
-  closeOverlay() {
-    if (this.ended) return;
-    const ov = document.getElementById('arena-overlay');
-    if (ov) { ov.classList.add('hidden'); ov.innerHTML = ''; }
-    this.paused = false;
-    this.last = performance.now();
-  }
-
-  togglePause(force) {
-    if (this.ended || !this.canvas) return;
-    const ov = document.getElementById('arena-overlay');
-    if (!ov) return;
-    // Seviye atlama kaplaması açıkken duraklatma menüsü açılmaz
-    if (this.paused && !this._pauseMenu) return;
-    if (this.paused && this._pauseMenu && force !== true) {
-      this._pauseMenu = false;
-      this.closeOverlay();
-      return;
-    }
-    if (this.paused) return;
-    this.paused = true;
-    this._pauseMenu = true;
-    this.joy = null;
-    this.keys = {};
-    ov.innerHTML = `
-      <div class="text-center animate-pop">
-        <h3 class="text-2xl font-extrabold text-white font-display mb-1">Duraklatıldı</h3>
-        <p class="text-xs text-slate-400 mb-4">${this.fmtTime(this.t)} · ${this.gold} 🪙 · Sv ${this.level}</p>
-        <div class="flex items-center justify-center gap-3">
-          <button id="arena-resume-btn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Devam Et</button>
-          <button id="arena-quit-btn" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Oturumu Bitir</button>
-        </div>
-      </div>`;
-    ov.classList.remove('hidden');
-    const r = document.getElementById('arena-resume-btn');
-    const q = document.getElementById('arena-quit-btn');
-    if (r) r.addEventListener('click', () => { this._pauseMenu = false; this.closeOverlay(); });
-    if (q) q.addEventListener('click', () => { this._pauseMenu = false; this.gameOver(); });
-  }
-
-  // --- Oyun sonu -----------------------------------------------------------
-  gameOver() {
-    if (this.ended) return;
-    this.ended = true;
-    this.running = false;
-    if (this.raf) cancelAnimationFrame(this.raf);
-    this.raf = null;
-    const score = this.score();
-    updateGameScore(score);
-
-    const best = this.loadBest();
-    const isRecord = !best || this.t > (best.time || 0);
-    if (isRecord) this.saveBest({ time: Math.floor(this.t), gold: this.gold, level: this.level });
-
-    // Yalnızca skor kaydı: yanlışlar oyun içinde zaten anında işlendi.
-    try {
-      if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('word-arena', score, []);
-    } catch (e) { /* yoksay */ }
-
-    AudioService.playSfx(isRecord ? 'win' : 'wrong');
-    const listHtml = (arr, tone) => arr.length === 0
-      ? `<div class="text-[11px] text-slate-500 italic">—</div>`
-      : arr.map(w => `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs">
-            <span class="font-bold text-${tone}-300">${escapeHtml(w.en)}</span>
-            <span class="text-slate-400 text-right">${escapeHtml(w.tr)}</span>
-          </div>`).join('');
-
+  renderOver() {
+    if (this.phase !== 'dying') return;
+    const { time, score, isRecord, prev } = this.saved;
     this.cleanupRun();
-    const stage = this.stage;
-    if (!stage) return;
-    stage.innerHTML = `
-      <div class="w-full max-w-2xl animate-pop">
-        <div class="text-center mb-5">
-          <div class="text-4xl mb-1">${isRecord ? '🏆' : '💀'}</div>
-          <h3 class="text-2xl font-extrabold text-white font-display">${isRecord ? 'Yeni Rekor!' : 'Arena Sona Erdi'}</h3>
-          <p class="text-slate-400 text-sm">Skor: <span class="text-white font-bold font-mono">${score}</span></p>
+    this.phase = 'over';
+    updateGameScore(score);
+    if (isRecord) AudioService.playSfx('win');
+    const missed = Array.from(this.missed.values()).map(m => m.word), total = this.collected.length + missed.length;
+    const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
+    const list = (title, arr, tone) => arr.length ? `<div><p class="text-xs text-slate-400 mb-1.5">${title} (${arr.length})</p>
+      <div class="space-y-1.5 max-h-56 overflow-y-auto">${arr.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-${tone}-500/30 text-sm"><b class="text-${tone}-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">= ${escapeHtml(w.tr)}</span></div>`).join('')}</div></div>` : '';
+    this.stage.innerHTML = `
+      <div class="mc3d ar3d w-full max-w-2xl mx-auto flex flex-col items-center text-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene"><div class="mc3d-medal ${isRecord ? 'gold' : 'silver'}" style="--pct:${isRecord || !prev ? 100 : Math.min(100, Math.round(time / prev.time * 100))}">
+          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${this.fmtTime(time)}</span><span class="mc3d-medal-sub">dayandın</span></div></div></div>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">${isRecord ? 'Yeni rekor!' : 'Ada düştü'}</h3>
+        <p class="text-slate-400 text-sm mb-4">${prev ? (isRecord ? `Eski rekorun ${this.fmtTime(prev.time)}.` : `Rekorun ${this.fmtTime(prev.time)}.`) : 'İlk turun, sıradaki hedef bunu geçmek.'}</p>
+        <div class="w-full max-w-lg grid grid-cols-4 gap-2.5 mb-6">
+          ${stat('Doğru', this.gold, 'text-emerald-300')}${stat('İlk seferde', total ? '%' + Math.round(this.collected.length / total * 100) : '-', 'text-white')}
+          ${stat('Seviye', this.level, 'text-cyan-300')}${stat('Düşman', this.kills, 'text-violet-300')}
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-white font-mono">${this.fmtTime(this.t)}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Hayatta Kalma</div></div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-amber-500/40 text-center"><div class="text-lg font-extrabold text-amber-300 font-mono">${this.gold} 🪙</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Altın Kelime</div></div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-cyan-300 font-mono">${this.level}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Seviye</div></div>
-          <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-center"><div class="text-lg font-extrabold text-violet-300 font-mono">${this.kills}</div><div class="text-[10px] text-slate-400 uppercase tracking-wider">Düşman</div></div>
+        <div class="w-full grid grid-cols-1 ${missed.length && this.collected.length ? 'sm:grid-cols-2' : ''} gap-4 mb-5 text-left">
+          ${list('Kaçırdığın kelimeler', missed, 'rose')}${list('Bildiğin kelimeler', this.collected, 'emerald')}
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-          <div>
-            <div class="text-xs font-bold text-amber-300 mb-2">🪙 Toplanan Altın Kelimeler (${this.collected.length})</div>
-            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">${listHtml(this.collected, 'amber')}</div>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-rose-300 mb-2">❌ Kaçırılan Kelimeler (${this.missed.length})</div>
-            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">${listHtml(this.missed, 'rose')}</div>
-            ${this.missed.length ? `<div class="text-[10px] text-slate-500 mt-2">Bu kelimeler Zorlu Kelimeler listene eklendi.</div>` : ''}
-          </div>
-        </div>
-        <div class="flex items-center justify-center gap-3">
-          <button id="arena-again-btn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm">Tekrar Oyna</button>
-          <button onclick="closeGame()" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          ${missed.length ? '<button id="arena-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
+          <button id="arena-again-btn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm">Tekrar Oyna</button>
+          <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
         </div>
       </div>`;
-    const again = document.getElementById('arena-again-btn');
-    if (again) again.addEventListener('click', () => this.startRun());
-  }
-
-  // --- Çizim ----------------------------------------------------------------
-  draw() {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const W = this.W, H = this.H, p = this.player;
-
-    ctx.fillStyle = '#0b1020';
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(148,163,184,0.06)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-    for (let y = 0; y <= H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    ctx.stroke();
-
-    // Mıknatıs alanı
-    ctx.strokeStyle = 'rgba(34,211,238,0.08)';
-    ctx.beginPath(); ctx.arc(p.x, p.y, this.stats.magnet, 0, Math.PI * 2); ctx.stroke();
-
-    // XP kristalleri
-    for (const g of this.gems) {
-      ctx.fillStyle = g.v > 1 ? '#a78bfa' : '#22d3ee';
-      ctx.beginPath();
-      ctx.moveTo(g.x, g.y - 5); ctx.lineTo(g.x + 4, g.y); ctx.lineTo(g.x, g.y + 5); ctx.lineTo(g.x - 4, g.y);
-      ctx.closePath(); ctx.fill();
-    }
-
-    // Kelime paraları
-    if (this.wave) {
-      const reveal = this.wave.reveal > 0;
-      for (const o of this.wave.orbs) {
-        if (!o.alive) continue;
-        const y = o.y + Math.sin(o.bob) * 3;
-        const glow = reveal && o.correct ? '#34d399' : '#fbbf24';
-        ctx.save();
-        ctx.shadowColor = glow; ctx.shadowBlur = 18;
-        ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(o.x, y, o.r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = reveal && o.correct ? '#065f46' : '#92400e';
-        ctx.beginPath(); ctx.arc(o.x, y, o.r - 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fde68a';
-        ctx.font = 'bold 11px system-ui, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('₺', o.x, y + 0.5);
-
-        // Etiket balonu
-        ctx.font = '600 12px system-ui, sans-serif';
-        const lines = this.wrapLabel(ctx, o.text, 150);
-        const tw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14;
-        const th = lines.length * 15 + 6;
-        let lx = Math.min(Math.max(o.x - tw / 2, 4), W - tw - 4);
-        const ly = y - o.r - 6 - th;
-        ctx.fillStyle = 'rgba(2,6,23,0.88)';
-        ctx.strokeStyle = reveal && o.correct ? '#34d399' : 'rgba(251,191,36,0.7)';
-        ctx.lineWidth = 1.5;
-        this.roundRect(ctx, lx, ly, tw, th, 6);
-        ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fef3c7';
-        ctx.textAlign = 'left';
-        lines.forEach((l, i) => ctx.fillText(l, lx + 7, ly + 10.5 + i * 15));
-      }
-    }
-
-    // Düşmanlar
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      ctx.fillStyle = e.flash > 0 ? '#ffffff' : (e.boss ? '#e11d48' : `hsl(${e.hue},70%,55%)`);
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(15,23,42,0.85)';
-      ctx.beginPath();
-      ctx.arc(e.x - e.r * 0.35, e.y - e.r * 0.15, Math.max(1.5, e.r * 0.18), 0, Math.PI * 2);
-      ctx.arc(e.x + e.r * 0.35, e.y - e.r * 0.15, Math.max(1.5, e.r * 0.18), 0, Math.PI * 2);
-      ctx.fill();
-      if (e.boss) {
-        ctx.fillStyle = 'rgba(15,23,42,0.9)';
-        ctx.fillRect(e.x - 26, e.y - e.r - 10, 52, 5);
-        ctx.fillStyle = '#fb7185';
-        ctx.fillRect(e.x - 26, e.y - e.r - 10, 52 * Math.max(0, e.hp / e.maxHp), 5);
-      }
-    }
-
-    // Mermiler
-    ctx.fillStyle = '#fde047';
-    for (const b of this.bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2); ctx.fill(); }
-
-    // Oyuncu
-    ctx.save();
-    ctx.shadowColor = '#3b82f6'; ctx.shadowBlur = 16;
-    ctx.fillStyle = p.hurtFlash > 0 ? '#fca5a5' : '#3b82f6';
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 3, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#e0f2fe';
-    ctx.beginPath(); ctx.arc(p.x + p.dirX * 7, p.y + p.dirY * 7, 3, 0, Math.PI * 2); ctx.fill();
-
-    // Şok dalgaları, parçacıklar, yazılar
-    for (const w of this.shockwaves) {
-      ctx.strokeStyle = `rgba(251,191,36,${Math.max(0, w.life / 0.35)})`;
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.stroke();
-    }
-    for (const q of this.particles) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.5));
-      ctx.fillStyle = q.color;
-      ctx.fillRect(q.x - 2, q.y - 2, 4, 4);
-    }
-    ctx.globalAlpha = 1;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 13px system-ui, sans-serif';
-    for (const tx of this.texts) {
-      ctx.globalAlpha = Math.max(0, Math.min(1, tx.life));
-      ctx.fillStyle = tx.color;
-      ctx.fillText(tx.text, tx.x, tx.y);
-    }
-    ctx.globalAlpha = 1;
-
-    // Sanal joystick
-    if (this.joy) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(this.joy.ox, this.joy.oy, 50, 0, Math.PI * 2); ctx.stroke();
-      const dx = this.joy.x - this.joy.ox, dy = this.joy.y - this.joy.oy;
-      const d = Math.hypot(dx, dy), k = d > 50 ? 50 / d : 1;
-      ctx.fillStyle = 'rgba(255,255,255,0.3)';
-      ctx.beginPath(); ctx.arc(this.joy.ox + dx * k, this.joy.oy + dy * k, 18, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
+    this.$('arena-again-btn').addEventListener('click', () => this.startRun());
+    const study = this.$('arena-study-btn');
+    if (study) study.addEventListener('click', () => {
+      this.destroy();
+      currentGameInstance = new ReviewCenterGame(missed);
+      currentGameInstance.init();
+    });
   }
 
   cleanupRun() {
-    this.running = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = null;
-    this.listeners.forEach(off => { try { off(); } catch (e) { /* yoksay */ } });
-    this.listeners = [];
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
     clearTimeout(this._noticeTimer);
-    this._pauseMenu = false;
+    this.listeners.forEach(off => off());
+    this.listeners = [];
+    if (this.scene) { this.scene.dispose(); this.scene = null; }
   }
 
   destroy() {
-    this.ended = true;
+    if (['play', 'explain', 'level', 'quiz', 'pause'].includes(this.phase)) this._save();
+    this.phase = 'destroyed';
     this.cleanupRun();
-    this.canvas = null;
-    this.ctx = null;
   }
 }
 
@@ -6674,8 +6840,8 @@ class ReviewCenterGame {
     const dir = entry.dir || this._dirFor(word);
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const options = shuffleArray([
-      { text: word[side], correct: true, word },
-      ...pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side).map(d => ({ text: d[side], correct: false, word: d }))
+      { text: side === 'tr' ? askTr(word) : word.en, correct: true, word },
+      ...pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side).map(d => ({ text: side === 'tr' ? askTr(d) : d.en, correct: false, word: d }))
     ]);
     return { word, entry, dir, options };
   }
@@ -6692,7 +6858,7 @@ class ReviewCenterGame {
     const p = WordProgress.get(word);
     const stg = WordProgress.stageOf(word);
     const tag = entry.repeat ? '🔁 Bir daha' : WordProgress.isDue(p) ? '⏰ Tekrar zamanı' : (!p || !p.seen) ? '✨ Yeni kelime' : word.wrongCount > 0 ? '🔥 Zorlu' : '🔁 Pekiştirme';
-    const asked = q.dir === 'tr-to-en' ? word.tr : word.en;
+    const asked = q.dir === 'tr-to-en' ? askTr(word) : word.en;
     const longest = String(asked).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
     const label = q.dir === 'syn' ? 'Eş anlamlısı hangisi? (≈)' : q.dir === 'en-to-tr' ? 'Türkçe anlamı hangisi?' : 'İngilizcesi hangisi?';
     const left = this.queue.length - this.index - 1;
@@ -7358,8 +7524,8 @@ class TimeAttackGame {
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
     const options = shuffleArray([
-      { text: side === 'tr' ? word.tr : word.en, correct: true, word },
-      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false, word: d }))
+      { text: side === 'tr' ? askTr(word) : word.en, correct: true, word },
+      ...distractors.map(d => ({ text: side === 'tr' ? askTr(d) : d.en, correct: false, word: d }))
     ]);
     this.q = { word, dir, options, locked: false };
     this.render();
@@ -7433,7 +7599,7 @@ class TimeAttackGame {
   render() {
     const { word, dir, options } = this.q;
     if (!document.getElementById('ta-block')) this._frame(this.duration);
-    const text = dir === 'tr-to-en' ? word.tr : word.en;
+    const text = dir === 'tr-to-en' ? askTr(word) : word.en;
     const st = WordProgress.stageOf(word);
     const len = Math.max(6, ...String(text || '').split(/\s+/).map(x => x.length));
     this._roll(`
@@ -8788,8 +8954,8 @@ class NightCourierGame {
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 2, side);
     const options = shuffleArray([
-      { text: side === 'tr' ? word.tr : word.en, correct: true, word },
-      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false, word: d }))
+      { text: side === 'tr' ? askTr(word) : word.en, correct: true, word },
+      ...distractors.map(d => ({ text: side === 'tr' ? askTr(d) : d.en, correct: false, word: d }))
     ]);
     this.q = { word, dir, options, resolved: false };
     this.gate = { z: NightCourierGame.ZFAR, options };
@@ -8811,7 +8977,7 @@ class NightCourierGame {
     const fb = document.getElementById('nc-feedback');
     if (ask) ask.textContent = dir === 'en-to-tr' ? 'Türkçe karşılığı?' : 'İngilizcesi?';
     if (w) {
-      w.textContent = dir === 'en-to-tr' ? word.en : word.tr;
+      w.textContent = dir === 'en-to-tr' ? word.en : askTr(word);
       w.className = (dir === 'en-to-tr' ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg') + ' font-extrabold text-white font-display leading-tight break-words';
     }
     if (fb) { fb.classList.add('hidden'); fb.textContent = ''; }
