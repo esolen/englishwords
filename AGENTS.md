@@ -238,14 +238,20 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 
-## Zamana Karşı (`time-attack`, geliştirilmiş)
+## Zamana Karşı (`time-attack`, 3D kum saati)
 
 - 30/60/90/120 sn seçimi + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
-- Kelimeler `WordProgress.order`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
-- Seri çarpanı `1 + floor(seri/3)` (en çok x4), her 5'li seride +2 sn. Yanlış: −3 sn, doğru cevap 1.4 sn
-  gösterilir ve bu sırada sayaç durur; kelime 3 soru sonra aynı turda tekrar sorulur.
-- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı).
-  Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer.
+- Kelimeler `WordProgress.order(uniqueWords(...))`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
+- Seri çarpanı `1 + floor(seri/3)` (en çok x4), her 5'li seride +2 sn. Yanlış: −3 sn, sayaç durur ve `#ta-explain` (tüm anlamlar +
+  seçilen yanlış kelimenin anlamı) **"Devam" denene kadar** kalır; kelime 3 soru sonra aynı turda tekrar (`practice`).
+  Sıra önemli: önce `pauseClock()`, sonra `addTime(-3000)`; tersi olursa son 3 saniyede açıklama görünmeden tur biter.
+- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı); skor/rekor `_save()` ile bir kez,
+  yarıda çıkılırsa da yazılır. Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer;
+  `e.repeat` yok sayılır (basılı tuş sonraki soruları cevaplamasın). Sekme arka plana geçince süre durur.
+- 3D: `HourglassScene3D` (Three.js; yalnızca çizer: `set/flow/burst/flip`; `dispose()` şart) + CSS 3D dört yüzlü blok (`.ta3d-*`).
+  Sahne `_frame()` ile turda bir kez kurulur; yeni soru `_roll()` ile sonraki yüze yazılır, uzun anlamda blok büyür (metin kesilmez).
+  `data-heat` = çarpan (renk). WebGL yoksa kum saati gizlenir, blok tam genişlik olur; süre çubuğu her zaman vardır.
+- `uniqueWords(list)`: aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) turda bir kez sorulsun; oyun havuzlarında kullanın.
 
 ## Kelime Bombası · Bomba İmha (3D sahne)
 
@@ -271,8 +277,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Zamana Karşı süre ekranında **Klasik / Gece Kuryesi** seçimi var (`time_attack_mode_v1`). Ayrı dashboard kartı YOK
   (9 kart düzeni korunur); `GAMES['night-courier']` doğrudan açılırsa seçim ekranına yönlendirir.
 - Mantık `NightCourierGame`'de: 3 şerit, kapılar mantıksal `z` (ZFAR=120 → 0) ile yaklaşır; kapı geçerken oyuncunun
-  şeridi cevaptır. Kurallar Zamana Karşı ile aynı (`Date.now()` sayaç, 5'li seride +2 sn, yanlışta −3 sn + 1.4 sn doğru
-  cevap gösterimi, kelime 3 kapı sonra tekrar, turda kelime başına 1 `recordMistake`). Şıklar `pickDistractorWords`
+  şeridi cevaptır. Kurallar Zamana Karşı ile aynı (`Date.now()` sayaç, 5'li seride +2 sn, yanlışta −3 sn, doğru
+  cevap "Devam" denene kadar kalır, kelime 3 kapı sonra tekrar, turda kelime başına 1 `recordMistake`). Şıklar `pickDistractorWords`
   (1 doğru + 2 çeldirici), seçenekler TÜM anlamlarıyla hem kapı panelinde hem alttaki şerit kartlarında gösterilir.
 - Engeller: baca (↑ zıpla) / çamaşır ipi (↓ eğil), çarpma −2 sn; paralar +2 puan. Kontroller: ←→/A-D, ↑/W/Boşluk, ↓/S,
   1-3 tuşları, kaydırma, canvas'a veya şerit kartına dokunma. Rekor `night_courier_best_v1` (süre bazlı).

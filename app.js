@@ -2499,6 +2499,12 @@ const DashboardLayout = {
 // MODÜL 2: ÇOKTAN SEÇMELİ (MULTIPLE CHOICE)
 // ============================================================================
 // 3D soru kartı: fareyle hafif eğilme (dokunmatikte ve azaltılmış harekette yok)
+// Aynı İngilizce kelimenin iki kaydı (kütüphane + kullanıcının kendi eklediği) turda bir kez sorulsun
+function uniqueWords(list) {
+  const seen = new Set();
+  return list.filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+}
+
 function attachCardTilt(scene, card, reduced) {
   if (!scene || !card || reduced) return;
   scene.addEventListener('pointermove', (e) => {
@@ -4530,8 +4536,7 @@ class WordBombGame {
     // Tüm kelimeler (uzun kelimeler ve kalıplar dahil) — eskiden yalnızca 3-10 harfli
     // tek kelimeler sorulduğu için havuzun büyük kısmı hiç gelmiyordu.
     // Aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) tek sayılır.
-    const seen = new Set();
-    this.pool = WordStore.getWords().filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+    this.pool = uniqueWords(WordStore.getWords());
     this.maxLives = 3;
     this.lives = this.maxLives;
     this.score = 0;
@@ -6650,13 +6655,219 @@ class ReviewCenterGame {
 GAMES['review-center'] = ReviewCenterGame;
 
 // ============================================================================
+// ZAMANA KARŞI — 3D KUM SAATİ (Three.js, vendor/three-bundle.min.js, yalnızca bu oyunda yüklenir)
+// Yalnızca kalan süreyi çizer: set(oran, sn) / flow(akıyor mu) / burst('gain' | 'loss') / flip().
+// Oyun mantığı TimeAttackGame'de; WebGL yoksa süre çubuğu tek başına yeterlidir.
+// ============================================================================
+class HourglassScene3D {
+  static H = 1.32;                                     // bir haznenin yüksekliği
+
+  // Camın iç yarıçapı (y: boyundan uzaklık)
+  static radius(y) {
+    const t = Math.min(1, Math.abs(y) / HourglassScene3D.H);
+    return 0.055 + 0.68 * Math.pow(Math.sin(Math.min(1, t * 1.25) * Math.PI / 2), 1.5);
+  }
+
+  constructor(T, wrap, reducedMotion) {
+    this.T = T;
+    this.wrap = wrap;
+    this.still = !!reducedMotion;
+    this.disposables = [];
+    this.target = this.shown = 1;
+    this.sec = 99;
+    this.flowing = false;
+    this.flipT = 1;
+    this.shake = 0;
+    this.pulse = 0;
+    this.t = 0;
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.toneMapping = T.ACESFilmicToneMapping;
+    r.outputColorSpace = T.SRGBColorSpace;
+    r.domElement.className = 'ta3d-canvas';
+    this.scene = new T.Scene();
+    this.camera = new T.PerspectiveCamera(30, 0.6, 0.1, 40);
+    this._light();
+    this._build();
+    wrap.appendChild(r.domElement);
+    this.onResize = () => this.resize();
+    window.addEventListener('resize', this.onResize);
+    this.resize();
+    this._sand();
+    this.last = performance.now();
+    const loop = (now) => {
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      this.last = now;
+      this.update(dt);
+      r.render(this.scene, this.camera);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  _keep(o) { this.disposables.push(o); return o; }
+  _mesh(geo, mat, x = 0, y = 0, z = 0) {
+    const m = new this.T.Mesh(this._keep(geo), mat);
+    m.position.set(x, y, z);
+    this.glass.add(m);
+    return m;
+  }
+
+  _light() {
+    const T = this.T, env = new T.Scene();
+    env.background = new T.Color(0x475569);
+    const geo = new T.BoxGeometry(1, 1, 1), mats = [];
+    [[0xffffff, 8, [0, 7, 3], [6, 0.2, 3]], [0xbfdbfe, 5, [-7, 1, 3], [0.2, 6, 2]], [0xfed7aa, 5, [7, 1, 2], [0.2, 6, 2]]].forEach(([c, k, p, s]) => {
+      const m = new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
+      mats.push(m);
+      const b = new T.Mesh(geo, m);
+      b.position.set(...p); b.scale.set(...s);
+      env.add(b);
+    });
+    const pm = new T.PMREMGenerator(this.renderer);
+    this.scene.environment = this._keep(pm.fromScene(env, 0.03)).texture;
+    pm.dispose(); geo.dispose(); mats.forEach(m => m.dispose());
+    const key = new T.DirectionalLight(0xffffff, 1.6);
+    key.position.set(-2, 4, 6);
+    this.scene.add(key);
+  }
+
+  _build() {
+    const T = this.T, H = HourglassScene3D.H;
+    this.glass = new T.Group();
+    this.scene.add(this.glass);
+    const brass = this._keep(new T.MeshStandardMaterial({ color: 0xd9a441, metalness: 1, roughness: 0.27 }));
+    [1, -1].forEach(s => {
+      this._mesh(new T.CylinderGeometry(0.98, 0.98, 0.16, 48), brass, 0, s * (H + 0.12), 0);
+      this._mesh(new T.CylinderGeometry(0.82, 0.82, 0.1, 48), brass, 0, s * (H + 0.24), 0);
+    });
+    for (let i = 0; i < 3; i++) {
+      const a = Math.PI / 2 + Math.PI + (i / 3) * Math.PI * 2;
+      this._mesh(new T.CylinderGeometry(0.055, 0.055, H * 2 + 0.2, 14), brass, Math.cos(a) * 0.86, 0, Math.sin(a) * 0.86);
+      this._mesh(new T.SphereGeometry(0.1, 16, 12), brass, Math.cos(a) * 0.86, 0, Math.sin(a) * 0.86);
+    }
+    const pts = [];
+    for (let i = 0; i <= 48; i++) { const y = -H + (i / 48) * 2 * H; pts.push(new T.Vector2(HourglassScene3D.radius(y) + 0.03, y)); }
+    const glassMat = this._keep(new T.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide }));
+    this._mesh(new T.LatheGeometry(pts, 48), glassMat).renderOrder = 3;
+    this.sandMat = this._keep(new T.MeshStandardMaterial({ color: 0xf5b638, roughness: 0.95, metalness: 0, emissive: 0xb45309, emissiveIntensity: 0.35, side: T.DoubleSide }));
+    this.top = new T.Mesh(new T.BufferGeometry(), this.sandMat);
+    this.bottom = new T.Mesh(new T.BufferGeometry(), this.sandMat);
+    this.stream = this._mesh(new T.CylinderGeometry(0.028, 0.04, 1, 8), this.sandMat);
+    this.glass.add(this.top, this.bottom);
+    // Saçılan kum taneleri
+    const N = this.N = 60;
+    this.p = { pos: new Float32Array(N * 3).fill(99), vel: new Float32Array(N * 3), life: new Float32Array(N) };
+    const g = this._keep(new T.BufferGeometry());
+    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
+    this.grainMat = this._keep(new T.PointsMaterial({ size: 0.09, color: 0xfcd34d, transparent: true, depthWrite: false }));
+    this.grains = new T.Points(g, this.grainMat);
+    this.grains.frustumCulled = false;
+    this.scene.add(this.grains);
+  }
+
+  // Kum yüzeylerini orana göre yeniden kurar
+  _sand() {
+    const T = this.T, H = HourglassScene3D.H, R = HourglassScene3D.radius;
+    const q = Math.max(0, Math.min(1, this.shown));
+    this.drawn = q;
+    const lathe = (list) => new T.LatheGeometry(list.map(([x, y]) => new T.Vector2(Math.max(0, x), y)), 36);
+    const N = 14;
+    // Üst hazne: boyundan yüzeye; ortası hafif çukur
+    const lv = Math.pow(q, 0.62) * (H - 0.22), up = [[0, 0]];
+    for (let i = 0; i <= N; i++) { const y = (i / N) * lv; up.push([R(y) - 0.015, y]); }
+    up.push([0, Math.max(0, lv - 0.16)]);
+    this.top.geometry.dispose();
+    this.top.geometry = lathe(up);
+    this.top.visible = q > 0.004;
+    // Alt hazne: tabandan yığına
+    const e = 1 - q, surf = -H + Math.pow(e, 1.25) * (H - 0.42), down = [[0, -H]];
+    for (let i = 0; i <= N; i++) { const y = -H + (i / N) * (surf + H); down.push([R(y) - 0.015, y]); }
+    this.peak = surf + Math.min(0.24, e * 1.6);
+    down.push([0, this.peak]);
+    this.bottom.geometry.dispose();
+    this.bottom.geometry = lathe(down);
+    this.bottom.visible = e > 0.004;
+    const len = -this.peak;
+    this.stream.scale.y = Math.max(0.01, len);
+    this.stream.position.y = -len / 2;
+  }
+
+  resize() {
+    const w = this.wrap.clientWidth || 100, h = this.wrap.clientHeight || 160;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    const half = Math.tan((this.camera.fov * Math.PI) / 360);
+    this.camera.position.set(0, 0.55, Math.max(3.35 / 2 / half, 2.15 / 2 / half / this.camera.aspect) + 0.9);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateProjectionMatrix();
+  }
+
+  set(ratio, sec) { this.target = ratio; this.sec = sec; }
+  flow(on) { this.flowing = !!on; }
+  flip() { this.flipT = this.still ? 1 : 0; this.shown = this.target = 1; }
+
+  burst(kind) {
+    if (this.still) return;
+    const gain = kind === 'gain';
+    this.pulse = gain ? 1 : 0;
+    this.shake = gain ? 0 : 1;
+    this.grainMat.color.set(gain ? 0xfde68a : 0xfb7185);
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3, a = Math.random() * Math.PI * 2, s = 0.8 + Math.random() * 1.8;
+      this.p.pos[j] = Math.cos(a) * 0.5; this.p.pos[j + 1] = gain ? -0.8 : 0.5; this.p.pos[j + 2] = Math.sin(a) * 0.5 + 0.4;
+      this.p.vel[j] = Math.cos(a) * s * 0.7; this.p.vel[j + 1] = gain ? 2 + Math.random() * 2 : (Math.random() - 0.2) * 2; this.p.vel[j + 2] = Math.sin(a) * s * 0.5;
+      this.p.life[i] = 0.5 + Math.random() * 0.5;
+    }
+  }
+
+  update(dt) {
+    this.t += dt;
+    const k = 1 - Math.pow(0.004, dt);
+    this.shown += (this.target - this.shown) * k;
+    if (Math.abs(this.shown - this.drawn) > 0.003) this._sand();
+    this.flipT = Math.min(1, this.flipT + dt / 0.9);
+    const f = 1 - Math.pow(1 - this.flipT, 3);
+    this.shake = Math.max(0, this.shake - dt * 2.4);
+    this.pulse = Math.max(0, this.pulse - dt * 2);
+    this.glass.rotation.z = (1 - f) * Math.PI + Math.sin(this.t * 38) * this.shake * 0.09;
+    this.glass.rotation.y = this.still ? 0.3 : 0.3 + Math.sin(this.t * 0.5) * 0.25;
+    this.glass.scale.setScalar(1 + Math.sin(this.pulse * Math.PI) * 0.07);
+    this.stream.visible = this.flowing && this.shown > 0.004 && this.flipT >= 1;
+    const low = this.sec <= 10;
+    this.sandMat.color.set(low ? 0xf4511e : 0xf5b638);
+    this.sandMat.emissive.set(low ? 0xdc2626 : 0xb45309);
+    this.sandMat.emissiveIntensity = low && this.flowing && !this.still ? 0.55 + Math.sin(this.t * 9) * 0.35 : 0.35;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3;
+      if (this.p.life[i] <= 0) { this.p.pos[j] = 99; continue; }
+      this.p.life[i] -= dt;
+      this.p.vel[j + 1] -= 5 * dt;
+      for (let c = 0; c < 3; c++) this.p.pos[j + c] += this.p.vel[j + c] * dt;
+    }
+    this.grains.geometry.attributes.position.needsUpdate = true;
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.raf);
+    window.removeEventListener('resize', this.onResize);
+    this.top.geometry.dispose();
+    this.bottom.geometry.dispose();
+    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}
+
+// ============================================================================
 // MODÜL: ZAMANA KARŞI (geliştirilmiş)
 //  * 30 / 60 / 90 / 120 sn süre seçimi, 3-2-1 geri sayım, Date.now() bazlı sayaç.
 //  * Kelimeler hafıza motorundan (WordProgress.order): önce tekrar zamanı gelenler.
 //  * Yön: yeni kelimeler İngilizce→Türkçe; "Biliyor" ve üstü kelimeler bazen Türkçe→İngilizce.
 //  * Şıklar güvenli: doğru kelimeyle ortak anlamı olan kelime çeldirici olmaz; anlamların TAMAMI görünür.
-//  * Seri çarpanı (x1-x4) ve her 5'li seride +2 sn. Yanlışta -3 sn ve doğru cevap 1.4 sn gösterilir
-//    (bu sırada sayaç durur), kaçırılan kelime aynı turda birkaç soru sonra tekrar sorulur.
+//  * Seri çarpanı (x1-x4) ve her 5'li seride +2 sn. Yanlışta -3 sn; açıklama "Devam" denene kadar
+//    kalır ve bu sırada sayaç durur. Kaçırılan kelime aynı turda birkaç soru sonra tekrar sorulur.
 //  * Yanlış kelime turda yalnızca 1 kez "Zorlu Kelimeler"e yazılır. Rekor: time_attack_best_v1.
 // ============================================================================
 class TimeAttackGame {
@@ -6666,8 +6877,17 @@ class TimeAttackGame {
     this.endTime = 0;
     this.pausedLeft = null;
     this.tick = null;
-    this.revealTimer = null;
+    this.timers = [];
+    this.scene3d = null;
+    this.awaitingContinue = false;
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.keyHandler = (e) => this.onKey(e);
+    // Sekme/uygulama arka plana geçince süre durur, dönünce kaldığı yerden akar
+    this.visibilityHandler = () => {
+      if (this.phase !== 'play') return;
+      if (document.hidden) { if (this.pausedLeft == null) { this.autoPaused = true; this.pauseClock(); } }
+      else if (this.autoPaused) { this.autoPaused = false; if (!this.awaitingContinue) this.resumeClock(); }
+    };
   }
 
   static BEST_KEY = 'time_attack_best_v1';
@@ -6682,6 +6902,8 @@ class TimeAttackGame {
     setGameHeader('Zamana Karşı', 'Süreyi seç, seriyi koru, olabildiğince çok kelime bil!');
     this.toggleTimer(false);
     window.addEventListener('keydown', this.keyHandler);
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+    NightCourierGame.loadThree();   // süre seçilirken 3D kum saati insin
     if (WordStore.getWords().length === 0 || WordStore.getAllWords().length < 4) {
       this.stage.innerHTML = `<div class="text-center p-6 text-slate-300">Bu oyun için en az 4 kelime gerekli.
         <div class="mt-4"><button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div></div>`;
@@ -6718,10 +6940,10 @@ class TimeAttackGame {
         </div>`}
         <p class="text-slate-400 text-sm mb-6">${courier
           ? 'Neon çatılarda koş: kapı gelmeden doğru anlamın şeridine geç, bacadan zıpla, ipin altından eğil. Her 5 doğruda +2 sn, yanlışta −3 sn.'
-          : 'Serini koru: her 5 doğruda +2 sn. Yanlışta −3 sn ama doğru cevabı görürsün.'}</p>
+          : 'Kum bitmeden bilebildiğin kadar kelime bil. Her 5 doğruda +2 sn; yanlışta −3 sn, ama sen doğru cevabı okurken süre durur.'}</p>
         <div class="w-full grid grid-cols-2 gap-3 sm:gap-4">
           ${this.durations.map(sec => `
-            <button class="ta-dur group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 hover:border-red-500/60 transition flex flex-col items-center gap-1 shadow-lg" data-duration="${sec}">
+            <button class="ta-dur ta3d-dur group" data-duration="${sec}">
               <span class="text-3xl font-extrabold font-display text-white group-hover:text-red-300 transition">${sec}</span>
               <span class="text-xs font-semibold uppercase tracking-widest text-red-400">Saniye</span>
               <span class="text-[11px] text-slate-400 mt-1">${desc[sec]}${best[sec] ? ` · Rekor ${best[sec]}` : ''}</span>
@@ -6752,14 +6974,16 @@ class TimeAttackGame {
 
   countdown(seconds) {
     this.phase = 'countdown';
+    this._clearTimers();
+    this._frame(seconds);
     let n = 3;
     const show = () => {
       if (this.phase !== 'countdown') return;
       if (n === 0) { this.startRound(seconds); return; }
-      this.stage.innerHTML = `<div class="text-7xl font-extrabold font-display text-red-400 animate-pop">${n}</div>`;
+      this._roll(`<span class="ta3d-count">${n}</span>`);
       AudioService.playSfx('click');
       n--;
-      this.revealTimer = setTimeout(show, 600);
+      this._later(show, 600);
     };
     show();
   }
@@ -6773,13 +6997,19 @@ class TimeAttackGame {
     this.combo = 0;
     this.maxCombo = 0;
     this.bonusTime = 0;
-    this.missed = new Map();      // id → kelime (turda yanlış yapılanlar)
+    this.missed = new Map();      // kelime anahtarı → kelime (turda yanlış yapılanlar)
+    this.fixed = new Set();       // kaçırılıp aynı turda doğru bilinenler
+    this.saved = null;
+    this.awaitingContinue = false;
+    this.autoPaused = false;
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
     this.asked = 0;
     this.synMode = !!synonymModeWords(WordStore.getWords());
     this.queue = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
     this.endTime = Date.now() + seconds * 1000;
     this.pausedLeft = null;
+    if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
+    if (this.scene3d) { this.scene3d.flip(); this.scene3d.flow(true); }
     this.toggleTimer(true);
     clearInterval(this.tick);
     this.tick = setInterval(() => this.updateClock(), 100);
@@ -6790,11 +7020,16 @@ class TimeAttackGame {
     return this.pausedLeft != null ? this.pausedLeft : Math.max(0, this.endTime - Date.now());
   }
 
-  pauseClock() { if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs(); }
+  pauseClock() {
+    if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs();
+    if (this.scene3d) this.scene3d.flow(false);
+  }
   resumeClock() {
     if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; }
+    if (this.scene3d) this.scene3d.flow(true);
   }
   addTime(ms) {
+    if (ms > 0) this.bonusTime += ms / 1000;
     if (this.pausedLeft != null) this.pausedLeft = Math.max(0, this.pausedLeft + ms);
     else this.endTime += ms;
     this.updateClock();
@@ -6810,6 +7045,9 @@ class TimeAttackGame {
     if (lbl) lbl.textContent = sec + ' sn';
     const bar = document.getElementById('ta-bar');
     if (bar) bar.style.width = Math.min(100, left / (this.duration * 1000) * 100) + '%';
+    const root = document.getElementById('ta-scene');
+    if (root) root.parentElement.classList.toggle('low', sec <= 10);
+    if (this.scene3d) this.scene3d.set(Math.min(1, left / (this.duration * 1000)), sec);
     if (left <= 0 && this.pausedLeft == null) this.finish();
   }
 
@@ -6825,7 +7063,7 @@ class TimeAttackGame {
 
   // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler
   roundPool() {
-    return (this.synMode && synonymModeWords(WordStore.getWords())) || WordStore.getWords();
+    return uniqueWords((this.synMode && synonymModeWords(WordStore.getWords())) || WordStore.getWords());
   }
 
   nextQuestion() {
@@ -6842,142 +7080,260 @@ class TimeAttackGame {
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
     const options = shuffleArray([
-      { text: side === 'tr' ? word.tr : word.en, correct: true },
-      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false }))
+      { text: side === 'tr' ? word.tr : word.en, correct: true, word },
+      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false, word: d }))
     ]);
     this.q = { word, dir, options, locked: false };
     this.render();
   }
 
-  render() {
-    const { word, dir, options } = this.q;
-    const left = this.timeLeftMs();
-    updateGameScore(this.score);
-    const mult = this.multiplier();
+  // Sahne geri sayımda bir kez kurulur; sorular aynı bloğun yeni yüzüne yazılır
+  _frame(seconds) {
+    this._dispose3D();
+    this.angle = 0;
+    this.face = 0;
     this.stage.innerHTML = `
-      <div class="w-full max-w-lg flex flex-col items-center">
-        <div class="w-full mb-4">
-          <div class="flex items-center justify-between text-xs mb-1">
-            <span class="text-red-400 font-bold">⏱ <span id="ta-label">${Math.ceil(left / 1000)} sn</span> <span id="ta-delta" class="ml-1"></span></span>
-            <span class="text-slate-400">Seri <strong class="text-amber-400">${this.combo}</strong> · Çarpan <strong class="${mult > 1 ? 'text-amber-300' : 'text-slate-300'}">x${mult}</strong></span>
+      <div class="mc3d ta3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}" data-heat="1">
+        <div class="ta3d-hud">
+          <span class="ta3d-time"><i data-lucide="timer" class="w-4 h-4"></i> <span id="ta-label">${seconds} sn</span> <span id="ta-delta" class="ta3d-delta"></span></span>
+          <span class="ta3d-streak">Seri <b id="ta-combo">0</b> <em id="ta-mult">x1</em></span>
+        </div>
+        <div class="ta3d-track"><div id="ta-bar" style="width:100%"></div></div>
+        <div id="ta-scene" class="ta3d-scene">
+          <div id="ta-glass" class="ta3d-glass" aria-hidden="true"></div>
+          <div class="ta3d-stage">
+            <div id="ta-tilt" class="ta3d-tilt">
+              <div id="ta-block" class="ta3d-block">
+                ${[0, 1, 2, 3].map(i => `<div class="ta3d-face" data-f="${i}" style="--a:${i * 90}deg"></div>`).join('')}
+                <div class="ta3d-side l"></div><div class="ta3d-side r"></div>
+              </div>
+            </div>
           </div>
-          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-red-500/20">
-            <div id="ta-bar" class="h-full bg-gradient-to-r from-red-500 to-amber-500" style="width:${Math.min(100, left / (this.duration * 1000) * 100)}%"></div>
-          </div>
+          <div id="ta-explain" class="bomb-explain ta3d-explain hidden"></div>
         </div>
-        <div class="w-full bg-slate-800/80 border border-slate-700 rounded-2xl p-6 text-center shadow-xl mb-5">
-          <span class="text-xs uppercase tracking-widest text-red-400 font-semibold mb-1 block">${dir === 'syn' ? 'Eş anlamlısı? (≈)' : (dir === 'en-to-tr' ? 'Türkçe karşılığı?' : 'İngilizcesi?')}</span>
-          <h2 class="${dir !== 'tr-to-en' ? 'text-3xl sm:text-4xl' : 'text-xl sm:text-2xl'} font-extrabold text-white font-display break-words">${escapeHtml(dir === 'tr-to-en' ? word.tr : word.en)}</h2>
-          <p class="text-[11px] text-slate-500 mt-1">${WordProgress.STAGE_ICONS ? WordProgress.STAGE_ICONS[WordProgress.stageOf(word)] + ' ' + WordProgress.STAGE_NAMES[WordProgress.stageOf(word)] : ''}</p>
+        <div class="mc3d-options" id="ta-options">
+          ${[0, 1, 2, 3].map(i => `<button class="game-option-btn mc3d-key" data-i="${i}" disabled>
+            <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">&nbsp;</span></span></button>`).join('')}
         </div>
-        <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3" id="ta-options">
-          ${options.map((o, i) => `
-            <button class="game-option-btn py-3 text-sm text-left" data-i="${i}">
-              <span class="text-[10px] text-slate-500 mr-2">${i + 1}</span><span class="flex-1">${escapeHtml(o.text)}</span>
-            </button>`).join('')}
-        </div>
-        <p id="ta-feedback" class="mt-3 min-h-5 text-sm font-semibold text-center"></p>
+        <p class="mc3d-kbd mt-3 text-[11px] text-slate-500">Klavye: 1-2-3-4 ile seç • yanlıştan sonra R ile dinle, Enter ile devam</p>
       </div>`;
+    if (window.lucide) window.lucide.createIcons();
     this.stage.querySelectorAll('#ta-options .game-option-btn').forEach(btn =>
       btn.addEventListener('click', () => this.answer(parseInt(btn.dataset.i, 10))));
+    attachCardTilt(document.getElementById('ta-scene'), document.getElementById('ta-tilt'), this.reducedMotion);
+    const wrap = document.getElementById('ta-glass');
+    NightCourierGame.loadThree().then(T => {
+      if (!wrap || !wrap.isConnected || this.scene3d || (this.phase !== 'countdown' && this.phase !== 'play')) return;
+      if (!T) { wrap.classList.add('hidden'); return; }
+      try {
+        this.scene3d = new HourglassScene3D(T, wrap, this.reducedMotion);
+        if (this.phase === 'play') { this.updateClock(); this.scene3d.flow(this.pausedLeft == null); }
+      } catch (e) { console.warn('3D kum saati açılamadı:', e); this.scene3d = null; wrap.classList.add('hidden'); }
+    });
   }
 
-  flashDelta(text, cls) {
+  _dispose3D() { if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; } }
+
+  // Bloğu bir çeyrek yuvarlayıp yeni yüze yazar. Uzun anlam için blok büyür; metin kesilmez.
+  _roll(html) {
+    const block = document.getElementById('ta-block');
+    const scene = document.getElementById('ta-scene');
+    if (!block || !scene) return;
+    const prev = this.face;
+    this.face = (this.face + 1) % 4;
+    // Üstte kalan eski yüzün yazısı dönüş bitince silinir
+    this._later(() => { const o = block.querySelector(`[data-f="${prev}"]`); if (o && this.face !== prev) o.innerHTML = ''; }, 430);
+    const f = block.querySelector(`[data-f="${this.face}"]`);
+    f.innerHTML = `<div class="ta3d-inner">${html}</div>`;
+    const base = parseFloat(getComputedStyle(scene).getPropertyValue('--base')) || 180;
+    scene.style.setProperty('--h', Math.max(base, f.firstElementChild.offsetHeight + 22) + 'px');
+    this.angle -= 90;
+    block.style.transform = `translateZ(calc(var(--h) / -2)) rotateX(${this.angle}deg)`;
+    block.querySelectorAll('.ta3d-face').forEach(x => x.setAttribute('aria-hidden', x === f ? 'false' : 'true'));
+  }
+
+  render() {
+    const { word, dir, options } = this.q;
+    if (!document.getElementById('ta-block')) this._frame(this.duration);
+    const text = dir === 'tr-to-en' ? word.tr : word.en;
+    const st = WordProgress.stageOf(word);
+    const len = Math.max(6, ...String(text || '').split(/\s+/).map(x => x.length));
+    this._roll(`
+      <span class="ta3d-ask">${dir === 'syn' ? 'Eş anlamlısı hangisi?' : dir === 'en-to-tr' ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?'}</span>
+      <h2 class="ta3d-word ${dir === 'tr-to-en' ? 'tr' : ''}" style="--len:${len}">${escapeHtml(text)}</h2>
+      <span class="ta3d-stagename">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>`);
+    this.stage.querySelectorAll('#ta-options .game-option-btn').forEach((b, i) => {
+      const o = options[i];
+      b.className = 'game-option-btn mc3d-key';
+      b.disabled = !o;
+      b.classList.toggle('hidden', !o);
+      if (o) b.querySelector('.mc3d-text').textContent = o.text;
+    });
+    const ex = document.getElementById('ta-explain');
+    if (ex) { ex.classList.add('hidden'); ex.innerHTML = ''; }
+    this._hud();
+    this.updateClock();
+  }
+
+  _hud() {
+    updateGameScore(this.score);
+    const mult = this.multiplier();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('ta-combo', this.combo);
+    set('ta-mult', 'x' + mult);
+    const root = this.stage && this.stage.querySelector('.ta3d');
+    if (root) root.dataset.heat = mult;     // seri arttıkça blok ısınır
+  }
+
+  // Soru değişse de yazı görünür kalır (eskiden 0,26 sn'de siliniyordu)
+  flashDelta(text, good) {
     const el = document.getElementById('ta-delta');
     if (!el) return;
     el.textContent = text;
-    el.className = 'ml-1 ' + cls;
+    el.className = 'ta3d-delta';
+    void el.offsetWidth;
+    el.className = `ta3d-delta show ${good ? 'good' : 'bad'}`;
+    if (this.scene3d) this.scene3d.burst(good ? 'gain' : 'loss');
   }
 
   answer(i) {
-    if (!this.q || this.q.locked || this.phase !== 'play') return;
+    if (!this.q || this.q.locked || this.phase !== 'play' || !this.q.options[i] || document.hidden) return;
+    if (this.timeLeftMs() <= 0) { this.finish(); return; }
     this.q.locked = true;
     const { word, dir, options } = this.q;
     const skill = dir === 'tr-to-en' ? 'recall' : 'recognition';
     const btns = this.stage.querySelectorAll('#ta-options .game-option-btn');
-    btns.forEach(b => b.disabled = true);
-    const correct = options[i].correct;
-    const fb = document.getElementById('ta-feedback');
-    if (correct) {
-      btns[i].classList.add('correct');
+    const key = WordProgress.key(word);
+    btns.forEach((b, k) => {
+      b.disabled = true;
+      b.classList.add(options[k] && options[k].correct ? 'correct' : k === i ? 'wrong' : 'dim');
+    });
+    if (options[i].correct) {
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.correctCount++;
       this.score += 10 * this.multiplier();
       AudioService.playSfx('correct');
-      if (!this.missed.has(WordProgress.key(word))) WordStore.recordSuccess(word.id, 'time-attack', skill);
-      if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn', 'text-emerald-400'); }
-      setTimeout(() => this.nextQuestion(), 260);
-    } else {
-      btns[i].classList.add('wrong');
-      btns.forEach((b, k) => { if (options[k].correct) b.classList.add('correct'); });
-      this.combo = 0;
-      this.wrongCount++;
-      AudioService.playSfx('wrong');
-      if (!this.missed.has(WordProgress.key(word))) {
-        this.missed.set(WordProgress.key(word), word);
-        WordStore.recordMistake(word.id, 'time-attack', skill); // turda kelime başına 1 kez
-      }
-      this.retryQueue.push({ word, dueAt: this.asked + 3 });
-      this.addTime(-3000);
-      this.flashDelta('−3 sn', 'text-rose-400');
-      if (fb) {
-        fb.textContent = this.q.syn ? synonymExplainText(this.q.syn) : `${word.en} = ${word.tr}`;
-        fb.className = 'mt-3 text-sm font-semibold text-center text-amber-300';
-      }
-      // Doğru cevabı öğrenme anı: sayaç durur
-      this.pauseClock();
-      this.revealTimer = setTimeout(() => {
-        this.resumeClock();
-        if (this.timeLeftMs() <= 0) { this.finish(); return; }
-        this.nextQuestion();
-      }, this.q.syn ? 2400 : 1400);
+      if (this.missed.has(key)) this.fixed.add(key);
+      // Bu turda kaçırılmış kelimenin cevabı az önce görüldü: hafızayı ilerletmez
+      WordStore.recordSuccess(word.id, 'time-attack', this.missed.has(key) ? 'practice' : skill);
+      if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn', true); }
+      this._hud();
+      this._later(() => this.nextQuestion(), 260);
+      return;
     }
-    updateGameScore(this.score);
+    this.combo = 0;
+    this.wrongCount++;
+    AudioService.playSfx('wrong');
+    if (!this.missed.has(key)) {
+      this.missed.set(key, word);
+      WordStore.recordMistake(word.id, 'time-attack', skill); // turda kelime başına 1 kez
+    }
+    this.retryQueue.push({ word, dueAt: this.asked + 3 });
+    this.pauseClock();                       // öğrenme anı: "Devam" denene kadar sayaç durur
+    this.addTime(-3000);                     // önce durdur: son 3 sn'de de açıklama görünsün
+    this.flashDelta('−3 sn', false);
+    this._hud();
+    this._later(() => this._explain(options[i]), this.reducedMotion ? 0 : 380);
   }
 
+  _explain(chosen) {
+    const el = document.getElementById('ta-explain');
+    if (!el || !this.q) return;
+    const { word, syn } = this.q;
+    const cw = chosen && chosen.word;
+    const last = this.timeLeftMs() <= 0;
+    el.innerHTML = `
+      <p class="bomb-explain-top">Süre durdu${last ? ' · bu son soruydu' : ' · kelime birazdan geri gelecek'}</p>
+      <p class="bomb-explain-main">${syn ? escapeHtml(synonymExplainText(syn)) : `<b>${escapeHtml(word.en)}</b> = ${escapeHtml(word.tr)}`}</p>
+      ${cw ? `<p class="bomb-explain-sub">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+      <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
+        <button id="ta-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
+        <button id="ta-continue" class="mc3d-continue">${last ? 'Sonucu Gör' : 'Devam'} <span>Enter ↵</span></button>
+      </div>
+      ${hardWordLearnButtonHtml(word)}`;
+    el.classList.remove('hidden');
+    if (window.lucide) window.lucide.createIcons();
+    this.awaitingContinue = true;
+    document.getElementById('ta-listen').addEventListener('click', () => AudioService.speak(word.en));
+    const c = document.getElementById('ta-continue');
+    c.addEventListener('click', () => this._continue());
+    c.focus({ preventScroll: true });
+    keepSceneVisible(document.getElementById('ta-scene'), this.reducedMotion);
+  }
+
+  _continue() {
+    if (!this.awaitingContinue || this.phase !== 'play') return;
+    this.awaitingContinue = false;
+    this.resumeClock();
+    if (this.timeLeftMs() <= 0) { this.finish(); return; }
+    this.nextQuestion();
+  }
+
+  _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+  _clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; }
+
   onKey(e) {
-    if (this.phase !== 'play' || !this.q || this.q.locked) return;
+    // e.repeat: tuşa basılı tutmak sonraki soruları kendiliğinden cevaplamasın
+    if (this.phase !== 'play' || !this.q || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.awaitingContinue) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); this._continue(); }
+      else if (String(e.key).toLowerCase() === 'r') { e.preventDefault(); AudioService.speak(this.q.word.en); }
+      return;
+    }
+    if (this.q.locked) return;
     const n = parseInt(e.key, 10);
     if (n >= 1 && n <= this.q.options.length) { e.preventDefault(); this.answer(n - 1); }
   }
 
-  finish() {
-    if (this.phase === 'over') return;
-    this.phase = 'over';
-    clearInterval(this.tick);
-    clearTimeout(this.revealTimer);
-    this.toggleTimer(false);
-    AudioService.playSfx('win');
-    WordProgress.flush && WordProgress.flush();
-    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('time-attack', this.score, []); } catch (e) { /* yoksay */ }
-
+  // Skor ve rekor tur başına bir kez yazılır; yarıda çıkılırsa da kaybolmaz
+  _save() {
+    if (this.saved) return this.saved;
     const best = this.loadBest();
-    const isRecord = this.score > (best[this.duration] || 0);
-    if (isRecord) {
+    const prev = best[this.duration] || 0;
+    this.saved = { prev, isRecord: this.score > prev };
+    if (this.saved.isRecord) {
       best[this.duration] = this.score;
       try { localStorage.setItem(TimeAttackGame.BEST_KEY, JSON.stringify(best)); } catch (e) { /* yoksay */ }
     }
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('time-attack', this.score, []); } catch (e) { /* yoksay */ }
+    WordProgress.flush();
+    return this.saved;
+  }
+
+  finish() {
+    if (this.phase !== 'play') return;
+    this.phase = 'over';
+    this.awaitingContinue = false;
+    clearInterval(this.tick);
+    this._clearTimers();
+    this._dispose3D();
+    this.toggleTimer(false);
+    AudioService.playSfx('win');
+    const { prev, isRecord } = this._save();
     const total = this.correctCount + this.wrongCount;
     const acc = total ? Math.round(this.correctCount / total * 100) : 0;
     const missed = Array.from(this.missed.values());
-    const cell = (label, val, cls) => `<div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700">
-      <span class="text-[11px] uppercase text-slate-400 font-semibold block">${label}</span>
-      <span class="text-2xl font-mono font-bold ${cls}">${val}</span></div>`;
+    const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
     this.stage.innerHTML = `
-      <div class="text-center p-4 sm:p-6 max-w-lg mx-auto w-full animate-pop">
+      <div class="mc3d text-center w-full max-w-lg mx-auto flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene">
+          <div class="mc3d-medal ${isRecord ? 'gold' : acc >= 70 ? 'silver' : ''}" style="--pct:${acc}">
+            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${this.score}</span><span class="mc3d-medal-sub">${isRecord ? 'yeni rekor' : 'puan'}</span></div>
+          </div>
+        </div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Süre Doldu!</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.duration} saniyelik tur · %${acc} doğruluk${isRecord && this.score > 0 ? ' · <span class="text-amber-300 font-bold">Yeni rekor!</span>' : ''}</p>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
-          ${cell('Skor', this.score, 'text-white')}${cell('Doğru', this.correctCount, 'text-emerald-400')}
-          ${cell('Yanlış', this.wrongCount, 'text-rose-400')}${cell('En uzun seri', this.maxCombo, 'text-amber-400')}
+        <p class="text-slate-400 text-sm mb-4">${this.duration} saniyede ${this.correctCount} doğru.${isRecord ? (prev ? ` Eski rekorun ${prev}.` : '') : ` Rekorun ${prev}.`}</p>
+        <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
+          ${stat('Başarı', '%' + acc, 'text-white')}${stat('Yanlış', this.wrongCount, 'text-rose-300')}
+          ${stat('En iyi seri', this.maxCombo, 'text-amber-300')}${stat('Kazanılan', '+' + this.bonusTime + ' sn', 'text-emerald-300')}
         </div>
         ${missed.length ? `
-          <p class="text-xs text-slate-400 text-left mb-1.5">Kaçırdığın kelimeler (${missed.length})</p>
-          <div class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
+          <p class="w-full text-xs text-slate-400 text-left mb-1.5">Kaçırdığın kelimeler (${missed.length})</p>
+          <div class="w-full space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
             ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
-              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
-          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığın kelime yok!</p>'}
+              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? ' <span class="text-emerald-300 text-xs">düzeltildi</span>' : ''}</div>`).join('')}
+          </div>` : total ? '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığın kelime yok!</p>' : ''}
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="ta-study" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
           <button id="ta-replay" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm">Tekrar Dene</button>
@@ -6996,10 +7352,13 @@ class TimeAttackGame {
   }
 
   destroy() {
+    if (this.phase === 'play' && this.score > 0) this._save();
     this.phase = 'destroyed';
     clearInterval(this.tick);
-    clearTimeout(this.revealTimer);
+    this._clearTimers();
+    this._dispose3D();
     window.removeEventListener('keydown', this.keyHandler);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
     this.toggleTimer(false);
   }
 }
@@ -7898,7 +8257,7 @@ class NightCourierGame {
     this.asked = 0;
     this.missed = new Map();
     this.retryQueue = [];
-    this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'night-courier', limit: 400 });
+    this.queue = WordProgress.order(uniqueWords(WordStore.getWords()), { gameType: 'night-courier', limit: 400 });
     this.lane = 1; this.vis = 1;
     this.jumpT = -1; this.slideT = -1;
     this.speed = 24; this.dist = 0; this.t = 0;
@@ -8010,6 +8369,11 @@ class NightCourierGame {
       const k = String(e.key || '').toLowerCase();
       if (k === 'escape' || k === 'p') { e.preventDefault(); this.togglePause(); return; }
       if (this.paused) return;
+      if (this.revealing) {
+        // Kapıya girerken basılan tuş açıklamayı hemen kapatmasın
+        if (k === 'enter' || k === ' ') { e.preventDefault(); if (!e.repeat && performance.now() - this.revealAt > 500) this.continueRun(); }
+        return;
+      }
       if (k === 'arrowleft' || k === 'a') { e.preventDefault(); this.move(-1); }
       else if (k === 'arrowright' || k === 'd') { e.preventDefault(); this.move(1); }
       else if (k === 'arrowup' || k === 'w' || k === ' ') { e.preventDefault(); this.jump(); }
@@ -8132,7 +8496,7 @@ class NightCourierGame {
   pickWord() {
     const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
     if (i >= 0) return this.retryQueue.splice(i, 1)[0].word;
-    if (!this.queue.length) this.queue = WordProgress.order(WordStore.getWords(), { gameType: 'night-courier', limit: 400 });
+    if (!this.queue.length) this.queue = WordProgress.order(uniqueWords(WordStore.getWords()), { gameType: 'night-courier', limit: 400 });
     return this.queue.shift();
   }
 
@@ -8146,8 +8510,8 @@ class NightCourierGame {
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 2, side);
     const options = shuffleArray([
-      { text: side === 'tr' ? word.tr : word.en, correct: true },
-      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false }))
+      { text: side === 'tr' ? word.tr : word.en, correct: true, word },
+      ...distractors.map(d => ({ text: side === 'tr' ? d.tr : d.en, correct: false, word: d }))
     ]);
     this.q = { word, dir, options, resolved: false };
     this.gate = { z: NightCourierGame.ZFAR, options };
@@ -8241,19 +8605,28 @@ class NightCourierGame {
       this.fx('wrong', { lane: this.lane, correctIdx });
       this.flashRed();
       const fb = document.getElementById('nc-feedback');
-      if (fb) { fb.textContent = `${word.en} = ${word.tr}`; fb.classList.remove('hidden'); }
-      // Doğru cevabı öğrenme anı: dünya ve sayaç durur
+      if (fb) {
+        const cw = chosen && chosen.word;
+        fb.innerHTML = `<div class="text-sm">${escapeHtml(word.en)} = ${escapeHtml(word.tr)}</div>
+          ${cw ? `<div class="mt-1 text-slate-300 font-normal">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</div>` : ''}
+          <button id="nc-continue" class="mc3d-continue my-2" style="pointer-events:auto">Devam <span>Enter ↵</span></button>`;
+        fb.classList.remove('hidden');
+        document.getElementById('nc-continue').addEventListener('click', () => this.continueRun());
+      }
+      // Doğru cevabı öğrenme anı: oyuncu "Devam" diyene kadar dünya ve sayaç durur
       this.revealing = true;
+      this.revealAt = performance.now();
       this.pauseClock();
-      this.later(() => {
-        if (this.phase !== 'play') return;
-        this.revealing = false;
-        this.gate = null;
-        if (!this.paused) this.resumeClock();
-        if (this.timeLeftMs() <= 0) { this.finish(); return; }
-        this.nextGate();
-      }, 1400);
     }
+  }
+
+  continueRun() {
+    if (this.phase !== 'play' || !this.revealing || this.paused) return;
+    this.revealing = false;
+    this.gate = null;
+    this.resumeClock();
+    if (this.timeLeftMs() <= 0) { this.finish(); return; }
+    this.nextGate();
   }
 
   burst(x, y, color, n) {
@@ -8593,20 +8966,24 @@ class NightCourierGame {
   }
 
   // --- Bitiş ------------------------------------------------------------------
+  // Skor ve rekor yarıda çıkılsa da yazılır (finish ve destroy'dan, tur başına bir kez)
+  _save() {
+    WordProgress.flush();
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('night-courier', this.score, []); } catch (e) { /* yoksay */ }
+    const best = NightCourierGame.loadBest();
+    if (this.score <= (best[this.duration] || 0)) return false;
+    best[this.duration] = this.score;
+    try { localStorage.setItem(NightCourierGame.BEST_KEY, JSON.stringify(best)); } catch (e) { /* yoksay */ }
+    return true;
+  }
+
   finish() {
     if (this.phase !== 'play') return;
     this.phase = 'over';
     this.cleanupRun();
     this.toggleTimer(false);
     AudioService.playSfx('win');
-    WordProgress.flush && WordProgress.flush();
-    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('night-courier', this.score, []); } catch (e) { /* yoksay */ }
-    const best = NightCourierGame.loadBest();
-    const isRecord = this.score > (best[this.duration] || 0);
-    if (isRecord) {
-      best[this.duration] = this.score;
-      try { localStorage.setItem(NightCourierGame.BEST_KEY, JSON.stringify(best)); } catch (e) { /* yoksay */ }
-    }
+    const isRecord = this._save();
     const total = this.correctCount + this.wrongCount;
     const acc = total ? Math.round(this.correctCount / total * 100) : 0;
     const missed = Array.from(this.missed.values());
@@ -8656,6 +9033,7 @@ class NightCourierGame {
   }
 
   destroy() {
+    if (this.phase === 'play' && this.score > 0) this._save();
     this.phase = 'destroyed';
     this.cleanupRun();
     this.toggleTimer(false);
