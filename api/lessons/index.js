@@ -225,6 +225,16 @@ async function handlePost(req, res, pool) {
     await saveLessonProgress(pool, userId, 1, parseLevelCompleted(null), 1);
     return res.status(200).json({ success: true, reset: true, new_level: 1 });
   }
+
+  // --- "Seviyemi bul" testinin sonucu: yalnızca başlangıç seviyesi değişir, tamamlanan kelimelere dokunulmaz ---
+  if (action === 'set_level') {
+    const wanted = Number(body.level_number);
+    if (!Number.isInteger(wanted) || wanted < 1 || wanted > LEVEL_COUNT) return res.status(400).json({ success: false, error: 'Geçersiz seviye.' });
+    const progress = await getLessonProgress(pool, userId);
+    await saveLessonProgress(pool, userId, wanted, progress.level_completed, progress.current_cycle);
+    const words = await fetchWordPool(pool, userId, false);
+    return res.status(200).json({ success: true, new_level: wanted, levels: levelSummary(engine.buildFiveLevels(words), completedSetOf(progress)) });
+  }
   if (action !== 'complete') return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
 
   // --- Sonuç ---

@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=7.4">
+  <link rel="stylesheet" href="style.css?v=7.5">
   <script>
     tailwind.config = {
       theme: {
@@ -464,7 +464,7 @@
             </div>
             <p class="text-slate-400 text-xs mt-1 leading-relaxed">5 etaplı 3D dağa tırman: 10 kelimeyi kartlarla öğren, 10 soruluk testte en az 8 doğru yap, bir sonraki kampa ulaş. Kelimeler YDS seviyesine göre kolaydan zora sıralanır.</p>
             <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-emerald-400 flex items-center gap-1"><i data-lucide="layers" class="w-3.5 h-3.5"></i> YDS Seviyeleri • 5 Kademe</span>
+              <button id="level-test-btn" type="button" class="lt3d-chip"><i data-lucide="target" class="w-3.5 h-3.5"></i> Seviyemi bul</button>
               <span class="text-xs font-semibold text-emerald-400 group-hover:translate-x-1 transition flex items-center gap-1">Derslere Başla &rarr;</span>
             </div>
           </div>
@@ -674,6 +674,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=7.4"></script>
+  <script src="app.js?v=7.5"></script>
 </body>
 </html>

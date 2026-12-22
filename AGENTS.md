@@ -184,6 +184,18 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - 3D: `MountainScene3D` yalnızca çizer (`map/camp/climb/slip/celebrate/attach/detach`); 50 basamak = 5 seviye x 10, 8. basamak altın (geçme
   çizgisi). WebGL yoksa `#ls3d-view` gizli kalır, oyun çalışır. Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez.
 
+## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
+
+- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ayrı dashboard kartı YOK (9 kart düzeni korunur): Kolaydan Zora kartındaki `#level-test-btn`
+  ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer; sonuçtan sonra aynı nesne harita/ders olarak sürer.
+- 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
+  Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
+  ±1 ~%99. Sabitleri (`MIN/MAX/SURE/GRID`) değiştirirseniz yeniden ölçün.
+- **Yalnızca ölçer:** `recordMistake/recordSuccess` ÇAĞIRMAZ (zorlu listesi dolmasın). Çalışma filtrelerinden bağımsız bütün kelimeleri kullanır.
+  Türkçesine benzeyen (`looksLikeTurkish`: doctor/doktor) ve uzun anlamlı kelimeler sorulmaz; çeldiriciler aynı seviyedendir.
+- Sonuç `POST /api/lessons {action:'set_level'}` ile `level_number`'a yazılır; tamamlanan kelimelere dokunulmaz, seviyeler kilitlenmez. Bağlantı
+  yoksa `lesson_pending_v1_<uid>` sırasında bekler. Son sonuç cihazda: `level_test_v1_<uid>`. Eş anlamlı moduna uygun değildir.
+
 ## Kelime Arenası (`word-arena`, 3D hayatta kalma)
 
 - `WordArenaGame` = mantık (dünya birimi, ada yarıçapı `R=17`); `ArenaScene3D` (Three.js, InstancedMesh düşmanlar) yalnızca durumu okuyup

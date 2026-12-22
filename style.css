@@ -1335,6 +1335,27 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .ls3d-go:active, .ls3d-sub:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1220; }
 .ls3d-hint { margin-top: 14px; text-align: center; font-size: 12px; color: #94a3b8; }
 .ls3d-link { display: block; margin: 8px auto 0; font-size: 13px; color: #fcd34d; text-decoration: underline; }
+.lt3d-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; margin: -5px 0; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fde68a; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.1); }
+.lt3d-chip:hover { background: rgba(251,191,36,.22); }
+.lt3d-open { display: block; width: 100%; margin-top: 10px; padding: 7px 12px; font-size: 13px; line-height: 1.35; text-align: center; color: #cbd5e1; border-radius: 12px; border: 1px solid #475569; background: rgba(15,23,42,.5); }
+.lt3d-open b { color: #fcd34d; }
+.lt3d-open.new { color: #fef3c7; border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.12); }
+.lt3d-chip:focus-visible, .lt3d-open:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.lt3d-intro { align-self: center; font-size: 15px; line-height: 1.55; color: #cbd5e1; }
+.lt3d-intro ul { margin: 12px 0; display: grid; gap: 8px; list-style: disc; padding-left: 1.2em; }
+.lt3d-intro b { color: #fff; }
+.lt3d-last { font-size: 13px; color: #94a3b8; }
+.lt3d-bar { width: 100%; height: 6px; margin-bottom: 14px; border-radius: 4px; overflow: hidden; background: #1e293b; }
+.lt3d-bar i { display: block; height: 100%; border-radius: 4px; background: #34d399; }
+.lt3d-levels { width: 100%; display: grid; gap: 7px; }
+.lt3d-levels > div { display: grid; grid-template-columns: 26px 78px minmax(0, 1fr) 40px; align-items: center; gap: 10px; padding: 4px 8px; font-size: 13px; color: #cbd5e1; border-radius: 10px; border: 1px solid transparent; }
+.lt3d-levels > .on { color: #fff; border-color: var(--c); background: rgba(15,23,42,.55); }
+.lt3d-levels .ls3d-num { flex: none; width: 26px; height: 26px; font-size: 13px; border-radius: 8px; }
+.lt3d-levels .ls3d-bar { margin: 0; height: 8px; }
+.lt3d-levels small { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.lt3d-missed { margin-top: 20px; }
+.ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+.ls3d-quiz.lt3d .ls3d-view { height: 480px; }
 /* Kart arkası: anlamların tamamı + örnek cümle; uzunsa içeride kayar, kesilmez */
 .ls3d-cardscene { height: 330px; }
 .ls3d-backbody { width: 100%; flex: 1; min-height: 0; margin: 8px 0; overflow-y: auto; display: flex; flex-direction: column; text-align: center; }
@@ -1366,7 +1387,6 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .ls3d-sub { flex: 1 1 40%; margin-top: 14px; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; color: #e2e8f0; background: #334155; box-shadow: 0 5px 0 #0b1220; }
 @media (max-width: 767px) {
   .ls3d-map, .ls3d-quiz, .ls3d-map:has(.ls3d-view.hidden), .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .ls3d-map .ls3d-view { height: 136px; }
   .ls3d-levels { gap: 8px; }
   .ls3d-level { padding: 3px 10px; }
   .ls3d-go { margin-top: 13px; }
@@ -1379,4 +1399,18 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .ls3d-options .mc3d-cap { padding: 8px 10px; justify-content: center; text-align: center; }
   .ls3d-options .mc3d-text { font-size: 14px; }
   .ls3d-view.end { height: 170px; }
+  .ls3d-map .ls3d-view { height: 104px; }
+  .lt3d-open { margin-top: 7px; padding: 5px 8px; font-size: 12px; }
+  .ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 1fr); }
+  .ls3d-quiz.lt3d { gap: 8px; }
+  .ls3d-quiz.lt3d .ls3d-view { height: 88px; }
+  .lt3d .mc3d-face { min-height: 104px; }
+  .lt3d .mc3d-scene { margin-bottom: 24px; }
+  .lt3d .ls3d-sub { margin-top: 12px; padding: 9px 16px; }
+  .lt3d-bar { margin-bottom: 9px; }
+  .lt3d-intro { font-size: 14px; line-height: 1.45; }
+  .lt3d-intro h3 { font-size: 1.2rem; margin-bottom: 6px; }
+  .lt3d-intro ul { margin: 8px 0; gap: 5px; }
+  .ls3d-view.lt3d-end { height: 100px; }
+  .lt3d-levels { gap: 3px; }
 }
