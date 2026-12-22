@@ -10783,6 +10783,14 @@ const AdminPanel = {
       if (this.tab !== 'library') return;
     }
     this.body().innerHTML = `
+      <div class="admin-section admin-clean">
+        <h5>Fazlalıkları sil</h5>
+        <p class="admin-note">Sözlük dosyasından eklenmiş <b>teknik terimleri</b> ve <b>yazımı farklı tekrarları</b> bulur.
+          Dosyayı seçmek hiçbir şeyi silmez; önce sayıları gösterir, sonra onay ister.</p>
+        <label class="admin-label" for="lib-clean-file">Daha önce yüklediğin sözlük dosyasını (.json) seç:</label>
+        <input type="file" id="lib-clean-file" class="admin-input" accept=".json,application/json">
+        <div id="lib-clean" class="admin-import-status"></div>
+      </div>
       <div class="admin-section">
         <h5>Kelime ekle</h5>
         <div class="admin-add-row">
@@ -10811,7 +10819,6 @@ const AdminPanel = {
           <button class="admin-btn primary" id="lib-import-run" disabled>İçe aktar</button>
         </div>
         <div id="lib-import-status" class="admin-import-status"></div>
-        <div id="lib-clean" class="admin-import-status"></div>
       </div>
       <div class="admin-section">
         <h5>Kelime listesini indir</h5>
@@ -10851,6 +10858,20 @@ const AdminPanel = {
     b.querySelector('#lib-sel-none').addEventListener('click', () => { this.libSelected.clear(); this.drawLibrary(); });
     b.querySelector('#lib-export').addEventListener('click', () => this.exportLibrary());
     this.bindImport(b);
+    const cleanFile = b.querySelector('#lib-clean-file'), cleanEl = b.querySelector('#lib-clean');
+    cleanFile.addEventListener('change', async () => {
+      const f = cleanFile.files && cleanFile.files[0];
+      cleanEl.innerHTML = '';
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        const entries = Array.isArray(data) ? data : data.entries;
+        if (!Array.isArray(entries) || !entries.length) throw new Error('bu, sözlük dosyası değil.');
+        this.drawCleanup(cleanEl, entries);
+      } catch (e) {
+        cleanEl.innerHTML = `<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`;
+      }
+    });
     this.drawLibrary();
   },
 
@@ -10876,7 +10897,7 @@ const AdminPanel = {
   // Sözlük içe aktarma: dosya → (çekirdek / +teknik) → 400'lük paketlerle library_import.
   bindImport(b) {
     const fileEl = b.querySelector('#lib-import-file'), termsEl = b.querySelector('#lib-import-terms');
-    const simEl = b.querySelector('#lib-import-similar'), cleanEl = b.querySelector('#lib-clean');
+    const simEl = b.querySelector('#lib-import-similar');
     const prevBtn = b.querySelector('#lib-import-preview'), runBtn = b.querySelector('#lib-import-run');
     const status = b.querySelector('#lib-import-status');
     let all = null;
@@ -10926,7 +10947,7 @@ const AdminPanel = {
         </div>`);
     };
     fileEl.addEventListener('change', async () => {
-      all = null; prevBtn.disabled = runBtn.disabled = true; setStatus(''); cleanEl.innerHTML = '';
+      all = null; prevBtn.disabled = runBtn.disabled = true; setStatus('');
       const f = fileEl.files && fileEl.files[0];
       if (!f) return;
       try {
@@ -10937,7 +10958,6 @@ const AdminPanel = {
         const core = entries.filter(e => e.core !== false).length;
         prevBtn.disabled = false;
         setStatus(`<p class="admin-note">${entries.length} kelime okundu: <b>${core}</b> temel (kırmızı), ${entries.length - core} teknik terim.</p>`);
-        this.drawCleanup(cleanEl, entries);
       } catch (e) {
         setStatus(`<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`);
       }
@@ -11030,7 +11050,13 @@ const AdminPanel = {
 
   drawCleanup(el, entries) {
     const { terms, doubles } = this.findExtras(entries);
-    if (!terms.length && !doubles.length) { el.innerHTML = ''; return; }
+    if (!terms.length && !doubles.length) {
+      const hasTerms = entries.some(e => e.core === false);
+      el.innerHTML = `<div class="admin-import-sum"><div><b>Fazlalık bulunamadı.</b> Kütüphanede ${this.library.length} kelime var.</div>
+        <p class="admin-note">${hasTerms ? 'Bu dosyadan eklenmiş teknik terim ya da yazım tekrarı yok; silinecek bir şey görünmüyor.'
+          : 'Bu dosyada teknik terim işaretli değil. Doğru dosya "yds-sozluk-import.json" olmalı.'}</p></div>`;
+      return;
+    }
     el.innerHTML = `<div class="admin-import-sum">
       <div><b>Kütüphanede bu dosyadan eklenmiş fazlalıklar var</b></div>
       ${terms.length ? `<label class="admin-check"><input type="checkbox" id="lib-clean-terms" checked>

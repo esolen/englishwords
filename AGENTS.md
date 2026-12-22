@@ -361,7 +361,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Edat farkı (`AdminPanel.splitSimilar`, istemci; varsayılan açık): "adequate for" varken **ortak Türkçe anlamı olan** "adequate"
   yeni kelime olarak eklenmez, yalnızca eş/zıt anlamlıları mevcut kayda gider. Anlamı farklıysa ("account" / "account for") eklenir.
 - İngiliz/Amerikan yazımı ("favor"/"favour") ve ortak anlamlı tire/boşluk farkı da aynı kontrolle tekrar sayılır.
-- "Fazlalıkları sil" (`findExtras`): dosya seçilince, o dosyadan eklenmiş teknik terimleri ve yazım tekrarlarını bulur. Yalnızca
+- "Fazlalıkları sil" (`findExtras`, Kütüphane sekmesinin en üstünde her zaman görünür, kendi dosya seçicisi var): dosya seçilince, o dosyadan eklenmiş teknik terimleri ve yazım tekrarlarını bulur. Yalnızca
   İngilizce + Türkçe **birebir** eşleşen VE ilk içe aktarmadan sonra eklenmiş (`library_list` → `after_import`) kayıtlar; iki koşulu da
   KALDIRMAYIN (eski listede ~190 kelime dosyadakiyle yalnızca büyük harfle ayrılır). Silmeden önce liste tazelenir, tekrarların eş/zıt
   anlamlıları kalan yazıma aktarılır, bağlantı koparsa kaldığı yerden sürer.
