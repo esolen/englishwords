@@ -1,0 +1,60 @@
+const {chromium,devices}=require('playwright'); const fs=require('fs');
+const V=require('path').join(__dirname,'../node_modules/'), OUT=require('path').join(__dirname,'../.cikti/'), MAILS=OUT+'posta-'+process.env.PORT+'.jsonl';
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,300)));if(!c)fails++;};
+const mails=()=>fs.existsSync(MAILS)?fs.readFileSync(MAILS,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
+const B='http://localhost:'+process.env.PORT+'/api/auth/';
+const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json()];};
+async function page(b,opts){const ctx=await b.newContext(opts||{viewport:{width:1000,height:900}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
+  await p.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
+  await p.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
+  await p.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''})); p.errs=errs; return p;}
+const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.hidden{display:none !important}'});};
+const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/'); await css(p); await p.fill('#gate-username',u); await p.fill('#gate-password',pw); await p.click('#gate-auth-submit-btn'); await p.waitForTimeout(1500); const m=await p.$('#email-prompt-modal'); if(m) await p.click('#ep-later').catch(()=>{});};
+const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english:e.en,turkish:e.tr,synonyms:e.syn,antonyms:e.ant}));
+(async()=>{
+  const b=await chromium.launch();
+  await post('register',{username:'yonetici',password:'Yonetim2026',email:'y@x.com'});
+  const [,L]=await post('login',{username:'yonetici',password:'Yonetim2026'});
+  for(let i=0;i<dict.length;i+=400) await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})});
+  await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
+
+  const [,A]=await post('login',{username:'ayse',password:'Ayse12345'}); const U='http://localhost:'+process.env.PORT+'/api/', H={'Content-Type':'application/json',Authorization:'Bearer '+A.token};
+  const W=async()=>(await fetch(U+'words',{headers:H})).json(), put=async b=>(await fetch(U+'lessons',{method:'POST',headers:H,body:JSON.stringify(b)})).json(), ov=async()=>(await fetch(U+'lessons?overview=1',{headers:H})).json();
+  // sunucu
+  ok((await W()).level_ready===false,'yeni kullanıcıda seviye bilinmiyor'); ok((await ov()).level_ready===false,'harita da öyle; açınca bilinir sayılmaz'); ok((await W()).level_ready===false,'harita açılınca da değişmez');
+  let p=await page(b,{viewport:{width:1100,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000); p.setDefaultTimeout(6000); const G=(f,a)=>p.evaluate(f,a);
+  await G(()=>{window.dist=(l)=>[1,2,3,4,5].map(n=>Math.round(100*l.filter(w=>w.ydsLevel===n).length/l.length));window.avg=(fn,n=60)=>{let a=[];for(let i=0;i<n;i++)a.push(...fn());return dist(a)};window.ord=(o={})=>WordProgress.order(WordStore.getWords(),{gameType:'multiple-choice',limit:15,...o})});
+  const all=await G(()=>dist(WordStore.words)); console.log('INFO havuz %'+all);
+  let d=await G(()=>avg(ord)); console.log('INFO seviye yok %'+d); ok(d.every((x,i)=>Math.abs(x-all[i])<=6)&&await G(()=>document.getElementById('level-focus-box').classList.contains('hidden')),'seviye bilinmiyorsa eski düzen, anahtar gizli',d);
+  // testi çöz -> 1. seviye bile olsa çalışır
+  let r=await put({action:'set_level',level_number:1}); ok(r.level_ready===true&&(await W()).level_ready===true&&(await ov()).level_ready===true,'testle 1. seviye çıkan da bilinir'); await put({action:'reset'}); ok((await W()).level_ready===false&&(await ov()).level_ready===false,'sıfırlayınca bilinmez');
+  await put({action:'set_level',level_number:3}); r=await put({action:'complete',level_number:1,correct_count:1,total_questions:10,completed_words:[]}); ok((await ov()).level_ready===true&&(await ov()).user_level===3,'ders sonucu işareti silmez');
+  await p.reload(); await css(p); await p.waitForFunction(()=>WordStore.words.length>3000&&LevelFocus.level===3); await G(()=>{window.dist=(l)=>[1,2,3,4,5].map(n=>Math.round(100*l.filter(w=>w.ydsLevel===n).length/l.length));window.avg=(fn,n=60)=>{let a=[];for(let i=0;i<n;i++)a.push(...fn());return dist(a)};window.ord=(o={})=>WordProgress.order(WordStore.getWords(),{gameType:'multiple-choice',limit:15,...o})});
+  ok(await G(()=>!document.getElementById('level-focus-box').classList.contains('hidden')&&document.getElementById('level-focus-toggle').checked&&document.getElementById('level-focus-badge').textContent==='Seviye 3'),'anahtar göründü, açık');
+  d=await G(()=>avg(ord)); console.log('INFO seviye 3 %'+d); ok(d[2]>62&&d[2]<78&&d[3]>13&&d[3]<27&&d[1]>5&&d[1]<16&&!d[0]&&!d[4],'%70 kendi, %20 üst, %10 alt',d);
+  for(const L of [1,5]){ d=await G(L=>{LevelFocus.level=L;const x=avg(ord);LevelFocus.level=3;return x},L); ok(d[L-1]>=70&&d[L===1?1:3]>0,'uçta: seviye '+L,d); }
+  ok(await G(()=>{const o=WordProgress.order(WordStore.words,{limit:99999});return o.length===WordStore.words.length&&new Set(o).size===o.length}),'hiçbir kelime havuzdan çıkmaz');
+  ok(await G(()=>{const l=LevelFocus.arrange(WordStore.words.slice());return l.length===WordStore.words.length&&new Set(l).size===l.length&&l[l.length-1].ydsLevel===1||l[l.length-1].ydsLevel}),'dizi eksiksiz');
+  ok(await G(()=>{const t=performance.now();for(let i=0;i<20;i++)WordProgress.order(WordStore.words,{limit:400});return (performance.now()-t)/20<60}),'hızlı');
+  // tekrar zamanı gelenler korunur (seviyesi ne olursa olsun)
+  ok(await G(()=>{const five=WordStore.words.filter(w=>w.ydsLevel===5).slice(0,30);five.forEach(w=>WordProgress.map.set(WordProgress.key(w),{stage:1,due:Date.now()-1e6,seen:Date.now()-9e8,right:1,wrong:0,streak:1,interval:1}));const o=ord({limit:20});const n=o.filter(w=>five.includes(w)).length;five.forEach(w=>WordProgress.map.delete(WordProgress.key(w)));return n>=12}),'tekrar zamanı gelen 5. seviye kelimeler yine gelir');
+  // oyunların içinde
+  const first={flashcards:'g=>g.queue.map(c=>c.word)','multiple-choice':'g=>[g.currentQuestion?.word||g.current?.word||g.q?.word]','word-arena':'g=>g.queue','time-attack':'g=>g.queue'};
+  d=await G(()=>avg(()=>{launchGame('flashcards');currentGameInstance.startDeck();const q=currentGameInstance.queue.map(c=>c.word);closeGame();return q},15)); ok(d[2]>58,'Kelime Kartları destesi',d);
+  d=await G(()=>{const a=[];for(let i=0;i<150;i++){const f=Object.create(WordArenaGame.prototype);Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:0});a.push(f.pickWord())}return dist(a)}); ok(d[2]>70&&!d[3]&&!d[4],'Arena ilk soruları seviyeden başlar, üstü sonra açılır',d);
+  d=await G(()=>{const a=[];for(let i=0;i<150;i++){const f=Object.create(WordArenaGame.prototype);Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:50});a.push(f.pickWord())}return dist(a)}); ok(d[3]>5,'Arena 45 sn sonra üst seviye',d);
+  // filtreler
+  ok(await G(()=>{WordStore.useOnlyDifficult=true;const a=LevelFocus.current();WordStore.useOnlyDifficult=false;WordStore.useOnlyStudyList=true;const b=LevelFocus.current();WordStore.useOnlyStudyList=false;return a===0&&b===0&&LevelFocus.current()===3}),'Özel/Zorlu filtresi açıkken karışmaz');
+  // anahtar
+  await p.click('label[for="level-focus-toggle"]'); ok(await G(()=>!LevelFocus.on&&!document.getElementById('level-focus-toggle').checked),'kapatılır'); d=await G(()=>avg(ord)); ok(d.every((x,i)=>Math.abs(x-all[i])<=6),'kapalıyken eski düzen',d);
+  await p.reload(); await css(p); await p.waitForFunction(()=>LevelFocus.level===3); ok(await G(()=>!LevelFocus.on&&!document.getElementById('level-focus-toggle').checked),'kapalı kalması hatırlanır'); await p.click('label[for="level-focus-toggle"]');
+  // başka kullanıcı
+  await post('register',{username:'zeki',password:'Zeki12345',email:'z@x.com'}); p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('inline-logout-btn').click()); await p.waitForTimeout(800); ok(await G(()=>LevelFocus.level===0&&document.getElementById('level-focus-box').classList.contains('hidden')),'çıkışta temizlenir');
+  await login(p,'zeki','Zeki12345'); await p.waitForFunction(()=>WordStore.words.length>3000); ok(await G(()=>LevelFocus.current()===0),'diğer kullanıcıya geçmez');
+  // test bitince anında açılır
+  await G(async()=>{launchGame('level-test');const G=currentGameInstance;G.startTest();for(let n=0;n<40&&G.phase==='test';n++){const later=G._later;let f;G._later=x=>{f=x};G.answer(G.q.level<=1?G.q.options.findIndex(o=>o.ok):-1);G._later=later;f();}for(let n=0;n<100&&G.phase!=='verdict';n++)await new Promise(r=>setTimeout(r,50));});
+  ok(await G(()=>LevelFocus.current()===currentGameInstance.found.level&&!document.getElementById('level-focus-box').classList.contains('hidden')&&/yeni kelimelerin çoğu artık/.test(document.getElementById('game-stage').textContent)),'test bitince sayfa yenilemeden devreye girer',await G(()=>[LevelFocus.level,currentGameInstance.found]));
+  await G(()=>closeGame()); await p.waitForTimeout(500); await p.evaluate(()=>window.scrollTo(0,0)); await p.screenshot({path:OUT+'lf-pc.png'}); await p.setViewportSize({width:390,height:844}); await p.waitForTimeout(500); await G(()=>document.getElementById('level-focus-box').scrollIntoView({block:'center'})); await p.screenshot({path:OUT+'lf-tel.png'}); ok(await G(()=>document.documentElement.scrollWidth<=391),'telefonda taşma yok');
+  ok(!p.errs.length,'sayfa hatası yok',p.errs);
+  console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
+})().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

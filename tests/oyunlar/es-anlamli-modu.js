@@ -1,0 +1,100 @@
+const {chromium,devices}=require('playwright'); const fs=require('fs');
+const V=require('path').join(__dirname,'../node_modules/'), OUT=require('path').join(__dirname,'../.cikti/'), MAILS=OUT+'posta-'+process.env.PORT+'.jsonl';
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,300)));if(!c)fails++;};
+const mails=()=>fs.existsSync(MAILS)?fs.readFileSync(MAILS,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
+const B='http://localhost:'+process.env.PORT+'/api/auth/';
+const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json()];};
+async function page(b,opts){const ctx=await b.newContext(opts||{viewport:{width:1000,height:900}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
+  await p.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
+  await p.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
+  await p.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''})); p.errs=errs; return p;}
+const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.hidden{display:none !important}'});};
+const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/'); await css(p); await p.fill('#gate-username',u); await p.fill('#gate-password',pw); await p.click('#gate-auth-submit-btn'); await p.waitForTimeout(1500); const m=await p.$('#email-prompt-modal'); if(m) await p.click('#ep-later').catch(()=>{});};
+const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english:e.en,turkish:e.tr,synonyms:e.syn,antonyms:e.ant}));
+(async()=>{
+  const b=await chromium.launch();
+  const A0=await post('register',{username:'yonetici',password:'Yonetim2026',email:'y@x.com'});
+  const [,L]=await post('login',{username:'yonetici',password:'Yonetim2026'});
+  for(let i=0;i<dict.length;i+=400){ await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})}); }
+  await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
+  let p=await page(b,{viewport:{width:1200,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
+  const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#game-modules-grid .game-card')].filter(c=>c.offsetParent!==null).map(c=>c.dataset.game));
+  ok((await vis()).length===9,'mod kapalı: 9 oyun',await vis());
+  await p.click('#synonym-mode-toggle'); await p.waitForTimeout(500);
+  const v1=await vis(); ok(v1.length===8&&['word-arena','matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack','word-bomb'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 8 oyun',v1);
+  ok(!!(await p.$('#synonym-mode-banner')),'bilgi şeridi görünür');
+  ok(Number(await p.textContent('#synonym-count-badge'))>2000,'eş anlamlı kelime sayacı',await p.textContent('#synonym-count-badge'));
+  await p.screenshot({path:OUT+'syn_dash.png'});
+  // kategori sekmesi ile birlikte: "Hız" sekmesi → bomba + zamana karşı (arena gizli kalır)
+  await p.click('.category-tab-btn[data-filter="speed"]'); await p.waitForTimeout(300);
+  const v2=await vis(); ok(v2.length===3&&v2.includes('word-arena'),'sekme + mod birlikte çalışır',v2);
+  await p.click('.category-tab-btn[data-filter="all"]'); await p.waitForTimeout(300);
+  const tabs=await p.evaluate(()=>[...document.querySelectorAll('.category-tab-btn')].filter(t=>t.offsetParent!==null).map(t=>t.dataset.filter));
+  ok(!tabs.includes('lessons')&&tabs.includes('interactive')&&tabs.includes('speed'),'boş kalacak sekmeler gizli',tabs);
+  // seçili havuzda eş anlamlısı olan kelime yok → uyarı + normal soru
+  await p.evaluate(()=>{window.__toasts=[]; const o=window.showToast; window.showToast=(m,t)=>{window.__toasts.push(m); return o(m,t);};
+    const w=WordStore.getAllWords().find(x=>!synonymsOf(x).length); WordStore.toggleStudyList(w.en);
+    const t=document.getElementById('custom-study-filter-toggle'); t.checked=true; t.dispatchEvent(new Event('change'));});
+  await p.waitForTimeout(300);
+  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(500);
+  const nf=await p.evaluate(()=>({t:window.__toasts.join('|'), syn:!!(currentGameInstance&&currentGameInstance.currentQuestion&&currentGameInstance.currentQuestion.syn)}));
+  ok(/eş anlamlısı kayıtlı kelime yok/.test(nf.t)&&!nf.syn,'filtrede eş anlamlı yoksa uyarı verir, normal sorar',nf);
+  await p.evaluate(()=>{closeGame(); const t=document.getElementById('custom-study-filter-toggle'); t.checked=false; t.dispatchEvent(new Event('change'));});
+  await p.waitForTimeout(400);
+  // soru üretim kalitesi: 300 soru
+  const qa=await p.evaluate(()=>{const ws=WordStore.getWords().filter(w=>synonymsOf(w).length); let bad=[],nul=0;
+    for(let i=0;i<300;i++){const w=ws[Math.floor(Math.random()*ws.length)]; const q=buildSynonymQuestion(w,4); if(!q){nul++;continue;}
+      const c=q.options.filter(o=>o.correct); const texts=q.options.map(o=>normEn(o.text));
+      if(c.length!==1||new Set(texts).size!==4||!synonymsOf(w).map(normEn).includes(normEn(c[0].text))) bad.push(w.en);
+      for(const o of q.options){ if(o.correct) continue; if(synonymsOf(w).map(normEn).includes(normEn(o.text))) bad.push(w.en+'~'+o.text);
+        const ow=WordStore.getAllWords().find(x=>normEn(x.en)===normEn(o.text)); if(ow&&meaningsOverlap(meaningSet(ow.tr),meaningSet(w.tr))) bad.push(w.en+'≡'+o.text);} }
+    return {bad,nul};});
+  ok(qa.bad.length===0&&qa.nul<5,'300 soru: tek doğru şık, çeldirici eş anlamlı/aynı anlamlı değil',qa);
+  // Çoktan Seçmeli
+  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(600);
+  const mc=await p.evaluate(()=>({h:document.getElementById('game-stage').innerText.slice(0,200), syn:!!currentGameInstance.currentQuestion.syn, all:currentGameInstance.words.every(w=>synonymsOf(w).length)}));
+  ok(mc.syn&&/EŞ ANLAMLISI|Eş anlamlısı/.test(mc.h)&&mc.all,'Çoktan Seçmeli eş anlamlı sorar',mc);
+  await p.screenshot({path:OUT+'syn_mc.png'});
+  await p.evaluate(()=>{const b=[...document.querySelectorAll('#quiz-options-container .game-option-btn')].find(b=>b.dataset.correct==='false'); b.click();}); await p.waitForTimeout(300);
+  const note=await p.textContent('#quiz-syn-note'); ok(note&&/≈/.test(note)&&/=/.test(note),'yanlışta açıklama: eş anlamlı + anlamlar',note);
+  await p.screenshot({path:OUT+'syn_mc_wrong.png'});
+  await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
+  // Zamana Karşı
+  await p.evaluate(()=>launchGame('time-attack')); await p.waitForTimeout(500);
+  ok(!(await p.$('.ta-mode'))&&!!(await p.$('.syn-mode-chip')),'Zamana Karşı: Gece Kuryesi seçeneği gizli');
+  await p.click('.ta-dur[data-duration="30"]'); await p.waitForTimeout(2600);
+  ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'Zamana Karşı eş anlamlı sorar');
+  await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
+  // Günlük Tekrar
+  await p.evaluate(()=>launchGame('review-center')); await p.waitForTimeout(300); await p.click('#review-start-btn'); await p.waitForTimeout(500);
+  ok(await p.evaluate(()=>currentGameInstance.q.dir==='syn'&&currentGameInstance.words.every(w=>synonymsOf(w).length)),'Günlük Tekrar eş anlamlı sorar');
+  await p.click('#review-options [data-correct="false"]'); await p.waitForTimeout(800); await p.screenshot({path:OUT+'rv_syn.png'});
+  await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
+  await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForTimeout(700);
+  ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');
+  await p.screenshot({path:OUT+'fb_syn.png'}); await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
+  // Kelime Bombası
+  await p.evaluate(()=>launchGame('word-bomb')); await p.waitForTimeout(500);
+  await p.evaluate(()=>{const b=document.querySelector('.bomb-duration-btn'); if(b) b.click();}); await p.waitForTimeout(800);
+  ok(await p.evaluate(()=>currentGameInstance.question&&!!currentGameInstance.question.syn),'Kelime Bombası eş anlamlı sorar');
+  await p.screenshot({path:OUT+'syn_bomb.png'});
+  await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
+  // Kapat
+  await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
+  ok((await vis()).length===9&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi');
+  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(500);
+  ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
+  await p.evaluate(()=>closeGame());
+  // telefonda
+  const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1200);
+  await m.evaluate(()=>{const t=document.getElementById('synonym-mode-toggle'); t.checked=true; t.dispatchEvent(new Event('change'));}); await m.waitForTimeout(400);
+  await m.screenshot({path:OUT+'syn_phone_dash.png', fullPage:false});
+  await m.evaluate(()=>document.getElementById('synonym-mode-toggle').scrollIntoView({block:'center'})); await m.waitForTimeout(200);
+  await m.screenshot({path:OUT+'syn_phone_toggle.png'});
+  await m.evaluate(()=>launchGame('multiple-choice')); await m.waitForTimeout(600);
+  await m.evaluate(()=>{window.scrollTo(0, document.getElementById('game-stage').getBoundingClientRect().top+window.scrollY-60); document.body.scrollLeft=0;});
+  await m.screenshot({path:OUT+'syn_phone.png'});
+  ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'telefonda yatay taşma yok');
+  ok(p.errs.length===0&&m.errs.length===0,'sayfa hatası yok',[p.errs,m.errs]);
+  await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
+})();

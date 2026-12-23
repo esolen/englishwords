@@ -1,0 +1,7 @@
+{
+  "name": "englishwords-tests",
+  "private": true,
+  "description": "Testler. Ana package.json'dan ayrıdır; siteye bir şey eklemez.",
+  "scripts": { "test": "bash calistir.sh" },
+  "dependencies": { "@tailwindcss/browser": "4.3.5", "lucide": "1.94.0" }
+}

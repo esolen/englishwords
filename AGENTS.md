@@ -64,10 +64,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).
-- Tarayıcı testi için mock sunucu: `node /tmp/mock_server.js` (port 12000).
-  Work host: https://work-1-iswcdsjxvnhqoike.prod-runtime.all-hands.dev/ (12000).
-- jsdom ile gerçek `app.js` yüklenip test edilebilir (`window.eval(appSrc)`); `url:` verilmezse
-  localStorage opaque-origin hatası verir.
+- **Testler `tests/` içindedir**, kurulum: `cd tests && npm ci`. Hepsi: `bash tests/calistir.sh`; seçerek: `bash tests/calistir.sh kelime-kulesi kayip-korumasi`.
+  Yerel PostgreSQL ister (`PGHOST`/`PGPORT`, varsayılan `/tmp`, 5433); her test kendi geçici veritabanını açar. **Canlı veritabanına bağlanmaz**, e-posta göndermez.
+  `PARALEL` (varsayılan 3) aynı anda çalışan test sayısıdır. Ekran görüntüleri `tests/.cikti/` içine düşer (repoya girmez).
+- Kelime verisi `tests/ornek-sozluk.js`'te uydurulur (Türkçesi anlamsız heceler). Gerçek sözlük, kelime listesi ya da kullanıcı bilgisi teste KONMAZ (repo açık).
+- Bir oyunu/ucu değiştirince onun testini, kayıt sistemine dokununca `kayip-korumasi` ve `hafiza-motoru`'nu da çalıştırın; yeni davranışa test ekleyin.
+- `tests/` ve `.claude/` siteye yüklenmez (`.vercelignore`).
 
 ## Bilinen tuzaklar
 
