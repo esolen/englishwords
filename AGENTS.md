@@ -53,8 +53,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Varsayılan **kapalı**: ana ajan tek başına çalışır, `gelistirici` ajanı (`.claude/agents/gelistirici.md`) ÇAĞRILMAZ. Her yeni sohbet kapalı başlar.
 - Kullanıcı **"ajan gelsin"** derse mod o sohbette açılır. Konu verdiyse o konu, vermediyse genel inceleme için ajan bir kez çağrılır.
-  Ajan yalnızca okur ve plan hazırlar. Ana ajan önemli iddiaları kodda doğrular, yanlışları eler, önerileri sade Türkçeyle sunar.
-  **Kod, kullanıcı hangisinin yapılacağını seçtikten sonra yazılır**; tasarım, kod ve test ana ajanın işidir.
+  Ajan okur, internette araştırır, plan ve rapor hazırlar. Ana ajan önemli iddiaları kodda doğrular, yanlışları eler, önerileri sade Türkçeyle sunar.
+  **Kod, kullanıcı hangisinin yapılacağını açıkça onayladıktan sonra yazılır.** Onaydan önce ajanın yazma yetkisi (`Edit`, `Write`, `Bash`) YOKTUR.
+- Onaydan sonra: ana ajan görevi ayrıntılı yazar, ajan yalnızca onaylanan maddeyi kodlar, ana ajan kodu inceler, testleri çalıştırır ve commit eder.
+  Maddeler tek tek yapılır; her maddenin sonunda kullanıcıya sonuç gösterilir ve devam izni istenir. Plan dışına çıkmak için de sorulur.
 - Mod açıkken yeni işlerde önce ajan inceler. Yazı/renk gibi küçük işlerde ve ajan planı zaten hazır olan işte tekrar çağrılmaz.
 - **"Ajan gitsin"** derse mod kapanır, çalışan ajan varsa durdurulur, normal düzene dönülür. Yapılmış işler geri alınmaz.
 - `gelistirici` ajan listesinde yoksa (dosya sohbet açıldıktan sonra geldiyse): `Explore` ajanı `model: sonnet` ile çağrılır ve
