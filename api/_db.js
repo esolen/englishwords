@@ -420,6 +420,42 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
 // Hesaplama istemcide yapılır (app.js → WordProgress); sunucu kullanıcının kendi
 // ilerleme kayıtlarını doğrulayıp saklar. Kayıtlar yalnızca oturum sahibine aittir.
 // ---------------------------------------------------------------------------
+const PROGRESS_COLS = 'word_key, stage, interval_days, due_at, streak, lapses, correct_total, wrong_total, last_seen_at, last_advance_day';
+
+function progressOf(row) {
+  return {
+    stage: row.stage,
+    interval: Number(row.interval_days) || 0,
+    due: row.due_at ? new Date(row.due_at).getTime() : 0,
+    streak: row.streak,
+    lapses: row.lapses,
+    correct: row.correct_total,
+    wrong: row.wrong_total,
+    seen: row.last_seen_at ? new Date(row.last_seen_at).getTime() : 0,
+    advDay: row.last_advance_day || ''
+  };
+}
+
+// İki cihaz aynı kelimeyi birbirinden habersiz çalıştıysa eski veri yeninin üstüne yazmasın.
+//  cur: veritabanındaki, inc: gelen; base: istemcinin cevaptan önce bildiği kaydın "seen" değeri (eski istemcide yok);
+//  bad: o kayıttan beri yanlış yapıldı mı. Çakışma yoksa gelen aynen yazılır.
+function mergeProgress(cur, inc, base, bad) {
+  if (!cur) return inc;
+  const newer = inc.seen >= cur.seen;
+  if (base === null) return newer ? inc : cur;
+  if (cur.seen === base || cur.seen === inc.seen) return inc;
+  const max = Math.max;
+  const out = { ...cur, lapses: max(cur.lapses, inc.lapses), correct: max(cur.correct, inc.correct), wrong: max(cur.wrong, inc.wrong), seen: max(cur.seen, inc.seen) };
+  if (bad) {
+    // Son cevap bu ve arada yanlış var: güncel aşamadan bir düşer. Eski bir yanlış, sonraki çalışmayı bozmaz.
+    if (newer) Object.assign(out, { stage: cur.stage > 0 ? max(1, cur.stage - 1) : inc.stage, interval: inc.interval, due: inc.due, streak: inc.streak, advDay: inc.advDay });
+  } else if (newer || cur.streak > 0) {
+    Object.assign(out, { stage: max(cur.stage, inc.stage), interval: max(cur.interval, inc.interval), due: max(cur.due, inc.due), streak: max(cur.streak, inc.streak),
+      advDay: inc.advDay > cur.advDay ? inc.advDay : cur.advDay });
+  }
+  return out;
+}
+
 async function fetchProgress(pool, userId) {
   const r = await pool.query(
     `SELECT word_key, stage, interval_days, due_at, streak, lapses, correct_total, wrong_total,
@@ -429,17 +465,7 @@ async function fetchProgress(pool, userId) {
   );
   const out = {};
   for (const row of r.rows) {
-    out[row.word_key] = {
-      stage: row.stage,
-      interval: Number(row.interval_days) || 0,
-      due: row.due_at ? new Date(row.due_at).getTime() : 0,
-      streak: row.streak,
-      lapses: row.lapses,
-      correct: row.correct_total,
-      wrong: row.wrong_total,
-      seen: row.last_seen_at ? new Date(row.last_seen_at).getTime() : 0,
-      advDay: row.last_advance_day || ''
-    };
+    out[row.word_key] = progressOf(row);
   }
   return out;
 }
@@ -458,44 +484,69 @@ function toTs(ms) {
   return new Date(n).toISOString();
 }
 
+// Dönen değer: { saved, merged } — merged: başka cihazla birleştirildiği için gönderilenden farklı yazılan kayıtlar
 async function saveProgress(pool, userId, items) {
   const list = (Array.isArray(items) ? items : []).slice(0, 300);
-  const rows = [];
-  const seen = new Set();
+  const incoming = new Map();
   for (const it of list) {
     const key = normalizeWordKey(it && it.word);
-    if (!key || key.length > 255 || seen.has(key)) continue;
-    seen.add(key);
-    rows.push([
-      key,
-      clampInt(it.stage, 0, 4),
-      Math.min(365, Math.max(0, Number(it.interval) || 0)),
-      toTs(it.due),
-      clampInt(it.streak, 0, 100000),
-      clampInt(it.lapses, 0, 100000),
-      clampInt(it.correct, 0, 1000000),
-      clampInt(it.wrong, 0, 1000000),
-      toTs(it.seen),
-      /^\d{4}-\d{2}-\d{2}$/.test(String(it.advDay || '')) ? String(it.advDay) : null
-    ]);
+    if (!key || key.length > 255 || incoming.has(key)) continue;
+    const ms = (v) => { const t = toTs(v); return t ? new Date(t).getTime() : 0; };
+    incoming.set(key, {
+      rec: {
+        stage: clampInt(it.stage, 0, 4),
+        interval: Math.min(365, Math.max(0, Number(it.interval) || 0)),
+        due: ms(it.due),
+        streak: clampInt(it.streak, 0, 100000),
+        lapses: clampInt(it.lapses, 0, 100000),
+        correct: clampInt(it.correct, 0, 1000000),
+        wrong: clampInt(it.wrong, 0, 1000000),
+        seen: ms(it.seen),
+        advDay: /^\d{4}-\d{2}-\d{2}$/.test(String(it.advDay || '')) ? String(it.advDay) : ''
+      },
+      base: it.base === undefined || it.base === null || !Number.isFinite(Number(it.base)) ? null : Number(it.base),
+      bad: it.bad === true
+    });
   }
-  if (rows.length === 0) return 0;
-  const col = (i) => rows.map(r => r[i]);
-  await pool.query(
-    `INSERT INTO word_progress (user_id, word_key, stage, interval_days, due_at, streak, lapses,
-                                correct_total, wrong_total, last_seen_at, last_advance_day, updated_at)
-     SELECT $1, t.k, t.st, t.iv, t.du, t.sk, t.lp, t.co, t.wr, t.se, t.ad, CURRENT_TIMESTAMP
-       FROM unnest($2::text[], $3::smallint[], $4::real[], $5::timestamptz[], $6::int[], $7::int[],
-                   $8::int[], $9::int[], $10::timestamptz[], $11::text[])
-         AS t(k, st, iv, du, sk, lp, co, wr, se, ad)
-     ON CONFLICT (user_id, word_key) DO UPDATE SET
-       stage = EXCLUDED.stage, interval_days = EXCLUDED.interval_days, due_at = EXCLUDED.due_at,
-       streak = EXCLUDED.streak, lapses = EXCLUDED.lapses, correct_total = EXCLUDED.correct_total,
-       wrong_total = EXCLUDED.wrong_total, last_seen_at = EXCLUDED.last_seen_at,
-       last_advance_day = EXCLUDED.last_advance_day, updated_at = CURRENT_TIMESTAMP`,
-    [userId, col(0), col(1), col(2), col(3), col(4), col(5), col(6), col(7), col(8), col(9)]
-  );
-  return rows.length;
+  if (incoming.size === 0) return { saved: 0, merged: [] };
+  const keys = Array.from(incoming.keys()).sort();   // hep aynı sırada kilitle (karşılıklı bekleme olmasın)
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Aynı kullanıcının eşzamanlı kayıtları sıraya girsin (henüz satırı olmayan kelimeler dahil)
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const cur = await client.query(`SELECT ${PROGRESS_COLS} FROM word_progress WHERE user_id = $1 AND word_key = ANY($2::text[])`, [userId, keys]);
+    const current = new Map(cur.rows.map(r => [r.word_key, progressOf(r)]));
+    const merged = [];
+    const rows = keys.map(k => {
+      const { rec, base, bad } = incoming.get(k);
+      const m = mergeProgress(current.get(k), rec, base, bad);
+      if (m !== rec) merged.push({ word: k, ...m });
+      return [k, m.stage, m.interval, toTs(m.due), m.streak, m.lapses, m.correct, m.wrong, toTs(m.seen), m.advDay || null];
+    });
+    const col = (i) => rows.map(r => r[i]);
+    await client.query(
+      `INSERT INTO word_progress (user_id, word_key, stage, interval_days, due_at, streak, lapses,
+                                  correct_total, wrong_total, last_seen_at, last_advance_day, updated_at)
+       SELECT $1, t.k, t.st, t.iv, t.du, t.sk, t.lp, t.co, t.wr, t.se, t.ad, CURRENT_TIMESTAMP
+         FROM unnest($2::text[], $3::smallint[], $4::real[], $5::timestamptz[], $6::int[], $7::int[],
+                     $8::int[], $9::int[], $10::timestamptz[], $11::text[])
+           AS t(k, st, iv, du, sk, lp, co, wr, se, ad)
+       ON CONFLICT (user_id, word_key) DO UPDATE SET
+         stage = EXCLUDED.stage, interval_days = EXCLUDED.interval_days, due_at = EXCLUDED.due_at,
+         streak = EXCLUDED.streak, lapses = EXCLUDED.lapses, correct_total = EXCLUDED.correct_total,
+         wrong_total = EXCLUDED.wrong_total, last_seen_at = EXCLUDED.last_seen_at,
+         last_advance_day = EXCLUDED.last_advance_day, updated_at = CURRENT_TIMESTAMP`,
+      [userId, ...Array.from({ length: 10 }, (_, i) => col(i))]
+    );
+    await client.query('COMMIT');
+    return { saved: rows.length, merged };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 module.exports = {

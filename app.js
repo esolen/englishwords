@@ -199,7 +199,7 @@ const WordStore = {
   },
 
   // "Bunu Öğrendim" — kelimeyi Zorlu Kelimeler listesinden kalıcı olarak çıkarır
-  // (yerel durum + localStorage + Neon PostgreSQL). Yalnızca zorlu kelimeler için çağrılır.
+  // (yerel durum + ListSync kuyruğu + Neon PostgreSQL). Yalnızca zorlu kelimeler için çağrılır.
   learnHardWord(word) {
     if (!word || !word.en) return false;
     const en = String(word.en);
@@ -210,14 +210,6 @@ const WordStore = {
     if (!target || !this.isDifficultWord(target)) return false;
 
     target.wrongCount = 0;
-
-    // Çevrimdışı/yedek senkronizasyon: öğrenilen zorlu kelimeler localStorage'da tutulur
-    try {
-      const raw = localStorage.getItem('learned_hard_words_v1');
-      const arr = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
-      if (!arr.includes(lower)) arr.push(lower);
-      localStorage.setItem('learned_hard_words_v1', JSON.stringify(arr));
-    } catch (e) { /* yoksay */ }
 
     this.notifyUpdate();
     if (AuthStore && AuthStore.user && AuthStore.user.id) {
@@ -404,7 +396,11 @@ const WordProgress = {
   },
 
   map: new Map(),
-  dirty: new Set(),
+  dirty: new Map(),        // gönderilmeyi bekleyenler: kelime → { rec, base, bad }
+  sending: new Map(),      // şu an yolda olanlar
+  busy: false,
+  loadedAt: 0,
+  REFRESH_MS: 10 * 60000,
   flushTimer: null,
 
   key(word) {
@@ -425,29 +421,56 @@ const WordProgress = {
     return p ? p.stage : 0;
   },
 
-  load(obj) {
-    this.map = new Map();
-    if (obj && typeof obj === 'object') {
-      Object.entries(obj).forEach(([k, v]) => {
-        if (!k || !v) return;
-        this.map.set(k, {
-          stage: Math.min(4, Math.max(0, Number(v.stage) || 0)),
-          interval: Number(v.interval) || 0,
-          due: Number(v.due) || 0,
-          streak: Number(v.streak) || 0,
-          lapses: Number(v.lapses) || 0,
-          correct: Number(v.correct) || 0,
-          wrong: Number(v.wrong) || 0,
-          seen: Number(v.seen) || 0,
-          advDay: String(v.advDay || '')
-        });
-      });
-    }
+  _clean(v) {
+    return {
+      stage: Math.min(4, Math.max(0, Number(v.stage) || 0)),
+      interval: Number(v.interval) || 0,
+      due: Number(v.due) || 0,
+      streak: Number(v.streak) || 0,
+      lapses: Number(v.lapses) || 0,
+      correct: Number(v.correct) || 0,
+      wrong: Number(v.wrong) || 0,
+      seen: Number(v.seen) || 0,
+      advDay: String(v.advDay || '')
+    };
   },
 
+  // Sunucudaki ilerleme + bu cihazda henüz gönderilememiş kayıtlar.
+  // obj null ise sunucu ilerlemeyi okuyamamıştır: eldeki korunur, birazdan yeniden istenir.
+  load(obj) {
+    const uid = this._uid(), old = this.map;
+    if (obj && typeof obj === 'object') {
+      this.map = new Map();
+      Object.entries(obj).forEach(([k, v]) => { if (k && v) this.map.set(k, this._clean(v)); });
+      // İstek yoldayken verilen cevaplar geri gitmesin
+      old.forEach((p, k) => { const srv = this.map.get(k); if (!srv || p.seen > srv.seen) this.map.set(k, p); });
+      this.loadedAt = Date.now();
+    } else {
+      this.loadedAt = 0;
+      setTimeout(() => this.refresh(), 15000);
+    }
+    if (!uid) return;
+    const sent = [];
+    Object.entries(LocalQueue.read('progress_pending_v1_' + uid)).forEach(([k, q]) => {
+      if (!q || !q.rec || !(q.rec.seen > 0)) { sent.push(k); return; }
+      const srv = this.map.get(k);
+      if (this.dirty.has(k) || this.sending.has(k)) return;
+      if (obj && obj[k] && Number(obj[k].seen) === q.rec.seen) { sent.push(k); return; }   // ulaşmış, yanıtı kaybolmuş
+      const rec = this._clean(q.rec);
+      this.dirty.set(k, { rec: { ...rec }, base: Number(q.base) || 0, bad: !!q.bad });
+      if (!srv || srv.seen <= rec.seen) this.map.set(k, rec);
+    });
+    if (sent.length) this._stash(uid, o => sent.forEach(k => delete o[k]));
+    if (this.dirty.size) this.scheduleFlush(300);
+  },
+
+  // Yalnızca belleği boşaltır; gönderilememiş kayıtlar o kullanıcının cihaz kuyruğunda kalır
   reset() {
     this.map = new Map();
     this.dirty.clear();
+    this.sending.clear();
+    this.busy = false;
+    this.loadedAt = 0;
     clearTimeout(this.flushTimer);
     LevelFocus.reset();
   },
@@ -469,7 +492,10 @@ const WordProgress = {
     const cap = this.SKILL_CAP[skill];
     const p = this.map.get(k) || this._blank();
     const before = p.stage;
-    p.seen = now;
+    const queued = this.dirty.get(k) || this.sending.get(k);
+    const base = queued ? queued.base : p.seen;
+    const bad = !!(queued && queued.bad) || (!correct && (cap > 0 || skill === 'guess'));
+    p.seen = Math.max(now, p.seen + 1);   // her kayıt öncekinden yeni olmalı (kuyruk ve çakışma buna bakar)
     let advanced = false;
     let dropped = false;
 
@@ -511,7 +537,9 @@ const WordProgress = {
     }
 
     this.map.set(k, p);
-    this.dirty.add(k);
+    const entry = { rec: { ...p }, base, bad };
+    this.dirty.set(k, entry);
+    if (this._uid()) this._stash(this._uid(), o => { o[k] = entry; });
     this.scheduleFlush();
     return { stage: p.stage, advanced, dropped };
   },
@@ -586,35 +614,152 @@ const WordProgress = {
     this.flushTimer = setTimeout(() => this.flush(), delay);
   },
 
+  // --- Bekleyen kayıtların cihazdaki kopyası (kullanıcıya özel) ------------------
+  // Her cevap önce buraya yazılır, sunucu onaylayınca silinir: bağlantı kopsa ya da sekme kapansa da kaybolmaz.
+  // { kelime: { rec, base, bad } } — base: cevaptan önce bildiğimiz sunucu kaydının "seen" değeri (çakışma tespiti),
+  // bad: o kayıttan beri yanlış yapıldı mı.
+  _uid() { return AuthStore && AuthStore.user && AuthStore.user.token ? AuthStore.user.id : null; },
+  _stash(uid, change) { return LocalQueue.edit('progress_pending_v1_' + uid, change); },
+
   async flush(keepalive = false) {
     clearTimeout(this.flushTimer);
-    if (this.dirty.size === 0) return;
-    if (!AuthStore || !AuthStore.user || !AuthStore.user.token) return;
-    const keys = Array.from(this.dirty).slice(0, keepalive ? 150 : 300);
-    const items = keys.map(k => Object.assign({ word: k }, this.map.get(k)));
-    keys.forEach(k => this.dirty.delete(k));
+    const uid = this._uid();
+    if (!uid || this.dirty.size === 0 || (this.busy && !keepalive)) return;
+    const batch = Array.from(this.dirty).slice(0, keepalive ? 150 : 300);
+    batch.forEach(([k, q]) => { this.dirty.delete(k); this.sending.set(k, q); });
+    if (!keepalive) this.busy = true;
+    let data = null;
     try {
       const resp = await apiFetch('/api/words', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'progress', items }),
-        keepalive
+        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad })) }),
+        keepalive,
+        signal: requestTimeout()
       });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    } catch (e) {
-      // Kaydedilemedi: bir sonraki denemede tekrar gönder
-      keys.forEach(k => this.dirty.add(k));
-      if (!keepalive) this.scheduleFlush(15000);
-    }
-    if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(500);
+      if (resp.ok) data = await resp.json().catch(() => ({}));
+    } catch (e) { /* aşağıda yeniden sıraya alınır */ }
+    if (!keepalive) this.busy = false;
+    if (data) this._stash(uid, o => batch.forEach(([k, q]) => { if (o[k] && o[k].rec.seen <= q.rec.seen) delete o[k]; }));
+    // Bu arada oturum kapandı/değiştiyse belleğe dokunma: kayıtlar o kullanıcının cihaz kuyruğunda durur
+    if (this._uid() !== uid) return;
+    const merged = new Map(((data && data.merged) || []).map(m => [m.word, m]));
+    batch.forEach(([k, q]) => {
+      if (this.sending.get(k) === q) this.sending.delete(k);
+      const newer = this.dirty.get(k);
+      if (data) {
+        if (newer) { newer.base = q.rec.seen; this._stash(uid, o => { if (o[k]) o[k].base = newer.base; }); }
+        else if (merged.has(k)) this.map.set(k, this._clean(merged.get(k)));   // başka cihazla birleştirildi
+      } else if (!newer) this.dirty.set(k, q);
+    });
+    if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(data ? 500 : 15000);
+  },
+
+  // Uygulama uzun süre açık kaldıysa başka cihazdaki ilerlemeyi al (kelimeler yeniden indirilmez)
+  async refresh() {
+    const uid = this._uid();
+    if (!uid || this.refreshing || Date.now() - this.loadedAt < this.REFRESH_MS) return;
+    this.refreshing = true;
+    try {
+      const resp = await apiFetch('/api/words?progress=1', { signal: requestTimeout() });
+      const data = resp.ok ? await resp.json() : null;
+      if (data && data.progress && this._uid() === uid) {
+        this.load(data.progress);
+        updateHeaderBadges();
+      }
+    } catch (e) { /* bağlantı yok: sonraki görünür olmada yeniden denenir */ }
+    this.refreshing = false;
   }
 };
 
-// Sayfa gizlenirken/kapatılırken bekleyen ilerlemeyi gönder
+// Yanıt gelmeyen istek kuyruğu kilitlemesin
+function requestTimeout(ms = 20000) {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
+}
+
+// localStorage'da { anahtar: değer } nesnesi. Oku-değiştir-yaz: iki sekme birbirinin kaydını silmesin.
+const LocalQueue = {
+  read(key) {
+    try { const o = JSON.parse(localStorage.getItem(key) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+  },
+  edit(key, change) {
+    const o = this.read(key);
+    change(o);
+    try { if (Object.keys(o).length) localStorage.setItem(key, JSON.stringify(o)); else localStorage.removeItem(key); } catch (e) { /* depolama dolu/kapalı: bellekteki kuyruk çalışır */ }
+    return o;
+  }
+};
+
+// Yıldız (study) ve zorlu (wrong) işaretlerinin gönderim kuyruğu. Kelime başına SON işlem geçerlidir;
+// sunucu onaylayana kadar cihazda durur, sırayla gönderilir.
+const ListSync = {
+  URL: { study: { add: '/api/study-list/add', remove: '/api/study-list/remove' }, wrong: { add: '/api/words/wrong', remove: '/api/statistics/remove-wrong' } },
+  mem: {},          // depolama kapalıysa yedek
+  running: null,
+  timer: null,
+
+  _key(uid) { return 'list_pending_v1_' + uid; },
+  done: new Set(),  // gönderilmiş işlemler: cihazdan silinemezse (depolama hatası) yeniden gönderilmesin
+  pending(uid = WordProgress._uid()) {
+    if (!uid) return {};
+    const all = { ...LocalQueue.read(this._key(uid)), ...(this.mem[uid] || {}) };
+    Object.keys(all).forEach(k => { if (!all[k] || this.done.has(all[k].t)) delete all[k]; });
+    return all;
+  },
+
+  put(kind, word, op) {
+    const uid = WordProgress._uid(), w = String(word || '').trim().toLowerCase();
+    if (!uid || !w) return;
+    const item = { op, t: Date.now() + Math.random() };
+    (this.mem[uid] = this.mem[uid] || {})[kind + ':' + w] = item;
+    LocalQueue.edit(this._key(uid), o => { o[kind + ':' + w] = item; });
+    this.flush();
+  },
+
+  flush() {
+    if (!this.running) this.running = this._run().finally(() => { this.running = null; });
+    return this.running;
+  },
+
+  async _run() {
+    clearTimeout(this.timer);
+    const uid = WordProgress._uid();
+    for (;;) {
+      if (!uid || WordProgress._uid() !== uid) return;
+      const next = Object.entries(this.pending(uid))[0];
+      if (!next) return;
+      const [k, item] = next, i = k.indexOf(':'), url = (this.URL[k.slice(0, i)] || {})[item.op], word = k.slice(i + 1);
+      let done = !url;
+      if (url) {
+        try {
+          const resp = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, signal: requestTimeout(),
+            body: JSON.stringify({ word, english: word, action: item.op }) });
+          done = resp.ok || resp.status === 400;   // 400: geçersiz kayıt, tekrar denemek anlamsız
+        } catch (e) { /* bağlantı yok */ }
+      }
+      if (!done) { this.timer = setTimeout(() => this.flush(), 15000); return; }
+      const drop = o => { if (o && o[k] && o[k].t === item.t) delete o[k]; };
+      this.done.add(item.t);
+      drop(this.mem[uid]);
+      LocalQueue.edit(this._key(uid), drop);
+    }
+  },
+
+  // Sunucudan gelen listelerin üstüne henüz gönderilememiş işlemleri uygula
+  apply(kind, change) {
+    Object.entries(this.pending()).forEach(([k, item]) => { if (k.startsWith(kind + ':')) change(k.slice(kind.length + 1), item.op === 'add'); });
+  }
+};
+
+// Sayfa gizlenirken/kapatılırken bekleyenleri gönder; geri gelince ve bağlantı dönünce yeniden dene
 if (typeof document !== 'undefined') {
+  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') WordProgress.flush(true);
+    else resumeSync();
   });
+  window.addEventListener('online', resumeSync);
+  window.addEventListener('focus', resumeSync);
 }
 
 const AudioService = {
@@ -11301,9 +11446,15 @@ const AuthStore = {
       });
     }
 
-    const handleLogout = () => {
-      // Bekleyen ilerlemeyi gönder, ardından sunucudaki oturumu sonlandır
-      WordProgress.flush(true);
+    let leaving = false;
+    const handleLogout = async () => {
+      if (leaving) return;
+      leaving = true;
+      // Önce bekleyenler gönderilir (en çok 4 sn), SONRA oturum kapatılır; tersi olursa sunucu kayıtları reddeder
+      const sendAll = async () => { while (WordProgress.busy) await new Promise(r => setTimeout(r, 50)); await WordProgress.flush(); await ListSync.flush(); };
+      await Promise.race([sendAll().catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+      leaving = false;
+      const waiting = WordProgress.dirty.size + WordProgress.sending.size + Object.keys(ListSync.pending()).length;
       if (this.user && this.user.token) {
         apiFetch('/api/auth/login', {
           method: 'POST',
@@ -11316,7 +11467,8 @@ const AuthStore = {
       localStorage.removeItem(this.USER_STORAGE_KEY);
       WordStore.setWords([]);
       this.showGate();
-      showToast('Oturum kapatıldı.', 'info');
+      if (waiting) showToast('Oturum kapatıldı. Gönderilemeyen çalışmaların bu cihazda saklandı; tekrar giriş yapınca gönderilecek.', 'warning');
+      else showToast('Oturum kapatıldı.', 'info');
     };
 
     if (logoutBtn) {
@@ -11342,6 +11494,8 @@ const AuthStore = {
     let words = [];
     let fetched = false;
     try {
+      // 0. Önceki açılışta gönderilememiş yıldız/zorlu işaretleri önce gitsin (bağlantı yavaşsa bekletme)
+      await Promise.race([ListSync.flush(), new Promise(r => setTimeout(r, 3000))]);
       // 1. Kullanıcının Kelimelerini Çek
       const resp = await apiFetch(`/api/words?user_id=${this.user.id}`);
       if (resp.ok) {
@@ -11364,7 +11518,7 @@ const AuthStore = {
             wrongCount: 0
           }));
           // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları
-          WordProgress.load(data.progress || {});
+          WordProgress.load(data.progress || null);
           StepByStepLessonsGame.badge(data.lesson_level);
           LevelFocus.update(data.lesson_level, data.level_ready);
         }
@@ -11377,6 +11531,7 @@ const AuthStore = {
           const wrongData = await wrongResp.json();
           if (wrongData.success && Array.isArray(wrongData.wrongWords)) {
             const wrongSet = new Set(wrongData.wrongWords.map(w => String(w || '').toLowerCase()));
+            ListSync.apply('wrong', (w, on) => { if (on) wrongSet.add(w); else wrongSet.delete(w); });
             words.forEach(w => {
               if (w.en && wrongSet.has(String(w.en).toLowerCase())) {
                 w.wrongCount = 1;
@@ -11394,7 +11549,9 @@ const AuthStore = {
         if (studyResp.ok) {
           const studyData = await studyResp.json();
           if (studyData.success && Array.isArray(studyData.studyList)) {
-            WordStore.setStudyList(studyData.studyList);
+            const list = new Set(studyData.studyList.map(w => String(w || '').toLowerCase()));
+            ListSync.apply('study', (w, on) => { if (on) list.add(w); else list.delete(w); });
+            WordStore.setStudyList(Array.from(list));
           }
         }
       } catch (err) {
@@ -11414,50 +11571,8 @@ const AuthStore = {
     }
   },
 
-  async syncStudyListWord(wordEn, action = 'add') {
-    if (!this.user || !this.user.id || !wordEn) return;
-    try {
-      const endpoint = action === 'remove' ? '/api/study-list/remove' : '/api/study-list/add';
-      await apiFetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          user_id: this.user.id,
-          english: wordEn
-        })
-      });
-    } catch (e) {
-      console.warn('Sync study list word error:', e);
-    }
-  },
-
-  async syncWrongWord(wordEn, action = 'add') {
-    if (!this.user || !this.user.id || !wordEn) return;
-    try {
-      if (action === 'remove') {
-        await apiFetch('/api/statistics/remove-wrong', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            user_id: this.user.id,
-            word: wordEn
-          })
-        });
-      } else {
-        await apiFetch('/api/words/wrong', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            user_id: this.user.id,
-            word: wordEn,
-            action: action
-          })
-        });
-      }
-    } catch (e) {
-      console.warn('Sync wrong word failed:', e);
-    }
-  },
+  syncStudyListWord(wordEn, action = 'add') { ListSync.put('study', wordEn, action); },
+  syncWrongWord(wordEn, action = 'add') { ListSync.put('wrong', wordEn, action); },
 
   async recordStatToBackend(gameType, score, wrongWords = []) {
     if (!this.user || !this.user.id) return;

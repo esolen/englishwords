@@ -32,8 +32,13 @@ module.exports = async function handler(req, res) {
       if (body.action !== 'progress') {
         return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
       }
-      const saved = await saveProgress(pool, userId, body.items);
-      return res.status(200).json({ success: true, saved });
+      const { saved, merged } = await saveProgress(pool, userId, body.items);
+      return res.status(200).json({ success: true, saved, merged });
+    }
+
+    // Yalnızca ilerleme: uzun süre açık kalan uygulama başka cihazdaki çalışmayı buradan alır
+    if (req.query && req.query.progress) {
+      return res.status(200).json({ success: true, progress: await fetchProgress(pool, userId) });
     }
 
     // YDS alanları atanmamış kelimeleri zenginleştir. İşlem tek toplu UPDATE ile ve
@@ -63,10 +68,11 @@ module.exports = async function handler(req, res) {
       library: !!r.is_library
     }));
 
-    let progress = {};
+    let progress = null;
     try {
       progress = await fetchProgress(pool, userId);
     } catch (progErr) {
+      // null = okunamadı. Boş nesne DÖNMEYİN: istemci bütün kelimeleri "yeni" sanır.
       console.warn('Progress fetch skipped:', progErr && progErr.message);
     }
 
