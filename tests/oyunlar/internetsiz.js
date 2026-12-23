@@ -1,0 +1,241 @@
+// İnternetsiz açılış: cihaz kopyası (IndexedDB), üç yükleme durumu ve service worker önbelleği
+const {chromium,devices}=require('playwright');
+const V=require('path').join(__dirname,'../node_modules/'), OUT=require('path').join(__dirname,'../.cikti/');
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,300)));if(!c)fails++;};
+const ROOT='http://localhost:'+process.env.PORT, B=ROOT+'/api/auth/', U=ROOT+'/api/';
+const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json()];};
+const down=v=>fetch(ROOT+'/__down?v='+v);
+const G=(p,f,a)=>p.evaluate(f,a);
+const stubs=async t=>{
+  await t.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
+  await t.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
+  await t.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:'',contentType:'text/css'}));
+};
+// net.on=false: /api istekleri ağ hatası verir (internet yok); sayfa dosyaları gelmeye devam eder
+async function device(b,opts={},init){
+  const c=await b.newContext(Object.assign({serviceWorkers:'block',viewport:{width:1000,height:900}},opts)), net={on:true,calls:[]};
+  if(init) await c.addInitScript(init);
+  const p=await c.newPage(); p.errs=[]; p.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))p.errs.push(e.message)});
+  await stubs(p);
+  await p.route(/\/api\//,r=>{net.calls.push(r.request().url()); return net.on?r.continue():r.abort('internetdisconnected');});
+  return {c,p,net};
+}
+const css=p=>p.addStyleTag({content:'.hidden{display:none !important}'});
+const open=async p=>{await p.goto(ROOT+'/'); await css(p);};
+const reload=async p=>{await p.reload(); await css(p);};
+const login=async(p,u)=>{await p.fill('#gate-username',u);await p.fill('#gate-password','Cevrimdisi2026x');await p.click('#gate-auth-submit-btn');await p.waitForFunction(()=>AuthStore.user&&AuthStore.wordState==='hazir'&&WordStore.words.length>20);await p.click('#ep-later',{timeout:800}).catch(()=>{});};
+const ready=p=>p.waitForFunction(()=>AuthStore.wordState==='hazir'&&!AuthStore._loading&&WordStore.words.length>20,null,{timeout:8000});
+const idle=p=>p.waitForFunction(()=>!WordProgress.dirty.size&&!WordProgress.sending.size&&!Object.keys(ListSync.pending()).length&&!AuthStore._loading,null,{timeout:8000});
+const copy=(p,uid)=>G(p,async id=>{const c=await OfflineCopy.read(id);return c&&{n:c.words.length,study:c.study,wrong:c.wrong,progress:c.progress}},uid);
+const view=p=>G(p,()=>{const v=id=>{const e=document.getElementById(id);return !!e&&e.getClientRects().length>0};return {n:WordStore.words.length,strip:v('offline-strip')&&document.getElementById('offline-strip').textContent,box:v('words-state')&&document.getElementById('words-state-text').textContent,retry:v('words-retry-btn'),empty:v('empty-library-banner')}});
+const st=(p,w)=>G(p,w=>({stage:WordProgress.stageOf({en:w}),study:WordStore.isInStudyList(w),wrong:(WordStore.words.find(x=>x.en===w)||{}).wrongCount}),w);
+const logout=async p=>{await G(p,()=>document.getElementById('inline-logout-btn').click());await p.waitForFunction(()=>!AuthStore.user,null,{timeout:8000});};
+
+(async()=>{
+  const b=await chromium.launch();
+  for(const u of ['ayse','zeki']){const g=await post('register',{username:u,password:'Cevrimdisi2026x',email:u+'@x.com'});if(g[0]>=300)console.log('INFO kayıt',JSON.stringify(g));}
+  const tok=async u=>(await post('login',{username:u,password:'Cevrimdisi2026x'}))[1].token, A=await tok('ayse'), Z=await tok('zeki');
+  const H=t=>({'Content-Type':'application/json',Authorization:'Bearer '+t}), get=async(q,t=A)=>(await fetch(U+q,{headers:H(t)})).json();
+  const send=async(q,body,t=A)=>(await fetch(U+q,{method:'POST',headers:H(t),body:JSON.stringify(body)})).json();
+  const N=Date.now()-1e6, R=o=>({stage:1,interval:1,due:N+864e5,streak:1,lapses:0,correct:1,wrong:0,seen:N,advDay:'2026-12-01',...o});
+  await send('words',{action:'progress',items:[{word:'vague',...R({stage:3})}]});
+  await send('study-list/add',{word:'brief',english:'brief'}); await send('words/wrong',{word:'notion',english:'notion'});
+  await send('words/add',{words:[{english:'zekionly',turkish:'yalnız zeki'}]},Z);
+
+  // 1. Çevrimiçi açılış kopyayı yazar
+  const {c,p,net}=await device(b); await open(p); await login(p,'ayse'); await ready(p);
+  const uid=await G(p,()=>AuthStore.user.id), total=await G(p,()=>WordStore.words.length);
+  await p.waitForTimeout(500); let k=await copy(p,uid);
+  ok(k&&k.n===total&&k.study.includes('brief')&&k.wrong.includes('notion')&&k.progress.vague.stage===3,'cihaz kopyası yazılır',k&&{...k,progress:0});
+
+  // 2. İnternetsiz yenileme
+  net.on=false; await reload(p); await ready(p); let v=await view(p);
+  ok(v.n===total&&/^İnternet yok/.test(v.strip)&&!v.box&&!v.empty,'internetsiz yenilemede kelimeler ve şerit',v);
+  ok((await st(p,'vague')).stage===3&&(await st(p,'brief')).study&&(await st(p,'notion')).wrong===1,'aşama, yıldız ve zorlu gelir',[await st(p,'vague'),await st(p,'brief'),await st(p,'notion')]);
+
+  // 3. İnternetsiz cevap, ikinci internetsiz açılış, bağlantı dönüşü
+  await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='adequate').id,'multiple-choice');WordStore.toggleStudyList('accurate')});
+  await reload(p); await ready(p);
+  ok((await st(p,'adequate')).stage===1&&(await st(p,'accurate')).study,'internetsiz cevap ikinci internetsiz açılışta görünür');
+  net.on=true; await G(p,()=>window.dispatchEvent(new Event('online'))); await p.waitForFunction(()=>!AuthStore.degraded); await idle(p);
+  ok((await get('words?progress=1')).progress.adequate&&(await get('study-list')).studyList.includes('accurate'),'bağlantı dönünce sunucuya gider');
+  ok(!(await view(p)).strip,'şerit kaybolur',await view(p));
+  // onaylanıp kuyruktan silinen kayıtlar kopyada da güncel
+  await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='exact').id,'multiple-choice');WordStore.toggleStudyList('exact');return WordProgress.flush()}); await idle(p);
+  net.on=false; await reload(p); await ready(p);
+  ok(!(await G(p,()=>Object.keys(localStorage).some(x=>/pending/.test(x))))&&(await st(p,'exact')).stage===1&&(await st(p,'exact')).study,'gönderilen cevap ve yıldız kopyada da var',await st(p,'exact'));
+  net.on=true;
+
+  // 4. Sunucu 504
+  await down(1); await reload(p); await ready(p); v=await view(p);
+  ok(v.n===total&&/^Sunucuya ulaşılamadı/.test(v.strip),'sunucu 504: kopyadan açılır',v);
+  await down(0); await G(p,()=>document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(()=>!AuthStore.degraded,null,{timeout:8000});
+  ok(!(await view(p)).strip,'sunucu düzelince şerit kaybolur');
+
+  // 5. Tek liste ucu bozuk
+  for(const [re,ad] of [[/api\/study-list\?/,'yıldız'],[/api\/words\/wrong\?/,'zorlu']]){
+    await p.route(re,r=>r.fulfill({status:500,body:'x'})); await reload(p); await ready(p);
+    const a=await st(p,'brief'), z=await st(p,'notion'); ok(a.study&&z.wrong===1,ad+' ucu bozukken liste boşalmaz',[a,z]); await p.unroute(re);
+  }
+  k=await copy(p,uid); ok(k.study.includes('brief')&&k.wrong.includes('notion'),'bozuk uç kopyayı da boşaltmaz',[k.study,k.wrong]);
+
+  // 6. Oyun açıkken liste değişmez
+  net.on=false; await reload(p); await ready(p); await G(p,()=>launchGame('multiple-choice'));
+  await send('words/add',{words:[{english:'zzyeni',turkish:'yeni gelen'}]}); net.on=true; net.calls.length=0;
+  await G(p,()=>{window.__w=WordStore.words;window.dispatchEvent(new Event('online'))}); await p.waitForTimeout(1200);
+  ok(await G(p,()=>WordStore.words===window.__w)&&!net.calls.some(u=>/api\/words\?user_id/.test(u)),'oyun açıkken liste yenilenmez',net.calls);
+  await G(p,()=>closeGame()); await p.waitForFunction(n=>WordStore.words.length===n+1&&!AuthStore.degraded,total,{timeout:8000});
+  ok(true,'ana ekrana dönünce taze liste gelir');
+
+  // 7. Çıkış kopyayı siler, hesaplar karışmaz
+  await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid));
+  await login(p,'zeki'); await ready(p); const zid=await G(p,()=>AuthStore.user.id); await p.waitForTimeout(500);
+  net.on=false; await reload(p); await ready(p);
+  ok(await G(p,()=>WordStore.words.some(w=>w.en==='zekionly')&&!WordStore.words.some(w=>w.en==='zzyeni')&&!WordStore.studyList.size&&!WordProgress.map.size)&&!(await copy(p,uid)),'ikinci hesap yalnızca kendi verisini görür');
+  // başka hesabın kopyası duruyor olsa da okunmaz
+  await G(p,()=>{const u=JSON.parse(localStorage.getItem(AuthStore.USER_STORAGE_KEY));u.id=999999;localStorage.setItem(AuthStore.USER_STORAGE_KEY,JSON.stringify(u))});
+  await reload(p); await p.waitForFunction(()=>AuthStore.wordState==='ulasilamadi',null,{timeout:8000});
+  ok((await view(p)).n===0,'başka uid\'nin kopyası okunmaz',await view(p));
+  await G(p,id=>{const u=JSON.parse(localStorage.getItem(AuthStore.USER_STORAGE_KEY));u.id=id;localStorage.setItem(AuthStore.USER_STORAGE_KEY,JSON.stringify(u))},zid);
+  net.on=true; await reload(p); await ready(p);
+
+  // 8. Geç gelen yanıt: çıkıştan sonra ne listeye ne kopyaya yazılır
+  let release; const gate=new Promise(r=>release=r), slow=/api\/words\?user_id/;
+  await p.route(slow,async r=>{await gate;await r.continue()});
+  await G(p,()=>{AuthStore.fetchUserWords()}); await p.waitForTimeout(300); await logout(p); release(); await p.waitForTimeout(1000); await p.unroute(slow);
+  ok((await view(p)).n===0&&!(await copy(p,zid))&&await G(p,()=>!WordProgress.map.size&&!AuthStore.wordState),'çıkıştan sonra gelen yanıt yok sayılır',await view(p));
+
+  // 9. 401 internetsizlik sayılmaz
+  await login(p,'ayse'); await ready(p); await p.waitForTimeout(500); ok(!!(await copy(p,uid)),'kopya yeniden oluşur');
+  await p.route(/api\/words\?user_id/,r=>r.fulfill({status:401,json:{}})); await reload(p); await p.waitForFunction(()=>!AuthStore.user,null,{timeout:8000}); await p.waitForTimeout(400);
+  ok(!(await copy(p,uid))&&(await view(p)).n===0,'401: kopya silinir, giriş ekranı'); await p.unroute(/api\/words\?user_id/);
+  ok(!p.errs.length,'sayfa hatası yok',p.errs); await c.close();
+
+  // 13. Zayıf bağlantı: 4 sn içinde yanıt yoksa kopyadan aç, istek sürsün
+  const w=await device(b), wp=w.p; await open(wp); await login(wp,'ayse'); await ready(wp); await wp.waitForTimeout(500);
+  const wordsRe=/api\/words\?user_id/, studyRe=/api\/study-list\?/, wrongRe=/api\/words\/wrong\?/, addRe=/api\/study-list\/add/;
+  const before=await G(wp,()=>WordStore.words.length);
+  await send('words/add',{words:[{english:'zzyavas',turkish:'geç gelen'}]});
+  const oldStudy=await get('study-list'), oldWrong=await get('words/wrong');
+  // yanıt isteğin başındaki (eski) veridir; test "bırak" deyince gelir
+  const hang=async()=>{let go; const gate=new Promise(r=>go=r); await wp.route(wordsRe,async r=>{const res=await r.fetch(); await gate; await r.fulfill({response:res})});
+    await wp.route(studyRe,r=>r.fulfill({json:oldStudy})); await wp.route(wrongRe,r=>r.fulfill({json:oldWrong})); return go;};
+  const unhang=async()=>{for(const re of [wordsRe,studyRe,wrongRe]) await wp.unroute(re);};
+  // bekleyen bir yıldız + asılı kalan gönderimi: açılıştaki 3 sn bekleme 4 sn'ye dahildir
+  w.net.on=false; await G(wp,()=>WordStore.toggleStudyList('cease')); w.net.on=true;
+  let stuck; await wp.route(addRe,r=>{stuck=r}); let release2=await hang(); let t0=Date.now(); await reload(wp);
+  await wp.waitForFunction(()=>AuthStore.degraded==='yavas'&&WordStore.words.length>20,null,{timeout:9000}); let ms=Date.now()-t0; v=await view(wp);
+  ok(ms<6000&&v.n===before&&/^Bağlantı yavaş, kayıtlı kelimelerle/.test(v.strip),'yavaş bağlantı: ~4 sn içinde kopya ekranda',[ms,v]);
+  ok((await st(wp,'cease')).study&&await G(wp,()=>!!AuthStore._loading),'bekleyen yıldız görünür, istek iptal edilmedi');
+  await wp.unroute(addRe); await stuck.continue();
+  await G(wp,()=>{WordStore.recordSuccess(WordStore.words.find(x=>x.en==='sufficient').id,'multiple-choice');WordStore.toggleStudyList('hinder');ListSync.flush();return WordProgress.flush()});
+  await wp.waitForFunction(()=>!Object.keys(ListSync.pending()).length&&!WordProgress.dirty.size&&!WordProgress.sending.size,null,{timeout:25000});
+  ok((await get('study-list')).studyList.includes('hinder')&&!oldStudy.studyList.includes('hinder'),'yıldız yanıt beklenirken onaylandı');
+  release2(); await wp.waitForFunction(()=>!AuthStore._loading&&!AuthStore.degraded,null,{timeout:8000}); v=await view(wp);
+  ok(v.n===before+1&&!v.strip,'geç gelen yanıt uygulanır, şerit kalkar',v);
+  ok((await st(wp,'hinder')).study&&(await st(wp,'cease')).study&&(await st(wp,'sufficient')).stage===1,'eski yanıt cevabı ve yıldızı geri almaz',[await st(wp,'hinder'),await st(wp,'cease'),await st(wp,'sufficient')]);
+  await unhang(); await idle(wp); await wp.waitForTimeout(400); ok((await copy(wp,uid)).study.includes('hinder'),'kopya da yıldızı korur');
+  // yanıt oyun açıkken gelirse
+  await send('words/add',{words:[{english:'zzoyun',turkish:'oyun sırasında'}]});
+  release2=await hang(); await reload(wp); await wp.waitForFunction(()=>AuthStore.degraded==='yavas',null,{timeout:9000});
+  await G(wp,()=>{launchGame('multiple-choice');window.__w=WordStore.words}); release2(); await wp.waitForFunction(()=>!AuthStore._loading,null,{timeout:8000});
+  ok(await G(wp,()=>WordStore.words===window.__w&&AuthStore.deferred),'oyun açıkken gelen yanıt listeyi değiştirmez');
+  await unhang(); await G(wp,()=>closeGame()); await wp.waitForFunction(n=>WordStore.words.length===n&&!AuthStore.degraded,before+2,{timeout:8000}); ok(true,'oyundan çıkınca taze liste');
+  // kopya yoksa beklemeye devam
+  await G(wp,()=>OfflineCopy.remove(AuthStore.user.id)); release2=await hang(); await reload(wp); await wp.waitForTimeout(5000); v=await view(wp);
+  ok(v.n===0&&/yükleniyor/.test(v.box)&&!v.strip,'kopya yoksa "yükleniyor" sürer',v); release2(); await ready(wp); await unhang();
+
+  // 14. Kendiliğinden yeniden deneme (süre testte kısaltılır)
+  ok(await G(wp,()=>AuthStore.RETRY_MS===30000&&AuthStore.SLOW_MS===4000&&!AuthStore._retryTimer),'sorun yokken zamanlayıcı yok');
+  await down(1); await G(wp,()=>{AuthStore.RETRY_MS=400;return AuthStore.fetchUserWords()});
+  await G(wp,()=>launchGame('multiple-choice')); w.net.calls.length=0; await wp.waitForTimeout(1200);
+  ok(await G(wp,()=>AuthStore.deferred&&!!AuthStore._retryTimer)&&!w.net.calls.some(u=>wordsRe.test(u)),'oyun açıkken istek yok, ertelenir',w.net.calls);
+  await G(wp,()=>closeGame()); await wp.waitForTimeout(300); await down(0);
+  await wp.waitForFunction(()=>!AuthStore.degraded&&!AuthStore._retryTimer,null,{timeout:6000}); ok(true,'sunucu düzelince olay beklemeden kendiliğinden toparlar, zamanlayıcı kalkar');
+  await down(1); await G(wp,()=>AuthStore.fetchUserWords()); ok(await G(wp,()=>!!AuthStore._retryTimer),'sorun varken zamanlayıcı kurulu'); await down(0);
+  await logout(wp); ok(await G(wp,()=>!AuthStore._retryTimer),'çıkışta zamanlayıcı temiz');
+  ok(!wp.errs.length,'yavaş bağlantıda sayfa hatası yok',wp.errs); await w.c.close();
+
+  // 10. Kopya yok + internet yok → ulaşılamadı / tekrar dene
+  const y=await device(b); await open(y.p); await login(y.p,'ayse'); await G(y.p,()=>OfflineCopy.remove(AuthStore.user.id));
+  y.net.on=false; await reload(y.p); await y.p.waitForFunction(()=>AuthStore.wordState==='ulasilamadi',null,{timeout:8000}); v=await view(y.p);
+  ok(/ulaşılamadı/.test(v.box)&&v.retry&&!v.empty&&!v.strip,'kopya yok: ulaşılamadı ve Tekrar dene',v);
+  await G(y.p,()=>launchGame('flashcards'));
+  ok(await G(y.p,()=>/Kelimelere ulaşılamadı\. Bağlantını/.test(document.body.textContent)&&!currentGameInstance&&document.getElementById('word-db-modal').classList.contains('hidden')),'oyun açılmaz, anlaşılır mesaj');
+  y.net.on=true; const hold=/api\/words\?user_id/; let go; const g2=new Promise(r=>go=r); await y.p.route(hold,async r=>{await g2;await r.continue()});
+  await y.p.click('#words-retry-btn'); v=await view(y.p); ok(/yükleniyor/.test(v.box)&&!v.retry&&!v.empty,'yükleniyor ekranı',v); go(); await ready(y.p); v=await view(y.p);
+  ok(!v.box&&!v.strip&&!v.empty,'Tekrar dene ile çalışır',v); await y.p.unroute(hold);
+  await y.p.route(hold,r=>r.fulfill({json:{success:true,words:[],progress:{}}})); await G(y.p,()=>AuthStore.fetchUserWords()); v=await view(y.p);
+  ok(v.empty&&!v.box,'gerçekten boşsa "kelimen yok" ekranı',v); await y.c.close();
+
+  // 11. IndexedDB yokken eskisi gibi
+  const n=await device(b,{},()=>{Object.defineProperty(window,'indexedDB',{value:undefined})}); await open(n.p); await login(n.p,'ayse'); await ready(n.p);
+  await G(n.p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='ample').id,'multiple-choice');return WordProgress.flush()}); await idle(n.p);
+  ok((await get('words?progress=1')).progress.ample&&(await st(n.p,'brief')).study,'IndexedDB yokken çevrimiçi çalışır');
+  n.net.on=false; await reload(n.p); await n.p.waitForFunction(()=>AuthStore.wordState==='ulasilamadi',null,{timeout:8000});
+  ok(!n.p.errs.length,'IndexedDB yokken internetsiz: ulaşılamadı, hata yok',n.p.errs); await n.c.close();
+
+  // 12. Service worker: ilk ziyaretten sonra gerçekten internetsiz açılış (telefon)
+  const s=await b.newContext({...devices['iPhone 13'],defaultBrowserType:undefined}); await stubs(s); const q=await s.newPage(); q.errs=[]; q.on('pageerror',e=>q.errs.push(e.message));
+  await q.goto(ROOT+'/'); await login(q,'ayse'); await ready(q); await G(q,()=>navigator.serviceWorker.ready);
+  await q.waitForFunction(async()=>(await caches.match('/icon-512.png'))&&(await caches.match('https://unpkg.com/lucide@latest')),null,{timeout:8000});
+  const list=()=>G(q,async()=>{const o={};for(const n of await caches.keys())o[n]=(await (await caches.open(n)).keys()).map(r=>r.url);return o});
+  let cs=await list(); const local=Object.entries(cs).find(([n])=>n.startsWith('kelime-ezber-cache-'))[1], cdn=cs['kelime-ezber-cdn']||[];
+  ok(['/','/index.html','/manifest.json?v=2.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&local.some(x=>/\/style\.css\?v=/.test(x)),'yerel dosyalar ilk kurulumda saklanır',local);
+  ok(['cdn.tailwindcss.com','unpkg.com/lucide@latest','fonts.googleapis.com/css2'].every(x=>cdn.some(u=>u.includes(x))),'CDN ve yazı tipi ayrı depoda',cdn);
+  await reload(q); await ready(q);
+  // sorgulu sayfa açılışı saklanmaz
+  const l=await s.newPage(); await l.goto(ROOT+'/?reset=gizli123'); await l.goto(ROOT+'/?verify_email=gizli456'); await l.waitForTimeout(800);
+  ok(!Object.values(await list()).flat().some(u=>/gizli/.test(u)),'?reset / ?verify_email adresleri önbellekte yok',await list());
+  await l.close();
+  await s.unrouteAll(); await s.setOffline(true); await q.reload(); await ready(q); v=await view(q);
+  ok(v.n>20&&/İnternet yok/.test(v.strip)&&await G(q,()=>!!window.lucide&&getComputedStyle(document.getElementById('auth-gate-view')).display==='none'),'internetsiz yenileme: sayfa, stiller ve kelimeler',v);
+  ok(await G(q,()=>fetch('/manifest.json?yok=1').then(()=>false,()=>true)),'deneme gerçekten internetsiz');
+  await css(q); await q.waitForTimeout(3500); await G(q,()=>window.scrollTo(0,0)); await q.screenshot({path:OUT+'internetsiz_tel.png'});
+  const o=await s.newPage(); await o.goto(ROOT+'/?reset=gizli789'); ok(await G(o,()=>!!document.getElementById('game-modules-grid')),'internetsiz sorgulu adres index.html açar'); await o.close();
+  cs=await list(); ok(!Object.values(cs).flat().some(u=>new URL(u).pathname.startsWith('/api/')),'/api yanıtı SW önbelleğinde yok');
+  const wide=await G(q,()=>({w:document.documentElement.scrollWidth,v:innerWidth,strip:document.getElementById('offline-strip').getBoundingClientRect().right}));
+  ok(wide.w<=wide.v&&wide.strip<=wide.v,'telefonda yatay taşma yok',wide);
+  await s.close();
+  const t=await device(b,{...devices['iPhone 13'],defaultBrowserType:undefined,serviceWorkers:'block'}); await open(t.p); await login(t.p,'ayse'); await G(t.p,()=>OfflineCopy.remove(AuthStore.user.id));
+  t.net.on=false; await t.p.reload(); await t.p.waitForFunction(()=>AuthStore.wordState==='ulasilamadi',null,{timeout:8000}); await css(t.p); await t.p.waitForTimeout(3500); await G(t.p,()=>window.scrollTo(0,0));
+  await t.p.screenshot({path:OUT+'internetsiz_yok.png'}); ok((await view(t.p)).retry,'telefon: ulaşılamadı görüntüsü'); await t.c.close();
+
+  // Service worker'lı temiz context (her deneme kendi kaydıyla)
+  const fresh=async()=>{const x=await b.newContext(); await stubs(x); const pg=await x.newPage(); return {x,pg};};
+  const has=(pg,n,u)=>G(pg,async([n,u])=>(await caches.keys()).includes(n)&&!!(await (await caches.open(n)).match(u)),[n,u]);
+  const stored=pg=>pg.waitForFunction(async()=>!!(await caches.match('/index.html'))&&!!(await caches.match('https://unpkg.com/lucide@latest'))&&!!(await caches.match('https://cdn.tailwindcss.com/')),null,{timeout:8000});
+
+  // 15. Yeni sürüm etkinleşince eski sürüm deposu silinir, CDN deposu kalır
+  const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg);
+  await G(e.pg,async()=>{await (await caches.open('kelime-ezber-cache-eski')).put('/eski',new Response('x'));await (await caches.open('kelime-ezber-cdn')).put('/iz',new Response('x'));await navigator.serviceWorker.register('/sw.js?yeni=1')});
+  await e.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-eski')),null,{timeout:8000});
+  ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez'); await e.x.close();
+
+  // 16. Yarım kurulum (app.js inmedi): eski depo durur ve açar; tamamlanınca temizlenir
+  const h=await fresh(); await h.pg.goto(ROOT+'/manifest.json');
+  await G(h.pg,async()=>{const c=await caches.open('kelime-ezber-cache-v0');for(const u of ['/','/index.html'])await c.put(u,new Response('<p id="eski">eski sürüm</p>',{headers:{'Content-Type':'text/html'}}))});
+  await fetch(ROOT+'/__boz?f=/app.js'); await G(h.pg,async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
+  await h.pg.waitForFunction(async()=>!!navigator.serviceWorker.controller,null,{timeout:8000});
+  const yeni=await G(h.pg,async()=>(await caches.keys()).find(k=>k.startsWith('kelime-ezber-cache-')&&k!=='kelime-ezber-cache-v0'));
+  ok(await has(h.pg,'kelime-ezber-cache-v0','/index.html')&&!(await has(h.pg,yeni,'/index.html')),'yarım kurulum: eski depo durur, yeni sayfa yazılmaz',yeni);
+  await fetch(ROOT+'/__boz?f=/'); await h.pg.goto(ROOT+'/'); ok(!!(await h.pg.$('#eski')),'sunucu hatasında eski depodaki sayfa açılır');
+  await fetch(ROOT+'/__boz'); await h.pg.goto(ROOT+'/'); await h.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-v0')),null,{timeout:8000});
+  ok(await has(h.pg,yeni,'/index.html'),'sayfa ve dosyaları tamamlanınca eski depo silinir');
+  // yerel dosyada 500 / 404: saklı kopya
+  await stored(h.pg);
+  for(const f of ['/','/app.js','/style.css']){ await fetch(ROOT+'/__boz?f='+f); await h.pg.goto(ROOT+'/');
+    ok(await G(h.pg,()=>typeof WordStore==='object'&&!!document.getElementById('game-modules-grid')&&[...document.styleSheets].some(x=>/style\.css/.test(x.href||'')&&x.cssRules.length>10)),f+' sunucu hatası verirken sayfa açılır'); }
+  await fetch(ROOT+'/__boz'); await h.x.close();
+
+  // 17. Asılı ağ: bağlantı var görünür ama sayfa dosyaları ve CDN yanıt vermez
+  const d=await fresh(); await d.pg.goto(ROOT+'/'); await login(d.pg,'ayse'); await ready(d.pg); await G(d.pg,()=>navigator.serviceWorker.ready); await stored(d.pg);
+  await d.pg.reload(); await ready(d.pg);
+  let held=0; await d.x.unrouteAll(); await d.x.route(/cdn\.tailwindcss|unpkg\.com|fonts\./,r=>{ if(r.request().serviceWorker()) held++; });
+  await fetch(ROOT+'/__bekle?v=60000'); const t1=Date.now(); await d.pg.reload(); await ready(d.pg); const took=Date.now()-t1;
+  console.log('INFO asılı ağda açılış '+took+' ms, bekletilen SW CDN isteği '+held);
+  ok(held>0&&took>2500&&took<9000&&await G(d.pg,()=>!!window.lucide),'asılı ağ: sayfa saklı kopyadan kelimelerle açılır',[took,held]);
+  await fetch(ROOT+'/__bekle'); await d.x.close();
+  await b.close();
+  console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
+})().catch(e=>{console.log('FAIL beklenmeyen hata',e.stack);process.exit(1)});

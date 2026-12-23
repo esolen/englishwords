@@ -1,25 +1,84 @@
-const CACHE_VERSION = 'v2.7.7';
-const CACHE_NAME = `kelime-ezber-cache-${CACHE_VERSION}`;
+const CACHE_VERSION = 'v2.8.0';
+const CACHE_PREFIX = 'kelime-ezber-cache-';
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+// CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+const CDN_CACHE = 'kelime-ezber-cdn';
+// Ağ kopuk değil ama asılıysa: bu süre sonunda saklı kopya verilir, istek arkada sürer
+const SLOW_MS = 3000;
+
+const isCdn = (url) => url.includes('cdn.') || url.includes('unpkg.') || url.includes('fonts.googleapis') || url.includes('fonts.gstatic');
+
+// İstek adresiyle saklanır (unpkg lucide@latest yönlendirme yapar). Opak yanıtın durumu okunamaz, o da saklanır.
+async function keep(cacheName, request, response) {
+  if (response.status !== 200 && response.type !== 'opaque') return;
+  try { await (await caches.open(cacheName)).put(request, response); } catch (e) { /* depolama dolu */ }
+}
+
+const tags = (html) => [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"[^>]*>/g)]
+  .filter(([tag]) => !/rel="preconnect"/.test(tag)).map(([, url]) => url.replace(/&amp;/g, '&'));
+// Sayfanın onsuz açılamayacağı yerel dosyalar (app.js, style.css)
+const appFiles = (html) => tags(html).filter(url => !/^https?:/.test(url) && /\.(js|css)(\?|$)/.test(url));
+
+// Sayfa, app.js ve style.css'i ile BİR BÜTÜN saklanır: depodaki her sayfanın dosyaları da depodadır.
+// Biri inmezse yeni sayfa yazılmaz (eldeki eski sayfa kalır).
+async function savePage(response) {
+  if (response.status !== 200 || response.redirected) return;
+  const cache = await caches.open(CACHE_NAME);
+  for (const url of appFiles(await response.clone().text())) {
+    if (!await cache.match(url)) await keep(CACHE_NAME, url, await fetch(url));
+    if (!await cache.match(url)) return;
+  }
+  await cache.put('/', response.clone());
+  await cache.put('/index.html', response);
+}
+
+// Eski sürüm depoları yalnızca yenisi açılabilecek durumdaysa silinir (yarım kurulumda dururlar)
+async function cleanup() {
+  const cache = await caches.open(CACHE_NAME);
+  const page = await cache.match('/index.html');
+  if (!page) return;
+  for (const url of appFiles(await page.text())) if (!await cache.match(url)) return;
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k !== CACHE_NAME && k !== CDN_CACHE).map(k => caches.delete(k)));
+}
+
+// Saklı kopya: önce bu sürümün deposu, sonra (duruyorsa) eskiler. page: adres yoksa ana sayfa verilir
+async function fromCache(request, external, page) {
+  const names = external ? [CDN_CACHE]
+    : [CACHE_NAME, ...(await caches.keys()).filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).reverse()];
+  for (const name of names) {
+    const cache = await caches.open(name);
+    const hit = await cache.match(request, { ignoreVary: true }) || (page && await cache.match('/index.html'));
+    if (hit) return hit;
+  }
+}
+
+// İlk ziyaretten sonra internetsiz açılabilsin: adresler index.html'den okunur (sürümler hep uyumlu kalır).
+// Bir dosya inmezse kurulum bozulmaz.
+async function precache() {
+  const urls = ['/manifest.json', '/icon-192.png', '/icon-512.png'];
+  let page = null;
+  try {
+    page = await fetch('/index.html', { cache: 'reload' });
+    urls.push(...tags(await page.clone().text()));
+  } catch (e) { /* temel liste yine denenir */ }
+  await Promise.allSettled(urls.map(async (url) => {
+    const external = /^https?:/.test(url);
+    const request = external ? new Request(url, { mode: 'no-cors' }) : new Request(url, { cache: 'reload' });
+    await keep(external ? CDN_CACHE : CACHE_NAME, request, await fetch(request));
+  }));
+  if (page) await savePage(page).catch(() => {});   // dosyalardan sonra: eksik varsa sayfa yazılmaz
+}
 
 // Service Worker kurulumunda beklemeyi atla ve anında devreye gir
 self.addEventListener('install', (event) => {
   self.skipWaiting();
+  event.waitUntil(precache());
 });
 
-// Eski sürüm önbelleklerini derhal temizle ve istemcileri sahiplen
+// Eski sürüm önbelleklerini temizle ve istemcileri sahiplen
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            console.log('[SW] Eski onbellek temizleniyor:', key);
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
+  event.waitUntil(cleanup().catch(() => {}).then(() => self.clients.claim()));
 });
 
 // Network-First (Önce Ağ / İnternet) Stratejisi
@@ -27,38 +86,43 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  const url = event.request.url;
+  const request = event.request;
+  const url = new URL(request.url);
 
-  // Harici CDN'ler ve API istekleri doğrudan ağa gider
-  if (url.includes('/api/') || url.includes('cdn.') || url.includes('unpkg.') || url.includes('googleapis.')) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
-    return;
-  }
+  // API yanıtları (kullanıcıya özel) ASLA SW önbelleğine girmez: tarayıcı doğrudan ağa gider
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
-  // index.html, app.js, style.css vb. yerel kaynaklar için Network-First
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(() => {
-        // Yalnızca ağ bağlantısı kesildiğinde önbellekten sun
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          if (event.request.mode === 'navigate') {
-            return caches.match('/index.html');
-          }
-        });
-      })
-  );
+  const external = url.origin !== self.location.origin;
+  if (external && !isCdn(url.href)) return;
+  const navigate = request.mode === 'navigate';
+  // Sorgulu sayfa açılışı (?reset=, ?verify_email=) tek kullanımlık anahtar taşır: saklanmaz
+  const secret = navigate && !!url.search;
+  const home = navigate && !external && (url.pathname === '/' || url.pathname === '/index.html');
+
+  const network = fetch(request);
+  // Geç de gelse depo güncellenir
+  event.waitUntil(network.then((response) => {
+    if (secret) return;
+    const copy = response.clone();
+    return home ? savePage(copy).then(cleanup) : keep(external ? CDN_CACHE : CACHE_NAME, request, copy);
+  }).catch(() => {}));
+
+  event.respondWith((async () => {
+    let response;
+    try {
+      response = await Promise.race([network, new Promise(r => setTimeout(r, SLOW_MS, null))]);
+    } catch (error) {
+      // Bağlantı yok
+      const cached = await fromCache(request, external, navigate);
+      if (cached) return cached;
+      throw error;
+    }
+    // Asılı ağ: kopya varsa o, yoksa beklemeye devam
+    if (!response) return await fromCache(request, external, navigate) || network;
+    // Sunucu hatasında yerel dosyanın saklı kopyasıyla açıl
+    if (!external && (response.status >= 500 || response.status === 404)) {
+      return await fromCache(request, external, navigate && response.status >= 500) || response;
+    }
+    return response;
+  })());
 });

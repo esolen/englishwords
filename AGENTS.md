@@ -85,8 +85,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   renderWordsTable` zincirinde `undefined.toLowerCase()` hatası fırlatıyordu. `fetchUserWords` catch'i
   ise hatayı "çekme hatası" sanıp `WordStore.setWords([])` ile **tüm listeyi siliyordu** → arayüz boş.
 - **Kural:** `WordStore.setWords()` bozuk/eksik alanlı kayıtları ayıklar; `notifyUpdate()` render hatasını
-  yutar (state korunur); `fetchUserWords` yalnızca **kelimeler çekilemezse** listeyi temizler
-  (`fetched` bayrağı). Arayüzdeki her DOM erişimi `if (el)` ile korunur.
+  yutar (state korunur); `fetchUserWords` kelimeler çekilemezse listeyi **silmez** (bellekteki ya da cihaz kopyası
+  kalır, bkz. "İnternetsiz açılış"). Arayüzdeki her DOM erişimi `if (el)` ile korunur.
 - Tüm `w.en`/`w.tr` erişimlerinde `String(w.en || '')` kullanın; DB'den `null/undefined` gelebilir.
 
 ## Kelime Türü Filtresi (KALDIRILDI)
@@ -470,3 +470,29 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kural:** Yeni bir oyun eklendiğinde veya mevcut biri güncellendiğinde eş anlamlı moda uygun mu diye değerlendirin;
   uygunsa soru üretimine `buildSynonymQuestion` ekleyip id'sini `SYN_GAMES`'e yazın (kullanıcı isteği). Uygun değilse
   listeye eklemeyin; mod açıkken o oyun görünmez.
+
+## İnternetsiz açılış (`sw.js` + `OfflineCopy`)
+
+- SW kurulumda yerel dosyaları ve CDN'leri saklar (adresler `index.html`'den okunur; biri inmezse kurulum bozulmaz). Ağ-önce sürer;
+  saklı kopyası olan istek `SLOW_MS` (3 sn) içinde yanıtlanmazsa kopya verilir, istek arkada sürüp depoyu günceller. Kopya yoksa beklenir.
+  Yerel dosyada 500/404 gelirse de kopya verilir.
+  **Sayfa, `app.js` ve `style.css` ile bir bütün saklanır** (`savePage`): dosyası eksik sayfa depoya yazılmaz. Eski sürüm deposu yalnızca yenisi
+  tamsa silinir (`cleanup`); yedek arama önce yeni, sonra eski depolarda.
+  CDN/yazı tipi (opak dahil) sürümden bağımsız `kelime-ezber-cdn` deposundadır ve silinmez. **`/api/` SW'ye hiç girmez.**
+  Yerel dosya değişince `?v=` ve `CACHE_VERSION` artar.
+- `OfflineCopy` (IndexedDB `wordplay_offline_v1`, uid başına): ham kelimeler, zorlu/yıldız listeleri, ilerleme, seviye. **Yalnızca
+  sunucunun bildiği veri yazılır** (onaylanan cevap/işaretler `note()` ile eklenir); gönderilmemişler `progress_pending` / `ListSync`
+  kuyruğunda durur ve açılışta üstüne uygulanır. Bellekteki `WordProgress.map`'i kopyaya yazmayın (`load` bekleyenleri "ulaşmış" sanıp siler).
+  Yazma yalnızca o uid'nin oturumu açıkken yapılır; çıkışta ve 401'de silinir. IndexedDB yoksa sessizce devre dışı.
+- `fetchUserWords({quiet})`: ağ hatası ya da sunucu hata kodu (401 hariç) → bellekte liste yoksa kopyadan açar (`degraded` = `'ag'`/`'sunucu'`,
+  `#offline-strip`). Zorlu/yıldız listesinden biri okunamazsa kopyadaki kullanılır, boş sayılmaz. `wordState`: `yukleniyor` /
+  `ulasilamadi` (`#words-state`, "Tekrar dene") / `hazir`; "Henüz Kelime Eklenmedi" yalnızca `hazir` ve liste boşken.
+  Her `await`'ten sonra oturumun aynı olduğu denetlenir.
+- Zayıf bağlantı: bellekte liste yokken `SLOW_MS` (4 sn, başlangıçtaki `ListSync.flush` dahil) içinde liste gelmezse kopyadan açılır
+  (`degraded='yavas'`), istek iptal edilmez; geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer.
+  Geç yanıt eski olabilir: bekleyen kuyruklar + istekten sonra onaylanan yıldız/zorlu (`ListSync.recent`) üstüne uygulanır.
+- `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
+- SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
+- `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).
+- İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası ve Three.js yalnızca daha önce açıldıysa.
+- Test: `tests/oyunlar/internetsiz.js`.

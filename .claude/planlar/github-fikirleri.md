@@ -2,7 +2,7 @@
 
 **Durum: 5 maddenin hepsini kullanıcı onayladı.** Sıra: 1 → 5; bir madde bitmeden diğerine geçilmez, her maddenin sonunda kullanıcıdan devam izni alınır.
 
-İlerleme: 1 yapılıyor · 2, 3, 4, 5 bekliyor
+İlerleme: 1 bitti (ana dala alınmadı) · 2, 3, 4, 5 bekliyor
 
 Ortak kurallar: kelime verisi değişmez · yeni sunucu dosyası, kütüphane, build adımı yok · 9 kart düzeni korunur · yabancı projeden kod alınmaz (yalnızca fikir) ·
 `?v=` ve `CACHE_VERSION` artar · her maddeye `tests/` altında test, AGENTS.md'ye bölüm · bitti = yeni test + `kayip-korumasi` + `hafiza-motoru` + `genel` +

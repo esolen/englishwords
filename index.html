@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=7.7">
+  <link rel="stylesheet" href="style.css?v=7.9">
   <script>
     tailwind.config = {
       theme: {
@@ -224,6 +224,15 @@
 
       <!-- Ana Sayfa Dashboard (Oyun Menüsü) -->
       <section id="dashboard-view" class="space-y-8">
+
+        <!-- Sunucuya ulaşılamıyorken kayıtlı kelimelerle çalışma şeridi -->
+        <div id="offline-strip" class="offline-strip" role="status" hidden></div>
+
+        <!-- Kelimeler yükleniyor / ulaşılamadı (gerçekten boşsa üstteki "Henüz Kelime Eklenmedi" görünür) -->
+        <div id="words-state" class="words-state" role="status" hidden>
+          <span id="words-state-text">Kelimeler yükleniyor…</span>
+          <button type="button" id="words-retry-btn" hidden>Tekrar dene</button>
+        </div>
 
         <!-- Hoş Geldin Bannerı -->
         <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900/80 via-slate-900/90 to-indigo-950/80 border border-brand-500/20 p-6 sm:p-8 shadow-2xl">
@@ -685,6 +694,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=7.7"></script>
+  <script src="app.js?v=7.9"></script>
 </body>
 </html>

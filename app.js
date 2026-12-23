@@ -277,6 +277,8 @@ const WordStore = {
     this.setWords([]);
   },
 
+  owner: null,   // bellekteki listenin sahibi (uid)
+
   notifyUpdate() {
     try {
       if (typeof updateHeaderBadges === 'function') {
@@ -285,14 +287,7 @@ const WordStore = {
     } catch (err) {
       console.warn('Arayüz güncelleme uyarısı (kelime verisi korunuyor):', err);
     }
-    const emptyBanner = document.getElementById('empty-library-banner');
-    if (emptyBanner) {
-      if (this.words.length === 0) {
-        emptyBanner.classList.remove('hidden');
-      } else {
-        emptyBanner.classList.add('hidden');
-      }
-    }
+    if (typeof AuthStore !== 'undefined') AuthStore.renderWordState();
   }
 };
 
@@ -330,6 +325,7 @@ const LevelFocus = {
   update(level, ready) {
     const n = Math.min(5, Math.max(1, Number(level) || 1));
     this.level = ready || n > 1 ? n : 0;
+    if (AuthStore.user && AuthStore.wordState === 'hazir') OfflineCopy.note(AuthStore.user.id, [['level', { level: n, ready: !!ready }]]);
     try { this.on = localStorage.getItem(this._key) !== '0'; } catch (e) { this.on = true; }
     this.render();
   },
@@ -437,14 +433,14 @@ const WordProgress = {
 
   // Sunucudaki ilerleme + bu cihazda henüz gönderilememiş kayıtlar.
   // obj null ise sunucu ilerlemeyi okuyamamıştır: eldeki korunur, birazdan yeniden istenir.
-  load(obj) {
+  load(obj, { offline = false } = {}) {
     const uid = this._uid(), old = this.map;
     if (obj && typeof obj === 'object') {
       this.map = new Map();
       Object.entries(obj).forEach(([k, v]) => { if (k && v) this.map.set(k, this._clean(v)); });
       // İstek yoldayken verilen cevaplar geri gitmesin
       old.forEach((p, k) => { const srv = this.map.get(k); if (!srv || p.seen > srv.seen) this.map.set(k, p); });
-      this.loadedAt = Date.now();
+      this.loadedAt = offline ? 0 : Date.now();   // cihaz kopyası taze sayılmaz
     } else {
       this.loadedAt = 0;
       setTimeout(() => this.refresh(), 15000);
@@ -462,6 +458,14 @@ const WordProgress = {
     });
     if (sent.length) this._stash(uid, o => sent.forEach(k => delete o[k]));
     if (this.dirty.size) this.scheduleFlush(300);
+  },
+
+  // Sunucu ilerlemeyi okuyamadıysa cihaz kopyasındaki (sunucunun onayladığı) kayıtlarla boşluk doldurulur
+  seed(obj) {
+    Object.entries(obj || {}).forEach(([k, v]) => {
+      const p = this.map.get(k);
+      if (k && v && (!p || p.seen < v.seen)) this.map.set(k, this._clean(v));
+    });
   },
 
   // Yalnızca belleği boşaltır; gönderilememiş kayıtlar o kullanıcının cihaz kuyruğunda kalır
@@ -640,6 +644,11 @@ const WordProgress = {
       if (resp.ok) data = await resp.json().catch(() => ({}));
     } catch (e) { /* aşağıda yeniden sıraya alınır */ }
     if (!keepalive) this.busy = false;
+    // Onaylanan kayıtlar cihaz kopyasına da işlenir (yalnızca değişenler yazılır)
+    if (data && this._uid() === uid) {
+      const changed = new Map((data.merged || []).map(m => [m.word, m]));
+      OfflineCopy.note(uid, batch.map(([k, q]) => ['p:' + k, { rec: changed.has(k) ? this._clean(changed.get(k)) : q.rec }]));
+    }
     if (data) this._stash(uid, o => batch.forEach(([k, q]) => { if (o[k] && o[k].rec.seen <= q.rec.seen) delete o[k]; }));
     // Bu arada oturum kapandı/değiştiyse belleğe dokunma: kayıtlar o kullanıcının cihaz kuyruğunda durur
     if (this._uid() !== uid) return;
@@ -660,11 +669,13 @@ const WordProgress = {
     const uid = this._uid();
     if (!uid || this.refreshing || Date.now() - this.loadedAt < this.REFRESH_MS) return;
     this.refreshing = true;
+    const since = Date.now();
     try {
       const resp = await apiFetch('/api/words?progress=1', { signal: requestTimeout() });
       const data = resp.ok ? await resp.json() : null;
       if (data && data.progress && this._uid() === uid) {
         this.load(data.progress);
+        OfflineCopy.saveProgress(uid, data.progress, since);
         updateHeaderBadges();
       }
     } catch (e) { /* bağlantı yok: sonraki görünür olmada yeniden denenir */ }
@@ -690,6 +701,118 @@ const LocalQueue = {
   }
 };
 
+// İnternetsiz açılış için kullanıcıya özel cihaz kopyası (IndexedDB; kelime listesi localStorage'a sığmaz).
+// Yalnızca SUNUCUNUN bildiği veriyi tutar; gönderilmemiş cevap/işaretler kendi kuyruklarında durur ve açılışta üstüne uygulanır.
+//   kopya[uid]  : ham kelime listesi, zorlu/yıldızlı listeler, seviye
+//   harita[uid] : son çekilen ilerleme haritası
+//   ek[uid, ad] : sonradan sunucunun onayladığı tekil değişiklikler ('p:kelime', 'study:kelime', 'wrong:kelime', 'level')
+// IndexedDB yoksa ya da hata verirse sessizce devre dışı kalır. İşlemler çağrıldıkları sırayla çalışır.
+const OfflineCopy = {
+  NAME: 'wordplay_offline_v1',
+  db: null,
+  chain: Promise.resolve(),
+
+  _open() {
+    if (!this.db) this.db = new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), 3000);   // bazı tarayıcılarda açılış yanıtsız kalabiliyor
+      const done = (db) => { clearTimeout(timer); resolve(db); };
+      try {
+        const req = indexedDB.open(this.NAME, 1);
+        req.onupgradeneeded = () => ['kopya', 'harita', 'ek'].forEach(n => req.result.createObjectStore(n));
+        req.onsuccess = () => { req.result.onversionchange = () => { req.result.close(); this.db = null; }; done(req.result); };
+        req.onerror = () => done(null);
+      } catch (e) { done(null); }
+    });
+    return this.db;
+  },
+
+  _run(mode, body) {
+    const job = this.chain.then(() => this._open()).then(db => db && new Promise((resolve) => {
+      const tx = db.transaction(['kopya', 'harita', 'ek'], mode), out = {};
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = tx.onabort = () => resolve(null);
+      body(tx, out);
+    })).catch(() => null);
+    this.chain = job;
+    return job;
+  },
+
+  // Yazma anında oturum hâlâ bu kullanıcının mı? (çıkıştan ya da başka sekmedeki çıkıştan sonra kopya geri gelmesin)
+  _alive(uid) {
+    try { return String(JSON.parse(localStorage.getItem(AuthStore.USER_STORAGE_KEY)).id) === String(uid); } catch (e) { return false; }
+  },
+
+  _range(uid) { return IDBKeyRange.bound([String(uid)], [String(uid), []]); },
+
+  // "since"ten eski ekler artık ana kopyanın içinde
+  _prune(tx, uid, match, since) {
+    const req = tx.objectStore('ek').openCursor(this._range(uid));
+    req.onsuccess = () => {
+      const c = req.result;
+      if (!c) return;
+      if (match(c.key[1]) && c.value.at < since) c.delete();
+      c.continue();
+    };
+  },
+
+  save(uid, copy, progress, since) {
+    return this._run('readwrite', (tx) => {
+      if (!this._alive(uid)) return;
+      tx.objectStore('kopya').put(copy, String(uid));
+      if (progress) tx.objectStore('harita').put(progress, String(uid));
+      this._prune(tx, uid, k => progress || !k.startsWith('p:'), since);
+    });
+  },
+
+  saveProgress(uid, progress, since) {
+    return this._run('readwrite', (tx) => {
+      if (!this._alive(uid)) return;
+      tx.objectStore('harita').put(progress, String(uid));
+      this._prune(tx, uid, k => k.startsWith('p:'), since);
+    });
+  },
+
+  note(uid, entries) {
+    if (!uid || !entries.length) return Promise.resolve();
+    return this._run('readwrite', (tx) => {
+      if (!this._alive(uid)) return;
+      entries.forEach(([k, v]) => tx.objectStore('ek').put({ ...v, at: Date.now() }, [String(uid), k]));
+    });
+  },
+
+  // { words, wrong, study, progress, level, ready } ya da null (kopya yok)
+  async read(uid) {
+    const out = await this._run('readonly', (tx, o) => {
+      const get = (store, name) => { const r = tx.objectStore(store).get(String(uid)); r.onsuccess = () => { o[name] = r.result; }; };
+      get('kopya', 'copy');
+      get('harita', 'progress');
+      o.extra = [];
+      const req = tx.objectStore('ek').openCursor(this._range(uid));
+      req.onsuccess = () => { const c = req.result; if (c) { o.extra.push([c.key[1], c.value]); c.continue(); } };
+    });
+    if (!out || !out.copy || !Array.isArray(out.copy.words)) return null;
+    const c = out.copy, progress = { ...(out.progress || {}) };
+    const lists = { wrong: new Set(c.wrong || []), study: new Set(c.study || []) };
+    let level = c.level, ready = c.ready;
+    out.extra.forEach(([k, v]) => {
+      const i = k.indexOf(':'), kind = k.slice(0, i), word = k.slice(i + 1);
+      if (kind === 'p') { if (v.rec && (!progress[word] || v.rec.seen >= progress[word].seen)) progress[word] = v.rec; }
+      else if (lists[kind]) { if (v.on) lists[kind].add(word); else lists[kind].delete(word); }
+      else if (k === 'level') { level = v.level; ready = v.ready; }
+    });
+    return { words: c.words, wrong: [...lists.wrong], study: [...lists.study], progress, level, ready };
+  },
+
+  remove(uid) {
+    if (!uid) return Promise.resolve();
+    return this._run('readwrite', (tx) => {
+      tx.objectStore('kopya').delete(String(uid));
+      tx.objectStore('harita').delete(String(uid));
+      tx.objectStore('ek').delete(this._range(uid));
+    });
+  }
+};
+
 // Yıldız (study) ve zorlu (wrong) işaretlerinin gönderim kuyruğu. Kelime başına SON işlem geçerlidir;
 // sunucu onaylayana kadar cihazda durur, sırayla gönderilir.
 const ListSync = {
@@ -699,6 +822,12 @@ const ListSync = {
   timer: null,
 
   _key(uid) { return 'list_pending_v1_' + uid; },
+  recent: new Map(),   // bu oturumda onaylanan işlemler: yoldaki (eski) liste yanıtı bunları geri almasın
+  applyRecent(uid, kind, since, change) {
+    const prefix = uid + '|' + kind + ':';
+    this.recent.forEach((v, k) => { if (v.at >= since && k.startsWith(prefix)) change(k.slice(prefix.length), v.on); });
+  },
+
   done: new Set(),  // gönderilmiş işlemler: cihazdan silinemezse (depolama hatası) yeniden gönderilmesin
   pending(uid = WordProgress._uid()) {
     if (!uid) return {};
@@ -734,6 +863,10 @@ const ListSync = {
         try {
           const resp = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, signal: requestTimeout(),
             body: JSON.stringify({ word, english: word, action: item.op }) });
+          if (resp.ok) {
+            this.recent.set(uid + '|' + k, { on: item.op === 'add', at: Date.now() });
+            OfflineCopy.note(uid, [[k, { on: item.op === 'add' }]]);
+          }
           done = resp.ok || resp.status === 400;   // 400: geçersiz kayıt, tekrar denemek anlamsız
         } catch (e) { /* bağlantı yok */ }
       }
@@ -753,7 +886,9 @@ const ListSync = {
 
 // Sayfa gizlenirken/kapatılırken bekleyenleri gönder; geri gelince ve bağlantı dönünce yeniden dene
 if (typeof document !== 'undefined') {
-  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); };
+  window.addEventListener('pagehide', () => { clearTimeout(AuthStore._retryTimer); AuthStore._retryTimer = null; });
+  window.addEventListener('pageshow', () => AuthStore._watch());
+  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); AuthStore.reconnect(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') WordProgress.flush(true);
     else resumeSync();
@@ -916,7 +1051,8 @@ async function apiFetch(url, options = {}) {
   const token = AuthStore && AuthStore.user && AuthStore.user.token;
   if (token) headers['Authorization'] = 'Bearer ' + token;
   const resp = await fetch(url, Object.assign({}, options, { headers }));
-  if (resp.status === 401 && !String(url).startsWith('/api/auth/')) {
+  // Eski oturumun geç gelen 401'i yeni oturumu kapatmasın
+  if (resp.status === 401 && !String(url).startsWith('/api/auth/') && AuthStore.user && AuthStore.user.token === token) {
     AuthStore.sessionExpired();
   }
   return resp;
@@ -1745,6 +1881,12 @@ function launchGame(gameId) {
   if (SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
     showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
   }
+  // Kelimeler henüz gelmediyse "kelime ekle" demek yanlış olur
+  if (WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
+    showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar dene.'
+      : 'Kelimelere ulaşılamadı. Bağlantını kontrol edip "Tekrar dene"ye bas.', 'warning');
+    return;
+  }
   if (words.length === 0) {
     if (WordStore.useOnlyStudyList) {
       showToast('Özel çalışma listenizde henüz kelime yok! Kelime tablosundan yıldız ikonuna basarak kelime ekleyin.', 'warning');
@@ -1807,6 +1949,7 @@ function closeGame() {
   playView.classList.add('hidden');
   dashboard.classList.remove('hidden');
   updateHeaderBadges();
+  if (AuthStore.deferred) AuthStore.reconnect();   // oyun sırasında ertelenen tazeleme
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -11210,6 +11353,7 @@ const AuthStore = {
   sessionExpired() {
     if (!this.user) return;
     WordProgress.reset();
+    this._forget(this.user.id);
     this.user = null;
     localStorage.removeItem(this.USER_STORAGE_KEY);
     if (typeof closeGame === 'function' && currentGameInstance) { try { closeGame(); } catch (e) { /* yoksay */ } }
@@ -11462,9 +11606,11 @@ const AuthStore = {
           body: JSON.stringify({ action: 'logout' })
         }).catch(() => {});
       }
+      const leftUid = this.user && this.user.id;
       WordProgress.reset();
       this.user = null;
       localStorage.removeItem(this.USER_STORAGE_KEY);
+      this._forget(leftUid);
       WordStore.setWords([]);
       this.showGate();
       if (waiting) showToast('Oturum kapatıldı. Gönderilemeyen çalışmaların bu cihazda saklandı; tekrar giriş yapınca gönderilecek.', 'warning');
@@ -11488,87 +11634,202 @@ const AuthStore = {
     }
   },
 
-  async fetchUserWords() {
-    if (!this.user || !this.user.id) return;
-    // words: try bloğu dışında tanımlı; catch içinde render hatası ile çekme hatası ayrılsın
-    let words = [];
-    let fetched = false;
-    try {
-      // 0. Önceki açılışta gönderilememiş yıldız/zorlu işaretleri önce gitsin (bağlantı yavaşsa bekletme)
-      await Promise.race([ListSync.flush(), new Promise(r => setTimeout(r, 3000))]);
-      // 1. Kullanıcının Kelimelerini Çek
-      const resp = await apiFetch(`/api/words?user_id=${this.user.id}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data.success && Array.isArray(data.words)) {
-          fetched = true;
-          words = data.words.map((w, idx) => ({
-            id: w.id ? String(w.id) : 'word_' + idx,
-            en: String(w.english != null ? w.english : (w.en != null ? w.en : '')).trim(),
-            tr: String(w.turkish != null ? w.turkish : (w.tr != null ? w.tr : '')).trim(),
-            ipa: w.pronunciation || w.ipa || '',
-            example_en: w.example_en || '',
-            example_tr: w.example_tr || '',
-            pos: w.pos || w.part_of_speech || '',
-            ydsLevel: Number(w.yds_level) >= 1 && Number(w.yds_level) <= 5 ? Number(w.yds_level) : 1,
-            partOfSpeech: w.part_of_speech || w.pos || '',
-            synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
-            antonyms: Array.isArray(w.antonyms) ? w.antonyms : [],
-            isLibrary: !!w.library, // Ortak kütüphane kelimesi (salt okunur)
-            wrongCount: 0
-          }));
-          // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları
-          WordProgress.load(data.progress || null);
-          StepByStepLessonsGame.badge(data.lesson_level);
-          LevelFocus.update(data.lesson_level, data.level_ready);
-        }
-      }
+  // --- Kelimelerin yüklenmesi -------------------------------------------------
+  wordState: null,     // null (oturum yok) | 'yukleniyor' | 'ulasilamadi' | 'hazir'
+  degraded: null,      // kayıtlı kelimelerle çalışılıyorsa nedeni: 'ag' | 'sunucu' | 'yavas'
+  deferred: false,     // oyun açıkken ertelenen tazeleme
+  SLOW_MS: 4000,       // bu sürede yanıt yoksa cihaz kopyasından açılır (istek sürer)
+  RETRY_MS: 30000,     // eksik veriyle çalışırken kendiliğinden yeniden deneme aralığı
+  _retryTimer: null,
 
-      // 2. Neon DB'den Zorlu (Yanlış Bilinen) Kelimeleri Çek ve Eşle
-      try {
-        const wrongResp = await apiFetch(`/api/words/wrong?user_id=${this.user.id}`);
-        if (wrongResp.ok) {
-          const wrongData = await wrongResp.json();
-          if (wrongData.success && Array.isArray(wrongData.wrongWords)) {
-            const wrongSet = new Set(wrongData.wrongWords.map(w => String(w || '').toLowerCase()));
-            ListSync.apply('wrong', (w, on) => { if (on) wrongSet.add(w); else wrongSet.delete(w); });
-            words.forEach(w => {
-              if (w.en && wrongSet.has(String(w.en).toLowerCase())) {
-                w.wrongCount = 1;
-              }
-            });
-          }
-        }
-      } catch (err) {
-        console.warn('Wrong words fetch error:', err);
-      }
+  // degraded iken sayfa görünürse belirli aralıkla yeniden dener; düzelince zamanlayıcı kalkar
+  _watch() {
+    if (!this.user || !this.degraded) { clearTimeout(this._retryTimer); this._retryTimer = null; return; }
+    if (this._retryTimer) return;
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      if (document.visibilityState === 'visible' && !this._loading) this.reconnect();
+      this._watch();
+    }, this.RETRY_MS);
+  },
 
-      // 3. Neon DB'den Kullanıcının Özel Çalışma Listesini Çek
-      try {
-        const studyResp = await apiFetch(`/api/study-list?user_id=${this.user.id}`);
-        if (studyResp.ok) {
-          const studyData = await studyResp.json();
-          if (studyData.success && Array.isArray(studyData.studyList)) {
-            const list = new Set(studyData.studyList.map(w => String(w || '').toLowerCase()));
-            ListSync.apply('study', (w, on) => { if (on) list.add(w); else list.delete(w); });
-            WordStore.setStudyList(Array.from(list));
-          }
-        }
-      } catch (err) {
-        console.warn('Study list fetch error:', err);
-      }
-
-      WordStore.setWords(words);
-    } catch (e) {
-      console.warn('Backend words fetch error:', e);
-      // Yalnızca kelimeler ÇEKİLEMEDİYSE listeyi temizle. Render hatası olsa bile
-      // (ör. tek bir bozuk kayıt) veri korunur; böylece arayüz boş kalmaz.
-      if (!fetched) {
-        WordStore.setWords([]);
-      } else {
-        WordStore.notifyUpdate();
-      }
+  // Üç ayrı durum (yükleniyor / ulaşılamadı / gerçekten boş) ve "kayıtlı kelimelerle" şeridi
+  renderWordState() {
+    const byId = (id) => document.getElementById(id);
+    const empty = byId('empty-library-banner'), box = byId('words-state'), strip = byId('offline-strip');
+    const state = this.wordState, noWords = WordStore.words.length === 0;
+    if (empty) empty.classList.toggle('hidden', !(state === 'hazir' && noWords));
+    if (box) {
+      box.hidden = !(noWords && (state === 'yukleniyor' || state === 'ulasilamadi'));
+      const text = byId('words-state-text'), retry = byId('words-retry-btn');
+      if (text) text.textContent = state === 'ulasilamadi' ? 'Kelimelere ulaşılamadı' : 'Kelimeler yükleniyor…';
+      if (retry) { retry.hidden = state !== 'ulasilamadi'; retry.onclick = () => this.fetchUserWords(); }
     }
+    if (strip) {
+      strip.hidden = !(this.degraded && state === 'hazir');
+      const why = { sunucu: 'Sunucuya ulaşılamadı', yavas: 'Bağlantı yavaş' }[this.degraded] || 'İnternet yok';
+      strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsun`;
+    }
+    this._watch();
+  },
+
+  // Çıkış / oturum düşmesi: cihaz kopyası silinir (bekleyen kuyruklar durur), bellekte iz kalmaz
+  _forget(uid) {
+    OfflineCopy.remove(uid);
+    this.wordState = this.degraded = null;
+    this.deferred = false;
+    this._watch();
+    WordStore.owner = null;
+    WordStore.studyList = new Set();
+  },
+
+  // Bağlantı döndü / uygulama öne geldi: yalnızca eksik ya da eski veriyle çalışılıyorsa yeniden çek
+  reconnect() {
+    if (!this.user || !(this.degraded || this.wordState === 'ulasilamadi')) return;
+    // Oyun ortasında liste değişmesin
+    if (typeof currentGameInstance !== 'undefined' && currentGameInstance && WordStore.words.length) { this.deferred = true; return; }
+    this.deferred = false;
+    this.fetchUserWords({ quiet: true });
+  },
+
+  // Aynı oturum için tek istek zinciri; yoldayken gelen çağrı bittikten sonra bir kez daha çalışır.
+  // quiet: kendiliğinden yapılan tazeleme (açık oyunun altından listeyi değiştirmez)
+  fetchUserWords({ quiet = false } = {}) {
+    if (!this.user || !this.user.id) return Promise.resolve();
+    const token = this.user.token;
+    if (this._loading && this._loadingToken === token) {
+      if (quiet) this._retry = true; else this._again = true;
+      return this._loading;
+    }
+    this._loadingToken = token;
+    const job = (async () => {
+      let silent = quiet, more = true;
+      while (more) {
+        this._again = this._retry = false;
+        try { await this._fetchOnce(silent); } catch (e) { console.warn('Backend words fetch error:', e); }
+        more = !!this.user && this.user.token === token && (this._again || (this._retry && !!this.degraded));
+        silent = !this._again;
+      }
+    })().finally(() => { if (this._loading === job) this._loading = null; });
+    this._loading = job;
+    return job;
+  },
+
+  async _fetchOnce(quiet) {
+    const uid = this.user.id, token = this.user.token;
+    const same = () => !!this.user && this.user.id === uid && this.user.token === token;   // await sırasında kullanıcı değişmiş olabilir
+    const inMemory = () => WordStore.owner === uid && WordStore.words.length > 0;
+    // Zayıf bağlantı: ekranda liste yokken yanıt gecikirse cihaz kopyasından aç, isteği iptal etme
+    let answered = false, slow = null;
+    const settle = () => { answered = true; clearTimeout(slow); };
+    if (!inMemory()) {
+      this.wordState = 'yukleniyor';
+      this.renderWordState();
+      slow = setTimeout(async () => {
+        const copy = await OfflineCopy.read(uid);
+        if (!copy || answered || !same() || inMemory()) return;
+        this.degraded = 'yavas';
+        this._applyWords(uid, copy.words, copy.wrong, copy.study, copy, copy.progress, true);
+      }, this.SLOW_MS);
+    }
+
+    // 0. Önceki açılışta gönderilememiş yıldız/zorlu işaretleri önce gitsin (bağlantı yavaşsa bekletme)
+    await Promise.race([ListSync.flush().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+    if (!same()) return;
+
+    // 1. Kullanıcının Kelimelerini Çek
+    const since = Date.now();
+    let data = null, reason = 'sunucu';
+    try {
+      const resp = await apiFetch(`/api/words?user_id=${uid}`, { signal: requestTimeout(45000) });
+      if (resp.status === 401) return settle();
+      if (resp.ok) data = await resp.json();
+    } catch (e) {
+      if (!e || e.name !== 'SyntaxError') reason = 'ag';
+    }
+    if (!same()) return settle();
+    if (!data || !data.success || !Array.isArray(data.words)) { settle(); return this._openCopy(uid, same, reason); }
+
+    // 2. Zorlu (yanlış bilinen) kelimeler ve özel çalışma listesi; okunamazsa null
+    const getList = async (url, field) => {
+      try {
+        const r = await apiFetch(url, { signal: requestTimeout() });
+        const d = r.ok ? await r.json() : null;
+        if (d && d.success && Array.isArray(d[field])) return d[field].map(w => String(w || '').toLowerCase());
+      } catch (e) { console.warn('List fetch error:', e); }
+      return null;
+    };
+    let wrong = await getList(`/api/words/wrong?user_id=${uid}`, 'wrongWords');
+    if (!same()) return settle();
+    let study = await getList(`/api/study-list?user_id=${uid}`, 'studyList');
+    if (!same()) return settle();
+
+    // Okunamayan parça boş sayılmaz: cihaz kopyasından (yoksa bellekten) alınır
+    let copy = null;
+    if (!wrong || !study || !data.progress) {
+      copy = await OfflineCopy.read(uid);
+      if (!same()) return settle();
+      if (!wrong) wrong = copy ? copy.wrong : (inMemory() ? WordStore.words.filter(w => w.wrongCount > 0).map(w => w.en.toLowerCase()) : []);
+      if (!study) study = copy ? copy.study : (WordStore.owner === uid ? Array.from(WordStore.studyList) : []);
+    }
+    settle();
+    // Kayıtlı kelimelerle oynanıyorsa liste oyunun ortasında değişmez
+    if ((quiet || this.degraded) && inMemory() && currentGameInstance) { this.deferred = true; return; }
+    // Yanıt yoldayken onaylanan yıldız/zorlu işlemleri eski listeyle geri alınmasın
+    const withRecent = (list, kind) => {
+      const set = new Set(list);
+      ListSync.applyRecent(uid, kind, since, (w, on) => { if (on) set.add(w); else set.delete(w); });
+      return [...set];
+    };
+    wrong = withRecent(wrong, 'wrong');
+    study = withRecent(study, 'study');
+
+    this.degraded = null;
+    if (!data.progress && copy) WordProgress.seed(copy.progress);
+    this._applyWords(uid, data.words, wrong, study, { level: data.lesson_level, ready: data.level_ready }, data.progress || null);
+    OfflineCopy.save(uid, { words: data.words, wrong, study, level: data.lesson_level, ready: data.level_ready, at: Date.now() }, data.progress || null, since);
+  },
+
+  // Sunucuya ulaşılamadı: bellekte liste varsa o kalır, yoksa cihaz kopyasından açılır
+  async _openCopy(uid, same, reason) {
+    this.degraded = reason;
+    if (WordStore.owner === uid && WordStore.words.length) { this.wordState = 'hazir'; this.renderWordState(); return; }
+    const copy = await OfflineCopy.read(uid);
+    if (!same()) return;
+    if (!copy) { this.wordState = 'ulasilamadi'; this.renderWordState(); return; }
+    this._applyWords(uid, copy.words, copy.wrong, copy.study, copy, copy.progress, true);
+  },
+
+  _applyWords(uid, raw, wrong, study, meta, progress, offline = false) {
+    const words = raw.map((w, idx) => ({
+      id: w.id ? String(w.id) : 'word_' + idx,
+      en: String(w.english != null ? w.english : (w.en != null ? w.en : '')).trim(),
+      tr: String(w.turkish != null ? w.turkish : (w.tr != null ? w.tr : '')).trim(),
+      ipa: w.pronunciation || w.ipa || '',
+      example_en: w.example_en || '',
+      example_tr: w.example_tr || '',
+      pos: w.pos || w.part_of_speech || '',
+      ydsLevel: Number(w.yds_level) >= 1 && Number(w.yds_level) <= 5 ? Number(w.yds_level) : 1,
+      partOfSpeech: w.part_of_speech || w.pos || '',
+      synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+      antonyms: Array.isArray(w.antonyms) ? w.antonyms : [],
+      isLibrary: !!w.library, // Ortak kütüphane kelimesi (salt okunur)
+      wrongCount: 0
+    }));
+    // Gönderilemeyen işaretler listelerin üstüne uygulanır
+    const wrongSet = new Set(wrong), list = new Set(study);
+    ListSync.apply('wrong', (w, on) => { if (on) wrongSet.add(w); else wrongSet.delete(w); });
+    ListSync.apply('study', (w, on) => { if (on) list.add(w); else list.delete(w); });
+    words.forEach(w => { if (w.en && wrongSet.has(w.en.toLowerCase())) w.wrongCount = 1; });
+
+    this.wordState = 'hazir';
+    WordStore.owner = uid;
+    WordStore.studyList = list;
+    // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları (+ bekleyen kuyruk)
+    WordProgress.load(progress, { offline });
+    StepByStepLessonsGame.badge(meta.level);
+    LevelFocus.update(meta.level, meta.ready);
+    WordStore.setWords(words);
   },
 
   syncStudyListWord(wordEn, action = 'add') { ListSync.put('study', wordEn, action); },

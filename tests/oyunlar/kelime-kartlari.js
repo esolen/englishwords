@@ -71,9 +71,9 @@ const swipe=async(p,box,dx)=>{await p.mouse.move(box.x+box.width*0.5, box.y+box.
   ok(await page.evaluate((n)=>window.__spoken.length===n+1,t.sp),'TR→EN: çevirince İngilizceyi seslendirir');
   await page.screenshot({path:OUT+'fc_tren.png'});
   // eş anlamlılar: sentetik
-  await page.evaluate(()=>{const g=currentGameInstance; const w=g.queue[g.currentIndex].word; w.synonyms=['plentiful','ample',''+w.en]; g.meaningOf.set('plentiful','bol; çok'); g.render(false);});
-  const syn=await page.evaluate(()=>{const w=currentGameInstance.queue[currentGameInstance.currentIndex].word; const el=document.querySelector('.fc3d-back .fc3d-syn'); const c=document.querySelector('.fc3d-back .fc3d-syn-chip[data-en="plentiful"]'); return {txt:el&&el.innerText, tr:c&&c.dataset.tr, self:w.en};});
-  ok(syn.txt&&/plentiful/.test(syn.txt)&&syn.tr==='bol; çok'&&(/ample/.test(syn.txt)||syn.self==='ample'),'arka yüzde eş anlamlılar (dokununca Türkçesi)',syn);
+  await page.evaluate(()=>{const g=currentGameInstance; const w=g.queue[g.currentIndex].word; w.synonyms=['profuse','copious',''+w.en]; g.meaningOf.set('profuse','bol; çok'); g.render(false);});
+  const syn=await page.evaluate(()=>{const w=currentGameInstance.queue[currentGameInstance.currentIndex].word; const el=document.querySelector('.fc3d-back .fc3d-syn'); const c=document.querySelector('.fc3d-back .fc3d-syn-chip[data-en="profuse"]'); return {txt:el&&el.innerText, tr:c&&c.dataset.tr, self:w.en};});
+  ok(syn.txt&&/profuse/.test(syn.txt)&&syn.tr==='bol; çok'&&/copious/.test(syn.txt)&&!syn.txt.split('\n').includes(syn.self),'arka yüzde eş anlamlılar (dokununca Türkçesi)',syn);
   await page.screenshot({path:OUT+'fc_syn.png'});
   // karışık
   await page.evaluate(()=>{FlashcardSettings.dir='mixed'; FlashcardSettings.size=50; FlashcardSettings.save(); currentGameInstance.restart(null,{skipSetup:true});}); await page.waitForTimeout(500);

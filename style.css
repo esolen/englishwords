@@ -1414,3 +1414,9 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .ls3d-view.lt3d-end { height: 100px; }
   .lt3d-levels { gap: 3px; }
 }
+
+/* İnternetsiz açılış: ince şerit + yükleniyor / ulaşılamadı kutusu */
+.offline-strip { padding: 6px 12px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .12); color: #fde68a; font-size: 12px; font-weight: 600; text-align: center; }
+.words-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 20px; border-radius: 16px; border: 1px solid #334155; background: rgba(30, 41, 59, .8); color: #e2e8f0; font-weight: 600; text-align: center; }
+.words-state button { padding: 8px 16px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 700; }
+.offline-strip[hidden], .words-state[hidden], .words-state button[hidden] { display: none; }
