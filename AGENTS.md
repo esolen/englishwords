@@ -317,6 +317,17 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Giriş ekranındaki 7 çubuk `due` değerlerinden, yerel güne göre (bugün = gecikenler dahil).
 - Test: `tests/oyunlar/gunluk-hedef.js`.
 
+## İnatçı kelimeler (`WordProgress.isStubborn`, `StubbornReviewGame`)
+
+- İnatçı = `lapses >= 4 && stage < 3 && streak < 3`; tanım yalnızca `isStubborn`'da. Kelime askıya alınmaz/silinmez, diğer oyunların
+  seçimi değişmez. Günlük Tekrar girişinde "İnatçı kelimeler (n)" (n=0 ya da eş anlamlı modunda gizli); ayrı kart yok.
+- Tur en çok 10 kelime (lapses çok → uzun süredir görülmeyen), 5'erli grup: öğretme kartları → aynı grubun TR→EN soruları (`recall`,
+  `context` DEĞİL; son kart ilk soru olmaz). Öğretme kartı hiçbir şey kaydetmez. Cümle dosyası en çok 3 sn beklenir.
+- `Confused` (`confused_v1_<uid>`, yalnızca cihazda, en çok 200 çift): şıklı oyunlarda `recordMistake` edilen yerde seçilen yanlış
+  KELİME yazılır. Eş anlamlı sorusu, süre dolması, tekrar kartı, Seviyemi Bul, elle yazılmış cümle çeldiricisi ve Kule yazmaz.
+  Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
+- Test: `tests/oyunlar/inatci.js`.
+
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
 
 - Kullanıcı bir kelimenin anlamlarını `turkish` alanına virgül/noktalı virgülle girer ("doğru, kesin; tam").

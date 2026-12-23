@@ -415,6 +415,50 @@ const DailyGoal = {
   }
 };
 
+// Karıştırılan kelime çiftleri: şıklı bir soruda doğru kelime yerine seçilen kelime. Yalnızca bu cihazda,
+// kullanıcıya özel durur; çiftin yönü yoktur. { '["a","b"]': { n: kaç kez, at: son zaman } }
+const Confused = {
+  MAX: 200,
+  SHOW_AT: 2,   // bir kez yanlış basmak karıştırmak sayılmaz
+
+  _key() { return AuthStore && AuthStore.user ? 'confused_v1_' + AuthStore.user.id : ''; },
+
+  _read() {
+    try {
+      const o = JSON.parse(localStorage.getItem(this._key()) || '{}');
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  },
+
+  add(asked, chosen, now = Date.now()) {
+    const a = WordProgress.key(asked), b = WordProgress.key(chosen);
+    if (!this._key() || !a || !b || a === b) return;
+    const o = this._read(), id = JSON.stringify([a, b].sort());
+    o[id] = { n: (Number(o[id] && o[id].n) || 0) + 1, at: now };
+    // Dolunca en az karıştırılan, eşitlikte en eski atılır (yeni eklenen kalır)
+    const others = Object.keys(o).filter(k => k !== id)
+      .sort((x, y) => ((o[x] && o[x].n) || 0) - ((o[y] && o[y].n) || 0) || ((o[x] && o[x].at) || 0) - ((o[y] && o[y].at) || 0));
+    others.slice(0, Math.max(0, others.length + 1 - this.MAX)).forEach(k => delete o[k]);
+    try { localStorage.setItem(this._key(), JSON.stringify(o)); } catch (e) { /* depolama dolu/kapalı: kayıt atlanır */ }
+  },
+
+  // Bu kelimeyle en çok karıştırılan, kullanıcının hâlâ görebildiği kelime (yoksa null)
+  partner(word) {
+    const k = WordProgress.key(word);
+    const found = [];
+    Object.entries(this._read()).forEach(([id, v]) => {
+      if (!v || !(v.n >= this.SHOW_AT)) return;
+      let pair;
+      try { pair = JSON.parse(id); } catch (e) { return; }
+      if (Array.isArray(pair) && pair.includes(k)) found.push({ other: pair[0] === k ? pair[1] : pair[0], n: v.n, at: v.at || 0 });
+    });
+    if (!found.length) return null;
+    const byKey = new Map(WordStore.getDistractorPool().map(w => [WordProgress.key(w), w]));
+    const best = found.sort((x, y) => y.n - x.n || y.at - x.at).find(f => byKey.has(f.other));
+    return best ? byKey.get(best.other) : null;
+  }
+};
+
 const WordProgress = {
   STAGE_NAMES: ['Yeni', 'Tanıdık', 'Biliyor', 'Bağlamda', 'Usta'],
   STAGE_COLORS: ['#475569', '#b45309', '#94a3b8', '#eab308', '#a855f7'],
@@ -597,6 +641,11 @@ const WordProgress = {
     if (this._uid()) this._stash(this._uid(), o => { o[k] = entry; });
     this.scheduleFlush();
     return { stage: p.stage, advanced, dropped };
+  },
+
+  // İnatçı: defalarca unutulmuş, henüz oturmamış kelime (üst üste 3 doğruyla ya da "Bağlamda" aşamasıyla çıkar)
+  isStubborn(p) {
+    return !!p && p.lapses >= 4 && p.stage < 3 && p.streak < 3;
   },
 
   isDue(p, now = Date.now()) {
@@ -3311,6 +3360,7 @@ class MultipleChoiceGame {
         this.wrongWords.push(currentWord);
         // Zorlu Kelimeler istatistiği: turda kelime başına bir kez, anında
         WordStore.recordMistake(currentWord.id, 'multiple-choice', this._skillForCurrent());
+        if (!q.syn && q.options[index]) Confused.add(currentWord, q.options[index].word);
       }
     }
     updateGameScore(this.score);
@@ -4536,7 +4586,7 @@ class FillBlanksGame {
     }
     return { word, entry, kind: 'meaning', answer: word.en, options: shuffleArray([
       { text: word.en, correct: true, tr: word.tr },
-      ...pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, 'en').map(w => ({ text: w.en, correct: false, tr: w.tr }))
+      ...pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, 'en').map(w => ({ text: w.en, correct: false, tr: w.tr, word: w }))
     ]) };
   }
 
@@ -4679,7 +4729,11 @@ class FillBlanksGame {
       WordStore.recordSuccess(word.id, 'fill-blanks', entry.repeat ? 'practice' : skill);
     } else {
       this.streak = 0;
-      if (!entry.repeat) WordStore.recordMistake(word.id, 'fill-blanks', skill);   // turda kelime başına 1 kez
+      if (!entry.repeat) {
+        WordStore.recordMistake(word.id, 'fill-blanks', skill);   // turda kelime başına 1 kez
+        // Yalnızca anlam soruları: cümle sorusunun çeldiricileri elle yazılmıştır
+        if (kind === 'meaning' && chosen) Confused.add(word, chosen.word);
+      }
       if (entry.repeat < FillBlanksGame.MAX_REPEATS) {
         this.queue.splice(Math.min(this.queue.length, this.index + FillBlanksGame.REPEAT_GAP), 0, { word, repeat: entry.repeat + 1 });
       }
@@ -5706,6 +5760,7 @@ class WordBombGame {
     if (w && !this.missed.has(String(w.id))) {
       this.missed.set(String(w.id), w);
       WordStore.recordMistake(w.id, 'word-bomb', this.question.dir === 'tr-en' ? 'recall' : '');
+      if (!this.question.syn && chosen) Confused.add(w, chosen.word);   // süre dolunca seçim yok
     }
     // Patlayan kelime 4 bomba sonra geri gelir (en çok 2 kez)
     if (w && this._wordQueue) {
@@ -6778,12 +6833,13 @@ class WordArenaGame {
     if (this.scene) this.$('arena-gold').textContent = this.gold;
   }
 
-  _wrong(q) {
+  _wrong(q, chosen) {
     const key = WordProgress.key(q.word);
     this.seen.add(key);
     if (!this.missed.has(key)) {
       this.missed.set(key, { word: q.word, again: 0 });
       WordStore.recordMistake(q.word.id, 'word-arena', q.skill);
+      if (q.kind !== 'syn' && chosen) Confused.add(q.word, chosen.word);   // süre dolunca seçim yok
     }
     const m = this.missed.get(key);
     if (m.again++ < 2) this.repeats.push({ word: q.word, at: this.asked + 3 });
@@ -6871,7 +6927,7 @@ class WordArenaGame {
       this.updateHud();
       return;
     }
-    this._wrong(q);
+    this._wrong(q, o);
     p.hp = Math.max(5, p.hp - 15);                       // yanlış cevap tek başına öldürmez
     AudioService.playSfx('wrong');
     this.scene.fx('wrong', i < 0 ? p : pads[i]);
@@ -6983,7 +7039,7 @@ class WordArenaGame {
         res.innerHTML = `<p class="ar3d-won">${u.icon} ${u.name} senin!</p>`;
         this._later(() => { if (this.phase === 'quiz') this.resume(); }, 1000);
       } else {
-        this._wrong(q);
+        this._wrong(q, o);
         AudioService.playSfx('wrong');
         res.innerHTML = `<div class="ar3d-box bad">${this.explainHtml(q, o, `${u.name} bu sefer kaçtı. Doğrusu:`)}</div>`;
         const go = res.querySelector('[data-main]');
@@ -7235,6 +7291,7 @@ class ReviewCenterGame {
           ${ReviewCenterGame.SIZES.map(n => `<button class="rv3d-size ${n === this.size ? 'on' : ''}" data-size="${n}" aria-pressed="${n === this.size}">${n} kelime</button>`).join('')}
         </div>
         <button id="review-start-btn" class="rv3d-start">Tura Başla</button>
+        ${this._stubbornHtml()}
         ${this._goalHtml()}
         ${this._weekHtml()}
       </div>`;
@@ -7252,7 +7309,28 @@ class ReviewCenterGame {
       this.renderIntro();
     }));
     document.getElementById('review-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this._start(); });
+    const stubborn = document.getElementById('review-stubborn-btn');
+    if (stubborn) stubborn.addEventListener('click', () => {
+      AudioService.playSfx('click');
+      this.destroy();
+      currentGameInstance = new StubbornReviewGame();
+      currentGameInstance.init();
+    });
   }
+
+  // Aktif havuzdaki inatçılar: en çok unutulan önce, eşitlikte en uzun süredir görülmeyen
+  _stubbornWords() {
+    const p = (w) => WordProgress.get(w);
+    return this.pool.filter(w => WordProgress.isStubborn(p(w))).sort((a, b) => p(b).lapses - p(a).lapses || p(a).seen - p(b).seen);
+  }
+
+  _stubbornHtml() {
+    const n = SynonymMode.on ? 0 : this._stubbornWords().length;   // öğretme turu eş anlamlı sorusu sormaz
+    return n ? `<button type="button" id="review-stubborn-btn" class="st-btn">İnatçı kelimeler (${n})</button>
+        <p class="st-hint">Sık unuttuğun kelimeler: önce hatırlatılır, sonra sorulur.</p>` : '';
+  }
+
+  _endNote() { return ''; }
 
   // Günlük yeni kelime hedefi: seçici, bugünkü sayı ve bu hızla tahmini bitiş
   _goalHtml() {
@@ -7436,7 +7514,10 @@ class ReviewCenterGame {
       WordStore.recordSuccess(word.id, 'review-center', entry.repeat ? 'practice' : skill);
     } else {
       this.streak = 0;
-      if (!entry.repeat) WordStore.recordMistake(word.id, 'review-center', skill);   // turda kelime başına 1 kez
+      if (!entry.repeat) {
+        WordStore.recordMistake(word.id, 'review-center', skill);   // turda kelime başına 1 kez
+        if (dir !== 'syn' && chosen) Confused.add(word, chosen.word);
+      }
       if (entry.repeat < ReviewCenterGame.MAX_REPEATS) {
         this.queue.splice(Math.min(this.queue.length, this.index + ReviewCenterGame.REPEAT_GAP), 0, { word, dir, repeat: entry.repeat + 1 });
       }
@@ -7559,6 +7640,7 @@ class ReviewCenterGame {
         </div>
         <h3 class="text-2xl font-extrabold text-white font-display">Tekrar Turu Bitti</h3>
         <p class="text-slate-400 text-sm mb-4 text-center"><span class="text-violet-300 font-semibold">${up} kelime üst kutuya geçti</span>${next ? ` · yarın akşama kadar ${next} tekrar gelecek` : ''}</p>
+        ${this._endNote()}
         ${this._shelfHtml()}
         <div class="w-full space-y-1.5 max-h-64 overflow-y-auto pr-1 mb-5">${sorted.map(row).join('')}</div>
         <div class="flex flex-wrap items-center justify-center gap-3">
@@ -7587,6 +7669,143 @@ class ReviewCenterGame {
 }
 
 GAMES['review-center'] = ReviewCenterGame;
+
+
+// İnatçı kelimeler turu (Günlük Tekrar girişinden): en çok 10 kelime, 5'erli gruplar.
+// Grubun öğretme kartları art arda gösterilir (hiçbir ilerleme YAZMAZ), sonra aynı grup karışık sırada TR→EN sorulur.
+// Kart az önce görüldüğü için beceri 'recall'dur, 'context' değil. Cevap, tekrar ve bitiş ekranı Günlük Tekrar'ınki.
+class StubbornReviewGame extends ReviewCenterGame {
+  static SIZE = 10;
+  static GROUP = 5;
+  static BANK_WAIT = 3000;   // cümle dosyası bu kadar beklenir, sonra cümlesiz başlanır
+
+  constructor() {
+    super();
+    this.queue = this._buildQueue(this.words);
+  }
+
+  _pickSession() { return this._stubbornWords().slice(0, StubbornReviewGame.SIZE); }
+
+  _buildQueue(words) {
+    const size = StubbornReviewGame.GROUP, groups = [];
+    for (let i = 0; i < words.length; i += size) groups.push(words.slice(i, i + size));
+    // Tek kelimelik son grup olmasın (soru, kartının hemen ardından gelirdi)
+    const last = groups[groups.length - 1];
+    if (groups.length > 1 && last.length === 1) last.unshift(groups[groups.length - 2].pop());
+    const queue = [];
+    groups.forEach(group => {
+      const asked = shuffleArray(group);
+      // Son gösterilen kart ilk soru olmasın
+      if (asked.length > 1 && asked[0] === group[group.length - 1]) {
+        const j = 1 + Math.floor(Math.random() * (asked.length - 1));
+        [asked[0], asked[j]] = [asked[j], asked[0]];
+      }
+      queue.push(...group.map(word => ({ word, teach: true, repeat: 0 })), ...asked.map(word => ({ word, repeat: 0 })));
+    });
+    return queue;
+  }
+
+  init() {
+    setGameHeader('İnatçı Kelimeler', 'Önce hatırla, sonra İngilizcesini bul');
+    updateGameScore(0);
+    const st = this.stage;
+    if (!this.words.length) { this._restart(null); return; }
+    window.addEventListener('keydown', this.keyHandler);
+    this.phase = 'loading';
+    if (st) st.innerHTML = '<p class="text-slate-400 text-sm p-8">Kartlar hazırlanıyor…</p>';
+    const wait = new Promise(resolve => { this.timer = setTimeout(resolve, StubbornReviewGame.BANK_WAIT); });
+    Promise.race([SentenceBank.load(), wait]).then(() => {
+      if (this.phase !== 'loading') return;   // beklerken oyundan çıkıldı
+      clearTimeout(this.timer);
+      this._start();
+    });
+  }
+
+  render() {
+    const entry = this.queue[this.index];
+    if (entry.teach) this._renderTeach(entry.word);
+    else super.render();
+  }
+
+  _renderTeach(word) {
+    const st = this.stage;
+    if (!st) return;
+    this.q = { word, teach: true };
+    this.locked = true;
+    this.awaitingContinue = false;
+    const s = SentenceBank.get(word);
+    let sentence = '';
+    if (s) {
+      const [a, b = ''] = s.text.split('_');
+      const answer = FillBlanksGame.prototype._cased(s.answer, a);
+      sentence = `<p class="st-sentence">${escapeHtml(a)}<mark>${escapeHtml(answer)}</mark>${escapeHtml(b)}</p><p class="st-sentence-tr">${escapeHtml(s.tr)}</p>`;
+    }
+    const other = Confused.partner(word);
+    const side = (w) => `<div><b>${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div>`;
+    st.innerHTML = `
+      <div class="st-wrap ${this.reducedMotion ? 'st-still' : ''}">
+        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-1.5 px-1">
+          <span>Kart <b class="text-slate-200">${this.index + 1}</b> / ${this.queue.length}</span><span>Hatırlatma</span>
+        </div>
+        <div class="rv3d-bar"><div style="width:${(this.index / this.queue.length) * 100}%"></div></div>
+        <div class="st-card" id="st-card">
+          <h2 class="st-en">${escapeHtml(word.en)}</h2>
+          <p class="st-tr">${escapeHtml(word.tr)}</p>
+          ${sentence}
+          ${other ? `<div class="st-mix"><h4>Bunu şununla karıştırıyorsun</h4><div class="st-pair">${side(word)}${side(other)}</div></div>` : ''}
+          <div class="st-actions">
+            <button type="button" id="st-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
+            <button type="button" id="st-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button>
+          </div>
+        </div>
+      </div>`;
+    if (window.lucide) window.lucide.createIcons();
+    document.getElementById('st-listen').addEventListener('click', () => AudioService.speak(word.en));
+    document.getElementById('st-continue').addEventListener('click', () => this._nextCard());
+    keepSceneVisible(document.getElementById('st-card'), this.reducedMotion);
+  }
+
+  _nextCard() {
+    if (this.phase !== 'play' || !this.queue[this.index] || !this.queue[this.index].teach) return;
+    this.index++;
+    this.render();
+    keepSceneVisible(document.getElementById(this.queue[this.index].teach ? 'st-card' : 'rv3d-scene'), this.reducedMotion);
+  }
+
+  _onKey(e) {
+    const entry = this.queue[this.index];
+    if (this.phase !== 'play' || !entry || !entry.teach) { super._onKey(e); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = String(e.key || '').toLowerCase();
+    if (key === 'enter' || key === ' ' || key === 'arrowright') { e.preventDefault(); if (!e.repeat) this._nextCard(); }
+    else if (key === 'r') { e.preventDefault(); AudioService.speak(entry.word.en); }
+  }
+
+  // Her zaman TR→EN. En çok karıştırdığı kelime, ortak Türkçe anlamı yoksa şıklara girer.
+  _buildQuestion(entry) {
+    const word = entry.word;
+    const pool = WordStore.getQuizDistractorPool();
+    const partner = Confused.partner(word);
+    const mix = partner && isSafeDistractor(partner, word, meaningSet(word.tr)) ? partner : null;
+    let others = pickDistractorWords(pool, word, mix ? 8 : 3, 'en');
+    if (mix) {
+      const taken = meaningSet(mix.tr);
+      const free = others.filter(d => normEn(d.en) !== normEn(mix.en));
+      const clean = free.filter(d => !meaningsOverlap(meaningSet(d.tr), taken));
+      others = [mix, ...(clean.length >= 2 ? clean : free).slice(0, 2)];
+    }
+    const options = shuffleArray([
+      { text: word.en, correct: true, word },
+      ...others.map(d => ({ text: d.en, correct: false, word: d }))
+    ]);
+    return { word, entry, dir: 'tr-to-en', options };
+  }
+
+  _endNote() {
+    const out = this.words.filter(w => !WordProgress.isStubborn(WordProgress.get(w))).length;
+    return `<p class="st-out">${out ? `${out} kelime inatçı listesinden çıktı.` : 'Henüz listeden çıkan yok; üst üste 3 kez bilince çıkar.'}</p>`;
+  }
+}
 
 // ============================================================================
 // ZAMANA KARŞI — 3D KUM SAATİ (Three.js, vendor/three-bundle.min.js, yalnızca bu oyunda yüklenir)
@@ -8162,6 +8381,7 @@ class TimeAttackGame {
     if (!this.missed.has(key)) {
       this.missed.set(key, word);
       WordStore.recordMistake(word.id, 'time-attack', skill); // turda kelime başına 1 kez
+      if (dir !== 'syn') Confused.add(word, options[i].word);
     }
     this.retryQueue.push({ word, dueAt: this.asked + 3 });
     this.pauseClock();                       // öğrenme anı: "Devam" denene kadar sayaç durur
@@ -9528,6 +9748,7 @@ class NightCourierGame {
       if (!this.missed.has(WordProgress.key(word))) {
         this.missed.set(WordProgress.key(word), word);
         WordStore.recordMistake(word.id, 'night-courier', skill); // turda kelime başına 1 kez
+        if (chosen) Confused.add(word, chosen.word);
       }
       this.retryQueue.push({ word, dueAt: this.asked + 3 });
       this.addTime(-3000);
@@ -10795,7 +11016,11 @@ class StepByStepLessonsGame {
       if (!q.repeat) { this.score++; this.known.push(w.en); if (this.scene3d) this.scene3d.climb(); }
       AudioService.playSfx('correct');
     } else {
-      if (!this.missed.has(key)) { this.missed.set(key, w); WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall'); }
+      if (!this.missed.has(key)) {
+        this.missed.set(key, w);
+        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall');
+        if (q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
+      }
       if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });
       if (this.scene3d) this.scene3d.slip();
       AudioService.playSfx('wrong');

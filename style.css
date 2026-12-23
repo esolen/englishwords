@@ -939,7 +939,7 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .mc3d-icon.on { color: #fbbf24; border-color: rgba(251,191,36,.5); }
 .mc3d-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: #bfdbfe; }
 .mc3d-word { font-size: min(2.9rem, calc((min(100vw, 576px) - 84px) / (var(--len, 8) * .6))); font-weight: 800; line-height: 1.12; color: #fff; overflow-wrap: break-word; }
-.mc3d-word.tr { font-size: clamp(1.2rem, 5.2vw, 1.75rem); line-height: 1.25; }
+.mc3d-word.tr { font-size: clamp(1.2rem, 5.2vw, 1.75rem); line-height: 1.25; overflow-wrap: anywhere; }
 .mc3d-ipa { font-family: ui-monospace, monospace; font-size: 14px; color: #bfdbfe; }
 .mc3d-listen { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; font-weight: 600; color: #fff; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); }
 .mc3d-listen:hover { background: rgba(255,255,255,.22); }
@@ -1048,6 +1048,26 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .rv3d-size.on { color: #fff; background: #5b21b6; border-color: #a78bfa; }
 .rv3d-start { padding: 13px 38px; border-radius: 15px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); box-shadow: 0 7px 0 #3b0764; transition: transform .1s, box-shadow .1s; }
 .rv3d-start:active { transform: translateY(6px); box-shadow: 0 1px 0 #3b0764; }
+/* İnatçı kelimeler: giriş düğmesi ve öğretme kartı */
+.st-btn { margin-top: 20px; padding: 10px 22px; border-radius: 13px; font-size: 14px; font-weight: 700; color: #fed7aa; background: #431407; border: 1px solid #f97316; }
+.st-hint { margin-top: 6px; font-size: 12px; color: #94a3b8; }
+.st-wrap { width: 100%; max-width: 34rem; display: flex; flex-direction: column; align-items: center; perspective: 900px; }
+.st-card { width: 100%; padding: 22px 16px; border-radius: 22px; text-align: center; color: #fff; background: linear-gradient(155deg, #6d28d9 0%, #4c1d95 40%, #0f172a 100%); border: 1px solid rgba(216,180,254,.28); box-shadow: 0 10px 0 #2e1065, 0 22px 34px rgba(0,0,0,.45); overflow-wrap: anywhere; animation: st-in .28s ease-out; }
+.st-still .st-card { animation: none; }
+@keyframes st-in { from { opacity: 0; transform: rotateY(-14deg) translateX(18px); } to { opacity: 1; transform: none; } }
+.st-en { font-size: 1.8rem; font-weight: 800; line-height: 1.2; }
+.st-tr { margin-top: 8px; font-size: 1.1rem; font-weight: 600; color: #ede9fe; }
+.st-sentence { margin-top: 16px; font-size: 1rem; line-height: 1.55; }
+.st-sentence mark { padding: 0 4px; border-radius: 5px; font-weight: 800; color: #1e1b4b; background: #fde68a; }
+.st-sentence-tr { margin-top: 4px; font-size: .85rem; color: #cbd5e1; }
+.st-mix { margin-top: 18px; padding: 10px; border-radius: 14px; background: rgba(15,23,42,.65); border: 1px solid #f97316; }
+.st-mix h4 { margin-bottom: 8px; font-size: 13px; font-weight: 700; color: #fed7aa; }
+.st-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.st-pair div { min-width: 0; padding: 8px; border-radius: 10px; background: #1e293b; }
+.st-pair b { display: block; font-size: 1rem; }
+.st-pair span { display: block; margin-top: 3px; font-size: .82rem; color: #cbd5e1; }
+.st-actions { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; }
+.st-out { margin-bottom: 12px; font-size: .85rem; font-weight: 600; color: #fed7aa; text-align: center; }
 /* Günlük yeni kelime hedefi ve 7 günlük tekrar çubukları */
 .dg-line { margin-top: 6px; font-size: 11px; font-weight: 600; color: #c4b5fd; }
 .dg-panel { width: 100%; margin-top: 22px; padding: 12px; border-radius: 14px; background: #0f172a; border: 1px solid #334155; text-align: center; }
