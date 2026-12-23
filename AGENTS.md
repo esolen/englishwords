@@ -49,6 +49,18 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Süre asla `step = duration * (tickMs/1000)` gibi çarpılarak hesaplanmaz — bu eski hata tüm süreleri
   ~1 saniyede bitiriyordu. Seçilen süre `selectedFuseDuration`'da tutulur ve her soruda sıfırlanır.
 
+## Ajan modu ("ajan gelsin" / "ajan gitsin")
+
+- Varsayılan **kapalı**: ana ajan tek başına çalışır, `gelistirici` ajanı (`.claude/agents/gelistirici.md`) ÇAĞRILMAZ. Her yeni sohbet kapalı başlar.
+- Kullanıcı **"ajan gelsin"** derse mod o sohbette açılır. Konu verdiyse o konu, vermediyse genel inceleme için ajan bir kez çağrılır.
+  Ajan yalnızca okur ve plan hazırlar. Ana ajan önemli iddiaları kodda doğrular, yanlışları eler, önerileri sade Türkçeyle sunar.
+  **Kod, kullanıcı hangisinin yapılacağını seçtikten sonra yazılır**; tasarım, kod ve test ana ajanın işidir.
+- Mod açıkken yeni işlerde önce ajan inceler. Yazı/renk gibi küçük işlerde ve ajan planı zaten hazır olan işte tekrar çağrılmaz.
+- **"Ajan gitsin"** derse mod kapanır, çalışan ajan varsa durdurulur, normal düzene dönülür. Yapılmış işler geri alınmaz.
+- `gelistirici` ajan listesinde yoksa (dosya sohbet açıldıktan sonra geldiyse): `Explore` ajanı `model: sonnet` ile çağrılır ve
+  önce `.claude/agents/gelistirici.md` dosyasını okuyup ona uyması istenir.
+- Aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
+
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).
