@@ -285,8 +285,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   bağlam ≤4. Düşük beceri yüksek aşamayı düşürmez. Yeni oyun eklerken `GAME_SKILL`'e beceri girin.
 - Zorlu listesinden otomatik çıkış: **art arda 2 doğru** (`streak>=2`) ve beceri tavanı > 0.
 - Tüm kayıtlar `WordStore.recordMistake/recordSuccess(id, gameType, skill)` üzerinden `WordProgress.record`'a gider.
-- Kelime seçimi: oyunlar `WordProgress.order(pool, {gameType, limit})` kullanır (önce zamanı gelenler ≈%60,
-  sonra yeniler ≈%40, en son yakın zamanda görülenler).
+- Kelime seçimi: oyunlar `WordProgress.order(pool, {gameType, limit, size})` kullanır (önce zamanı gelenler ≈%60,
+  sonra yeniler ≈%40, en son yakın zamanda görülenler). Ayrıntı: "Günlük yeni kelime hedefi".
 - Kalıcılık: tablo `word_progress (user_id, word_key)`; `GET /api/words` → `progress`, `POST /api/words`
   `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
@@ -304,6 +304,18 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sorulanlar hariç) → order. Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2; `practice` ile kaydedilir, ikinci yanlış
   sayılmaz). Yanlışta "Devam" beklenir. 3D: `.rv3d-*` + ortak `.mc3d-*`; kart yeni aşamasının hafıza kutusuna uçar.
   Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca plan ekranı atlanır.
+
+## Günlük yeni kelime hedefi ve 7 günlük görünüm (`DailyGoal`)
+
+- Hedef 10/20/30/50/sınırsız (`daily_goal_v1_<uid>`, varsayılan 30, Günlük Tekrar girişinde). Bugün ilk kez görülen kelime sayısı
+  `daily_new_v1_<uid>` = `{day, count}`; yalnızca `WordProgress.record` artırır (`seen` 0 iken). Cihaz başınadır (iki cihaz ayrı sayar).
+- Sınır tek yerde: `WordProgress.order`. Hedef dolunca boşluk bekleyen → öğrenilmekte olan → eski → az önce görülen ile dolar;
+  hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Özel / Zorlu filtresinde sınır ve %10 yoktur.
+- `size` = turda gerçekten sorulacak kelime sayısı (vars. `min(limit, 50)`); `limit`'i fazladan isteyen çağıranlar (çoktan seçmeli,
+  kule) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
+- Kuyruktan sırayla almayan seçim (Arena'nın seviye süzgeci) hedef doluyken sondaki yeni kelimelere atlamamalı.
+- Giriş ekranındaki 7 çubuk `due` değerlerinden, yerel güne göre (bugün = gecikenler dahil).
+- Test: `tests/oyunlar/gunluk-hedef.js`.
 
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
 

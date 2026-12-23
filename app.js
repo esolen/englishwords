@@ -367,6 +367,54 @@ const LevelFocus = {
   }
 };
 
+// Günlük yeni kelime hedefi: ayar ve bugün ilk kez görülen kelime sayısı bu cihazda, kullanıcıya özel durur.
+//  * Sayaç yalnızca WordProgress.record içinde artar; sınır yalnızca WordProgress.order'da uygulanır.
+//  * Özel / Zorlu filtresi açıkken sınır yoktur (kelimeyi kullanıcı seçmiştir), sayaç yine işler.
+const DailyGoal = {
+  OPTIONS: [10, 20, 30, 50, 0],   // 0 = sınırsız
+  DEFAULT: 30,
+
+  _uid() { return AuthStore && AuthStore.user ? AuthStore.user.id : null; },
+
+  get goal() {
+    try {
+      const v = localStorage.getItem('daily_goal_v1_' + this._uid());
+      if (v !== null && this.OPTIONS.includes(Number(v))) return Number(v);
+    } catch (e) { /* depolama kapalı: varsayılan */ }
+    return this.DEFAULT;
+  },
+
+  set(n) {
+    if (!this._uid() || !this.OPTIONS.includes(n)) return;
+    try { localStorage.setItem('daily_goal_v1_' + this._uid(), String(n)); } catch (e) { /* yoksay */ }
+    this.render();
+  },
+
+  // Bugün ilk kez görülen kelime sayısı; kayıt yoksa, bozuksa ya da başka güne aitse 0
+  count(now = Date.now()) {
+    if (!this._uid()) return 0;
+    try {
+      const o = JSON.parse(localStorage.getItem('daily_new_v1_' + this._uid()) || 'null');
+      return o && o.day === WordProgress.today(now) && o.count > 0 ? Math.floor(o.count) : 0;
+    } catch (e) { return 0; }
+  },
+
+  add(now = Date.now()) {
+    if (!this._uid()) return;
+    try { localStorage.setItem('daily_new_v1_' + this._uid(), JSON.stringify({ day: WordProgress.today(now), count: this.count(now) + 1 })); } catch (e) { /* yoksay */ }
+    this.render();
+  },
+
+  limited() { return this.goal > 0 && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult; },
+  left() { return this.limited() ? Math.max(0, this.goal - this.count()) : Infinity; },
+  text() { return `Bugün ${this.count()}${this.goal ? '/' + this.goal : ''} yeni`; },
+
+  render() {
+    const el = document.getElementById('review-daily-line');
+    if (el) el.textContent = this._uid() ? this.text() : '';
+  }
+};
+
 const WordProgress = {
   STAGE_NAMES: ['Yeni', 'Tanıdık', 'Biliyor', 'Bağlamda', 'Usta'],
   STAGE_COLORS: ['#475569', '#b45309', '#94a3b8', '#eab308', '#a855f7'],
@@ -376,6 +424,8 @@ const WordProgress = {
   RELEARN_MS: 10 * 60 * 1000,           // yanlış → 10 dk sonra tekrar
   RECENT_MS: 30 * 60 * 1000,            // son 30 dk görülen, zamanı gelmedikçe tekrar sorulmaz
   NEW_PER_SESSION_RATIO: 0.4,           // oturumda yeni kelime payı (tekrarlar önce)
+  BACKLOG_LIMIT: 50,                    // geciken tekrar bunu aşınca
+  BACKLOG_NEW_RATIO: 0.1,               // yeni kelime payı buna iner
   SKILL_CAP: { guess: 0, practice: 0, self: 1, recognition: 2, recall: 2, context: 4 },
   GAME_SKILL: {
     'flashcards': 'self',
@@ -499,6 +549,7 @@ const WordProgress = {
     const queued = this.dirty.get(k) || this.sending.get(k);
     const base = queued ? queued.base : p.seen;
     const bad = !!(queued && queued.bad) || (!correct && (cap > 0 || skill === 'guess'));
+    if (!p.seen) DailyGoal.add(now);      // ilk kez görülen kelime: günlük hedefe sayılır
     p.seen = Math.max(now, p.seen + 1);   // her kayıt öncekinden yeni olmalı (kuyruk ve çakışma buna bakar)
     let advanced = false;
     let dropped = false;
@@ -573,7 +624,9 @@ const WordProgress = {
   // Oyunlar için kelime sırası: önce zamanı gelen tekrarlar (en çok geciken önce),
   // sonra yeni kelimeler ve beceriye uygun aşamadaki kelimeler; son 30 dk'da görülenler
   // (zamanı gelmedikçe) en sona atılır. "Sadece Zorlu" açıkken zorlu kelimeler öne alınır.
-  order(pool, { gameType = '', skill = '', limit = 20 } = {}) {
+  // size = turda gerçekten sorulacak yaklaşık kelime sayısı; paylar bunun üzerinden hesaplanır.
+  // Dönen sıra: ilk size kelime (tur karışımı) → kalan görülmüş kelimeler → günlük hedefi aşan yeniler.
+  order(pool, { gameType = '', skill = '', limit = 20, size = 0 } = {}) {
     const arr = Array.isArray(pool) ? pool.filter(Boolean) : [];
     if (arr.length === 0) return [];
     const now = Date.now();
@@ -595,22 +648,35 @@ const WordProgress = {
     rest.sort((a, b) => this.get(a).seen - this.get(b).seen); // en uzun süredir görülmeyen önce
 
     const n = Math.min(limit, arr.length);
+    const head = Math.min(size > 0 ? size : Math.min(limit, 50), n);
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
+    const ratio = !filtered && due.length > this.BACKLOG_LIMIT ? this.BACKLOG_NEW_RATIO : this.NEW_PER_SESSION_RATIO;
+    let allowed = DailyGoal.left();   // bu turda verilebilecek yeni (sınır yoksa Infinity)
     const out = [];
     const take = (list, max) => { while (out.length < max && list.length) out.push(list.shift()); };
+    const takeNew = (k) => {
+      const got = fresh.splice(0, Math.max(0, Math.min(k, allowed, head - out.length)));
+      allowed -= got.length;
+      out.push(...got);
+    };
     // Tekrarlar en fazla oturumun %60'ı; kalan yer yeni + uygun kelimelere
-    take(due, Math.ceil(n * 0.6));
-    const newSlots = out.length + Math.max(1, Math.round(n * this.NEW_PER_SESSION_RATIO));
-    take(fresh, Math.min(n, newSlots));
-    take(fit, n);
-    take(due, n);
-    take(fresh, n);
-    take(rest, n);
-    take(recent, n);
-    const ordered = shuffleArray(out);
+    take(due, Math.ceil(head * 0.6));
+    takeNew(Math.max(1, Math.round(head * ratio)));
+    take(fit, head);
+    take(due, head);
+    takeNew(head);      // boş kalan yer: hedeften kalan kadar yeni
+    take(rest, head);
+    take(recent, head);
+    const mixed = shuffleArray(out);
+    // Turun devamı: önce görülmüş kelimeler, en sonda hedefi aşan yeniler (görülmüş kelime bitmeden gelmez)
+    const room = () => n - mixed.length;
+    mixed.push(...shuffleArray([...due, ...fit, ...rest].slice(0, room())));
+    mixed.push(...shuffleArray(recent.slice(0, room())));
+    mixed.push(...fresh.slice(0, room()));
     if (WordStore.useOnlyDifficult) {
-      return [...ordered.filter(w => (w.wrongCount || 0) > 0), ...ordered.filter(w => !((w.wrongCount || 0) > 0))];
+      return [...mixed.filter(w => (w.wrongCount || 0) > 0), ...mixed.filter(w => !((w.wrongCount || 0) > 0))];
     }
-    return ordered;
+    return mixed;
   },
 
   scheduleFlush(delay = 2500) {
@@ -888,7 +954,7 @@ const ListSync = {
 if (typeof document !== 'undefined') {
   window.addEventListener('pagehide', () => { clearTimeout(AuthStore._retryTimer); AuthStore._retryTimer = null; });
   window.addEventListener('pageshow', () => AuthStore._watch());
-  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); AuthStore.reconnect(); };
+  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); AuthStore.reconnect(); DailyGoal.render(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') WordProgress.flush(true);
     else resumeSync();
@@ -1088,6 +1154,8 @@ function updateHeaderBadges() {
 
   const diffCardBadge = document.getElementById('difficult-card-count');
   if (diffCardBadge) diffCardBadge.textContent = difficult.length;
+
+  DailyGoal.render();
 
   // Günlük Tekrar kartı: zamanı gelen tekrar sayısı + aşama dağılımı (aktif havuz)
   try {
@@ -2937,7 +3005,7 @@ class MultipleChoiceGame {
     const selected = [], usedEn = new Set();
     const take = (pool) => {
       if (!pool.length) return;
-      for (const w of WordProgress.order(pool, { gameType: 'multiple-choice', limit: count * 3 })) {
+      for (const w of WordProgress.order(pool, { gameType: 'multiple-choice', limit: count * 3, size: count - selected.length })) {
         if (selected.length >= count) return;
         const k = normEn(w.en);
         if (usedEn.has(k)) continue;
@@ -4001,7 +4069,7 @@ class MatchingGame {
       const p = { word: w, key: normEn(w.en), right, meanings: meaningSet(w.tr), syns: new Set(syns.map(normEn)) };
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
-    const first = WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4) });
+    const first = WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4), size: n });
     first.forEach(tryAdd);
     if (out.length < n) { const used = new Set(first); shuffleArray(this.pool.filter(w => !used.has(w))).forEach(tryAdd); }
     return out;
@@ -6681,6 +6749,11 @@ class WordArenaGame {
     const max = Math.min(5, (LevelFocus.current() || 1) + Math.floor(this.t / 45));
     let i = this.queue.findIndex(w => (Number(w.ydsLevel) || 1) <= max && WordProgress.key(w) !== this.lastKey);
     if (i < 0) i = 0;
+    // Seviye süzgeci kuyruğun sonundaki (günlük hedefi aşan) yeni kelimelere atlamasın
+    if (DailyGoal.left() <= 0 && !WordProgress.get(this.queue[i])) {
+      const j = this.queue.findIndex(w => WordProgress.get(w) && WordProgress.key(w) !== this.lastKey);
+      if (j >= 0) i = j;
+    }
     const w = this.queue.splice(i, 1)[0];
     this.lastKey = WordProgress.key(w);
     return w;
@@ -7153,7 +7226,7 @@ class ReviewCenterGame {
         <h3 class="text-2xl font-bold font-display text-white mb-1">${p.due ? 'Bugünkü tekrarın hazır' : 'Zamanı gelen tekrarın yok'}</h3>
         <p class="text-slate-400 text-sm mb-5">${p.due
           ? 'Unutmadan hemen önce hatırlarsan kelime kalıcı olur. Bildikçe kelimeler sağdaki kutulara geçer.'
-          : 'İstersen yeni ve zorlu kelimelerle bir tur yapabilirsin.'}</p>
+          : DailyGoal.left() ? 'İstersen yeni ve zorlu kelimelerle bir tur yapabilirsin.' : 'İstersen zorlu ve eski kelimelerle bir tur yapabilirsin.'}</p>
         ${this._shelfHtml(true)}
         <p class="text-xs text-slate-400 mt-4 mb-5">Bu oyun kelimeleri <b class="text-slate-200">Biliyor</b> kutusuna kadar taşır; orada da zamanında bildikçe daha seyrek sorulur. <b class="text-slate-200">Bağlamda</b> ve <b class="text-slate-200">Usta</b> <b class="text-slate-200">Boşluk Doldurma</b>'daki cümle sorularıyla dolar.</p>
         <div class="rv3d-plan">${item('⏰', p.due, 'zamanı gelen')}${item('🔥', p.hard, 'zorlu')}${item('✨', p.fresh, 'yeni')}${item('🔁', p.other, 'pekiştirme')}</div>
@@ -7162,6 +7235,8 @@ class ReviewCenterGame {
           ${ReviewCenterGame.SIZES.map(n => `<button class="rv3d-size ${n === this.size ? 'on' : ''}" data-size="${n}" aria-pressed="${n === this.size}">${n} kelime</button>`).join('')}
         </div>
         <button id="review-start-btn" class="rv3d-start">Tura Başla</button>
+        ${this._goalHtml()}
+        ${this._weekHtml()}
       </div>`;
     st.querySelectorAll('.rv3d-size').forEach(b => b.addEventListener('click', () => {
       this.size = Number(b.dataset.size);
@@ -7170,7 +7245,68 @@ class ReviewCenterGame {
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
       this.renderIntro();
     }));
+    st.querySelectorAll('.dg-opt').forEach(b => b.addEventListener('click', () => {
+      DailyGoal.set(Number(b.dataset.goal));
+      this.words = this._pickSession();
+      this.queue = this.words.map(word => ({ word, repeat: 0 }));
+      this.renderIntro();
+    }));
     document.getElementById('review-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this._start(); });
+  }
+
+  // Günlük yeni kelime hedefi: seçici, bugünkü sayı ve bu hızla tahmini bitiş
+  _goalHtml() {
+    const goal = DailyGoal.goal;
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
+    const fresh = WordProgress.summary(WordStore.getWords()).fresh;
+    let note = '';
+    if (filtered) note = 'Özel / Zorlu filtresi açıkken hedef sınır koymaz.';
+    else if (goal && fresh) note = `Bu hızla kalan yeni kelimeler yaklaşık ${Math.ceil(fresh / goal).toLocaleString('tr-TR')} günde biter.`;
+    return `
+      <div class="dg-panel">
+        <h4>Günlük yeni kelime hedefi</h4>
+        <div class="dg-options" role="group" aria-label="Günlük yeni kelime hedefi">
+          ${DailyGoal.OPTIONS.map(n => `<button type="button" class="dg-opt ${n === goal ? 'on' : ''}" data-goal="${n}" aria-pressed="${n === goal}">${n || 'Sınırsız'}</button>`).join('')}
+        </div>
+        <p class="dg-today">${DailyGoal.text()}</p>
+        ${DailyGoal.left() ? '' : '<p class="dg-done">Bugünkü yeni kelime hedefin tamam.</p>'}
+        ${note ? `<p class="dg-note">${note}</p>` : ''}
+      </div>`;
+  }
+
+  // 7 günlük tekrar görünümü: bugün (gecikenler dahil) + sonraki 6 gün, yerel güne göre
+  _weekCounts(now = Date.now()) {
+    const d = new Date(now);
+    const ends = [1, 2, 3, 4, 5, 6, 7].map(i => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i).getTime());   // gün sonları (gece yarısı)
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    this.pool.forEach(w => {   // havuzda aynı İngilizce kelime bir kez
+      const p = WordProgress.get(w);
+      if (!p || !p.seen || !(p.due > 0)) return;
+      const i = ends.findIndex(end => p.due < end);
+      if (i >= 0) counts[i]++;
+    });
+    return counts;
+  }
+
+  _weekHtml() {
+    const counts = this._weekCounts();
+    const max = Math.max(1, ...counts);
+    const today = new Date();
+    const names = counts.map((_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i).toLocaleDateString('tr-TR', { weekday: 'long' }));
+    const short = counts.map((_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + i).toLocaleDateString('tr-TR', { weekday: 'short' }));
+    const label = counts.map((n, i) => `${i === 0 ? 'Bugün' : i === 1 ? 'Yarın' : names[i]} ${n}`).join(', ');
+    return `
+      <div class="dg-panel">
+        <h4>Önümüzdeki 7 günün tekrarları</h4>
+        <div class="dg-week" role="img" aria-label="Tekrar sayıları: ${label}">
+          ${counts.map((n, i) => `
+            <div class="dg-day ${i === 0 ? 'now' : ''}" aria-hidden="true">
+              <b>${n.toLocaleString('tr-TR')}</b>
+              <span class="dg-bar"><i style="height:${n ? Math.max(6, Math.round(n / max * 100)) : 0}%"></i></span>
+              <small>${i === 0 ? 'Bugün' : short[i]}</small>
+            </div>`).join('')}
+        </div>
+      </div>`;
   }
 
   _start() {

@@ -1048,6 +1048,24 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .rv3d-size.on { color: #fff; background: #5b21b6; border-color: #a78bfa; }
 .rv3d-start { padding: 13px 38px; border-radius: 15px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #8b5cf6, #6d28d9); box-shadow: 0 7px 0 #3b0764; transition: transform .1s, box-shadow .1s; }
 .rv3d-start:active { transform: translateY(6px); box-shadow: 0 1px 0 #3b0764; }
+/* Günlük yeni kelime hedefi ve 7 günlük tekrar çubukları */
+.dg-line { margin-top: 6px; font-size: 11px; font-weight: 600; color: #c4b5fd; }
+.dg-panel { width: 100%; margin-top: 22px; padding: 12px; border-radius: 14px; background: #0f172a; border: 1px solid #334155; text-align: center; }
+.dg-panel h4 { margin-bottom: 9px; font-size: 13px; font-weight: 700; color: #e2e8f0; }
+.dg-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.dg-opt { min-width: 48px; min-height: 38px; padding: 7px 11px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; }
+.dg-opt.on { color: #fff; background: #5b21b6; border-color: #a78bfa; }
+.dg-today { margin-top: 9px; font-size: 14px; font-weight: 700; color: #fff; }
+.dg-done { margin-top: 3px; font-size: 12px; font-weight: 600; color: #6ee7b7; }
+.dg-note { margin-top: 3px; font-size: 12px; color: #94a3b8; }
+.dg-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dg-day { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.dg-day b { font-size: 12px; color: #fff; }
+.dg-day small { margin-top: 4px; font-size: 11px; color: #94a3b8; }
+.dg-day.now small { color: #c4b5fd; font-weight: 700; }
+.dg-bar { display: flex; align-items: flex-end; width: 100%; max-width: 30px; height: 62px; margin-top: 3px; border-bottom: 2px solid #475569; }
+.dg-bar i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: #8b5cf6; }
+.dg-day.now .dg-bar i { background: #c084fc; }
 @media (max-width: 639px) {
   .rv3d-shelf:not(.big) { gap: 6px; margin-bottom: 8px; padding-top: 9px; border-bottom-width: 4px; }
   .rv3d-shelf:not(.big) .rv3d-front { padding: 3px 1px 4px; }
