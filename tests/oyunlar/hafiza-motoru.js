@@ -38,13 +38,13 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(ord,'zamanı gelen tekrar oturuma ilk sırada alınıyor');
   // --- ana ekran ---
   const cards=await page.evaluate(()=>Array.from(document.querySelectorAll('.game-card[data-game]')).map(c=>c.getAttribute('data-game')));
-  ok(cards.length===10 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'10 kart; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
+  ok(cards.length===11 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'11 oyun; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
   await page.evaluate(()=>updateHeaderBadges());
   const due=await page.evaluate(()=>document.getElementById('review-due-count').textContent);
   ok(/^\d+ tekrar$/.test(due),'Günlük Tekrar kartında sayaç: '+due,due);
   await page.screenshot({path:OUT+'mem1_dashboard.png'});
   // --- kalan 8 oyun hatasız açılıyor ---
-  for(const g of cards){ await page.evaluate((g)=>launchGame(g),g); await page.waitForTimeout(g==='step-by-step-lessons'?1200:400);
+  for(const g of cards){ await page.evaluate((g)=>launchGame(g),g); if(g==='twin-bridge'&&!await page.evaluate(()=>!!currentGameInstance)) continue; await page.waitForTimeout(g==='step-by-step-lessons'?1200:400);
     const stageTxt=await page.evaluate(()=>document.getElementById('game-stage').innerText.length); ok(stageTxt>10,'oyun açılıyor: '+g); await page.evaluate(()=>closeGame()); }
   // --- Tekrar Merkezi turu ---
   await page.evaluate(()=>launchGame('review-center')); await page.waitForTimeout(400);

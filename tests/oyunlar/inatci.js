@@ -120,10 +120,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(JSON.stringify(r)==='[200,2,true,false,1,1,1,1,1,1]','200 çift sınırı (en az/en eski atılır), yönsüz; bozuk kayıt ve depolama hatası zararsız',r);
   // 7) iki hesap
   await G(()=>{localStorage.removeItem('confused_v1_'+AuthStore.user.id); Confused.add(W,O); Confused.add(W,O); window.EN=[W.en,O.en];}); const EN=await G(()=>EN);
-  p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('inline-logout-btn').click()); await p.waitForTimeout(800);
+  p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800);
   await login(p,'bora','Bora12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
   ok(await G(e=>Confused.partner({en:e[0]})===null,EN),'başka hesabın karıştırmaları okunmaz');
-  await G(()=>document.getElementById('inline-logout-btn').click()); await p.waitForTimeout(800); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
+  await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
   ok(await G(e=>(Confused.partner({en:e[0]})||{}).en===e[1],EN),'ilk hesabınki duruyor');
 
   // 8) telefon: uzun anlam, ekran görüntüleri

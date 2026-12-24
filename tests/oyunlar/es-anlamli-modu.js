@@ -19,18 +19,12 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
   let p=await page(b,{viewport:{width:1200,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
   const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#game-modules-grid .game-card')].filter(c=>c.offsetParent!==null).map(c=>c.dataset.game));
-  ok((await vis()).length===10,'mod kapalı: 10 oyun',await vis());
-  await p.click('#synonym-mode-toggle'); await p.waitForTimeout(500);
+  ok((await p.evaluate(()=>HomeScreen.go('oyunlar')),await vis()).length===11,'mod kapalı: 11 oyun',await vis());
+  await p.click('#hs-pool'); await p.click('#synonym-mode-toggle'); await p.click('#pool-sheet-close'); await p.waitForTimeout(500);
   const v1=await vis(); ok(v1.length===8&&['word-arena','matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack','word-bomb'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 8 oyun',v1);
   ok(!!(await p.$('#synonym-mode-banner')),'bilgi şeridi görünür');
   ok(Number(await p.textContent('#synonym-count-badge'))>2000,'eş anlamlı kelime sayacı',await p.textContent('#synonym-count-badge'));
   await p.screenshot({path:OUT+'syn_dash.png'});
-  // kategori sekmesi ile birlikte: "Hız" sekmesi → bomba + zamana karşı (arena gizli kalır)
-  await p.click('.category-tab-btn[data-filter="speed"]'); await p.waitForTimeout(300);
-  const v2=await vis(); ok(v2.length===3&&v2.includes('word-arena'),'sekme + mod birlikte çalışır',v2);
-  await p.click('.category-tab-btn[data-filter="all"]'); await p.waitForTimeout(300);
-  const tabs=await p.evaluate(()=>[...document.querySelectorAll('.category-tab-btn')].filter(t=>t.offsetParent!==null).map(t=>t.dataset.filter));
-  ok(!tabs.includes('lessons')&&tabs.includes('interactive')&&tabs.includes('speed'),'boş kalacak sekmeler gizli',tabs);
   // seçili havuzda eş anlamlısı olan kelime yok → uyarı + normal soru
   await p.evaluate(()=>{window.__toasts=[]; const o=window.showToast; window.showToast=(m,t)=>{window.__toasts.push(m); return o(m,t);};
     const w=WordStore.getAllWords().find(x=>!synonymsOf(x).length); WordStore.toggleStudyList(w.en);

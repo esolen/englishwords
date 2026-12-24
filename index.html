@@ -8,7 +8,7 @@
 
   <!-- PWA & Web App Manifest (Cache Busting v=2.0) -->
   <link rel="manifest" href="/manifest.json?v=2.0">
-  <meta name="theme-color" content="#1e40af">
+  <meta name="theme-color" content="#0b1222">
 
   <!-- iOS Apple App Standartları -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=8.7">
+  <link rel="stylesheet" href="style.css?v=8.8">
   <script>
     tailwind.config = {
       theme: {
@@ -56,7 +56,7 @@
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
   <!-- Arka Plan Efekti -->
-  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+  <div id="bg-glow" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
     <div class="absolute -top-40 -left-40 w-96 h-96 bg-brand-600/20 rounded-full blur-3xl"></div>
     <div class="absolute top-1/3 -right-40 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl"></div>
     <div class="absolute -bottom-40 left-1/3 w-96 h-96 bg-cyan-600/20 rounded-full blur-3xl"></div>
@@ -138,395 +138,114 @@
 
   <!-- 2. ANA UYGULAMA ALANI (SADECE GİRİŞ YAPILDIĞINDA GÖRÜNÜR) -->
   <div id="app-authenticated-container" class="hidden min-h-screen flex flex-col">
-    <!-- Üst Menü / Navbar -->
-    <header class="sticky top-0 z-40 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div class="flex items-center space-x-3 cursor-pointer" id="nav-logo-btn">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-brand-500/25">
-            <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
-          </div>
-          <div>
-            <span class="font-display font-bold text-lg sm:text-xl text-white tracking-tight flex items-center gap-1.5">
-              İngilizce Kelime <span class="text-brand-400">Dünyası</span>
-            </span>
-            <span class="text-xs text-slate-400 hidden sm:block">Neon DB Kişisel Kelime Kütüphanen</span>
-          </div>
-        </div>
-
-        <!-- Sağ Kontroller -->
-        <div class="flex items-center space-x-2 sm:space-x-3">
-          <!-- Ses Efektleri Aç/Kapa -->
-          <button id="sfx-toggle-btn" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition border border-slate-700" title="Ses Efektleri">
-            <i data-lucide="volume-2" class="w-5 h-5" id="sfx-icon"></i>
-          </button>
-
-          <!-- Zorlu Kelimeler Rozeti / Filtresi -->
-          <button id="nav-difficult-btn" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition text-xs sm:text-sm font-medium">
-            <i data-lucide="flame" class="w-4 h-4 text-rose-400"></i>
-            <span>Zorlu:</span>
-            <span id="difficult-count-badge" class="font-bold ml-1 bg-rose-500 text-white text-xs px-1.5 py-0.5 rounded-full">0</span>
-          </button>
-
-          <!-- Özel Çalışma Listesi Rozeti -->
-          <button id="nav-study-list-badge-btn" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition text-xs sm:text-sm font-medium" title="Özel Çalışma Listem">
-            <i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i>
-            <span class="hidden sm:inline">Özel:</span>
-            <span id="study-list-count-badge" class="font-bold ml-1 bg-amber-500 text-slate-950 text-xs px-1.5 py-0.5 rounded-full">0</span>
-          </button>
-
-          <!-- Aktif Kelime Sayısı & Veritabanı Yönetimi -->
-          <button id="open-db-modal-btn" class="flex items-center space-x-2 px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white shadow-md shadow-brand-600/30 transition text-xs sm:text-sm font-semibold">
-            <i data-lucide="database" class="w-4 h-4"></i>
-            <span class="hidden md:inline">Kelimelerim</span>
-            <span id="total-words-badge" class="bg-brand-800/80 px-2 py-0.5 rounded text-xs font-mono">0</span>
-          </button>
-
-          <!-- Kullanıcı Profil & Çıkış Yap Butonu -->
-          <div class="flex items-center space-x-1.5 bg-slate-800/90 border border-slate-700 rounded-lg p-1">
-            <div class="flex items-center space-x-1.5 px-2 py-0.5 text-xs text-brand-300 font-semibold">
-              <i data-lucide="user-check" class="w-4 h-4 text-emerald-400"></i>
-              <span id="header-username-display">kullanici</span>
-            </div>
-            <button class="admin-panel-btn hidden p-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white transition" title="Yönetim Paneli">
-              <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-            </button>
-            <button class="change-password-btn p-1 rounded bg-slate-700 hover:bg-brand-600 text-slate-300 hover:text-white transition" title="Hesabım (şifre ve e-posta)">
-              <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-            </button>
-            <button id="app-logout-btn" class="p-1 rounded bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white transition" title="Çıkış Yap">
-              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- Ana İçerik Kapsayıcısı (Mobil Güvenli Alan pb-24 & w-full px-4, py-3 on mobile) -->
+    <!-- Ana içerik -->
     <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-8 pb-28 sm:pb-24 overflow-x-hidden">
 
-      <!-- Sıfır Kelime Uyarı / Hoş Geldin Kutusu (Kelime Havuzu Boşsa Görünür) -->
-      <div id="empty-library-banner" class="hidden mb-6 p-6 rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-800 to-indigo-950/20 border border-amber-500/30 text-amber-200">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center flex-shrink-0">
-              <i data-lucide="database" class="w-6 h-6"></i>
-            </div>
-            <div>
-              <h3 class="font-display font-bold text-white text-base sm:text-lg">Henüz Kelime Eklenmedi</h3>
-              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Oyunları oynayabilmek için kendi kelime listenizi içe aktarın (5000+ kelimeye kadar desteklenir).</p>
-            </div>
-          </div>
-          <button id="empty-banner-import-btn" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-amber-600/30 transition flex items-center gap-2 flex-shrink-0">
-            <i data-lucide="upload" class="w-4 h-4"></i> Kelime Listesi İçe Aktar
-          </button>
-        </div>
-      </div>
-
-      <!-- Ana Sayfa Dashboard (Oyun Menüsü) -->
-      <section id="dashboard-view" class="space-y-8">
+      <!-- Ana ekran: dört bölüm (HomeScreen). Aynı anda tek bölüm görünür; altta/solda #app-nav -->
+      <section id="dashboard-view" class="hs">
 
         <!-- Sunucuya ulaşılamıyorken kayıtlı kelimelerle çalışma şeridi -->
         <div id="offline-strip" class="offline-strip" role="status" hidden></div>
 
-        <!-- Kelimeler yükleniyor / ulaşılamadı (gerçekten boşsa üstteki "Henüz Kelime Eklenmedi" görünür) -->
+        <!-- Kelimeler yükleniyor / ulaşılamadı (gerçekten boşsa alttaki "Henüz kelime eklenmedi" görünür) -->
         <div id="words-state" class="words-state" role="status" hidden>
           <span id="words-state-text">Kelimeler yükleniyor…</span>
           <button type="button" id="words-retry-btn" hidden>Tekrar dene</button>
         </div>
 
-        <!-- Hoş Geldin Bannerı -->
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-brand-900/80 via-slate-900/90 to-indigo-950/80 border border-brand-500/20 p-6 sm:p-8 shadow-2xl">
-          <div class="relative z-10 max-w-2xl">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/20 border border-brand-400/30 text-brand-300 text-xs font-medium mb-3">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              Neon PostgreSQL Bağlı
+        <div id="empty-library-banner" class="hs-empty hidden">
+          <h2>Henüz kelime eklenmedi</h2>
+          <p>Oyunları oynamak için kendi kelime listeni ekle.</p>
+          <button type="button" id="empty-banner-import-btn" class="hs-go">Kelime ekle</button>
+        </div>
+
+        <!-- BUGÜN -->
+        <div class="hs-page" data-page="bugun">
+          <div class="hs-sky">
+            <svg id="hs-sky" role="img" aria-label="Gökyüzün"></svg>
+            <button type="button" class="hs-avatar" id="hs-avatar" aria-label="Hesabım"></button>
+          </div>
+          <div id="hs-today">
+            <h1 id="hs-title"></h1>
+            <p class="hs-sub" id="hs-sub"></p>
+            <button type="button" class="hs-go" id="hs-start"></button>
+            <button type="button" class="hs-link" id="hs-pool-note" hidden></button>
+            <div id="hs-week-box">
+              <h2 class="hs-h">Önündeki 7 gün</h2>
+              <div id="hs-week"></div>
             </div>
-            <h2 class="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">
-              Kendi Kelimelerinle İngilizce Öğren!
-            </h2>
-            <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-4">
-              Yüklediğin kelimeler doğrudan hesabına kaydedilir. 12 farklı oyun ve alıştırma modülüyle kelimeleri kalıcı öğren.
-            </p>
-            <div class="flex flex-wrap items-center gap-3">
-              <button id="quick-start-btn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-semibold shadow-lg shadow-brand-500/30 transition transform active:scale-95 text-sm">
-                <i data-lucide="play" class="w-4 h-4 fill-white"></i>
-                Hemen Başla (Kartlar)
+            <div id="hs-lesson-box">
+              <h2 class="hs-h" id="hs-lesson-title">Kaldığın ders</h2>
+              <button type="button" class="hs-lesson" id="hs-lesson">
+                <span class="hs-glyph" data-glyph="step-by-step-lessons" aria-hidden="true"></span>
+                <span><b>Kolaydan Zora</b><small><span id="user-current-level-badge">Seviye 1</span>, sıradaki 10 kelime</small></span>
               </button>
-              <button id="quick-add-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium transition text-sm">
-                <i data-lucide="plus-circle" class="w-4 h-4 text-brand-400"></i>
-                Toplu Kelime İçe Aktar
-              </button>
+              <button type="button" class="hs-link" id="hs-find-level">Seviyemi bul</button>
             </div>
           </div>
         </div>
 
-        <!-- Ana Oyun Modülleri Başlığı & Sağ Boşluktaki Senkronize Hızlı Erişim Butonları -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-          <div class="flex flex-wrap items-center gap-3">
-            <div>
-              <h3 class="text-xl sm:text-2xl font-bold font-display text-white flex items-center gap-2">
-                <i data-lucide="layout-grid" class="w-6 h-6 text-brand-400"></i>
-                Öğrenme Modülleri &amp; Oyunlar
-              </h3>
-              <p class="text-slate-400 text-xs sm:text-sm">İstediğin modülü seç ve kelimeleri pekiştir</p>
-            </div>
-
-            <!-- Başlığın Sağındaki Senkronize Sayaçlı Buton Kopyaları (Zorlu, Özel, Kelimelerim) -->
-            <div class="flex flex-wrap items-center gap-1.5 pt-1 sm:pt-0">
-              <!-- 1. Küçük Klon: Zorlu Kelimeler Butonu -->
-              <button id="inline-difficult-btn" class="flex items-center space-x-1.5 py-1 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition text-xs font-medium shadow-sm active:scale-95" title="Zorlu Kelimeler Havuzu">
-                <i data-lucide="flame" class="w-3.5 h-3.5 text-rose-400"></i>
-                <span>Zorlu:</span>
-                <span id="inline-difficult-count-badge" class="font-bold ml-0.5 bg-rose-500 text-white text-[11px] px-1.5 py-0.2 rounded-full">0</span>
-              </button>
-
-              <!-- 2. Küçük Klon: Özel Çalışma Listesi Butonu -->
-              <button id="inline-study-list-btn" class="flex items-center space-x-1.5 py-1 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 transition text-xs font-medium shadow-sm active:scale-95" title="Özel Çalışma Listesi">
-                <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-amber-400"></i>
-                <span>Özel:</span>
-                <span id="inline-study-list-count-badge" class="font-bold ml-0.5 bg-amber-500 text-slate-950 text-[11px] px-1.5 py-0.2 rounded-full">0</span>
-              </button>
-
-              <!-- 3. Küçük Klon: Kelimelerim Yönetim Butonu -->
-              <button id="inline-db-modal-btn" class="flex items-center space-x-1.5 py-1 px-2.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white transition text-xs font-semibold shadow-md shadow-brand-600/25 active:scale-95" title="Kelime Veritabanı Yönetimi">
-                <i data-lucide="database" class="w-3.5 h-3.5"></i>
-                <span>Kelimelerim</span>
-                <span id="inline-total-words-badge" class="bg-brand-800/80 px-1.5 py-0.2 rounded text-[11px] font-mono">0</span>
-              </button>
-
-              <!-- 4. Küçük Klon: Kullanıcı Profil & Çıkış Yap Kutusu (Kelimelerim Butonunun Hemen Sağında) -->
-              <div class="flex items-center space-x-1 bg-slate-800/90 border border-slate-700 rounded-lg p-0.5 shadow-sm">
-                <div class="flex items-center space-x-1 px-2 py-0.5 text-xs text-brand-300 font-semibold select-none">
-                  <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-400"></i>
-                  <span id="inline-username-display">kullanici</span>
-                </div>
-                <button class="admin-panel-btn hidden p-1 rounded bg-amber-600/80 hover:bg-amber-500 text-white transition active:scale-95" title="Yönetim Paneli">
-                  <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-                </button>
-                <button class="change-password-btn p-1 rounded bg-slate-700 hover:bg-brand-600 text-slate-300 hover:text-white transition active:scale-95" title="Hesabım (şifre ve e-posta)">
-                  <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-                </button>
-                <button id="inline-logout-btn" class="p-1 rounded bg-slate-700 hover:bg-rose-600 text-slate-300 hover:text-white transition active:scale-95" title="Çıkış Yap">
-                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
+        <!-- OYUNLAR -->
+        <div class="hs-page" data-page="oyunlar" hidden>
+          <div class="hs-top"><h1>Oyunlar</h1>
+            <span class="hs-tools">
+              <button type="button" class="hs-link hidden" id="dashboard-reset-layout">İlk sıraya dön</button>
+              <button type="button" class="hs-link" id="dashboard-edit-toggle" aria-pressed="false">Sırala</button>
+            </span>
           </div>
-
-          <!-- Kart Düzeni Kontrolleri (Düzenle / Kilitle / Sıfırla) -->
-          <div id="dashboard-layout-controls-anchor" class="flex items-center gap-2 self-start sm:self-auto"></div>
-
-          <!-- Özel Çalışma Havuzu Toggle Switch -->
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 border border-slate-700/80 shadow-sm self-start sm:self-auto">
-            <label for="custom-study-filter-toggle" class="cursor-pointer flex items-center gap-2 text-xs font-semibold text-slate-200 select-none">
-              <i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i>
-              <span>Sadece Seçtiğim Kelimelerle Çalış</span>
-              <span id="study-list-count-badge-inline" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
-            </label>
-            <input type="checkbox" id="custom-study-filter-toggle" class="w-4 h-4 rounded text-amber-500 focus:ring-amber-400 bg-slate-900 border-slate-600 cursor-pointer">
+          <p class="hs-sub hidden" id="dashboard-edit-hint">Oyunu tutup kendi bölümünde yeni yerine sürükle. Kilitlediğin oyun yerinden oynamaz.</p>
+          <button type="button" class="hs-pool" id="hs-pool" aria-haspopup="dialog"><b id="hs-pool-text">Bütün kelimelerim</b><span>Değiştir</span></button>
+          <div id="game-modules-grid">
+          <h2 class="hs-h">Öğren</h2>
+          <div class="hs-games">
+            <div class="game-card hs-card" data-game="step-by-step-lessons"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kolaydan Zora</span></button></div>
+            <div class="game-card hs-card" data-game="flashcards"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kelime Kartları</span></button></div>
+            <div class="game-card hs-card" data-game="twin-bridge" id="twin-bridge-btn"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">İkizler Köprüsü</span></button></div>
           </div>
-
-          <!-- Zorlu Kelimeler Çalışma Havuzu Toggle Switch -->
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 border border-rose-500/30 shadow-sm self-start sm:self-auto">
-            <label for="custom-difficult-filter-toggle" class="cursor-pointer flex items-center gap-2 text-xs font-semibold text-slate-200 select-none">
-              <i data-lucide="flame" class="w-4 h-4 text-rose-400 fill-rose-400"></i>
-              <span>Sadece Zorlu Kelimelerle Çalış</span>
-              <span id="difficult-filter-count-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">0</span>
-            </label>
-            <input type="checkbox" id="custom-difficult-filter-toggle" class="w-4 h-4 rounded text-rose-500 focus:ring-rose-400 bg-slate-900 border-slate-600 cursor-pointer">
+          <h2 class="hs-h">Pekiştir</h2>
+          <div class="hs-games">
+            <div class="game-card hs-card" data-game="review-center"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Günlük Tekrar</span><span class="hs-due" id="review-due-count"></span></button></div>
+            <div class="game-card hs-card" data-game="multiple-choice"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Çoktan Seçmeli</span></button></div>
+            <div class="game-card hs-card" data-game="fill-blanks"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Boşluk Doldurma</span></button></div>
           </div>
-
-          <!-- Eş Anlamlılarla Çalış: açıkken yalnızca uygun oyunlar görünür, eş anlamlısı sorulur -->
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 border border-sky-500/30 shadow-sm self-start sm:self-auto"
-               title="Açıkken yalnızca uygun oyunlar görünür ve kelimenin eş anlamlısı sorulur. Kapalıyken eş anlamlılar yalnızca Kelime Kartları'nda görünür.">
-            <label for="synonym-mode-toggle" class="cursor-pointer flex items-center gap-2 text-xs font-semibold text-slate-200 select-none">
-              <i data-lucide="git-compare-arrows" class="w-4 h-4 text-sky-400"></i>
-              <span>Eş Anlamlılarla Çalış</span>
-              <span id="synonym-count-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">0</span>
-            </label>
-            <input type="checkbox" id="synonym-mode-toggle" class="w-4 h-4 rounded text-sky-500 focus:ring-sky-400 bg-slate-900 border-slate-600 cursor-pointer">
+          <h2 class="hs-h">Oyna</h2>
+          <div class="hs-games">
+            <div class="game-card hs-card" data-game="matching"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kelime Kulesi</span></button></div>
+            <div class="game-card hs-card" data-game="word-wheel"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kelime Çarkı</span></button></div>
+            <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Zamana Karşı</span></button></div>
+            <div class="game-card hs-card" data-game="word-bomb"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kelime Bombası</span></button></div>
+            <div class="game-card hs-card" data-game="word-arena"><button type="button" class="hs-tile"><span class="hs-glyph" aria-hidden="true"></span><span class="game-name">Kelime Arenası</span></button></div>
           </div>
-
-          <!-- Yeni kelimeler seviyemden: yalnızca seviyesi bilinen kullanıcıda görünür (LevelFocus) -->
-          <div id="level-focus-box" class="hidden flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 border border-emerald-500/30 shadow-sm self-start sm:self-auto"
-               title="Açıkken oyunlarda yeni kelimelerin çoğu senin seviyenden gelir. Tekrar zamanı gelen kelimeler değişmez. Özel ya da Zorlu filtresi açıkken etkisizdir.">
-            <label for="level-focus-toggle" class="cursor-pointer flex items-center gap-2 text-xs font-semibold text-slate-200 select-none">
-              <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i>
-              <span>Yeni Kelimeler Seviyemden</span>
-              <span id="level-focus-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Seviye 1</span>
-            </label>
-            <input type="checkbox" id="level-focus-toggle" class="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-400 bg-slate-900 border-slate-600 cursor-pointer" checked>
           </div>
         </div>
 
-        <!-- Sağa-Sola Kaydırılabilir Mobil Kategori ve Hızlı Filtre Sekmeleri (Swipeable Tabs) -->
-        <div class="w-full overflow-hidden">
-          <div class="horizontal-scroll-tabs flex items-center gap-2 py-2 px-1">
-            <button class="category-tab-btn active px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold text-xs whitespace-nowrap shadow-md transition flex items-center gap-1.5" data-filter="all">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              <span>Tüm Modüller</span>
-            </button>
-            <button class="category-tab-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-medium text-xs whitespace-nowrap border border-slate-700 transition flex items-center gap-1.5" data-filter="lessons">
-              <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-emerald-400"></i>
-              <span>Kolaydan Zora (Dersler)</span>
-            </button>
-            <button class="category-tab-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-medium text-xs whitespace-nowrap border border-slate-700 transition flex items-center gap-1.5" data-filter="classic">
-              <i data-lucide="layers" class="w-3.5 h-3.5 text-blue-400"></i>
-              <span>Klasik Öğrenme</span>
-            </button>
-            <button class="category-tab-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-medium text-xs whitespace-nowrap border border-slate-700 transition flex items-center gap-1.5" data-filter="interactive">
-              <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-amber-400"></i>
-              <span>İnteraktif & Yazı</span>
-            </button>
-            <button class="category-tab-btn px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-medium text-xs whitespace-nowrap border border-slate-700 transition flex items-center gap-1.5" data-filter="speed">
-              <i data-lucide="timer" class="w-3.5 h-3.5 text-rose-400"></i>
-              <span>Hız & Refleks</span>
-            </button>
+        <!-- KELİMELERİM -->
+        <div class="hs-page" data-page="kelimeler" hidden>
+          <div class="hs-top"><h1>Kelimelerim</h1><button type="button" class="hs-link" id="open-db-modal-btn">Kelime ekle</button></div>
+          <input type="search" id="filter-words-input" class="hs-search" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off">
+          <div class="hs-seg" role="group" aria-label="Hangi kelimeler görünsün?">
+            <button type="button" data-list="hepsi" aria-pressed="true">Hepsi <span id="total-words-badge">0</span></button>
+            <button type="button" data-list="secilen" aria-pressed="false">Seçtiklerim <span id="study-list-count-badge">0</span></button>
+            <button type="button" data-list="zorlu" aria-pressed="false">Zorlu <span id="difficult-count-badge">0</span></button>
           </div>
+          <button type="button" class="hs-link" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
+          <ul id="words-list" class="hs-words"></ul>
+          <button type="button" class="hs-more" id="words-more" hidden>Daha fazla göster</button>
         </div>
 
-        <!-- 12 Ana Modül Grid Kartları (Görsel 1) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5" id="game-modules-grid">
-
-          <!-- 1. Kelime Kartları -->
-          <div class="game-card group" data-game="flashcards">
-            <div class="game-card-icon bg-brand-500/10 text-brand-400 group-hover:bg-brand-500 group-hover:text-white">
-              <i data-lucide="layers" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-brand-300 transition">Kelime Kartları</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Ön yüzde İngilizce ve okunuş, tıklayınca 3D dönüp Türkçe anlamını gösteren klasik hafıza kartları.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> 3D Kart</span>
-              <span class="text-xs font-semibold text-brand-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 2. Çoktan Seçmeli -->
-          <div class="game-card group" data-game="multiple-choice">
-            <div class="game-card-icon bg-blue-500/10 text-blue-400 group-hover:bg-blue-500 group-hover:text-white">
-              <i data-lucide="list-checks" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-blue-300 transition">Çoktan Seçmeli</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Kelimenin Türkçe veya İngilizce karşılığını 4 seçenek arasından bul, seriyi koru ve puan kazan.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="check-circle" class="w-3.5 h-3.5"></i> 4 Seçenek</span>
-              <span class="text-xs font-semibold text-blue-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 3. Günlük Tekrar Merkezi (hafıza motoru) -->
-          <div class="game-card group border-violet-500/40 bg-gradient-to-br from-slate-900 via-violet-950/25 to-slate-900 hover:border-violet-400 shadow-lg shadow-violet-500/10" data-game="review-center">
-            <div class="game-card-icon bg-violet-500/10 text-violet-400 group-hover:bg-violet-500 group-hover:text-white">
-              <i data-lucide="calendar-check" class="w-6 h-6"></i>
-            </div>
-            <div class="flex items-center justify-between">
-              <h4 class="font-display font-bold text-lg text-white group-hover:text-violet-300 transition">Günlük Tekrar</h4>
-              <span id="review-due-count" class="text-xs font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-500/30" title="Bugün tekrar zamanı gelen kelime">0</span>
-            </div>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Unutmak üzere olduğun kelimeler doğru zamanda karşına çıkar; zorlu kelimeler ve yeni kelimelerle karışık kısa tur.</p>
-            <div class="mt-3">
-              <div id="review-stage-bar" class="flex h-1.5 w-full rounded-full overflow-hidden bg-slate-800"></div>
-              <div id="review-stage-legend" class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] text-slate-400"></div>
-              <div id="review-daily-line" class="dg-line"></div>
-            </div>
-            <div class="mt-3 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <button id="twin-bridge-btn" type="button" class="lt3d-chip"><i data-lucide="git-compare" class="w-3.5 h-3.5"></i> İkizler Köprüsü</button>
-              <span class="text-xs font-semibold text-violet-300 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 4. Boşluk Doldurma -->
-          <div class="game-card group" data-game="fill-blanks">
-            <div class="game-card-icon bg-teal-500/10 text-teal-400 group-hover:bg-teal-500 group-hover:text-white">
-              <i data-lucide="file-question" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-teal-300 transition">Boşluk Doldurma</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">YDS tarzı cümledeki boşluğa uyan kelimeyi yerleştir; cevaptan sonra cümlenin Türkçesini gör.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="minus" class="w-3.5 h-3.5"></i> Cümle İçi</span>
-              <span class="text-xs font-semibold text-teal-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 5. Kelime Bombası -->
-          <div class="game-card group border-rose-500/40 bg-gradient-to-br from-slate-900 via-rose-950/25 to-slate-900 hover:border-rose-400 shadow-lg shadow-rose-500/10" data-game="word-bomb">
-            <div class="game-card-icon bg-rose-500/10 text-rose-400 group-hover:bg-rose-500 group-hover:text-white">
-              <i data-lucide="bomb" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-rose-300 transition">Kelime Bombası</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Fitil bitmeden doğru anlamın kablosunu kes, 3D bombayı etkisiz hâle getir. Patlayan kelime geri gelir.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="timer" class="w-3.5 h-3.5"></i> Refleks &amp; Hız</span>
-              <span class="text-xs font-semibold text-rose-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 6. Zamana Karşı -->
-          <div class="game-card group" data-game="time-attack">
-            <div class="game-card-icon bg-red-500/10 text-red-400 group-hover:bg-red-500 group-hover:text-white">
-              <i data-lucide="timer" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-red-300 transition">Zamana Karşı</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Kum saati boşalmadan olabildiğince çok kelime bil. Seri yap, süre kazan; kaçırdığın kelime aynı turda geri gelir.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="clock" class="w-3.5 h-3.5"></i> 30–120 sn</span>
-              <span class="text-xs font-semibold text-red-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 8. Kolaydan Zora -->
-          <div class="game-card group border-emerald-500/40 bg-gradient-to-br from-slate-900 via-emerald-950/25 to-slate-900 hover:border-emerald-400 shadow-lg shadow-emerald-500/10" data-game="step-by-step-lessons">
-            <div class="game-card-icon bg-emerald-500/20 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950">
-              <i data-lucide="graduation-cap" class="w-6 h-6"></i>
-            </div>
-            <div class="flex items-center justify-between">
-              <h4 class="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition">Kolaydan Zora</h4>
-              <span id="user-current-level-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">Seviye 1</span>
-            </div>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">5 etaplı 3D dağa tırman: 10 kelimeyi kartlarla öğren, 10 soruluk testte en az 8 doğru yap, bir sonraki kampa ulaş. Kelimeler YDS seviyesine göre kolaydan zora sıralanır.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <button id="level-test-btn" type="button" class="lt3d-chip"><i data-lucide="target" class="w-3.5 h-3.5"></i> Seviyemi bul</button>
-              <span class="text-xs font-semibold text-emerald-400 group-hover:translate-x-1 transition flex items-center gap-1">Derslere Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 9. Kelime Kulesi (eşleştirme) -->
-          <div class="game-card group" data-game="matching">
-            <div class="game-card-icon bg-purple-500/10 text-purple-400 group-hover:bg-purple-500 group-hover:text-white">
-              <i data-lucide="combine" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-purple-300 transition">Kelime Kulesi</h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Kelimeleri anlamlarıyla eşleştir; her doğru çift 3D kuleye bir kat ekler.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="grid" class="w-3.5 h-3.5"></i> Eşleştirme</span>
-              <span class="text-xs font-semibold text-purple-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-
-          <!-- 13. Kelime Arenası (Hayatta Kalma) -->
-          <div class="game-card group border-amber-500/40 bg-gradient-to-br from-slate-900 via-amber-950/25 to-slate-900 hover:border-amber-400 shadow-lg shadow-amber-500/10" data-game="word-arena">
-            <div class="game-card-icon bg-amber-500/10 text-amber-400 group-hover:bg-amber-500 group-hover:text-white">
-              <i data-lucide="shield" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-amber-300 transition">Kelime Arenası <span class="ml-1 align-middle text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">YENİ</span></h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">3D adada düşmanlardan kaç, doğru anlamın dairesine koş, bildikçe güçlen.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="coins" class="w-3.5 h-3.5"></i> Hayatta Kalma</span>
-              <span class="text-xs font-semibold text-amber-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
-          <!-- 14. Kelime Çarkı -->
-          <div class="game-card group border-teal-500/40 bg-gradient-to-br from-slate-900 via-teal-950/25 to-slate-900 hover:border-teal-400 shadow-lg shadow-teal-500/10" data-game="word-wheel">
-            <div class="game-card-icon bg-teal-500/10 text-teal-400 group-hover:bg-teal-500 group-hover:text-white">
-              <i data-lucide="loader" class="w-6 h-6"></i>
-            </div>
-            <h4 class="font-display font-bold text-lg text-white group-hover:text-teal-300 transition">Kelime Çarkı <span class="ml-1 align-middle text-[10px] px-1.5 py-0.5 rounded bg-teal-500 text-slate-950 font-bold">YENİ</span></h4>
-            <p class="text-slate-400 text-xs mt-1 leading-relaxed">Türkçe anlama bak, çarktaki harfleri birleştirip İngilizcesini kur, bulmacayı tamamla.</p>
-            <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-800/80">
-              <span class="text-xs font-medium text-slate-400 flex items-center gap-1"><i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i> Harflerden Kelime</span>
-              <span class="text-xs font-semibold text-teal-400 group-hover:translate-x-1 transition flex items-center gap-1">Başla &rarr;</span>
-            </div>
-          </div>
+        <!-- BEN -->
+        <div class="hs-page" data-page="ben" hidden>
+          <div class="hs-top"><h1 id="header-username-display">kullanıcı</h1></div>
+          <div class="hs-stages" id="hs-stages"></div>
+          <h2 class="hs-h">Çalışma</h2>
+          <div class="hs-row"><span>Seviyem</span><em id="hs-level"></em></div>
+          <button type="button" class="hs-row" id="level-test-btn">Seviyemi bul</button>
+          <div class="hs-row"><label for="hs-goal">Günlük yeni kelime<small id="review-daily-line"></small></label><select id="hs-goal"></select></div>
+          <div class="hs-row"><label for="sfx-toggle">Ses efektleri</label><input type="checkbox" role="switch" class="hs-switch" id="sfx-toggle" checked></div>
+          <h2 class="hs-h">Hesap</h2>
+          <button type="button" class="hs-row admin-panel-btn hidden">Yönetim paneli</button>
+          <button type="button" class="hs-row change-password-btn">Şifre ve e-posta</button>
+          <button type="button" class="hs-row" id="app-logout-btn">Çıkış yap</button>
         </div>
       </section>
 
@@ -584,6 +303,28 @@
 
     </main>
 
+    <!-- Ana menü: telefonda altta, geniş ekranda solda; oyun açıkken gizli (body.in-game) -->
+    <nav id="app-nav" aria-label="Ana menü">
+      <button type="button" data-page="bugun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.900L3 12l6.900-2.100z"/></svg>Bugün</button>
+      <button type="button" data-page="oyunlar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="17" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="19" cy="11" r="2"/><path d="M5.8 15.1l3.400-7.200M11.800 6.900l5.400 3.100"/></svg>Oyunlar</button>
+      <button type="button" data-page="kelimeler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500C7 4 10 4.500 12 6.500c2-2 5-2.500 8-1v13c-3-1.500-6-1-8 1-2-2-5-2.500-8-1zM12 6.500v13"/></svg>Kelimelerim</button>
+      <button type="button" data-page="ben"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c1-4 4-6 7.500-6s6.500 2 7.500 6"/></svg>Ben</button>
+    </nav>
+
+    <!-- "Hangi kelimelerle?": bütün çalışma anahtarları burada -->
+    <dialog id="pool-sheet" class="hs-sheet" aria-labelledby="pool-sheet-title">
+      <div>
+        <h2 id="pool-sheet-title">Hangi kelimelerle?</h2>
+        <p class="hs-sub">İlk ikisini açmazsan bütün kelimelerin sorulur.</p>
+        <div class="hs-row"><label for="custom-study-filter-toggle">Seçtiğim kelimeler<small><span id="study-list-count-badge-inline">0</span> kelime</small></label><input type="checkbox" role="switch" class="hs-switch" id="custom-study-filter-toggle"></div>
+        <div class="hs-row"><label for="custom-difficult-filter-toggle">Zorlu kelimeler<small><span id="difficult-filter-count-badge">0</span> kelime</small></label><input type="checkbox" role="switch" class="hs-switch" id="custom-difficult-filter-toggle"></div>
+        <div class="hs-row"><label for="synonym-mode-toggle">Eş anlamlısını sor<small><span id="synonym-count-badge">0</span> kelime, yalnızca uygun oyunlar görünür</small></label><input type="checkbox" role="switch" class="hs-switch" id="synonym-mode-toggle"></div>
+        <div class="hs-row hidden" id="level-focus-box"><label for="level-focus-toggle">Yeni kelimeler seviyemden<small><span id="level-focus-badge">Seviye 1</span> ağırlıklı</small></label><input type="checkbox" role="switch" class="hs-switch" id="level-focus-toggle" checked></div>
+        <p class="hs-now" id="pool-now" role="status"></p>
+        <button type="button" class="hs-go" id="pool-sheet-close">Tamam</button>
+      </div>
+    </dialog>
+
     <!-- Kelime Ekle / Veritabanı Yönetimi Modalı -->
     <div id="word-db-modal" class="modal-backdrop hidden">
       <div class="modal-container max-w-3xl max-h-[90vh] flex flex-col">
@@ -594,8 +335,8 @@
               <i data-lucide="database" class="w-5 h-5"></i>
             </div>
             <div>
-              <h3 class="font-display font-bold text-xl text-white">Kişisel Kelime Yönetimi</h3>
-              <p class="text-xs text-slate-400">5000+ kelimeye kadar toplu içe aktarın (Neon PostgreSQL)</p>
+              <h3 class="font-display font-bold text-xl text-white">Kelime ekle</h3>
+              <p class="text-xs text-slate-400">Eklediğin kelimeleri yalnızca sen görürsün</p>
             </div>
           </div>
           <button id="close-db-modal-btn" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition">
@@ -639,39 +380,8 @@
 
             <div class="flex flex-wrap gap-2 pt-2">
               <button id="add-words-append-btn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition shadow-lg shadow-brand-600/30">
-                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Toplu Kelimeleri Veritabanına Yükle
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Kelimeleri kaydet
               </button>
-            </div>
-          </div>
-
-          <!-- Mevcut Kelimelerin Tablosu -->
-          <div class="space-y-3 pt-3 border-t border-slate-800">
-            <div class="flex items-center justify-between">
-              <h4 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                <i data-lucide="list" class="w-4 h-4 text-brand-400"></i>
-                Kayıtlı Kelimelerim (<span id="modal-table-word-count">0</span>)
-              </h4>
-              <div class="flex items-center gap-2">
-                <input type="text" id="filter-words-input" placeholder="Listede ara..." class="px-2.5 py-1 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
-                <button id="clear-all-words-btn" class="text-xs text-rose-400 hover:text-rose-300">Tümünü Sil</button>
-              </div>
-            </div>
-
-            <div class="max-h-64 overflow-y-auto rounded-xl border border-slate-800">
-              <table class="w-full text-left text-xs text-slate-300">
-                <thead class="bg-slate-800/80 text-slate-400 uppercase tracking-wider sticky top-0">
-                  <tr>
-                    <th class="p-2.5 font-semibold">İngilizce</th>
-                    <th class="p-2.5 font-semibold">Türkçe</th>
-                    <th class="p-2.5 font-semibold hidden sm:table-cell">Okunuş</th>
-                    <th class="p-2.5 font-semibold text-center">Durum</th>
-                    <th class="p-2.5 font-semibold text-right">İşlem</th>
-                  </tr>
-                </thead>
-                <tbody id="words-table-body" class="divide-y divide-slate-800 bg-slate-900/50">
-                  <!-- app.js dinamik dolduracak -->
-                </tbody>
-              </table>
             </div>
           </div>
 
@@ -686,27 +396,12 @@
       </div>
     </div>
 
-    <!-- Alt Bilgi / Footer -->
-    <footer class="mt-auto border-t border-slate-800/80 bg-slate-950/60 py-6 text-center text-xs text-slate-500">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div>
-          <span class="text-slate-400 font-semibold">İngilizce Kelime Dünyası</span> &copy; 2025. Neon PostgreSQL &amp; Web Speech API Destekli.
-        </div>
-        <div class="flex items-center space-x-4">
-          <span>Zorunlu Kullanıcı Girişi</span>
-          <span>•</span>
-          <span>5000+ Kelime Kapasitesi</span>
-          <span>•</span>
-          <span>10 Oyun Modu</span>
-        </div>
-      </div>
-    </footer>
   </div>
 
   <!-- Bildirim / Toast Kapsayıcısı -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=8.7"></script>
+  <script src="app.js?v=8.8"></script>
 </body>
 </html>

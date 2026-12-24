@@ -110,10 +110,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
 
   // 11) iki hesap
   await G(()=>{DailyGoal.set(10);}); const mine=await G(()=>DailyGoal.count());
-  p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('inline-logout-btn').click()); await p.waitForTimeout(800);
+  p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800);
   await login(p,'bora','Bora12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
   r=await G(()=>[DailyGoal.goal,DailyGoal.count(),document.getElementById('review-daily-line').textContent]); ok(mine>0&&JSON.stringify(r)==='[30,0,"Bugün 0/30 yeni"]','başka hesabın sayısı ve hedefi okunmaz',[mine,r]);
-  await G(()=>document.getElementById('inline-logout-btn').click()); await p.waitForTimeout(800); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
+  await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
   r=await G(()=>[DailyGoal.goal,DailyGoal.count()]); ok(r[0]===10&&r[1]===mine,'ilk hesabın hedefi ve sayısı duruyor',r);
 
   // 12) telefon

@@ -29,7 +29,7 @@ const idle=p=>p.waitForFunction(()=>!WordProgress.dirty.size&&!WordProgress.send
 const copy=(p,uid)=>G(p,async id=>{const c=await OfflineCopy.read(id);return c&&{n:c.words.length,study:c.study,wrong:c.wrong,progress:c.progress}},uid);
 const view=p=>G(p,()=>{const v=id=>{const e=document.getElementById(id);return !!e&&e.getClientRects().length>0};return {n:WordStore.words.length,strip:v('offline-strip')&&document.getElementById('offline-strip').textContent,box:v('words-state')&&document.getElementById('words-state-text').textContent,retry:v('words-retry-btn'),empty:v('empty-library-banner')}});
 const st=(p,w)=>G(p,w=>({stage:WordProgress.stageOf({en:w}),study:WordStore.isInStudyList(w),wrong:(WordStore.words.find(x=>x.en===w)||{}).wrongCount}),w);
-const logout=async p=>{await G(p,()=>document.getElementById('inline-logout-btn').click());await p.waitForFunction(()=>!AuthStore.user,null,{timeout:8000});};
+const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').click());await p.waitForFunction(()=>!AuthStore.user,null,{timeout:8000});};
 
 (async()=>{
   const b=await chromium.launch();
