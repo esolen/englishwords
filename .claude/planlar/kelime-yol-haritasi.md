@@ -56,10 +56,12 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
-- Kabul edilen: **399 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-5. paketler). "a" listeden çıkarıldı, "alright" yerine "all right". Seçim: 6.396.
-- 2-5. paketler (200 kelime, sınavda en çok çıkanlar): ciddi hata 0, küçük düzeltme 17 kelime. Opus'un ilk 150 kelimesinde sıkı okumada 28 kelime düzeltildi; ikinci cevabı savunulabilen ~10 soru
-  bulundu ve düzeltildi. Kör test 352/352, ikinci cevap yok. Ama test ajanı 352 soruyu 38 saniyede bitirdi: ne kadar titiz olduğu ÖLÇÜLMEDİ.
-- **Sonraki turda:** kör teste bilerek 10 hatalı soru karıştırılır; ajan yakalayamazsa bu kapıya güvenilmez, yöntem değişir.
-- Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 13 dk yazım, ajanlar ~325 bin token.
-- Betikler (yedekte `betik/`): `paket2.js` paket üretir, `denetle.js`, `oku.js`, `son.js` düzeltir, `kor.js`, `toplu.js` birleştirir, `gor.js` resim.
+- Kabul edilen: **599 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-9. paketler). Seçim 6.396; kalan ~5.800.
+- 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
+- **Kör test ölçüldü.** Eski yönerge gevşekti (352 soruda 0 bulgu). Yeni yönerge: her şık ayrı ayrı OK/X yargılanır, 12 tuzak soru karıştırılır (`betik/tuzak.js`, `kor.js`, `puan.js`).
+  İki turda da 12 tuzağın 8'ini yakaladı; kaçanlar: tend/refuse, despite/without, virtually/obviously, device/method. 6-9. paketlerde ve 1-5. paketlerde gerçek hata bulmadı,
+  Opus'un ilk 150 kelimesinde 6 zayıf soru buldu (düzeltildi; sonraki testte yeniden sorulacak: efficient, central, overcome, emphasise, maintain, benefit, prescribe, expansion).
+- Bu yüzden kör test tek başına yetmez: Opus okuması asıl kapı, kör test ikinci göz. Her turda tuzaklı ve OK/X'li yönerge kullanılır.
+- Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 11-13 dk yazım, ajanlar ~320 bin token.
+- Betikler (yedekte `betik/`): `paket2.js` paket üretir, `denetle.js`, `oku.js`, `son.js` düzeltir, `kor.js`, `puan.js`, `toplu.js` birleştirir, `gor.js` resim.
 - Her turdan sonra yedek zip kullanıcıya gönderilir; çalışma klasörü silinmişse kullanıcıdan istenir. Kullanıcı devam demeden yeni tur başlamaz.

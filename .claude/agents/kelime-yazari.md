@@ -67,3 +67,5 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
   ("One important _ of the study is that…").
 - (6. paket) "The two copies are _ identical; only an expert could tell them apart": "obviously" da savunulabilirdi. Derece zarflarında (virtually, absolutely, highly)
   "obviously, clearly, probably, apparently" gibi yorum zarflarını şık yapma; hemen her cümleye uyarlar.
+- (8. paket) Tanım cümlesinde şık tanıma da uymamalı: "A thermometer is a _ for measuring temperature" için "method" savunulabilir.
+- (Kör test) "It costs a lot of money to _ an old house" (maintain / demolish), "the hotel is in a _ location, two minutes from the main square" (central / rural) da iki cevaplıydı.
