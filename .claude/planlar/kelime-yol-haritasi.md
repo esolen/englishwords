@@ -55,9 +55,11 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - 1. paket sonucu: 50 kelimede ciddi hata 0; Opus 14 kelimede düzeltme yaptı (9 fazla kolay şık, 2 anlam yazımı, 2 yazım, 2 çeviri, 2 cümle; bazıları aynı kelimede). Kör test 49/49,
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
-## DURAKLATILDI (kullanıcı isteği)
-Kullanıcı "kaldığımız yerden devam" yazmadan paket yazılmaz, ajan çağrılmaz. Çalışan ajan yok.
-- Hazır: 150 kelime (`yeni-liste.json`) + 1. paket 50 kelime (`paket/001-son.json`, henüz listeye birleştirilmedi) = 200. Kullanıcının biçim onayı bekleniyor.
-- Sırada: 2-5. paketler (200 kelime, sınavda en çok çıkanlardan), her paket Opus denetimi, 4 pakete tek kör test ("alright" ve "inversion" cümleleri de dahil).
-- Son hata kontrolü 150 kelimeye henüz yapılmadı (kör test onlara da uygulanacak).
-- Veriler ve betikler kullanıcıya `kelime-calismasi-yedek.zip` olarak gönderildi; çalışma klasörü silinmişse kullanıcıdan bu dosya istenir.
+## Şu anki durum
+- Kabul edilen: **399 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-5. paketler). "a" listeden çıkarıldı, "alright" yerine "all right". Seçim: 6.396.
+- 2-5. paketler (200 kelime, sınavda en çok çıkanlar): ciddi hata 0, küçük düzeltme 14 kelime. Opus'un ilk 150 kelimesinde sıkı okumada ikinci cevabı savunulabilen ~10 soru
+  bulundu ve düzeltildi. Kör test 352/352, ikinci cevap yok. Ama test ajanı 352 soruyu 38 saniyede bitirdi: ne kadar titiz olduğu ÖLÇÜLMEDİ.
+- **Sonraki turda:** kör teste bilerek 10 hatalı soru karıştırılır; ajan yakalayamazsa bu kapıya güvenilmez, yöntem değişir.
+- Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 13 dk yazım, ajanlar ~325 bin token.
+- Betikler (yedekte `betik/`): `paket2.js` paket üretir, `denetle.js`, `oku.js`, `son.js` düzeltir, `kor.js`, `toplu.js` birleştirir, `gor.js` resim.
+- Her turdan sonra yedek zip kullanıcıya gönderilir; çalışma klasörü silinmişse kullanıcıdan istenir. Kullanıcı devam demeden yeni tur başlamaz.
