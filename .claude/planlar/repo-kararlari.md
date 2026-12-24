@@ -2,7 +2,7 @@
 
 **Durum: yalnızca karar listesi. Hiçbiri başlatılmadı, kurulmadı, ajana yüklenmedi.** Kullanıcı açıkça "başla" demeden iş yapılmaz.
 
-Şart: her şey ücretsiz olacak. Ücretli ek (yapay zekâ ile model/ses/video üretimi, bulutta video işleme) kullanılmaz.
+Şart: her şey ücretsiz VE ticari kullanıma uygun olacak (uygulama Android'de para kazanacak). Araştırma yalnızca GitHub'da; başka siteye erişim izni istenmez. Ücretli ek (yapay zekâ ile model/ses/video üretimi, bulutta video işleme) kullanılmaz.
 
 | Proje | Karar | Not |
 |---|---|---|
