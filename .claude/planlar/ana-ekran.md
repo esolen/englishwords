@@ -5,3 +5,6 @@ Taslak: `ana-ekran-taslak.html` (`?p=bugun|oyunlar|kelimeler|ben`). Kod yazılma
 - **Kelimelerim:** arama, Hepsi / Seçtiklerim / Zorlu. **Ben:** aşamalar, seviye, günlük hedef, ses, hesap, çıkış.
 Yapımda unutulmayacaklar: internetsiz şeridi, "kelimeler yükleniyor / ulaşılamadı", boş kütüphane kutusu, yönetim paneli düğmesi, kart sıralama ve kilitleme,
 eş anlamlı modu şeridi, İnatçı kelimeler, yıldız düğmesi ve silme (Kelimelerim), 1000'den çok yıldızda çizim sınırı, yeni kullanıcı (0 yıldız) hâli, geri tuşu (bölümler arası).
+
+**Durum:** gökyüzü görünümü uygulandı, kullanıcı beğenmedi ("illa mevcut yapıya göre düzenlemeyelim"). Kod dalda saklı, ana dala BİRLEŞTİRİLMEZ; 5 test uyarlanmadı.
+Yeni seçenekler: `arayuz-5-taslak.html` (`?t=1..5&p=1|2`): süreni seç, günün yolu, kelimeyle açılır, renkli pano, sade liste. Kullanıcı seçmeden uygulamaya işlenmez.
