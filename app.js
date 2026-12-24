@@ -442,6 +442,14 @@ const Confused = {
     try { localStorage.setItem(this._key(), JSON.stringify(o)); } catch (e) { /* depolama dolu/kapalı: kayıt atlanır */ }
   },
 
+  // İkizler Köprüsü'nde ikisi de ilk seferde ayırt edildi: karıştırma sayısı bir azalır
+  ease(x, y) {
+    const o = this._read(), id = JSON.stringify([WordProgress.key(x), WordProgress.key(y)].sort());
+    if (!this._key() || !o[id]) return;
+    if (o[id].n > 1) o[id].n--; else delete o[id];
+    try { localStorage.setItem(this._key(), JSON.stringify(o)); } catch (e) { /* yoksay */ }
+  },
+
   // Bu kelimeyle en çok karıştırılan, kullanıcının hâlâ görebildiği kelime (yoksa null)
   partner(word) {
     const k = WordProgress.key(word);
@@ -482,6 +490,7 @@ const WordProgress = {
     'time-attack': 'recognition',      // Türkçe→İngilizce sorularda 'recall'
     'night-courier': 'recognition',    // Zamana Karşı · Gece Kuryesi (TR→EN'de 'recall')
     'word-arena': 'recognition',
+    'twin-bridge': 'self',             // iki şık: şans yüksek, en çok "Tanıdık"
     'lessons': 'recognition'           // cümle ve TR→EN sorularda 'recall'
   },
 
@@ -2835,6 +2844,8 @@ function applySynonymModeToDashboard() {
   });
   const CAT = { lessons: ['step-by-step-lessons'], classic: ['flashcards', 'multiple-choice', 'review-center'],
     interactive: ['matching', 'fill-blanks'], speed: ['word-bomb', 'time-attack', 'word-arena'] };
+  const twin = document.getElementById('twin-bridge-btn');     // öğretme oyunu: eş anlamlı sorusu yok
+  if (twin) twin.classList.toggle('syn-hidden', on);
   let activeHidden = false;
   document.querySelectorAll('.category-tab-btn[data-filter]').forEach(btn => {
     const ids = CAT[btn.getAttribute('data-filter')];
@@ -7759,6 +7770,550 @@ class WordArenaGame {
 
 GAMES['word-arena'] = WordArenaGame;
 
+// ============================================================================
+// MODÜL: İKİZLER KÖPRÜSÜ (twin-bridge) — yazımı birbirine benzeyen kelimeleri ayırma
+// Ayrı dashboard kartı YOK: Günlük Tekrar kartından ve giriş ekranından açılır.
+// ============================================================================
+const TwinPairs = {
+  SUFFIX: new Set(('e es s ed d er or ing ion ions ive al ally ly y ity able ible ance ence ant ent ancy ency ic ical ism ist ize ise ous ful '
+    + 'less ness ment ure ate ary ory is t ce cy n th en ee on ve te ge re se').split(' ')),
+  LIGHT: new Set('etmek olmak vermek yapmak almak olan olarak için gibi daha çok birini birşeyi şeyi kimse kişi veya bir ile'.split(' ')),
+
+  // Harf farkı (ekle/sil/değiştir/yan yana iki harfin yeri); 2'yi aşınca 3 döner
+  distance(a, b) {
+    let p2 = null, p1 = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      let low = i;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(p1[j] + 1, row[j - 1] + 1, p1[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (p2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+        row.push(v);
+        if (v < low) low = v;
+      }
+      if (low > 2) return 3;
+      p2 = p1; p1 = row;
+    }
+    return p1[b.length];
+  },
+
+  // Ortak baş ve son: farklı kalan orta kısım kartta işaretlenir
+  edges(a, b) {
+    const m = Math.min(a.length, b.length);
+    let p = 0, s = 0;
+    while (p < m && a[p] === b[p]) p++;
+    while (s < m - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    return [p, s];
+  },
+
+  // Yazım benzerliği (0 = ikiz değil). Aynı kökün ekli hâlleri (abandon/abandoned, conclusion/conclusive) ikiz sayılmaz
+  likeness(a, b) {
+    const m = Math.min(a.length, b.length);
+    if (a === b || m < 4 || a.startsWith(b) || b.startsWith(a)) return 0;
+    const d = this.distance(a, b);
+    if (d > 2) return 0;
+    const [p, s] = this.edges(a, b);
+    if (d === 1 && m < 5 && !(a.length === b.length && [...a].sort().join('') === [...b].sort().join(''))) return 0;
+    if (d === 2 && (m < 7 || !p || (p + s) / m < 0.7)) return 0;
+    if (p >= 4 && this.SUFFIX.has(a.slice(p)) && this.SUFFIX.has(b.slice(p))) return 0;
+    if (this._spelling(a) === this._spelling(b)) return 0;
+    return (p + s) / Math.max(a.length, b.length);
+  },
+
+  // İngiliz/Amerikan yazımı aynı kelimedir (favour/favor, analyse/analyze)
+  _spelling(v) {
+    return v.replace(/our/g, 'or').replace(/is(e|es|ed|ing|ation|er)$/, 'iz$1').replace(/yse(d?)$/, 'yze$1').replace(/ae|oe/g, 'e')
+      .replace(/ogue$/, 'og').replace(/tre$/, 'ter').replace(/ence$/, 'ense').replace(/ll/g, 'l').replace(/mme$/, 'm').replace(/^enq/, 'inq').replace(/grey/, 'gray');
+  },
+
+  // Türkçesi okununca iki cevap da doğru sayılabilecek çiftler elenir (ortak anlam, eş anlam, anlamda ortak sözcük)
+  clash(a, b, trOf = (w) => w.tr) {
+    const ma = meaningSet(trOf(a)), mb = meaningSet(trOf(b));
+    if (!ma.size || !mb.size || meaningsOverlap(ma, mb)) return true;
+    const ka = normEn(a.en), kb = normEn(b.en);
+    if (synonymsOf(a).some(s => normEn(s) === kb) || synonymsOf(b).some(s => normEn(s) === ka)) return true;
+    const roots = (set) => new Set([...set].flatMap(x => x.split(/[^\p{L}]+/u)).filter(x => x.length >= 4 && !this.LIGHT.has(x)).map(x => x.slice(0, 6)));
+    return meaningsOverlap(roots(ma), roots(mb));
+  },
+
+  // Tur çiftleri: önce kullanıcının gerçekten karıştırdıkları, sonra ikisi de görülmüş, en son biri görülmüş olanlar.
+  // İkisi de yeni olan çift verilmez (benzer iki yeni kelimeyi birlikte öğretmek karıştırmayı artırabilir).
+  find(words, n) {
+    const allTr = new Map();      // aynı kelimenin kütüphane + kendi kaydı: ikisinin anlamı da karşılaştırılır
+    words.forEach(w => { const k = WordProgress.key(w); allTr.set(k, allTr.has(k) ? allTr.get(k) + ';' + w.tr : String(w.tr || '')); });
+    const trOf = (w) => allTr.get(WordProgress.key(w)) || w.tr;
+    const pool = uniqueWords(words).filter(w => String(w.tr || '').trim()), byKey = new Map(pool.map(w => [WordProgress.key(w), w]));
+    const seen = (w) => { const p = WordProgress.get(w); return !!(p && p.seen); };
+    const need = (w) => (((w.wrongCount || 0) > 0 || WordProgress.isDue(WordProgress.get(w))) ? 0.5 : 0);
+    const found = [];
+    Object.entries(Confused._read()).forEach(([id, v]) => {
+      let ks; try { ks = JSON.parse(id); } catch (e) { return; }
+      const [a, b] = Array.isArray(ks) ? ks.map(k => byKey.get(k)) : [];
+      if (a && b && v && v.n > 0) found.push({ a, b, tier: 0, rank: v.n + Math.random() });
+    });
+    const byLen = new Map();
+    pool.forEach(w => {
+      const k = normEn(w.en);
+      if (!/^[a-z]{4,}$/.test(k)) return;
+      let mask = 0;
+      for (const ch of k) mask |= 1 << (ch.charCodeAt(0) - 97);
+      const x = { w, k, mask, seen: seen(w) };
+      if (byLen.has(k.length)) byLen.get(k.length).push(x); else byLen.set(k.length, [x]);
+    });
+    const bits = (v) => { let c = 0; while (v) { v &= v - 1; c++; } return c; };
+    byLen.forEach((list, len) => list.forEach((x, xi) => {
+      for (let d = 0; d <= 2; d++) {
+        const others = byLen.get(len + d) || [];
+        for (let i = d ? 0 : xi + 1; i < others.length; i++) {
+          const y = others[i];
+          if ((!x.seen && !y.seen) || bits(x.mask ^ y.mask) > 4) continue;
+          const like = this.likeness(x.k, y.k);
+          if (like) found.push({ a: x.w, b: y.w, tier: x.seen && y.seen ? 1 : 2, rank: like * 0.5 + need(x.w) + need(y.w) + Math.random() });
+        }
+      }
+    }));
+    found.sort((x, y) => x.tier - y.tier || y.rank - x.rank);
+    let room = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || !DailyGoal.goal ? Infinity : DailyGoal.left();
+    const used = new Set(), out = [];
+    for (const f of found) {
+      if (out.length >= n) break;
+      const ka = WordProgress.key(f.a), kb = WordProgress.key(f.b), fresh = !seen(f.a) + !seen(f.b);
+      if (used.has(ka) || used.has(kb) || fresh > room || this.clash(f.a, f.b, trOf)) continue;
+      used.add(ka); used.add(kb); room -= fresh;
+      out.push([f.a, f.b]);
+    }
+    return out;
+  }
+};
+
+// Akış: 4 çiftin tanıtım kartları (kayıt YAZMAZ) → aynı çiftlerin 8 kelimesi karışık sorulur (Türkçe anlam → iki köprü).
+// İki şıkta şans %50 olduğundan beceri düşük tutulur: 'self' (en çok Tanıdık), "Biliyor" ve üstünde 'practice'.
+class TwinBridgeGame {
+  static PAIRS = 8;
+  static GROUP = 4;
+  static MIN_PAIRS = 2;
+  static REPEAT_GAP = 4;
+  static MAX_REPEATS = 2;
+  static CORRECT_DELAY = 1900;
+  static BANK_WAIT = 3000;
+  static COLORS = ['#38bdf8', '#fbbf24'];
+
+  constructor(pairs = null) {
+    this.given = pairs;
+    this.pairs = [];
+    this.queue = [];
+    this.index = 0;
+    this.score = 0; this.streak = 0;
+    this.asked = 0;
+    this.first = new Map();      // kelime → ilk cevap doğru mu
+    this.phase = 'loading';
+    this.q = null; this.scene = null;
+    this.timers = new Set();
+    this.listeners = [];
+    this.saved = false;
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  get stage() { return document.getElementById('game-stage'); }
+  $(id) { return document.getElementById(id); }
+  on(t, type, fn) { t.addEventListener(type, fn); this.listeners.push(() => t.removeEventListener(type, fn)); }
+  _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
+
+  init() {
+    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayır, doğru köprüden geç');
+    updateGameScore(0);
+    this.pairs = this.given || TwinPairs.find(WordStore.getWords(), TwinBridgeGame.PAIRS);
+    if (this.pairs.length < (this.given ? 1 : TwinBridgeGame.MIN_PAIRS)) { this._renderEmpty(); return; }
+    this.queue = this._buildQueue(this.pairs);
+    this.total = this.pairs.length * 2;
+    this._frame();
+    const wait = new Promise(r => this._later(r, TwinBridgeGame.BANK_WAIT));
+    const three = NightCourierGame.loadThree().then(T => {
+      if (this.phase === 'destroyed' || !T) return;
+      try { this.scene = new TwinBridgeScene3D(T, this.$('tb-view'), this); this._resize(); } catch (e) {
+        console.warn('3D köprü açılamadı:', e);
+        this.sceneLost();
+      }
+    });
+    Promise.race([Promise.all([SentenceBank.load(), three]), wait]).then(() => {
+      if (this.phase !== 'loading') return;
+      this.phase = 'play';
+      this._next();
+    });
+  }
+
+  _renderEmpty() {
+    this.phase = 'empty';
+    this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><p class="text-white font-bold text-lg mb-2">Henüz yeterli ikiz kelime yok</p>
+      <p class="text-slate-300 text-sm mb-5">Bu oyun daha önce gördüğün kelimelerin benzerlerini sorar. Önce Günlük Tekrar'da ya da başka bir oyunda birkaç tur çalış, sonra buraya gel.</p>
+      <button id="tb-review" class="mc3d-continue ok">Günlük Tekrar'a Git</button>
+      <button onclick="closeGame()" class="ml-2 px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
+    this.$('tb-review').addEventListener('click', () => launchGame('review-center'));
+  }
+
+  _buildQueue(pairs) {
+    const size = TwinBridgeGame.GROUP, groups = [], queue = [];
+    for (let i = 0; i < pairs.length; i += size) groups.push(pairs.slice(i, i + size));
+    groups.forEach(g => {
+      const items = g.flatMap(pair => pair.map(word => ({ word, pair, repeat: 0 })));
+      // Aynı çift arka arkaya gelmesin; son tanıtılan çift ilk soru olmasın (tek çiftte mümkün değil)
+      let order = items;
+      for (let t = 0; t < 60; t++) {
+        order = shuffleArray(items);
+        if (g.length < 2 || (order[0].pair !== g[g.length - 1] && order.every((x, i) => !i || x.pair !== order[i - 1].pair))) break;
+      }
+      queue.push(...g.map(pair => ({ pair, teach: true })), ...order);
+    });
+    return queue;
+  }
+
+  // --- Ekran ----------------------------------------------------------------
+  _frame() {
+    this.stage.innerHTML = `
+      <div id="tb-wrap" class="mc3d tb ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="tb-top"><span id="tb-count">Köprüler hazırlanıyor…</span><div class="tb-bar"><i id="tb-bar"></i></div></div>
+        <div id="tb-ask" class="tb-ask" aria-live="polite"></div>
+        <div id="tb-view" class="tb-view"><div id="tb-mist" class="tb-mist"></div></div>
+        <div id="tb-options" class="tb-options"></div>
+        <div id="tb-over" class="tb-over hidden"></div>
+      </div>`;
+    this.on(window, 'keydown', (e) => this._onKey(e));
+    this.on(window, 'resize', () => this._resize());
+    this.on(this.$('tb-view'), 'click', (e) => {      // köprünün kendisine dokunmak da cevaptır
+      const r = this.$('tb-view').getBoundingClientRect();
+      this._answer(e.clientX - r.left < r.width / 2 ? 0 : 1);
+    });
+    this._resize();
+  }
+
+  _resize() {
+    const wrap = this.$('tb-wrap'), view = this.$('tb-view');
+    if (!wrap || !view) return;
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    wrap.style.minHeight = Math.max(460, Math.min(760, window.innerHeight - Math.min(top, 170) - 14)) + 'px';
+    if (this.scene && view.clientHeight) this.scene.resize(view.clientWidth, view.clientHeight);
+  }
+
+  _marked(word, other) {
+    const a = String(word.en || ''), b = String(other.en || '');
+    const [p, s] = TwinPairs.edges(a.toLowerCase(), b.toLowerCase());
+    if (p + s < Math.min(a.length, b.length) * 0.5) return escapeHtml(a);       // yazımı benzemeyen (anlamı karıştırılan) çift
+    const mid = a.slice(p, a.length - s);
+    return mid ? `${escapeHtml(a.slice(0, p))}<mark>${escapeHtml(mid)}</mark>${escapeHtml(a.slice(a.length - s))}` : escapeHtml(a);
+  }
+
+  _sideHtml(word, other, cls = '') {
+    const s = SentenceBank.get(word);
+    let sentence = '';
+    if (s) {
+      const [x, y = ''] = s.text.split('_');
+      sentence = `<p class="tb-sent">${escapeHtml(x)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, x))}</b>${escapeHtml(y)}</p>`;
+    }
+    return `<div class="tb-side ${cls}">
+      <div class="tb-word"><b>${this._marked(word, other)}</b><button type="button" class="tb-say" data-say="${escapeHtml(word.en)}" aria-label="${escapeHtml(word.en)} dinle"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+      <p class="tb-tr">${escapeHtml(word.tr)}</p>${sentence}</div>`;
+  }
+
+  _over(html, then) {
+    const o = this.$('tb-over');
+    o.innerHTML = `<div class="tb-card">${html}<button type="button" id="tb-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button></div>`;
+    o.classList.remove('hidden');
+    o.scrollTop = 0;
+    if (window.lucide) window.lucide.createIcons();
+    o.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.say)));
+    this.$('tb-continue').addEventListener('click', () => {
+      o.classList.add('hidden');
+      o.innerHTML = '';
+      then();
+    }, { once: true });
+  }
+
+  _progress(text) {
+    this.$('tb-count').innerHTML = text;
+    this.$('tb-bar').style.width = `${this.asked / this.total * 100}%`;
+  }
+
+  _next() {
+    if (this.phase === 'destroyed') return;
+    const e = this.queue[this.index];
+    if (!e) { this._finish(); return; }
+    if (e.teach) this._teach(e.pair); else this._ask(e);
+  }
+
+  _teach(pair) {
+    this.phase = 'teach';
+    this.q = null;
+    this.$('tb-ask').innerHTML = '';
+    this.$('tb-options').innerHTML = '';
+    this._progress('Farkı gör, sonra köprüde sorulacak');
+    this._over(`<h3 class="tb-title">Bu ikisini ayır</h3><div class="tb-pair">${this._sideHtml(pair[0], pair[1])}${this._sideHtml(pair[1], pair[0])}</div>`,
+      () => { this.index++; this._next(); });
+  }
+
+  _ask(e) {
+    this.phase = 'ask';
+    const sides = shuffleArray([...e.pair]);
+    this.q = { ...e, sides, right: sides.indexOf(e.word) };
+    this._progress(e.repeat ? 'Bir daha dene' : `Soru <b>${this.asked + 1}</b> / ${this.total}`);
+    this.$('tb-ask').innerHTML = `<p class="tb-mean">${escapeHtml(askTr(e.word))}</p><p class="tb-hint">Hangi köprü seni karşıya geçirir?</p>`;
+    this.$('tb-options').innerHTML = sides.map((w, i) => `
+      <button type="button" class="mc3d-key tb-opt" data-side="${i}" style="--c:${TwinBridgeGame.COLORS[i]}"><span class="mc3d-cap"><span>${this._marked(w, sides[1 - i])}</span></span></button>`).join('');
+    this.$('tb-options').querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.side))));
+    this._resize();
+    if (this.scene) this.scene.ready();
+  }
+
+  _answer(i) {
+    if (this.phase !== 'ask') return;
+    this.phase = 'locked';
+    const { word, pair, repeat, sides, right } = this.q, ok = i === right, k = WordProgress.key(word);
+    this.$('tb-options').querySelectorAll('[data-side]').forEach((b, j) => {
+      b.disabled = true;
+      b.classList.add(j === right ? 'correct' : j === i ? 'wrong' : 'dim');
+    });
+    AudioService.playSfx(ok ? 'correct' : 'wrong');
+    if (!repeat) { this.first.set(k, ok); this.asked++; this.$('tb-bar').style.width = `${this.asked / this.total * 100}%`; }
+    if (ok) {
+      WordStore.recordSuccess(word.id, 'twin-bridge', repeat || WordProgress.stageOf(word) >= 2 ? 'practice' : undefined);
+      if (!repeat) {
+        this.streak++;
+        this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
+        updateGameScore(this.score);
+        if (pair.every(w => this.first.get(WordProgress.key(w)))) Confused.ease(pair[0], pair[1]);
+      }
+      if (this.scene) this.scene.cross(i);
+      this._later(() => { this.index++; this._mist(() => this._next()); }, TwinBridgeGame.CORRECT_DELAY);
+      return;
+    }
+    this.streak = 0;
+    if (!repeat) {
+      WordStore.recordMistake(word.id, 'twin-bridge');
+      Confused.add(word, sides[i]);
+    }
+    if (repeat < TwinBridgeGame.MAX_REPEATS) {
+      this.queue.splice(Math.min(this.queue.length, this.index + 1 + TwinBridgeGame.REPEAT_GAP), 0, { word, pair, repeat: repeat + 1 });
+    }
+    if (this.scene) this.scene.fall(i);
+    this._later(() => {
+      this.phase = 'explain';
+      this._over(`<h3 class="tb-title">Doğru köprü: ${escapeHtml(word.en)}</h3><div class="tb-pair">${this._sideHtml(word, sides[i], 'ok')}${this._sideHtml(sides[i], word, 'no')}</div>`,
+        () => { this.index++; this._next(); });
+    }, this.scene && !this.reducedMotion ? 1100 : 350);
+  }
+
+  // Karşıya geçince kısa bir sis: sahne başa alınırken sıçrama görünmesin
+  _mist(then) {
+    const m = this.$('tb-mist');
+    if (!this.scene || this.reducedMotion || !m) { then(); return; }
+    m.classList.add('on');
+    this._later(() => { then(); if (this.$('tb-mist')) m.classList.remove('on'); }, 260);
+  }
+
+  _onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const go = this.$('tb-continue');
+    if (e.key === 'Enter' || e.key === ' ') {
+      if (go) { e.preventDefault(); go.click(); }
+      return;
+    }
+    const side = { 1: 0, 2: 1, ArrowLeft: 0, ArrowRight: 1 }[e.key];
+    if (side !== undefined && this.phase === 'ask') { e.preventDefault(); this._answer(side); }
+  }
+
+  // 3D açılamazsa / telefon belleği geri alırsa oyun köprü resmi olmadan sürer
+  sceneLost() {
+    if (this.scene) { const s = this.scene; this.scene = null; s.dispose(); }
+    const v = this.$('tb-view');
+    if (v) { v.querySelectorAll('canvas').forEach(c => c.remove()); v.classList.add('off'); }
+  }
+
+  // --- Bitiş ----------------------------------------------------------------
+  _save() {
+    if (this.saved || !this.asked) return;
+    this.saved = true;
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('twin-bridge', this.score, []); } catch (e) { /* yoksay */ }
+  }
+
+  _finish() {
+    this.phase = 'done';
+    this._save();
+    this._cleanup();
+    WordProgress.flush();
+    const okOf = (w) => this.first.get(WordProgress.key(w)) === true;
+    const right = this.pairs.flat().filter(okOf).length, clean = this.pairs.filter(p => p.every(okOf)).length;
+    const missed = this.pairs.filter(p => !p.every(okOf)), pct = Math.round(right / this.total * 100);
+    AudioService.playSfx(missed.length ? 'pop' : 'win');
+    const row = (p) => `<div class="tb-row ${p.every(okOf) ? '' : 'bad'}">${p.map((w, i) => `<div><b>${this._marked(w, p[1 - i])}</b><span>${escapeHtml(w.tr)}</span></div>`).join('')}</div>`;
+    this.stage.innerHTML = `
+      <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene"><div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
+          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${right}/${this.total} doğru</span></div></div></div>
+        <h3 class="text-2xl font-extrabold text-white font-display">${missed.length ? 'Köprüler geçildi' : 'Hiçbir ikiz seni kandıramadı'}</h3>
+        <p class="text-slate-300 text-sm mb-4 text-center">${this.pairs.length} çiftin ${clean} tanesini hatasız ayırdın.</p>
+        <div class="w-full space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">${[...missed, ...this.pairs.filter(p => p.every(okOf))].map(row).join('')}</div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          ${missed.length ? `<button id="tb-retry" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Tekrar Et (${missed.length})</button>` : ''}
+          <button id="tb-new" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Yeni Tur</button>
+          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const start = (pairs) => { this.destroy(); currentGameInstance = new TwinBridgeGame(pairs); currentGameInstance.init(); };
+    if (missed.length) this.$('tb-retry').addEventListener('click', () => start(missed));
+    this.$('tb-new').addEventListener('click', () => start(null));
+  }
+
+  _cleanup() {
+    this.timers.forEach(clearTimeout); this.timers.clear();
+    this.listeners.forEach(off => off()); this.listeners = [];
+    if (this.scene) { this.scene.dispose(); this.scene = null; }
+  }
+
+  destroy() {
+    this._save();          // yarıda çıkılırsa da puan yazılır (bir kez)
+    this.phase = 'destroyed';
+    this._cleanup();
+  }
+}
+
+// Yalnızca çizer: ready() / cross(i) / fall(i). Arena'nın kâşifini ve biçim araçlarını kullanır.
+// Sahne dururken yeniden çizilmez (pil): kareler yalnızca bir hareket sürerken istenir.
+class TwinBridgeScene3D extends ArenaScene3D {
+  _enemies() { this.kinds = {}; }
+  _items() {}
+  _pads() { this.pads = []; }
+
+  _path(k, t) { return [k * (1.6 + Math.sin(t * Math.PI) * 0.9), 0.1 - Math.sin(t * Math.PI) * 0.75, 2 - t * 8]; }
+
+  _world() {
+    const T = this.T, P = [], PI = Math.PI;
+    this.scene.background.set(0x8fb4dd);
+    this.scene.fog = new T.Fog(0x8fb4dd, 26, 48);
+    const isle = (z, r, sx) => {
+      const wob = (g, a) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + a * (Math.sin(q * 5) + 0.7 * Math.sin(q * 11 + p.getY(i) * 3)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.userData.flat = true; return g; };
+      P.push([wob(new T.CylinderGeometry(r, r * 1.01, 0.45, 40), 0.012), '#6a9a55', [0, -0.22, z], [sx, 1, 1], null, { ao: 0.15 }],
+        [wob(new T.CylinderGeometry(r * 0.99, r * 0.25, r * 1.2, 30, 4), 0.05), '#8a776c', [0, -0.45 - r * 0.6, z], [sx, 1, 1]]);
+    };
+    const tree = (x, z, s, c, i) => P.push([new T.CylinderGeometry(0.12 * s, 0.2 * s, 1.4 * s, 7), '#7a5638', [x, 0.7 * s, z]],
+      ...[[0.95, 0, 2, 0], [0.6, 0.55, 1.7, 0.2], [0.6, -0.5, 1.75, 0.2]].map(([r, dx, y, dz], j) => [this._rock(r * s, i + j * 3, 2, 0.1), c, [x + dx * s, y * s, z + dz * s], 1, null, { ao: 0.5 }]));
+    isle(5.6, 4.2, 1.15); isle(-9.5, 4.6, 1.35);
+    for (const k of [-1, 1]) {
+      for (let i = 0; i <= 12; i++) {       // ip korkuluk
+        const [x, y, z] = this._path(k, i / 12);
+        for (const s of [-1, 1]) {
+          if (i < 12) { const [x2, y2, z2] = this._path(k, (i + 1) / 12); P.push([new T.TubeGeometry(new T.LineCurve3(new T.Vector3(x + s * 0.68, y + 0.75, z), new T.Vector3(x2 + s * 0.68, y2 + 0.75, z2)), 1, 0.035, 5), '#e2cc98']); }
+          if (i % 3 === 0) P.push([new T.CylinderGeometry(0.03, 0.03, 0.75, 5), '#e2cc98', [x + s * 0.68, y + 0.38, z]]);
+        }
+      }
+      for (const z of [2.25, -6.3]) {
+        for (const s of [-1, 1]) P.push([this._lathe([[0.2, 0], [0.17, 0.1], [0.13, 0.3], [0.13, 1.9], [0.2, 2], [0, 2.15]], 10), '#c4bdab', [k * 1.6 + s * 0.85, 0, z]]);
+        P.push([this._box(2.1, 0.24, 0.3, 0.05), '#b3ad9c', [k * 1.6, 2.15, z]]);
+      }
+      P.push([this._box(0.9, 0.95, 0.05, 0.02), TwinBridgeGame.COLORS[k < 0 ? 0 : 1], [k * 1.6, 1.56, 2.27], 1, null, { ao: 0 }]);
+    }
+    tree(-3.9, -10.4, 1, '#5f9e54', 1); tree(3.8, -10.6, 1.1, '#e2a24a', 2); tree(1.7, -12, 1, '#4b8a57', 8); tree(-4.2, 5, 0.8, '#74ae58', 3); tree(4.3, 5.2, 0.8, '#4b8a57', 5);
+    const lid = new T.CylinderGeometry(0.43, 0.43, 1.3, 16, 1, false, 0, PI); lid.rotateZ(PI / 2);
+    P.push([this._box(1.3, 0.7, 0.85, 0.08), '#9a5f2e', [0, 0.35, -9.3]], [lid, '#b27238', [0, 0.7, -9.3]], [this._box(0.24, 0.34, 0.1, 0.03), '#f0be55', [0, 0.62, -8.86]]);
+    const mat = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }));
+    const land = new T.Mesh(this._merge(P), mat);
+    land.castShadow = land.receiveShadow = true;
+    const C = [], r = this._rng(5);          // bulut denizi
+    for (let i = 0; i < 30; i++) { const x = (r() - 0.5) * 40, z = -20 + r() * 28, y = -8 - r() * 4; for (let k = 0; k < 3; k++) C.push([this._rock(1.3 + r() * 1.2, i * 3 + k, 1, 0.05), '#e4ecfa', [x + k * 1.5 - 1.5, y + (k === 1 ? 0.5 : 0), z], [1.3, 0.6, 1], null, { ao: 0.25 }]); }
+    this.scene.add(land, new T.Mesh(this._merge(C), mat));
+    this.clouds = [];
+    this.planks = this._inst(this._merge([[this._box(1.35, 0.12, 0.5, 0.03), '#a9763f', [0, 0, 0]]]), mat, 26, true);
+    this.planks.receiveShadow = true;
+  }
+
+  ready() { this.act = null; this.cam = 0; this._wake(this.game.reducedMotion || this.drawn ? 0 : 0.5); this.drawn = true; }
+  cross(i) { this._play('cross', i, 1.75); }
+  fall(i) { this._play('fall', i, 1.05); }
+  _play(type, i, dur) {
+    this.act = { type, k: i ? 1 : -1, dur, t: this.game.reducedMotion ? dur : 0 };
+    this._wake(dur + (type === 'cross' ? 0.6 : 0.2));
+  }
+
+  _wake(sec) {
+    this.until = performance.now() + sec * 1000;
+    if (this.raf) return;
+    this.last = performance.now();
+    const loop = (now) => {
+      this.raf = 0;
+      if (this.gone) return;
+      const raw = Math.max(0, (now - this.last) / 1000);
+      this.last = now;
+      this.render(Math.min(0.05, raw), raw);
+      if (now < this.until || (this.act && this.act.t < this.act.dur)) this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  render(dt, raw = dt) {
+    const still = this.game.reducedMotion, a = this.act, h = this.hero;
+    this.t += dt;
+    let x = 0, y = 0, z = 4.3, face = Math.PI, run = 0, drop = 0;
+    if (a) {
+      a.t = Math.min(a.dur, a.t + dt);
+      const u = a.t / a.dur, on = (v) => {        // 0-0,2 kapıya, 0,2-0,85 köprüde, sonra karşı ada
+        if (v < 0.2) { const s = v / 0.2; return [a.k * 1.6 * s, 0, 4.3 - s * 2.1]; }
+        if (v < 0.85) return this._path(a.k, (v - 0.2) / 0.65);
+        const s = (v - 0.85) / 0.15; return [a.k * (1.6 - s * 0.4), 0, -6 - s * 1.6];
+      };
+      const v = a.type === 'cross' ? u : u < 0.5 ? u / 0.5 * 0.4 : 0.4 * (1 - (u - 0.5) / 0.5);
+      [x, y, z] = on(v);
+      const back = a.type === 'fall' && u >= 0.5, n = on(Math.min(1, v + 0.02));
+      face = Math.atan2(n[0] - x, n[2] - z);
+      run = u < 1 ? 1 : 0;
+      if (a.type === 'fall') { drop = Math.max(0, u - 0.42) * a.dur; if (back) y += still ? 0 : Math.sin((u - 0.5) * 2 * Math.PI) * 0.7; }
+      if (u === 1) { face = a.type === 'cross' ? 0 : Math.PI; if (a.type === 'cross' && !a.done) { a.done = true; this.burst(x, z, '#fde68a', 34, 5); } }
+    }
+    h.position.set(x, y, z);
+    this.bodyG.rotation.y = face; this.gun.rotation.y = face;
+    const st = Math.sin(this.t * 13) * run;
+    this.legs[0].rotation.x = st * 0.8; this.legs[1].rotation.x = -st * 0.8;
+    this.bodyG.position.y = still ? 0 : Math.abs(Math.cos(this.t * 13)) * 0.07 * run;
+    this.cape.rotation.x = 0.4 * run; this.scarf.rotation.x = -0.3 * run;
+    this.shield.visible = false; this.mark.visible = false;
+    for (let b = 0; b < 2; b++) for (let i = 0; i < 13; i++) {
+      const k = b ? 1 : -1, [px, py, pz] = this._path(k, i / 12), gone = drop && a.k === k && i >= 4 && i <= 7 ? drop : 0;
+      this._set(this.planks, b * 13 + i, px, py - gone * gone * 14, pz, (i * 13 % 5 - 2) * 0.02, 1, 1, i % 2 ? 1 : 0.84, 1, gone * 2.5);
+    }
+    this._flush(this.planks, 26);
+    const P = this.p;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3;
+      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
+      P.life[i] -= dt; P.vel[j + 1] -= 13 * dt;
+      for (let c = 0; c < 3; c++) P.pos[j + c] += P.vel[j + c] * dt;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = this.pts.geometry.attributes.color.needsUpdate = true;
+    if (this.blobs) { this._set(this.blobs, 0, x, y + 0.03, z, 0, 0.5, 1); this._flush(this.blobs, 1); }
+    const want = a && a.type === 'cross' && !still ? Math.max(0, 4.3 - z) * 0.35 : 0, cam = this.camera;
+    this.cam = (this.cam || 0) + (want - (this.cam || 0)) * Math.min(1, dt * 5);
+    cam.position.set(0, this.camY - this.cam * 0.25, this.camZ - this.cam); cam.lookAt(0, -0.3, -2.4 - this.cam * 0.6); cam.updateMatrixWorld();
+    this.sun.position.set(-8, 15, 5); this.sun.target.position.set(0, 0, -2);
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
+    if (!this.low && dt > 0 && raw < 0.25 && ++this.warm > 20) {
+      this.frames.push(raw);
+      if (this.frames.length === 40) { const avg = this.frames.reduce((s, f) => s + f, 0) / 40; this.frames = []; if (avg > 0.03) this.goLow(); }
+    }
+  }
+
+  resize(w, h) {
+    if (w === this.W && h === this.H && !this.low) return;
+    super.resize(w, h);
+    this.canvas.style.height = '100%';
+    const f = Math.max(1, 1.02 / (w / h));      // dar ve uzun alanda iki köprü de sığsın
+    this.camY = 7.6 * f; this.camZ = -2.4 + 16.2 * f;
+    this.camera.updateProjectionMatrix();
+    this._wake(0);
+  }
+
+  dispose() { this.gone = true; cancelAnimationFrame(this.raf); super.dispose(); }
+}
+
+GAMES['twin-bridge'] = TwinBridgeGame;
+
+
 
 // ============================================================================
 // MODÜL: GÜNLÜK TEKRAR MERKEZİ (review-center) — hafıza motoruyla çalışır
@@ -7880,6 +8435,7 @@ class ReviewCenterGame {
         </div>
         <button id="review-start-btn" class="rv3d-start">Tura Başla</button>
         ${this._stubbornHtml()}
+        ${SynonymMode.on ? '' : '<button type="button" id="review-twin-btn" class="st-btn tb-entry">İkizler Köprüsü</button><p class="st-hint">Birbirine benzeyen kelimeleri ayırma oyunu (affect / effect gibi).</p>'}
         ${this._goalHtml()}
         ${this._weekHtml()}
       </div>`;
@@ -7897,6 +8453,8 @@ class ReviewCenterGame {
       this.renderIntro();
     }));
     document.getElementById('review-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this._start(); });
+    const twin = document.getElementById('review-twin-btn');
+    if (twin) twin.addEventListener('click', () => { AudioService.playSfx('click'); launchGame('twin-bridge'); });
     const stubborn = document.getElementById('review-stubborn-btn');
     if (stubborn) stubborn.addEventListener('click', () => {
       AudioService.playSfx('click');
@@ -13599,6 +14157,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (DashboardLayoutUI.editing) return;
     e.stopPropagation();          // kartın kendisi (dersler) açılmasın
     launchGame('level-test');
+  });
+  const twinBtn = document.getElementById('twin-bridge-btn');
+  if (twinBtn) twinBtn.addEventListener('click', (e) => {
+    if (DashboardLayoutUI.editing) return;
+    e.stopPropagation();          // kartın kendisi (Günlük Tekrar) açılmasın
+    launchGame('twin-bridge');
   });
 
   try {

@@ -1517,3 +1517,42 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 .words-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 20px; border-radius: 16px; border: 1px solid #334155; background: rgba(30, 41, 59, .8); color: #e2e8f0; font-weight: 600; text-align: center; }
 .words-state button { padding: 8px 16px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 700; }
 .offline-strip[hidden], .words-state[hidden], .words-state button[hidden] { display: none; }
+
+/* === İkizler Köprüsü === (sahne: TwinBridgeScene3D; tuşlar .mc3d-key ile ortak) */
+#twin-bridge-btn.syn-hidden { display: none; }
+.tb-entry { color: #e0f2fe; background: #0c4a6e; border-color: #38bdf8; }
+.tb { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; }
+.tb-top { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #cbd5e1; }
+.tb-top b { color: #fff; }
+.tb-bar { flex: 1; height: 7px; border-radius: 9px; overflow: hidden; background: #1e293b; }
+.tb-bar i { display: block; width: 0; height: 100%; border-radius: 9px; background: #38bdf8; transition: width .3s; }
+.tb-ask { min-height: 70px; padding: 10px 14px; border-radius: 16px; text-align: center; background: #111c36; border: 1px solid #d9b46a; overflow-wrap: anywhere; }
+.tb-mean { font-size: 1.2rem; font-weight: 700; line-height: 1.35; color: #fff; }
+.tb-hint { margin-top: 3px; font-size: 13px; color: #cbd5e1; }
+.tb-view { position: relative; flex: 1 1 260px; min-height: 230px; border-radius: 16px; overflow: hidden; background: #8fb4dd; cursor: pointer; }
+.tb-view.off { display: none; }
+.tb-view canvas { position: absolute; inset: 0; touch-action: manipulation; cursor: pointer; }
+.tb-mist { position: absolute; inset: 0; z-index: 1; background: #dbe7f6; opacity: 0; pointer-events: none; transition: opacity .24s; }
+.tb-mist.on { opacity: 1; }
+.tb-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 66px; padding-bottom: 6px; }
+.tb-opt .mc3d-cap { justify-content: center; min-height: 58px; padding: 8px; font-size: 1.15rem; font-weight: 700; text-align: center; overflow-wrap: anywhere; border-color: var(--c); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 38%, #0f172a), color-mix(in srgb, var(--c) 20%, #0f172a)); }
+.tb-opt mark, .tb-word mark, .tb-row mark { color: #fde047; background: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.tb-opt.correct mark, .tb-opt.wrong mark { color: inherit; }
+.tb-over { position: absolute; inset: 0; z-index: 3; display: flex; overflow-y: auto; background: #0c1428; }
+.tb-over.hidden { display: none; }
+.tb-card { width: 100%; margin: auto; padding: 14px 10px 16px; text-align: center; animation: st-in .24s ease-out; }
+.tb-title { margin-bottom: 12px; font-size: 1.15rem; font-weight: 800; color: #fff; }
+.tb-pair { display: grid; gap: 10px; margin-bottom: 16px; }
+.tb-side { padding: 12px; border-radius: 14px; text-align: left; background: #1b2947; border: 1px solid #47608f; overflow-wrap: anywhere; }
+.tb-side.ok { border-color: #34d399; background: #0d3b33; }
+.tb-side.no { border-color: #fb7185; background: #41192c; }
+.tb-word { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1.45rem; line-height: 1.2; color: #fff; }
+.tb-say { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #e2e8f0; background: rgba(255, 255, 255, .1); }
+.tb-tr { margin-top: 4px; font-size: 1.05rem; font-weight: 600; color: #f1f5f9; }
+.tb-sent { margin-top: 7px; font-size: .92rem; line-height: 1.45; color: #cbd5e1; }
+.tb-sent b { color: #fde68a; }
+.tb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 9px 12px; border-radius: 12px; background: #131d33; border: 1px solid #334155; font-size: 13px; overflow-wrap: anywhere; }
+.tb-row.bad { border-color: #fb7185; }
+.tb-row b { display: block; font-size: 15px; color: #fff; }
+.tb-row span { color: #cbd5e1; }
+@media (min-width: 640px) { .tb-pair { grid-template-columns: 1fr 1fr; } }

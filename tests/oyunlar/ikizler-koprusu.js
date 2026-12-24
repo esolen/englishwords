@@ -1,0 +1,75 @@
+const {chromium,devices}=require('playwright'); const fs=require('fs');
+const V=require('path').join(__dirname,'../node_modules/'), OUT=require('path').join(__dirname,'../.cikti/'), MAILS=OUT+'posta-'+process.env.PORT+'.jsonl';
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,300)));if(!c)fails++;};
+const mails=()=>fs.existsSync(MAILS)?fs.readFileSync(MAILS,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
+const B='http://localhost:'+process.env.PORT+'/api/auth/';
+const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json()];};
+async function page(b,opts){const ctx=await b.newContext(opts||{viewport:{width:1000,height:900}}); const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
+  await p.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
+  await p.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
+  await p.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''})); p.errs=errs; return p;}
+const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.hidden{display:none !important}'});};
+const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/'); await css(p); await p.fill('#gate-username',u); await p.fill('#gate-password',pw); await p.click('#gate-auth-submit-btn'); await p.waitForTimeout(1500); const m=await p.$('#email-prompt-modal'); if(m) await p.click('#ep-later').catch(()=>{});};
+const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english:e.en,turkish:e.tr,synonyms:e.syn,antonyms:e.ant}));
+(async()=>{
+  const b=await chromium.launch();
+  await post('register',{username:'yonetici',password:'Yonetim2026',email:'y@x.com'});
+  const [,L]=await post('login',{username:'yonetici',password:'Yonetim2026'});
+  for(let i=0;i<dict.length;i+=400) await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})});
+  await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
+  await post('register',{username:'bora',password:'Bora12345',email:'b@x.com'});
+  await post('register',{username:'bora',password:'Bora12345',email:'b@x.com'});
+  let p=await page(b,{viewport:{width:1100,height:900},serviceWorkers:'block'}); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000); p.setDefaultTimeout(9000); const G=(f,a)=>p.evaluate(f,a);
+  let r=await G(()=>{const L=(a,b)=>TwinPairs.likeness(a,b)>0; return {evet:[['affect','effect'],['principal','principle'],['quite','quiet'],['desert','dessert'],['contact','contrast']].filter(x=>!L(...x)),hayir:[['abandon','abandoned'],['conclusion','conclusive'],['favour','favor'],['analyse','analyze'],['table','window'],['cat','car'],['same','same'],['loose','lose']].filter(x=>L(...x))};});
+  ok(!r.evet.length&&!r.hayir.length,'ikiz tanımı: yazımı yakın evet; aynı kökün ekli hâli, İngiliz/Amerikan yazımı, kısa kelime hayır',r);
+  r=await G(()=>{const w=(en,tr,synonyms=[])=>({id:en,en,tr,synonyms}),C=(a,b)=>TwinPairs.clash(a,b); return [C(w('affect','etkilemek'),w('effect','etki, sonuç')),C(w('a','bir, iki'),w('b','üç; iki')),C(w('a','bir',['b']),w('b','iki')),C(w('a','elektrik akımı'),w('b','hava akımı')),C(w('a','teslim etmek'),w('b','kabul etmek')),C(w('a',''),w('b','x'))];});
+  ok(JSON.stringify(r)==='[false,true,true,true,false,true]','iki doğru cevap doğuran çift elenir (ortak anlam, eş anlam, ortak sözcük, boş anlam)',r);
+
+  await G(()=>{WordProgress.flush=async()=>{}; const P=WordProgress,D=86400000; TwinBridgeGame.CORRECT_DELAY=30;
+    window.wipe=()=>{closeGame();P.map.clear();P.dirty.clear();localStorage.removeItem('confused_v1_'+AuthStore.user.id);localStorage.removeItem('daily_new_v1_'+AuthStore.user.id);DailyGoal.set(30);WordStore.getDistractorPool().forEach(w=>w.wrongCount=0);};
+    window.see=(w,o={})=>P.map.set(P.key(w),Object.assign(P._blank(),{stage:1,seen:Date.now()-3*D,due:Date.now()+9*D,interval:1,advDay:'2020-01-01'},o));
+    window.W=(en)=>WordStore.getWords().find(w=>P.key(w)===en); window.LOG=[]; const R=P.record; P.record=function(w,c,g,s,n){LOG.push([P.key(w),c,g,this.skillFor(g,s)]); return R.call(this,w,c,g,s,n);}; });
+  r=await G(()=>{wipe(); launchGame('twin-bridge'); const t=document.getElementById('game-stage').textContent; return [t.includes('Henüz yeterli ikiz'),LOG.length];});
+  ok(r[0]&&!r[1],'hiç kelime görülmemişse nedeni yazılı ekran; kayıt yok',r);
+  r=await G(()=>{wipe(); const ws=WordStore.getWords(); ws.slice(0,2500).forEach(w=>see(w)); const t0=performance.now(),ps=TwinPairs.find(ws,8),ms=performance.now()-t0; const k=ps.flat().map(w=>WordProgress.key(w)); return {n:ps.length,uniq:new Set(k).size,seen:ps.every(p=>p.every(w=>WordProgress.get(w))),bad:ps.filter(([a,b])=>TwinPairs.clash(a,b)||!TwinPairs.likeness(k[0]&&a.en.toLowerCase(),b.en.toLowerCase())).length,ms:Math.round(ms)};});
+  ok(r.n===8&&r.uniq===16&&r.seen&&!r.bad,'8 çift, 16 ayrı kelime; önce ikisi de görülmüş olanlar',r); console.log('  çift arama süresi:',r.ms,'ms');
+  r=await G(()=>{wipe(); const ws=WordStore.getWords(),all=ws.filter(w=>/^[a-z]{5,}$/.test(w.en)); all.filter((_,i)=>i%9===0).forEach(w=>see(w)); const fresh=()=>TwinPairs.find(ws,8).flat().filter(w=>!WordProgress.get(w)).length; const a=TwinPairs.find(ws,8).every(p=>p.some(w=>WordProgress.get(w))); DailyGoal.set(10); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:WordProgress.today(),count:8})); const two=fresh(); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:WordProgress.today(),count:10})); return [a,two,fresh()];});
+  ok(r[0]&&r[1]<=2&&r[2]===0,'çiftte en az biri görülmüş; günlük yeni kelime hedefi aşılmaz',r);
+  r=await G(()=>{wipe(); WordStore.getWords().slice(0,900).forEach(w=>see(w)); Confused.add(W('delay'),W('escape')); return TwinPairs.find(WordStore.getWords(),8)[0].map(w=>w.en).sort().join();});
+  ok(r==='delay,escape','kullanıcının karıştırdığı çift en başta (yazımı benzemese de)',r);
+
+  // Akış
+  await G(()=>launchGame('twin-bridge')); await p.waitForSelector('#tb-continue');
+  r=await G(()=>{const g=currentGameInstance,q=g.queue,bad=[]; for(let t=0;t<200;t++){const x=g._buildQueue(g.pairs); if(x.slice(0,4).some(e=>!e.teach)||x.slice(4,12).some(e=>e.teach)||x.length!==24||x[4].pair===x[3].pair||x.slice(5,12).some((e,i)=>e.pair===x[i+4].pair))bad.push(t);} const side=[...document.querySelectorAll('.tb-side')]; return {bad:bad.length,n:side.length,tr:side.every((s,i)=>s.querySelector('.tb-tr').textContent===q[0].pair[i].tr),log:LOG.length,canvas:!!document.querySelector('#tb-view canvas'),head:document.getElementById('active-game-title').textContent};});
+  ok(!r.bad&&r.n===2&&r.tr&&!r.log,'4 tanıtım kartı → 8 soru; aynı çift arka arkaya gelmez; kart kayıt yazmaz',r); ok(r.canvas,'3D sahne kuruldu');
+  if(await G(()=>!!currentGameInstance.scene)) { r=await G(async()=>{const s=currentGameInstance.scene; await new Promise(f=>setTimeout(f,900)); let n=0; const o=s.render; s.render=function(...a){n++;return o.apply(this,a);}; await new Promise(f=>setTimeout(f,500)); s.render=o; return [n,s.renderer.info.render.calls];}); ok(r[0]===0,'dururken sahne yeniden çizilmez (pil)',r); }
+  r=await G(()=>{const k=(key,x)=>window.dispatchEvent(new KeyboardEvent('keydown',Object.assign({key,cancelable:true},x))),g=currentGameInstance; k('1'); const a=g.index; k('Enter',{repeat:true}); const b=g.index; k('Enter'); const c=g.index; k(' ');k(' ');k(' '); const w=g.q.word; const o=[...document.querySelectorAll('.tb-opt')].map(x=>x.textContent.trim()); return {a,b,c,phase:g.phase,ask:document.querySelector('.tb-mean').textContent===askTr(w),opts:o.includes(w.en)&&o.length===2,leak:!!document.querySelector('[data-correct]')};});
+  ok(r.a===0&&r.b===0&&r.c===1&&r.phase==='ask'&&r.ask&&r.opts&&!r.leak,'klavye; soru = Türkçe anlam, iki şık, cevap sayfada işaretli değil',r);
+  r=await G(async()=>{LOG.length=0; const g=currentGameInstance,wrong=g.q.word,other=g.q.sides[1-g.q.right]; g._answer(1-g.q.right); g._answer(g.q.right); const log1=JSON.stringify(LOG); const wait=(f)=>new Promise((res,rej)=>{const t=Date.now(),i=setInterval(()=>{if(f()){clearInterval(i);res();}else if(Date.now()-t>8000){clearInterval(i);rej(new Error('bekleme '+g.phase));}},15);}); await wait(()=>document.getElementById('tb-continue')); const ex=document.querySelector('.tb-over').textContent; await new Promise(f=>setTimeout(f,250)); const stay=g.phase; const conf=JSON.stringify(Confused._read()); let again=0,gap=0,n=0;
+    document.getElementById('tb-continue').click();
+    while(g.phase!=='done'){ await wait(()=>['teach','ask','explain','done'].includes(g.phase)); if(g.phase==='done')break; if(g.phase!=='ask'){document.getElementById('tb-continue').click();continue;} n++; if(g.q.repeat){again++;if(again===1)gap=n; g._answer(again===1?1-g.q.right:g.q.right);} else g._answer(g.q.right); }
+    return {log1,want:JSON.stringify([[WordProgress.key(wrong),false,'twin-bridge','self']]),ex:ex.includes(wrong.tr)&&ex.includes(other.tr),stay,conf:conf.includes(WordProgress.key(other)),again,gap,rec:LOG.filter(x=>x[0]===WordProgress.key(wrong)).map(x=>x[1]+x[3]).join(),max:LOG.filter(x=>!x[1]).length,skills:[...new Set(LOG.map(x=>x[3]))].sort().join(),first:g.first.size,row:document.querySelectorAll('.tb-row.bad').length,scene:g.scene,stage:Math.max(...LOG.map(x=>WordProgress.map.get(x[0]).stage))};});
+  ok(r.log1===r.want&&r.ex&&r.stay==='explain'&&r.conf,'yanlış: bir kayıt, ikinci basış sayılmaz, iki kelimenin tüm anlamları "Devam" denene kadar durur, karıştırma yazılır',r);
+  ok(r.again===2&&r.gap===5&&r.rec==='falseself,truepractice'&&r.max===1,'yanlış kelime 4 soru sonra tekrar; tekrar practice, ikinci yanlış sayılmaz',r);
+  ok(r.first===16&&r.row===1&&r.scene===null&&r.stage===1,'bitiş: 16 kelime, 1 hatalı çift; sahne kapandı; aşama en çok Tanıdık',r);
+  r=await G(async()=>{wipe(); see(W('delay'),{stage:2}); see(W('escape')); for(let i=0;i<2;i++)Confused.add(W('delay'),W('escape')); LOG.length=0; const s=[]; const o=AuthStore.recordStatToBackend; AuthStore.recordStatToBackend=(...a)=>s.push(a); const run=async()=>{currentGameInstance=new TwinBridgeGame([[W('delay'),W('escape')]]); currentGameInstance.init(); const g=currentGameInstance; for(let i=0;i<900&&g.phase!=='done';i++){ if(g.phase==='teach')document.getElementById('tb-continue').click(); else if(g.phase==='ask')g._answer(g.q.right); await new Promise(f=>setTimeout(f,10)); }}; await run(); const n1=Object.values(Confused._read())[0]; const sk=LOG.map(x=>x[0]+x[3]).sort().join(); await run(); const left=Object.keys(Confused._read()).length; closeGame(); AuthStore.recordStatToBackend=o; return {n1:n1&&n1.n,left,sk,s:s.map(x=>x[0]+x[1]).join()};});
+  ok(r.n1===1&&r.left===0&&r.sk==='delaypractice,escapeself'&&r.s==='twin-bridge20,twin-bridge20','ayırt edilen çiftin karıştırma sayısı azalır; "Biliyor" kelime practice; puan bir kez',r);
+  // Giriş yerleri, eş anlamlı modu, yarıda çıkış
+  r=await G(()=>{wipe(); WordStore.getWords().slice(0,900).forEach(w=>see(w)); document.getElementById('twin-bridge-btn').click(); const a=currentGameInstance.constructor.name; closeGame(); launchGame('review-center'); document.getElementById('review-twin-btn').click(); const b2=currentGameInstance.constructor.name; const g=currentGameInstance; closeGame(); SynonymMode.on=true; applySynonymModeToDashboard(); const c=getComputedStyle(document.getElementById('twin-bridge-btn')).display; launchGame('review-center'); const d=!!document.getElementById('review-twin-btn'); SynonymMode.on=false; closeGame(); applySynonymModeToDashboard(); return [a,b2,g.phase,g.timers.size+g.listeners.length,c,d,document.querySelectorAll('.game-card[data-game]').length];});
+  ok(r[0]==='TwinBridgeGame'&&r[1]==='TwinBridgeGame'&&r[2]==='destroyed'&&r[3]===0&&r[4]==='none'&&!r[5]&&r[6]===9,'iki giriş yeri; çıkışta temizlenir; eş anlamlı modunda gizli; 9 kart',r);
+  r=await G(async()=>{const o=NightCourierGame._threeP; NightCourierGame._threeP=Promise.resolve(null); launchGame('twin-bridge'); await new Promise(f=>setTimeout(f,3300)); for(let i=0;i<4;i++)document.getElementById('tb-continue').click(); const g=currentGameInstance; g._answer(g.q.right); await new Promise(f=>setTimeout(f,200)); const x=[g.scene,g.asked,g.phase]; NightCourierGame._threeP=o; closeGame(); return x;});
+  ok(r[0]===null&&r[1]===1&&r[2]==='ask','3D yüklenemezse oyun yine çalışır',r);
+  ok(!p.errs.length,'sayfa hatası yok',p.errs);
+
+  // Telefon: soru + köprü + şıklar kaydırmadan
+  p=await page(b,Object.assign({},devices['iPhone 13'],{serviceWorkers:'block'})); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
+  await p.evaluate(()=>{WordProgress.flush=async()=>{}; WordStore.getWords().slice(0,1500).forEach(w=>WordProgress.map.set(WordProgress.key(w),Object.assign(WordProgress._blank(),{stage:1,seen:1,due:9e15}))); launchGame('twin-bridge');});
+  await p.waitForSelector('#tb-continue'); await p.waitForTimeout(700); await p.screenshot({path:OUT+'ikiz-kart.png'});
+  await p.evaluate(()=>{for(let i=0;i<4;i++)document.getElementById('tb-continue').click(); scrollTo(0,0);}); await p.waitForTimeout(900); await p.screenshot({path:OUT+'ikiz-soru.png'});
+  r=await p.evaluate(()=>({y:scrollY,ask:document.getElementById('tb-ask').getBoundingClientRect().top>0,opt:Math.round(document.getElementById('tb-options').getBoundingClientRect().bottom),h:innerHeight,w:document.documentElement.scrollWidth,iw:innerWidth,s:currentGameInstance.scene&&[currentGameInstance.scene.renderer.info.render.calls,currentGameInstance.scene.renderer.info.render.triangles]}));
+  ok(r.y===0&&r.ask&&r.opt<=r.h&&r.w<=r.iw,'telefon: soru, köprü ve şıklar kaydırmadan sığar',r); console.log('  ',JSON.stringify(r));
+  await p.evaluate(()=>{const g=currentGameInstance; g._answer(g.q.right);}); await p.waitForTimeout(950); await p.screenshot({path:OUT+'ikiz-gecis.png'});
+  await p.waitForFunction(()=>currentGameInstance.phase==='ask'); await p.waitForTimeout(500); await p.evaluate(()=>{const g=currentGameInstance; g._answer(1-g.q.right);}); await p.waitForTimeout(620); await p.screenshot({path:OUT+'ikiz-dusus.png'}); await p.waitForSelector('#tb-continue'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'ikiz-aciklama.png'});
+  ok(!p.errs.length,'telefonda sayfa hatası yok',p.errs);
+  await b.close(); console.log(fails?fails+' HATA':'TAMAM'); process.exit(fails?1:0);
+})().catch(e=>{console.error(e);process.exit(1);});

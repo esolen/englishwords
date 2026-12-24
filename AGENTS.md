@@ -356,6 +356,18 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
+## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
+
+- Yazımı benzeyen kelimeleri ayırma. Ayrı kart yok (9 kart): Günlük Tekrar kartındaki `#twin-bridge-btn` ve giriş ekranındaki `#review-twin-btn`. Eş anlamlı modunda gizli.
+- 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
+- Çift seçimi `TwinPairs.find`: `Confused` çiftleri → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
+  `likeness`: harf farkı 1-2; aynı kökün ekli hâlleri ve İngiliz/Amerikan yazımı ikiz değildir. `clash` (ortak anlam, eş anlam, anlamda ortak sözcük) iki doğru cevabı
+  engeller, KALDIRMAYIN. Kodda sabit çift listesi yoktur.
+- Beceri `self` (iki şıkta şans %50: en çok Tanıdık), "Biliyor"+ kelimede `practice`. Yanlış: turda bir `recordMistake` + `Confused.add`; 4 soru sonra tekrar (`practice`).
+  Çiftin ikisi de ilk seferde bilinirse `Confused.ease` sayıyı bir azaltır.
+- `TwinBridgeScene3D` (`ArenaScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). Arena sahnesinin ortak araçları değişirse bunu da deneyin.
+- Test: `tests/oyunlar/ikizler-koprusu.js`.
+
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
 
 - Kullanıcı bir kelimenin anlamlarını `turkish` alanına virgül/noktalı virgülle girer ("doğru, kesin; tam").
