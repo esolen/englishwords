@@ -20,3 +20,15 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Şüpheli olan listeye girmez: cümlesi şüpheliyse cümlesiz girer (oyun anlamdan sorar), anlamı şüpheliyse kelime bekletilir.
 - Pakette 1'den çok ciddi hata (yanlış anlam, iki doğru cevap) varsa paketin tamamı yeniden yazılır.
 - Kullanıcı Gemini'nin bulgu raporunu gönderecek.
+
+## Onaylananlar
+50'lik paketler, dört kapı, "şüpheli girmez" kuralı, "Hata bildir" düğmesi ve ilk yayın için ~5.000 kelime (sınav kelimeleri + temel A1-A2 + seçilmiş C2). Ajan hâlâ kullanıcının sözünü bekliyor.
+
+## Gemini raporu (Opus denetledi)
+- NGSL / NAWL: CC BY-SA 4.0, sitesi ticari kullanıma açık diyor (yalnızca arama sonucu). Kelime seçiminde sıklık kontrolü için. Yeşile yakın sarı (aynı lisansla paylaşma).
+- FrequencyWords: içerik CC BY-SA 4.0 (README okundu); gerek yok. KeNet verisi CC BY-SA 4.0 (README okundu); Türkçe WordNet, şimdilik gerek yok.
+- Tatoeba: CC BY 2.0 FR (yalnızca arama sonucu); cümleleri kendimiz yazdığımız için gerek yok.
+- WithEnglishWeCan phrasal verbs: Gemini "MIT" dedi, YANLIŞ; depoda lisans yok -> KULLANILMAZ. google-10000: ticari önerilmiyor -> KULLANILMAZ.
+- Dictionary-App: MIT ama kelimelerin kaynağı yazmıyor -> kullanılmaz. AWL: ticari izin belirsiz -> kullanılmaz, yerine NAWL. Kaikki = Wiktionary; kullanıcı erişim istemedi.
+- YouTube (10 kanal, videolar Opus tarafından izlenmedi): 1.307 farklı kelime/kalıp; 745'i sınav listesinde; 3+ kanalda 52; havuzda olmayan 279 (183 kelime, 96 kalıp).
+  Yalnızca "önemli görülen kelime" sinyali. Doğal olmayanlar ("fertilely", "comprise of", "outearn") elenir.
