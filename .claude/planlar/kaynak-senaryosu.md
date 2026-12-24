@@ -16,3 +16,9 @@ Deep Research yalnızca uygulamadan kullanılır; API'den kullanımı ücretli. 
 3. Kullanıcının onayladığı kaynaklar kayda geçer (ad, adres, lisans, tarih, yazılacak atıf).
 4. İlk 100 kelime: Opus yazar -> serbest sözlüklerle karşılaştırma -> Gemini denetler -> anlaşmazlıklar kullanıcıya.
 5. Beğenilirse 3.239 kelime, 100'erlik paketlerle. Uygulamadaki liste, yedek ve kullanıcı onayı olmadan değişmez.
+
+## Karar ve durum
+- Kullanıcı onayladı: hazır listeler (PDF, Zafer Hoca, YouTube) parça parça alınmaz ve kaynak gizlenmez; kelime seçimi serbest kaynaklardan, anlam/eş
+  anlamlı/cümle Claude'dan. Uygulamaya "Kaynaklar" bölümü konacak. Eski havuz, yenisi hazır olup kullanıcı onaylayana dek durur.
+- YouTube (Gemini ile) yalnızca "hangi kelimeler vurgulanıyor" sinyalidir; videodaki anlam ve cümle alınmaz.
+- İlk 100 kelime yazıldı, kullanıcının incelemesinde; Gemini denetimi yapılmadı. Liste repoda değil, dosya olarak kullanıcıya gönderildi.
