@@ -73,3 +73,7 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - Çeviride, `tr` alanındaki anlam görünsün: "financial" → "mali sorunlar", "evoke" → "akla getirir"; "involvement" cümlesinde "karıştığını".
 - Aynı konu tekrar tekrar kullanılmasın (portakal ve C vitamini, egzersiz ve kalp, müzedeki eski paralar, uykusuzluk ve hafıza, "Teachers … the progress of their students").
   Benzer cümle başka kelimenin cevabını ele verir. Her pakette konuları çeşitlendir: ulaşım, hayvanlar, meslekler, spor, ev, teknoloji, coğrafya.
+- (14-17. paketler) Yalnızca "ama/but" karşıtlığıyla elenen şık zayıftır: "once _, but today it can be cured" (deadly / harmless). Cümleye somut bilgi ekle ("and killed thousands of people").
+- "buy in large quantity" doğal değildir ("quantities"). Tekil hâli doğal olan kalıbı seç: "a huge quantity of water".
+- "answered in a calm and polite _" (manner / accent / tone / mood) gibi kalıplarda yakın adların hepsini dene.
+- Aynı bilgiyi önceki kayıtlar da kullanmış olabilir (su molekülü, Latinceden gelen sözcükler, temiz su ve sağlık, güneş paneli, "ağrı geçmezse doktora git"). Daha az beklenen bir konu seç.

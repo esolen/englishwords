@@ -64,10 +64,11 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **799 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-13. paketler). Seçim 6.396; kalan ~5.600.
+- Kabul edilen: **999 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-17. paketler). Seçim 6.396; kalan ~5.400.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.
+- 14-17. paketler (200 kelime): ciddi hata 0, 10 kelimede küçük düzeltme, 5 seviye, 8 benzer cümle yenilendi. Kör test (3. tuzak takımı): 12/12, gerçek hata 0.
 - **Benzer cümle denetimi** (`betik/benzer.js`): her turda bütün liste taranır; bu turda 17 cümle yenilendi. Listenin yazdırdığı çiftlere Opus bakar.
 - **Kör test ölçüldü.** Eski yönerge gevşekti (352 soruda 0 bulgu). Yeni yönerge: her şık ayrı ayrı OK/X yargılanır, 12 tuzak soru karıştırılır (`betik/tuzak.js`, `kor.js`, `puan.js`).
   İki turda da 12 tuzağın 8'ini yakaladı; kaçanlar: tend/refuse, despite/without, virtually/obviously, device/method. 6-9. paketlerde ve 1-5. paketlerde gerçek hata bulmadı,
