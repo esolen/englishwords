@@ -63,3 +63,5 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - (İlk 150 kelimenin denetimi) İki doğru cevap doğuran örnekler: "looking for _ customers" (potential / former), "a _ amount of money" (considerable / tiny),
   "Older people _ to wake up earlier" (tend / refuse), "The box was _ heavy" (very / equally), "managed to _ her fear" (overcome / hide). Çare: cümleye diğer şıkları çelişkili
   yapan ikinci bir bilgi ekle ("has no customers in Asia yet, so…"). "deny/forget/refuse/hide/regret" gibi her cümleye uyan fiilleri çok dikkatli kullan.
+- (3. paket) Kelimeyi doğal olduğu biçimde kullan: "have a serious implication" doğal değildir ("implications" denir). Tekil kullanılamıyorsa başka cümle kur
+  ("One important _ of the study is that…").
