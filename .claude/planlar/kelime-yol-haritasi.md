@@ -56,6 +56,11 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
+- **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
+  Kapsam yalnızca kelime yazma ve denetimdir. Eski kelimeleri silmek, yeni listeyi uygulamaya almak, ana dala birleştirmek ve plan dışı işler için
+  yine açık onay gerekir. Kalite kapıları aynen sürer (Opus okuması, tuzaklı kör test, benzer cümle taraması). Aynı anda tek ajan.
+  Her turun sonunda kısa rapor + görseller + yedek zip gönderilir, sonra beklemeden sıradaki tura geçilir. Kullanıcı "dur" derse hemen durulur.
+  Kullanım sınırı dolarsa ajan sınır açılınca kaldığı yerden sürdürülür; yeniden baştan başlatılmaz.
 - Kabul edilen: **799 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-13. paketler). Seçim 6.396; kalan ~5.600.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
@@ -67,4 +72,4 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Bu yüzden kör test tek başına yetmez: Opus okuması asıl kapı, kör test ikinci göz. Her turda tuzaklı ve OK/X'li yönerge kullanılır.
 - Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 11-13 dk yazım, ajanlar ~320 bin token.
 - Betikler (yedekte `betik/`): `paket2.js` paket üretir, `denetle.js`, `oku.js`, `son.js` düzeltir, `kor.js`, `puan.js`, `toplu.js` birleştirir, `gor.js` resim.
-- Her turdan sonra yedek zip kullanıcıya gönderilir; çalışma klasörü silinmişse kullanıcıdan istenir. Kullanıcı devam demeden yeni tur başlamaz.
+- Her turdan sonra yedek zip kullanıcıya gönderilir; çalışma klasörü silinmişse kullanıcıdan istenir. 
