@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#0b1030}#w{width:100vw}canvas{display:block;width:100%}</style><div id=w></div>
+<script>class WordArenaGame{static R=17;static PAD_R=1.35;static COLORS=['#fbbf24','#38bdf8','#4ade80','#f472b6']}</script>
+<script type=module>
+const q=new URLSearchParams(location.search); const src=await (await fetch(q.get('s')+'.js')).text();
+const T=await import('/three.js'); const C=(0,eval)('('+src+')');
+let s=7;const r=()=>{s=s*16807%2147483647;return s/2147483647};
+const px=+(q.get('px')||0),pz=+(q.get('pz')||1.5);
+const G={reducedMotion:false,player:{x:px,z:pz,hp:80,hurt:0,grace:q.get('sh')?1:0,dirX:+(q.get('dx')||.5),dirZ:+(q.get('dz')||.9),aim:.6,moving:true},enemies:[],bullets:[],gems:[],wave:null,panelPx:0,orbitPoints(){return [0,1,2].map(i=>({x:px+Math.cos(i*2.09+.5)*2.3,z:pz+Math.sin(i*2.09+.5)*2.3}))}};
+const add=(kind,rad,x,z)=>Math.hypot(px+x,pz+z)<16.6&&G.enemies.push({kind,r:rad,x:px+x,z:pz+z,age:9,flash:0,seed:r()*6,pace:1});
+if(!q.get('nop')){for(let i=0;i<20;i++){const a=i*2.4,d=4.2+i*.3;const k=['slime','slime','bat','slime','golem'][i%5];add(k,{slime:.46,bat:.38,golem:.68}[k],Math.cos(a)*d,Math.sin(a)*d)}add('boss',1.35,-5.8,-4.4);
+for(let i=0;i<14;i++)G.gems.push({x:px+(r()-.5)*13,z:pz+(r()-.5)*10,v:i%5?1:3});for(let i=0;i<6;i++){const a=.6+(i%3-1)*.17,d=1.4+Math.floor(i/3)*1.6;G.bullets.push({x:px+Math.sin(a)*d,z:pz+Math.cos(a)*d,vx:Math.sin(a),vz:Math.cos(a)})}}
+if(q.get('wave')){G.wave={pads:[{x:px-4.5,z:pz-1,charge:0},{x:px+4.2,z:pz-1.6,charge:.55},{x:px+.6,z:pz+4.6,charge:0},{x:px-1,z:pz-5,charge:0}].slice(0,3)};G.orbitPoints=()=>[]}
+const S=window.S=new C(T,document.getElementById('w'),G);S.shift=G.panelPx;
+if(q.get('z')){const o=S.resize.bind(S);S.resize=(a,b)=>{o(a,b);S.dist*=+q.get('z')}}
+S.resize(innerWidth,innerHeight);for(let i=0;i<12;i++)S.render(i<11?.05:.03,.01);window.info=S.renderer.info;window.ok=1;
+</script>
