@@ -20,3 +20,5 @@ Kelime denetleme, seviye ve Türkçe anlam kaynakları araştırıldı; karar be
 ## İkinci liste: araçlar (kullanıcı "önce konuşalım" dedi, hiçbiri kurulmadı)
 
 Claudex Loop, Claude Mem, Strix, FreeLLMAPI, Agent Reach, Claude Code Setup, Whisper incelendi; karar bekliyor.
+- İkinci göz: kullanıcı ChatGPT yerine **Gemini** istedi (ücretsiz hesap, faturalandırma kapalı). Gemini'ye yalnızca yeni yazılan kelimeler gider;
+  kod, kullanıcı bilgisi, eski liste gitmez. Anahtar sohbete yazılmaz. Henüz kurulmadı.
