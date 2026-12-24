@@ -73,7 +73,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{window.full=()=>{closeGame(); clean(30,30); seed(U().slice(0,200),-1); seed(U().slice(200,600),5);};});
   const bad=(l)=>l&&l.n>0&&l.new===0;
   r=await G(()=>{full(); launchGame('flashcards'); currentGameInstance.startDeck(); const l=currentGameInstance.queue.map(c=>c.word); return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Kartları',r);
-  r=await G(()=>{full(); launchGame('multiple-choice'); const g=currentGameInstance; let l=[...g.words]; for(let i=0;i<3;i++) l.push(...g._pickNewWords(15)); return {n:l.length,new:news(l)};}); ok(bad(r)&&r.n===60,'Çoktan Seçmeli (4 test)',r);
+  r=await G(()=>{full(); (launchGame('multiple-choice'),currentGameInstance.start()); const g=currentGameInstance; let l=[...g.words]; for(let i=0;i<3;i++) l.push(...g._pickNewWords(15)); return {n:l.length,new:news(l)};}); ok(bad(r)&&r.n===60,'Çoktan Seçmeli (4 test)',r);
   r=await G(()=>{full(); seed(U().slice(0,200),5); launchGame('review-center'); const g=currentGameInstance; return {n:g.words.length,new:news(g.words),plan:g.plan};}); ok(bad(r)&&r.n===20,'Günlük Tekrar',r);
   await G(()=>{full(); launchGame('fill-blanks');}); await p.click('#fb-practice-btn'); await p.waitForFunction(()=>currentGameInstance.words&&currentGameInstance.words.length);
   r=await G(()=>{const l=currentGameInstance.words; return {n:l.length,new:news(l)};}); ok(bad(r)&&r.n===15,'Boşluk Doldurma',r);

@@ -16,4 +16,4 @@ Mevcut 3D sahneler (8 adet) kendiliğinden silinmez; her oyun kendi sırası gel
 | Leonxlnx/taste-skill | MIT | Hayır: tanıtım sitesi için, 228 MB, her turda kendi betiğini çalıştırıyor |
 | nextlevelbuilder/ui-ux-pro-max-skill, pbakaus/impeccable | Doğrulanamadı (depo açılamadı) | Karar verilmedi |
 
-**Durum:** 1) iki beceri kuruldu (`.claude/skills/`: accessibility, performance, core-web-vitals, motion-design; lisansları yanında) · 2) Çoktan Seçmeli 2D taslağı onay bekliyor · 3) Tailwind + lucide sabitleme: sırada, YAPILMADI.
+**Durum:** 1) iki beceri kuruldu (`.claude/skills/`: accessibility, performance, core-web-vitals, motion-design; lisansları yanında) · 2) Çoktan Seçmeli 2D olarak yapıldı · 3) Tailwind + lucide sabitleme: sırada, YAPILMADI.

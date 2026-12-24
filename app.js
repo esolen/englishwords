@@ -2950,6 +2950,9 @@ const QuizSettings = {
   KEY: 'mc_quiz_settings_v1',
   direction: 'en-to-tr', // 'en-to-tr' | 'tr-to-en' | 'mixed'
   shortcutsEnabled: true,
+  size: 15,
+  mode: 'rastgele',         // FlashcardSettings.MODES'tan biri
+  SIZES: [10, 15, 25],
   load() {
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -2957,6 +2960,8 @@ const QuizSettings = {
         const o = JSON.parse(raw) || {};
         if (['en-to-tr', 'tr-to-en', 'mixed'].includes(o.direction)) this.direction = o.direction;
         if (typeof o.shortcutsEnabled === 'boolean') this.shortcutsEnabled = o.shortcutsEnabled;
+        if (this.SIZES.includes(o.size)) this.size = o.size;
+        if (FlashcardSettings.MODES.some(m => m.id === o.mode)) this.mode = o.mode;
       }
     } catch (e) { /* yoksay */ }
     return this;
@@ -2965,7 +2970,9 @@ const QuizSettings = {
     try {
       localStorage.setItem(this.KEY, JSON.stringify({
         direction: this.direction,
-        shortcutsEnabled: this.shortcutsEnabled
+        shortcutsEnabled: this.shortcutsEnabled,
+        size: this.size,
+        mode: this.mode
       }));
     } catch (e) { /* yoksay */ }
   }
@@ -3034,30 +3041,35 @@ function keepSceneVisible(scene, reduced) {
   if (top < 60) window.scrollBy({ top: top - 72, behavior: reduced ? 'auto' : 'smooth' });
 }
 
+// Çoktan Seçmeli (2D, tam ekran): üst yarı seviyenin rengi + soru, alt yarı koyu zeminde dört şık.
+//  * Doğruda satır seviye rengine dolar, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
+//  * Doğru/yanlış renkle değil işaret + yazıyla anlatılır (kırmızı/yeşil seviye renkleriyle karışır).
 class MultipleChoiceGame {
-  static SESSION_SIZE = 15;
   static OPTION_COUNT = 4;
-  static CORRECT_DELAY = 1250;      // doğru cevapta kartın arka yüzü bu kadar görünür
+  static CORRECT_DELAY = 1250;      // doğru cevapta dolan satır bu kadar görünür
   static SYN_CORRECT_DELAY = 1900;  // eş anlamlı modunda açıklamayı okumaya zaman
+  static WRONG_DELAY = 650;         // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
+  static ICONS = {
+    ok: '<path d="M4 12.500l5.500 5.500L20 7"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
 
   constructor() {
-    QuizSettings.load();
-    this.direction = QuizSettings.direction;
-    this.shortcutsEnabled = QuizSettings.shortcutsEnabled;
-    this.settingsOpen = false;
-    this.sessionSize = MultipleChoiceGame.SESSION_SIZE;
-    this.allWords = WordStore.getWords();
+    this.settings = QuizSettings.load();
+    const all = WordStore.getWords();
     // Eş Anlamlılarla Çalış: yalnızca eş anlamlısı olan kelimeler, soru "≈ ?" biçiminde
-    const synWords = synonymModeWords(this.allWords);
+    const synWords = synonymModeWords(all);
     this.synMode = !!synWords;
-    if (synWords) this.allWords = synWords;
+    this.pool = synWords || all;      // aktif havuz (modla süzülmemiş)
+    this.allWords = this.pool;
     // Oturum geçmişi: önceki testlerde görülen kelimeler (tekrar sormamak için)
     this.seenSessionWordIds = new Set();
     this.retryOnly = false;
+    this.words = [];
     this.timeoutIds = [];
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this._resetSessionState();
-    this.words = this._pickNewWords(this.sessionSize);
+    this.phase = 'setup';
     this._bindKeyboard();
   }
 
@@ -3073,6 +3085,7 @@ class MultipleChoiceGame {
     this.answers = [];
     this.locked = false;
     this.awaitingContinue = false;
+    this.answered = null;
     this.currentQuestion = null;
     this.phase = 'play';
   }
@@ -3110,38 +3123,46 @@ class MultipleChoiceGame {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const key = String(e.key || '').toLowerCase();
+    const enter = key === 'enter' || key === ' ';
+    // Basılı tutulan tuş sonraki soruları cevaplamasın / açıklamayı atlatmasın
+    if (e.repeat) { if (enter) e.preventDefault(); return; }
     if (this.awaitingContinue) {
-      if (key === 'enter' || key === ' ' || key === 'arrowright') { e.preventDefault(); this._advance(); }
+      const other = e.target && e.target.closest && e.target.closest('button');
+      if (enter && other && other.id !== 'mc3d-continue') return;   // odaktaki düğme (dinle, yıldız) kendi işini yapsın
+      if (enter || key === 'arrowright') { e.preventDefault(); this._advance(); }
+      else if (key === 'r' && this.settings.shortcutsEnabled) { e.preventDefault(); this.speakCurrent(); }
       return;
     }
-    if (!this.shortcutsEnabled || this.locked) return;
+    if (!this.settings.shortcutsEnabled || this.locked) return;
     const idxMap = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
     if (key in idxMap) {
       e.preventDefault();
       this.answerByIndex(idxMap[key]);
-      return;
-    }
-    if (key === 'r') {
+    } else if (key === 'r') {
       e.preventDefault();
       this.speakCurrent();
     }
   }
 
   init() {
-    setGameHeader('Çoktan Seçmeli Test', this.synMode ? 'Eş anlamlısını 4 şık arasından bul' : '4 şık arasından doğru karşılığı seç ve puan topla');
-    this.render({ enter: true });
+    setGameHeader('Çoktan Seçmeli', this.synMode ? 'Eş anlamlısını 4 şık arasından bul' : '4 şık arasından doğru karşılığı seç');
+    // Açıklamadaki örnek cümle: inmezse oyun cümlesiz çalışır
+    SentenceBank.load().then(() => this._fillSentence());
+    this.renderSetup();
   }
 
-  // EN→TR soruları tanıma, TR→EN soruları hatırlama becerisi sayılır (hafıza motoru); eş anlamlı = tanıma
+  // EN→TR soruları tanıma, TR→EN soruları hatırlama becerisi sayılır (hafıza motoru); eş anlamlı = tanıma.
+  // Tekrar turu alıştırmadır: kelimeyi az önce gördü, aşamayı ilerletmez ve Zorlu listesinden çıkarmaz.
   _skillForCurrent() {
+    if (this.retryOnly) return 'practice';
     return this.currentDir === 'tr-to-en' ? 'recall' : 'recognition';
   }
 
   _resolveDirection() {
-    if (this.direction === 'mixed') {
+    if (this.settings.direction === 'mixed') {
       return Math.random() < 0.5 ? 'en-to-tr' : 'tr-to-en';
     }
-    return this.direction;
+    return this.settings.direction;
   }
 
   _buildQuestion(word) {
@@ -3174,309 +3195,297 @@ class MultipleChoiceGame {
     return this.currentQuestion;
   }
 
-  _starHtml(word) {
-    const starred = WordStore.isInStudyList(word.en);
-    return `<button id="quiz-star-btn" class="mc3d-icon ${starred ? 'on' : ''}" title="${starred ? 'Özel Listemden Çıkar' : 'Özel Listeme Ekle'}" aria-pressed="${starred}">
-      <i data-lucide="star" class="w-5 h-5 ${starred ? 'fill-amber-400' : ''}"></i></button>`;
+  // ---------------------------------------------------------------- Çerçeve
+  get root() { return document.getElementById('mq'); }
+
+  icon(name) {
+    const d = MultipleChoiceGame.ICONS[name] || FlashcardsGame.ICONS[name];
+    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   }
 
-  _settingsHtml() {
-    return `
-      <div id="quiz-settings-panel" class="mc3d-panel ${this.settingsOpen ? '' : 'hidden'}">
-        <div class="flex items-center justify-between mb-3">
-          <h4 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="sliders-horizontal" class="w-4 h-4 text-brand-400"></i> Test Ayarları</h4>
-          <button id="quiz-settings-close" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300" title="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        ${this.synMode ? `<p class="text-xs text-sky-300 mb-3">⇄ Eş anlamlı modu açık: sorular kelimenin eş anlamlısını sorar, soru yönü ayarı kullanılmaz.</p>` : `
-        <div class="mb-3">
-          <span class="text-xs text-slate-400 font-semibold block mb-1.5">Soru Yönü <span class="text-slate-500 font-normal">(sonraki sorudan itibaren)</span></span>
-          <div class="flex flex-wrap gap-2" id="quiz-direction-group">
-            ${[['en-to-tr', 'EN → TR'], ['tr-to-en', 'TR → EN'], ['mixed', 'Karışık']].map(([val, label]) => `
-              <button data-dir="${val}" class="quiz-dir-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${this.direction === val ? 'bg-brand-600 border-brand-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'}">${label}</button>
-            `).join('')}
-          </div>
-        </div>`}
-        <div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-800">
-          <span class="text-xs text-slate-300 font-semibold flex items-center gap-2"><i data-lucide="keyboard" class="w-4 h-4 text-brand-400"></i> Klavye Kısayolları (A-B-C-D / 1-2-3-4, R: Dinle)</span>
-          <button id="quiz-shortcuts-toggle" class="relative w-11 h-6 shrink-0 rounded-full transition ${this.shortcutsEnabled ? 'bg-emerald-500' : 'bg-slate-700'}" aria-pressed="${this.shortcutsEnabled}">
-            <span class="absolute top-0.5 ${this.shortcutsEnabled ? 'left-[22px]' : 'left-0.5'} w-5 h-5 rounded-full bg-white transition-all"></span>
-          </button>
-        </div>
-      </div>`;
-  }
+  levelOf(word) { return Math.min(5, Math.max(1, Number(word && word.ydsLevel) || 1)); }
 
-  render(opts = {}) {
+  // Çerçeve bir kez kurulur, yalnızca içi değişir (ekran okuyucunun canlı bölgesi kalıcı olmalı)
+  frame(level, html) {
     const stage = document.getElementById('game-stage');
-    if (!stage) return;
-    if (this.words.length === 0) {
-      stage.innerHTML = `<div class="text-center text-slate-400">Bu test için uygun kelime bulunamadı. Lütfen kelime havuzunuzu genişletin.</div>`;
+    if (!stage) return false;
+    if (!this.root) stage.innerHTML = '<div class="wk mq"><div class="mq-in" id="mq"></div><p class="mq-sr" id="mq-live" aria-live="polite"></p></div>';
+    const root = this.root, before = root.dataset.level;
+    root.dataset.level = level;
+    root.innerHTML = html;
+    this.on('mq-exit', () => closeGame());
+    // Seviye rengi soru değişince aniden değil, yumuşak geçer
+    const up = root.querySelector('.mq-up');
+    if (up && up.animate && before && before !== String(level) && !this.reducedMotion) {
+      up.animate([{ backgroundColor: MultipleChoiceGame.colorOf(before) }, {}], { duration: 240, easing: 'cubic-bezier(.2,0,0,1)' });
+    }
+    return true;
+  }
+
+  static colorOf(level) {
+    const el = document.createElement('i');
+    el.dataset.level = level;
+    const host = document.querySelector('.wk');
+    if (!host) return 'transparent';
+    host.appendChild(el);
+    const c = getComputedStyle(el).getPropertyValue('--c').trim();
+    el.remove();
+    return c || 'transparent';
+  }
+
+  on(id, fn) {
+    const el = document.getElementById(id);
+    // Fareyle/dokunarak basılan düğmede odak kalmasın: Enter yine "Devam" desin
+    if (el) el.addEventListener('click', (e) => { if (e.detail) el.blur(); fn(e); });
+  }
+
+  say(text) { const el = document.getElementById('mq-live'); if (el) el.textContent = text; }
+
+  exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" aria-label="Menüye dön">${this.icon('back')}</button>`; }
+
+  // ------------------------------------------------------------- Ayar ekranı
+  modeWords(mode) { return this.pool.filter(w => mode.levels.includes(this.levelOf(w))); }
+
+  // Seçili mod; aktif havuzda (ör. Özel filtre) o seviyeden kelime yoksa "Rastgele" (seçim silinmez)
+  activeMode() {
+    const M = FlashcardSettings.MODES, m = M.find(x => x.id === this.settings.mode);
+    return m && this.modeWords(m).length ? m : M[M.length - 1];
+  }
+
+  renderSetup() {
+    this.phase = 'setup';
+    const s = this.settings, now = this.activeMode();
+    const mouse = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+    const opt = (group, value, label, on, extra = '', off = false) =>
+      `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-group="${group}" data-value="${value}" ${off ? 'disabled' : ''}>${label}${extra}</button>`;
+    const range = (m) => m.levels.length === 5 ? 'Bütün seviyeler' : `Seviye ${m.levels.join('-')}`;
+    if (!this.frame(2, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Çoktan Seçmeli</h1></div></div>
+      <div class="mq-page">
+        <h2>Mod</h2>
+        <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>
+        ${this.synMode ? '<p class="mq-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
+        <h2>Yön</h2>
+        <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
+        <h2>Soru sayısı</h2>
+        <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>
+        ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
+      </div>
+      <button type="button" class="mq-main" id="quiz-start">Başla</button>`)) return;
+    this.root.querySelectorAll('[data-group]').forEach(btn => btn.addEventListener('click', () => {
+      const g = btn.dataset.group, v = btn.dataset.value;
+      this.root.querySelectorAll(`[data-group="${g}"]`).forEach(x => { x.classList.toggle('on', x === btn); x.setAttribute('aria-pressed', x === btn); });
+      if (g === 'mode') s.mode = v; else if (g === 'dir') s.direction = v; else s.size = Number(v);
+      s.save();
+      AudioService.playSfx('click');
+    }));
+    const keys = document.getElementById('quiz-shortcuts-toggle');
+    if (keys) keys.addEventListener('change', () => { s.shortcutsEnabled = keys.checked; s.save(); });
+    this.on('quiz-start', () => this.start());
+  }
+
+  start() {
+    this.allWords = this.modeWords(this.activeMode());
+    this._startNewTest();
+  }
+
+  // ------------------------------------------------------------------- Soru
+  // Soru YALNIZCA burada üretilir. render() mevcut soruyu çizer; yıldız değişikliği şıkları değiştirmez.
+  _ensureQuestion() {
+    const word = this.words[this.currentIndex];
+    if (!this.currentQuestion || this.currentQuestion.word !== word) {
+      this.currentQuestion = this._buildQuestion(word);
+      this.answered = null;
+    }
+    return this.currentQuestion;
+  }
+
+  _topHtml() {
+    const n = this.words.length, i = this.currentIndex + 1;
+    return `<div class="mq-top">${this.exitHtml()}
+      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${i / n})"></i></div>
+      <span class="mq-no" aria-label="Soru ${i} / ${n}">${i}/${n}</span>
+      <button type="button" class="mq-round" id="quiz-star-btn">${this.icon('star')}</button></div>`;
+  }
+
+  _listenHtml() { return `<button type="button" class="mq-round" id="quiz-listen-btn" aria-label="Dinle">${this.icon('sound')}</button>`; }
+
+  render() {
+    if (!this.words.length) {
+      this.frame(2, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime bulunamadı</h1></div></div><div class="mq-page"><p class="mq-note">Bu test için uygun kelime yok.</p></div>`);
       return;
     }
     this.phase = 'play';
-    const q = this._ensureQuestion();
-    const w = q.word;
-    const isEnToTr = q.isEnToTr;
-    const asked = isEnToTr ? w.en : askTr(w);
-    const longest = String(asked).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
-    const total = this.words.length;
-    const left = total - this.currentIndex - 1;
-    const label = q.syn ? 'Eş anlamlısı hangisi? (≈)' : (isEnToTr ? 'Bu kelimenin Türkçe karşılığı nedir?' : 'Bu kelimenin İngilizce karşılığı nedir?');
-    const st = WordProgress.stageOf(w);
-    const stageInfo = `<span class="mc3d-tag">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>`;
-    const keys = ['A', 'B', 'C', 'D', 'E'];
-    const mult = 1 + Math.min(4, Math.floor(this.streak / 3));
+    const q = this._ensureQuestion(), w = q.word, en = q.isEnToTr;
+    const ask = q.syn ? 'Eş anlamlısı hangisi?' : en ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
+    const optLang = q.syn || !en ? 'lang="en"' : '';
     updateGameScore(this.score);
-
-    stage.innerHTML = `
-      <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-          <span class="font-semibold">Soru <b class="text-slate-200">${this.currentIndex + 1}</b> / ${total}${this.retryOnly ? ' · <span class="text-amber-300">Tekrar</span>' : ''}</span>
-          <div class="flex items-center gap-2">
-            <span class="mc3d-streak ${this.streak >= 3 ? 'hot' : ''}" title="Seri (3'lü serilerde puan çarpanı artar)"><i data-lucide="flame" class="w-3.5 h-3.5"></i> ${this.streak}${mult > 1 ? ` <em>x${mult}</em>` : ''}</span>
-            <button id="quiz-settings-btn" class="mc3d-chipbtn" title="Test Ayarları"><i data-lucide="settings" class="w-3.5 h-3.5"></i> Ayarlar</button>
-          </div>
+    if (!this.frame(this.levelOf(w), `
+      <div class="mq-up">${this._topHtml()}
+        <div class="mq-word">
+          <h1 ${en ? 'lang="en"' : ''}>${escapeHtml(en ? w.en : askTr(w))}</h1>
+          ${en && w.ipa ? `<p class="mq-ipa">[${escapeHtml(w.ipa)}]</p>` : ''}
+          <div class="mq-ask" id="mq-ask"><span>Seviye ${this.levelOf(w)} · ${this.retryOnly ? 'Tekrar · ' : ''}${ask}</span>${en ? this._listenHtml() : ''}</div>
         </div>
-        <div class="mc3d-rail" aria-hidden="true">
-          ${this.words.map((_, i) => `<span class="${i < this.currentIndex ? (this.answers[i] && this.answers[i].isCorrect ? 'ok' : 'bad') : (i === this.currentIndex ? 'now' : '')}"></span>`).join('')}
-        </div>
-        ${this._settingsHtml()}
-
-        <div class="mc3d-scene" id="mc3d-scene">
-          ${[3, 2, 1].filter(d => d <= left).map(d => `<div class="mc3d-ghost" style="--d:${d}"></div>`).join('')}
-          <div class="mc3d-card ${opts.enter && !this.reducedMotion ? 'mc3d-enter' : ''}" id="mc3d-card">
-            <div class="mc3d-flip" id="mc3d-flip">
-              <div class="mc3d-layer" style="--z:-2px"></div><div class="mc3d-layer" style="--z:-5px"></div><div class="mc3d-layer" style="--z:-8px"></div>
-              <div class="mc3d-face mc3d-front">
-                <div class="mc3d-glow"></div>
-                <div class="w-full flex items-start justify-between gap-2 relative">
-                  <div class="flex flex-wrap gap-1.5"><span class="mc3d-tag">YDS ${Number(w.ydsLevel) || 1}</span>${stageInfo}</div>
-                  ${this._starHtml(w)}
-                </div>
-                <div class="relative text-center px-1">
-                  <span class="mc3d-label">${label}</span>
-                  <h2 class="mc3d-word ${isEnToTr ? '' : 'tr'}" style="--len:${Math.min(22, longest)}">${escapeHtml(asked)}</h2>
-                  ${isEnToTr && w.ipa ? `<span class="mc3d-ipa">[${escapeHtml(w.ipa)}]</span>` : ''}
-                </div>
-                <div class="relative h-9 flex items-center justify-center">
-                  ${isEnToTr ? `<button id="quiz-listen-btn" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>` : ''}
-                </div>
-              </div>
-              <div class="mc3d-face mc3d-back" id="mc3d-back"></div>
-            </div>
-          </div>
-          <div class="mc3d-float" id="mc3d-float"></div>
-        </div>
-
-        <div class="mc3d-options" id="quiz-options-container">
-          ${q.options.map((opt, i) => `
-            <button class="game-option-btn mc3d-key" data-correct="${opt.isCorrect ? 'true' : 'false'}" data-index="${i}">
-              <span class="mc3d-cap"><span class="mc3d-letter">${keys[i]}</span><span class="mc3d-text">${escapeHtml(opt.text)}</span></span>
-            </button>`).join('')}
-        </div>
-        ${this.shortcutsEnabled ? `<p class="mc3d-kbd text-[11px] text-slate-500 mt-3 text-center">Klavye: A-B-C-D veya 1-2-3-4 ile seç • R ile dinle • yanlıştan sonra Enter ile devam</p>` : ''}
-        <div id="mc3d-hard">${hardWordLearnButtonHtml(w)}</div>
-      </div>`;
-
-    if (window.lucide) window.lucide.createIcons();
-    this.bindEvents(w);
-    if (this.answered) this._showResult(this.answered.isCorrect, this.answered.index, true);
+      </div>
+      <div class="mq-opts" id="quiz-options-container">
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-correct="${!!o.isCorrect}" data-index="${i}"><em>${i + 1}</em><span ${optLang}>${escapeHtml(o.text)}</span></button>`).join('')}
+      </div>`)) return;
+    this._bindTop();
+    this.root.querySelectorAll('.mq-opt').forEach(btn => btn.addEventListener('click', () => this._handleAnswer(btn)));
+    this.fit();
+    document.getElementById('quiz-options-container').classList.add('mq-enter');
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play') this.fit(); });
   }
 
-  bindEvents(currentWord) {
-    const stage = document.getElementById('game-stage');
-    const settingsBtn = document.getElementById('quiz-settings-btn');
-    if (settingsBtn) settingsBtn.addEventListener('click', () => {
-      this.settingsOpen = !this.settingsOpen;
-      const panel = document.getElementById('quiz-settings-panel');
-      if (panel) panel.classList.toggle('hidden', !this.settingsOpen);
+  _bindTop() {
+    const w = this.currentQuestion.word, star = document.getElementById('quiz-star-btn');
+    const paint = () => {
+      const on = WordStore.isInStudyList(w.en);
+      star.classList.toggle('on', on);
+      star.setAttribute('aria-pressed', on);
+      star.setAttribute('aria-label', 'Özel listemde');
+    };
+    paint();
+    this.on('quiz-star-btn', () => {
+      const added = WordStore.toggleStudyList(w.en);
+      showToast(added ? `"${w.en}" özel listenize eklendi! ⭐` : `"${w.en}" özel listenizden çıkarıldı.`, 'info');
+      paint();   // yalnızca yıldız güncellenir: soru ve şıklar AYNI kalır
     });
-    const settingsClose = document.getElementById('quiz-settings-close');
-    if (settingsClose) settingsClose.addEventListener('click', () => {
-      this.settingsOpen = false;
-      const panel = document.getElementById('quiz-settings-panel');
-      if (panel) panel.classList.add('hidden');
-    });
-    document.querySelectorAll('#quiz-direction-group .quiz-dir-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.direction = btn.getAttribute('data-dir');
-        QuizSettings.direction = this.direction;
-        QuizSettings.save();
-        showToast('Soru yönü sonraki sorudan itibaren: ' + btn.textContent.trim(), 'info');
-        document.querySelectorAll('#quiz-direction-group .quiz-dir-btn').forEach(b => {
-          const on = b === btn;
-          b.classList.toggle('bg-brand-600', on); b.classList.toggle('border-brand-500', on); b.classList.toggle('text-white', on);
-          b.classList.toggle('bg-slate-800', !on); b.classList.toggle('border-slate-700', !on); b.classList.toggle('text-slate-300', !on);
-        });
-      });
-    });
-    const shortcutsToggle = document.getElementById('quiz-shortcuts-toggle');
-    if (shortcutsToggle) shortcutsToggle.addEventListener('click', () => {
-      this.shortcutsEnabled = !this.shortcutsEnabled;
-      QuizSettings.shortcutsEnabled = this.shortcutsEnabled;
-      QuizSettings.save();
-      showToast(this.shortcutsEnabled ? 'Klavye kısayolları açıldı.' : 'Klavye kısayolları kapatıldı.', 'info');
-      this.render();   // aynı soru yeniden çizilir, şıklar değişmez
-    });
-    this._bindStar(currentWord);
-    const listenBtn = document.getElementById('quiz-listen-btn');
-    if (listenBtn) listenBtn.addEventListener('click', (e) => { e.stopPropagation(); this.speakCurrent(); });
-
-    document.querySelectorAll('#quiz-options-container .game-option-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (this.locked) return;
-        this._handleAnswer(btn);
-      });
-    });
-
-    const scene = document.getElementById('mc3d-scene');
-    const card = document.getElementById('mc3d-card');
-    attachCardTilt(scene, card, this.reducedMotion);
-    if (card) card.addEventListener('click', (e) => {
-      if (this.awaitingContinue && !e.target.closest('button')) this._advance();
-    });
+    this.on('quiz-listen-btn', () => this.speakCurrent());
   }
 
-  _bindStar(currentWord) {
-    const starBtn = document.getElementById('quiz-star-btn');
-    if (!starBtn) return;
-    starBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isAdded = WordStore.toggleStudyList(currentWord.en);
-      showToast(isAdded ? `"${currentWord.en}" özel listenize eklendi! ⭐` : `"${currentWord.en}" özel listenizden çıkarıldı.`, 'info');
-      // Yalnızca yıldız güncellenir: soru ve şıklar AYNI kalır
-      starBtn.outerHTML = this._starHtml(currentWord);
-      if (window.lucide) window.lucide.createIcons();
-      this._bindStar(currentWord);
-    });
+  // Yazılar sığana kadar küçülür: önce soru, sonra alttaki metin. Kesilmez; en küçükte de sığmazsa kendi içinde kayar.
+  fit() {
+    const root = this.root, h = root && root.querySelector('.mq-word h1');
+    if (!h) return;
+    const word = root.querySelector('.mq-word'), low = root.querySelector('.mq-opts, .mq-why');
+    if (low) low.classList.remove('mq-enter');   // giriş hareketi ölçümü bozar (satırlar aşağıdayken taşmış görünür)
+    const n = h.textContent.length;
+    const wide = () => h.scrollWidth > h.clientWidth + 1;
+    const over = () => wide() || word.scrollHeight > word.clientHeight + 1 || (low && low.scrollHeight > low.clientHeight + 1);
+    let f = h.lang ? (n > 14 ? 46 : 60) : (n > 90 ? 26 : n > 40 ? 30 : 38);
+    let t = low ? parseFloat(getComputedStyle(low).fontSize) : 0;
+    const set = () => { h.style.fontSize = `${f}px`; if (low) low.style.fontSize = `${t}px`; };
+    set();
+    while (over() && (f > 26 || (wide() && f > 14))) { f -= 2; set(); }
+    while (low && over() && t > 15) { t -= 1; set(); }
+    while (over() && f > 18) { f -= 1; set(); }
   }
 
   speakCurrent() {
-    if (this.currentQuestion && this.currentQuestion.word) {
-      AudioService.speak(this.currentQuestion.word.en);
-    }
+    const q = this.currentQuestion;
+    if (!q || (!q.isEnToTr && !this.answered)) return;   // TR→EN'de ses cevabı verir
+    AudioService.speak(q.word.en);
   }
 
   answerByIndex(idx) {
-    if (this.locked) return;
-    const btn = document.querySelectorAll('#quiz-options-container .game-option-btn')[idx];
-    if (btn) btn.click();
+    const btn = document.querySelectorAll('#quiz-options-container .mq-opt')[idx];
+    if (btn) this._handleAnswer(btn);
   }
 
   _handleAnswer(btn) {
-    const q = this.currentQuestion;
-    const currentWord = q.word;
+    if (this.locked || this.phase !== 'play') return;
+    const q = this.currentQuestion, word = q.word;
     this.locked = true;
-    const isCorrect = btn.getAttribute('data-correct') === 'true';
-    const index = parseInt(btn.getAttribute('data-index'), 10);
+    const index = Number(btn.dataset.index);
+    const isCorrect = !!(q.options[index] && q.options[index].isCorrect);
     this.answered = { isCorrect, index };
-    this.answers.push({ word: currentWord, isCorrect });
+    this.answers.push({ word, isCorrect });
 
     if (isCorrect) {
-      const mult = 1 + Math.min(4, Math.floor(this.streak / 3));
-      const gain = 10 * mult;
-      this.score += gain;
+      this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
       this.streak++;
       this.maxCombo = Math.max(this.maxCombo, this.streak);
       this.correctCount++;
       AudioService.playSfx('correct');
-      WordStore.recordSuccess(currentWord.id, 'multiple-choice', this._skillForCurrent());
-      this._floatText(`+${gain}`, 'ok');
+      WordStore.recordSuccess(word.id, 'multiple-choice', this._skillForCurrent());
     } else {
       this.streak = 0;
       this.wrongCount++;
       AudioService.playSfx('wrong');
-      if (!this.wrongWords.some(w => String(w.id) === String(currentWord.id))) {
-        this.wrongWords.push(currentWord);
-        // Zorlu Kelimeler istatistiği: turda kelime başına bir kez, anında
-        WordStore.recordMistake(currentWord.id, 'multiple-choice', this._skillForCurrent());
-        if (!q.syn && q.options[index]) Confused.add(currentWord, q.options[index].word);
+      this.wrongWords.push(word);
+      // Zorlu Kelimeler istatistiği: kelime başına bir kez, anında (tekrar turunda ikinci kez yazılmaz)
+      if (!this.retryOnly) {
+        WordStore.recordMistake(word.id, 'multiple-choice', this._skillForCurrent());
+        if (!q.syn && q.options[index]) Confused.add(word, q.options[index].word);
       }
     }
     updateGameScore(this.score);
-    this._showResult(isCorrect, index, false);
+
+    const list = document.getElementById('quiz-options-container');
+    list.classList.remove('mq-enter');
+    list.querySelectorAll('.mq-opt').forEach((b, i) => {
+      const right = q.options[i].isCorrect;
+      b.classList.add(right ? 'correct' : i === index ? 'wrong' : 'dim');
+      if (right || i === index) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+    });
+    this.say(isCorrect ? 'Doğru' : `Yanlış. Doğrusu: ${q.syn ? q.syn.correct : q.isEnToTr ? word.tr : word.en}`);
 
     if (isCorrect) {
-      const delay = q.syn ? MultipleChoiceGame.SYN_CORRECT_DELAY : MultipleChoiceGame.CORRECT_DELAY;
-      this._setTimeout(() => this._advance(), delay);
+      if (q.syn) {
+        document.getElementById('mq-ask').outerHTML = `<p id="quiz-syn-note" class="mq-ask">${escapeHtml(synonymExplainText(q.syn))}</p>`;
+        this.fit();
+      }
+      this._setTimeout(() => this._advance(), q.syn ? MultipleChoiceGame.SYN_CORRECT_DELAY : MultipleChoiceGame.CORRECT_DELAY);
     } else {
-      // Yanlışta doğru cevap kartın arka yüzünde kalır; öğrenci okuyup "Devam" der
-      this.awaitingContinue = true;
+      this._setTimeout(() => this._explain(), MultipleChoiceGame.WRONG_DELAY);
     }
   }
 
-  // Şıkları boyar, kartı çevirip arka yüzde doğru cevabı (anlamların TAMAMI) gösterir
-  _showResult(isCorrect, index, instant) {
-    const q = this.currentQuestion;
-    const w = q.word;
-    const buttons = document.querySelectorAll('#quiz-options-container .game-option-btn');
-    buttons.forEach(b => {
-      const correct = b.getAttribute('data-correct') === 'true';
-      if (correct) b.classList.add('correct');
-      else if (parseInt(b.getAttribute('data-index'), 10) === index) b.classList.add('wrong');
-      else b.classList.add('dim');
-      b.disabled = true;   // çift dokunuş yanlışlıkla sonraki soruya atlatmasın
-    });
-    const back = document.getElementById('mc3d-back');
-    if (back) {
-      const chosen = q.options[index];
-      const cw = !isCorrect && chosen ? chosen.word : null;   // seçilen yanlış şık aslında ne demek?
-      back.classList.toggle('bad', !isCorrect);
-      back.innerHTML = `
-        <div class="mc3d-glow"></div>
-        <div class="mc3d-verdict ${isCorrect ? 'ok' : 'bad'}">${isCorrect ? '✓ Doğru' : '✗ Yanlış'}</div>
-        <div class="relative text-center w-full">
-          <div class="mc3d-back-en">${escapeHtml(w.en)}${q.syn ? ` <span class="mc3d-approx">≈ ${escapeHtml(q.syn.correct)}</span>` : ''}</div>
-          ${q.syn ? `<p id="quiz-syn-note" class="syn-note">${escapeHtml(synonymExplainText(q.syn))}</p>`
-                  : `<div class="mc3d-back-tr">${escapeHtml(w.tr)}</div>`}
-          ${cw ? `<p class="mc3d-back-hint">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+  // Yanlıştan sonra: doğrusu (anlamların TAMAMI), örnek cümle, seçilen şıkkın anlamı. "Devam" beklenir.
+  _explain() {
+    if (this.phase !== 'play' || !this.answered) return;
+    const q = this.currentQuestion, w = q.word, chosen = q.options[this.answered.index];
+    const cw = chosen && chosen.word;
+    const label = '<small>Doğrusu</small>';
+    const right = q.syn
+      ? `<div class="mq-right">${label}<span lang="en">${escapeHtml(q.syn.correct)}</span></div>`
+      : `<div class="mq-right">${q.isEnToTr ? label : ''}${escapeHtml(w.tr)}</div>`;
+    this.frame(this.levelOf(w), `
+      <div class="mq-up">${this._topHtml()}
+        <div class="mq-word">
+          ${q.isEnToTr ? '' : '<p class="mq-over">Doğrusu</p>'}
+          <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml()}</div>
+          ${right}
         </div>
-        <div class="relative">
-          ${isCorrect ? '' : `<button id="mc3d-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button>`}
-        </div>`;
-      const cont = document.getElementById('mc3d-continue');
-      if (cont) cont.addEventListener('click', (e) => { e.stopPropagation(); this._advance(); });
-    }
-    const flip = document.getElementById('mc3d-flip');
-    const card = document.getElementById('mc3d-card');
-    if (flip) {
-      if (instant) flip.classList.add('no-anim');
-      flip.classList.add('flipped');
-    }
-    if (card && !instant) card.classList.add(isCorrect ? 'mc3d-pop' : 'mc3d-shake');
-    const hard = document.getElementById('mc3d-hard');
-    if (hard) hard.innerHTML = hardWordLearnButtonHtml(w);
-    if (!isCorrect) {
-      const c = document.getElementById('mc3d-continue');
-      if (c) c.focus({ preventScroll: true });
-      keepSceneVisible(document.getElementById('mc3d-scene'), this.reducedMotion);   // telefonda aşağı kaydırılmışsa açıklama ve "Devam" görünsün
-    }
+      </div>
+      <div class="mq-why" id="mc3d-back">
+        ${q.syn ? `<p id="quiz-syn-note">${escapeHtml(synonymExplainText(q.syn))}</p>` : '<div id="mq-sent"></div>'}
+        <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Senin seçtiğin:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</span></div></div>
+        ${hardWordLearnButtonHtml(w)}
+      </div>
+      <button type="button" class="mq-main" id="mc3d-continue">Devam</button>`);
+    this._bindTop();
+    this.awaitingContinue = true;
+    this._fillSentence();
+    if (window.lucide) window.lucide.createIcons();
+    this.fit();
+    document.getElementById('mc3d-back').classList.add('mq-enter');
+    const go = document.getElementById('mc3d-continue');
+    go.addEventListener('click', () => this._advance());
+    go.focus({ preventScroll: true });
   }
 
-  _floatText(text, kind) {
-    const el = document.getElementById('mc3d-float');
-    if (!el || this.reducedMotion) return;
-    el.textContent = text;
-    el.className = `mc3d-float show ${kind}`;
+  _fillSentence() {
+    const box = document.getElementById('mq-sent');
+    if (!box || box.innerHTML || this.phase !== 'play') return;
+    const s = SentenceBank.get(this.currentQuestion.word);
+    if (!s) return;
+    const [a, b] = s.text.split('_');
+    box.innerHTML = `<p lang="en">${escapeHtml(a)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, a))}</b>${escapeHtml(b)}</p><p>${escapeHtml(s.tr)}</p>`;
+    this.fit();
   }
 
   _advance() {
     if (this.phase !== 'play' || !this.answered) return;
     this._clearTimeouts();
     this.awaitingContinue = false;
-    const last = this.currentIndex >= this.words.length - 1;
-    const go = () => {
-      this.locked = false;
-      if (last) { AudioService.playSfx('win'); this.renderComplete(); return; }
-      this.currentIndex++;
-      this.render({ enter: true });
-      keepSceneVisible(document.getElementById('mc3d-scene'), this.reducedMotion);
-    };
-    const card = document.getElementById('mc3d-card');
-    if (card && !this.reducedMotion) {
-      card.classList.remove('mc3d-pop', 'mc3d-shake');
-      card.classList.add('mc3d-out');
-      this._setTimeout(go, 260);
-    } else go();
+    this.locked = false;
+    this.answered = null;
+    if (this.currentIndex >= this.words.length - 1) { AudioService.playSfx('win'); this.renderComplete(); return; }
+    this.currentIndex++;
+    this.render();
   }
 
   _setTimeout(fn, ms) {
@@ -3493,8 +3502,8 @@ class MultipleChoiceGame {
   _startNewTest() {
     this.retryOnly = false;
     this._resetSessionState();
-    this.words = this._pickNewWords(this.sessionSize);
-    this.render({ enter: true });
+    this.words = this._pickNewWords(this.settings.size);
+    this.render();
   }
 
   _retryWrongs() {
@@ -3503,73 +3512,31 @@ class MultipleChoiceGame {
     this._resetSessionState();
     this.words = retryWords;
     this.retryOnly = true;
-    this.render({ enter: true });
+    this.render();
   }
 
+  // ------------------------------------------------------------------ Sonuç
   renderComplete() {
-    const stage = document.getElementById('game-stage');
-    if (!stage) return;
     this.phase = 'done';
     this.locked = false;
-    const total = this.answers.length || this.words.length || 1;
-    const pct = Math.round((this.correctCount / total) * 100);
-    const wrongList = this.wrongWords;
-    const nextCount = Math.min(this.sessionSize, this.allWords.length);
-    const medal = pct === 100 ? 'gold' : pct >= 70 ? 'silver' : 'bronze';
-    const title = this.retryOnly ? 'Tekrar Testi Tamamlandı!' : (pct === 100 ? 'Kusursuz!' : pct >= 70 ? 'Harika iş!' : 'Test Tamamlandı!');
-
-    stage.innerHTML = `
-      <div class="mc3d w-full max-w-lg flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mc3d-medal-scene">
-          <div class="mc3d-medal ${medal}" style="--pct:${pct}">
-            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">başarı</span></div>
-          </div>
-        </div>
-        <h3 class="text-2xl font-bold font-display text-white mb-1">${title}</h3>
-        <p class="text-slate-400 text-sm mb-4">Toplam Skorun: <span class="text-brand-400 font-bold font-mono text-lg">${this.score}</span></p>
-
-        <div class="grid grid-cols-3 gap-2.5 w-full mb-4">
-          <div class="mc3d-stat"><p>Doğru</p><b class="text-emerald-400">${this.correctCount}</b></div>
-          <div class="mc3d-stat"><p>Yanlış</p><b class="text-rose-400">${this.wrongCount}</b></div>
-          <div class="mc3d-stat"><p>En Yüksek Seri</p><b class="text-amber-400">${this.maxCombo}</b></div>
-        </div>
-
-        ${wrongList.length > 0 ? `
-          <div class="w-full bg-slate-900/80 border border-rose-500/30 rounded-2xl p-3.5 mb-4 text-left">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-2 flex items-center gap-1.5">
-              <i data-lucide="alert-triangle" class="w-4 h-4"></i> Yanlış Yapılan Kelimeler (${wrongList.length})
-            </h4>
-            <div class="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
-              ${wrongList.map(w => `
-                <div class="flex items-center justify-between gap-2 bg-slate-800/70 rounded-lg px-2.5 py-1.5">
-                  <span class="text-sm text-slate-200"><strong class="text-white">${escapeHtml(w.en)}</strong> <span class="text-slate-400">— ${escapeHtml(w.tr)}</span></span>
-                  <button class="quiz-wrong-speak p-1.5 rounded-lg text-slate-400 hover:text-brand-400 hover:bg-slate-700 transition shrink-0" data-word="${escapeHtml(w.en)}" title="Dinle">
-                    <i data-lucide="volume-2" class="w-4 h-4"></i>
-                  </button>
-                </div>`).join('')}
-            </div>
-            <p class="text-[10px] text-slate-500 mt-2">Bu kelimeler otomatik olarak "Zorlu Kelimeler" listenize eklendi.</p>
-          </div>` : ''}
-
-        <div class="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 w-full">
-          <button id="quiz-next-test-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
-            <i data-lucide="play-circle" class="w-4 h-4"></i> Diğer Teste Geç (Yeni ${nextCount} Kelime) →
-          </button>
-          ${wrongList.length > 0 ? `
-            <button id="quiz-retry-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Yanlış Yapılanları Tekrarla (${wrongList.length} Kelime)
-            </button>` : ''}
-          <button onclick="closeGame()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm transition border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
-    if (window.lucide) window.lucide.createIcons();
-    const nextBtn = document.getElementById('quiz-next-test-btn');
-    if (nextBtn) nextBtn.addEventListener('click', () => this._startNewTest());
-    const retryBtn = document.getElementById('quiz-retry-btn');
-    if (retryBtn) retryBtn.addEventListener('click', () => this._retryWrongs());
-    document.querySelectorAll('.quiz-wrong-speak').forEach(b => {
-      b.addEventListener('click', () => AudioService.speak(b.getAttribute('data-word')));
-    });
+    const total = this.answers.length, wrong = this.wrongWords;
+    if (!this.frame(2, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.retryOnly ? 'Tekrar bitti' : 'Test bitti'}</h1></div>
+        <div class="mq-word"><p class="mq-big">${this.correctCount}/${total}</p>
+          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğin kelime' : 'İlk seferde bildiğin kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}</p></div>
+      </div>
+      <div class="mq-page">
+        ${wrong.length ? `<h2>Bir daha bakalım</h2>${wrong.map(w => `
+          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div>
+            <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
+          ${this.retryOnly ? '' : '<p class="mq-note">Bu kelimeler Zorlu Kelimeler listene eklendi.</p>'}`
+        : '<p class="mq-note">Hepsini bildin.</p>'}
+      </div>
+      ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}
+      <button type="button" class="mq-main" id="quiz-next-test-btn">Yeni test</button>`)) return;
+    this.on('quiz-next-test-btn', () => this._startNewTest());
+    this.on('quiz-retry-btn', () => this._retryWrongs());
+    this.root.querySelectorAll('.quiz-wrong-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
   }
 
   destroy() {

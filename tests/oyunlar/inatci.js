@@ -77,7 +77,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{WordProgress.record=_R; bank([]); window.ADDS=[]; const A=Confused.add; window._A=A; Confused.add=function(a,c,n){ADDS.push([a&&a.en,c&&c.en]); return A.call(this,a,c,n);};});
   const got=()=>G(()=>{const a=ADDS.slice(); ADDS.length=0; return a;});
   const good=(a,asked,chosen)=>a.length===1&&a[0][0]===asked&&a[0][1]===chosen&&asked!==chosen;
-  r=await G(()=>{clean(); launchGame('multiple-choice'); const g=currentGameInstance,q=g.currentQuestion,b=document.querySelector('#quiz-options-container [data-correct="false"]'); b.click(); return [q.word.en,q.options[+b.dataset.index].word.en];}); let a=await got(); ok(good(a,...r),'Çoktan Seçmeli yazar',[a,r]);
+  r=await G(()=>{clean(); (launchGame('multiple-choice'),currentGameInstance.start()); const g=currentGameInstance,q=g.currentQuestion,b=document.querySelector('#quiz-options-container [data-correct="false"]'); b.click(); return [q.word.en,q.options[+b.dataset.index].word.en];}); let a=await got(); ok(good(a,...r),'Çoktan Seçmeli yazar',[a,r]);
   r=await G(()=>{launchGame('review-center'); const g=currentGameInstance; g._start(); const b=document.querySelector('#review-options [data-correct="false"]'); b.click(); return [g.q.word.en,g.q.options[+b.dataset.index].word.en];}); a=await got(); ok(good(a,...r),'Günlük Tekrar yazar',[a,r]);
   r=await G(()=>{const g=currentGameInstance; g.index=0; g.queue[0].repeat=1; g.render(); document.querySelector('#review-options [data-correct="false"]').click(); return 1;}); a=await got(); ok(!a.length,'tekrar kartı yazmaz',a);
   await G(()=>{closeGame(); launchGame('word-bomb');}); await p.click('.bomb-duration-btn[data-duration="25"]');
@@ -93,14 +93,14 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{const g=currentGameInstance,b=document.querySelector('#blank-options-container [data-correct="false"]'); b.click(); return [g.q.word.en,g.q.options[+b.dataset.index].text,g.q.kind];}); a=await got(); ok(r[2]==='meaning'&&good(a,r[0],r[1]),'Boşluk Doldurma anlam sorusu yazar',[a,r]);
   await G(()=>{closeGame(); bank(U()); launchGame('fill-blanks');}); await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .game-option-btn');
   r=await G(()=>{const k=currentGameInstance.q.kind; document.querySelector('#blank-options-container [data-correct="false"]').click(); return k;}); a=await got(); ok(r==='sentence'&&!a.length,'cümle sorusu yazmaz',[a,r]);
-  r=await G(()=>{closeGame(); SynonymMode.on=true; launchGame('multiple-choice'); const q=currentGameInstance.currentQuestion; document.querySelector('#quiz-options-container [data-correct="false"]').click(); SynonymMode.on=false; return !!q.syn;}); a=await got(); ok(r&&!a.length,'eş anlamlı sorusu yazmaz',[a,r]);
+  r=await G(()=>{closeGame(); SynonymMode.on=true; (launchGame('multiple-choice'),currentGameInstance.start()); const q=currentGameInstance.currentQuestion; document.querySelector('#quiz-options-container [data-correct="false"]').click(); SynonymMode.on=false; return !!q.syn;}); a=await got(); ok(r&&!a.length,'eş anlamlı sorusu yazmaz',[a,r]);
   r=await G(()=>{closeGame(); launchGame('step-by-step-lessons'); const g=currentGameInstance,u=U(),run=(kind,i)=>{Object.assign(g,{phase:'quiz',locked:false,answers:[],asked:new Set(),missed:new Map(),queue:[],known:[],index:0,level:1}); g.q={word:u[i],kind,repeat:false,options:[{text:'x',ok:true,word:u[i]},{text:'y',ok:false,word:u[i+1]}]}; try{g.answer(1);}catch(e){}}; run('en-tr',60); run('sentence',62); return [u[60].en,u[61].en];}); a=await got(); ok(good(a,...r),'Kolaydan Zora testi yazar (cümle sorusu yazmaz)',[a,r]);
   await G(()=>{closeGame(); Confused.add=_A;});
 
   // 6) çift: 1 kezde yok, 2 kezde kartta ve şıklarda
   const pair=await G(()=>{clean(); bank([]); const u=U(),w=u[100],o=u.find((x,i)=>i>100&&isSafeDistractor(x,w,meaningSet(w.tr))); window.W=w; window.O=o; put(w);
     // gerçek oyunda yanlış: şıktaki yanlış kelime O olur
-    window.miss=()=>{closeGame(); launchGame('multiple-choice'); const g=currentGameInstance; g.words[0]=W; g.currentQuestion=null; g.render(); const i=g.currentQuestion.options.findIndex(x=>!x.isCorrect); g.currentQuestion.options[i].word=O; document.querySelector(`#quiz-options-container [data-index="${i}"]`).click(); closeGame();};
+    window.miss=()=>{closeGame(); (launchGame('multiple-choice'),currentGameInstance.start()); const g=currentGameInstance; g.words[0]=W; g.currentQuestion=null; g.render(); const i=g.currentQuestion.options.findIndex(x=>!x.isCorrect); g.currentQuestion.options[i].word=O; document.querySelector(`#quiz-options-container [data-index="${i}"]`).click(); closeGame();};
     miss(); put(W); return [w.en,o.en];});
   await G(()=>open10()); await p.waitForSelector('#st-card');
   ok(await G(()=>!document.querySelector('.st-mix')&&Confused.partner(W)===null),'1 kez karıştırma gösterilmez',pair);

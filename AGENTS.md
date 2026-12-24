@@ -111,19 +111,20 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   bir yapay zekâ ile üretildi ve güvenilir değil (kullanıcı isteği). `resolveWordPos()` yalnızca çeldirici seçiminde
   iç sıralama için kullanılır (doğruluğu etkilemez); `posLabelTr()` ile etiket basan kod EKLEMEYİN.
 
-## Çoktan Seçmeli Test (multiple-choice)
+## Çoktan Seçmeli (`multiple-choice`, `.mq-*`, 2D)
 
-- 15 soruluk oturum; `seenSessionWordIds` ile görülmüş kelimeler atlanır (Diğer Teste Geç = 0 kesişim).
-- Ayarlar `QuizSettings` (`mc_quiz_settings_v1`): yön (`en-to-tr`/`tr-to-en`/`mixed`) + klavye kısayolları.
-- Çeldiriciler `pickDistractorWords()` ile aynı `resolveWordPos` türünden seçilir (yoksa diğerlerinden).
-- Klavye dinleyicisi constructor'da eklenir, `destroy()`'da kaldırılır (bellek sızıntısı yok).
-- **3D görünüm** (`.mc3d-*`, CSS 3D; WebGL değil): deste + dikey dönen soru kartı, basılınca çöken kalın şık tuşları, madalya.
-  Yüzler aynı ızgara hücresinde olduğundan kart uzun anlama göre büyür; anlam kesilmez. Telefonda kart + 4 şık kaydırmadan sığmalı.
-- Soru YALNIZCA `_ensureQuestion()` ile üretilir; `render()` mevcut soruyu çizer. Yıldız/ayar değişikliği şıkları karıştırmamalı;
-  soru yönü değişikliği sonraki sorudan itibaren geçerlidir.
-- Doğruda kendiliğinden ilerler; **yanlışta "Devam" (Enter/Boşluk/karta dokunma) beklenir**, arka yüzde tüm anlamlar ve seçilen
-  yanlış şıkkın anlamı gösterilir. Klavye dinleyicisi Ctrl/Cmd/Alt'lı tuşları yok sayar (Ctrl+R çalışmalı).
-- Puan: `10 * (1 + min(4, floor(seri/3)))`. Havuz bitince döngü baştan başlar, test 15 soruya tamamlanır.
+- **Tam ekran, ikiye bölünmüş:** üstte seviyenin rengi + soru, altta koyu zeminde ince çizgili dört şık (kullanıcı koyu zemini seçti). Çerçeve ve seviye renkleri
+  Kelime Kartları'nın `.wk` sınıfından gelir. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = satır seviye rengine dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı.
+  Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır). `.mc3d-*` stilleri başka oyunlarındır, SİLMEYİN.
+- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
+  fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
+- `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
+- Soru YALNIZCA `_ensureQuestion()` ile üretilir; yıldız şıkları karıştırmaz. Çeldiriciler `pickDistractorWords()`.
+- Doğruda kendiliğinden ilerler; yanlışta 0,65 sn sonra `_explain()`: anlamların tamamı, `SentenceBank` cümlesi, seçilen şıkkın anlamı; **"Devam" beklenir**.
+- **Tekrar turu alıştırmadır:** doğrular `practice`, yanlışlar yeniden `recordMistake` / `Confused.add` EDİLMEZ (eskiden iki tekrar kelimeyi Zorlu listesinden çıkarıyordu).
+- Klavye 1-4 / A-D, R, Enter; Ctrl/Cmd/Alt'lı ve basılı tutulan (`e.repeat`) tuş cevap SAYILMAZ. TR→EN'de cevaptan önce ses verilmez.
+- `fit()` yazıyı sığana kadar küçültür (kesilmez). Ölçüm `mq-enter` giriş hareketi EKLENMEDEN yapılır; yoksa taşmış sanıp her kelimeyi küçültür.
+- Puan: `10 * (1 + min(4, floor(seri/3)))`, sonuç ekranında gösterilir. Test: `tests/oyunlar/coktan-secmeli.js`.
 
 ## Boşluk Doldurma 3D (`fill-blanks`) ve cümle bankası
 

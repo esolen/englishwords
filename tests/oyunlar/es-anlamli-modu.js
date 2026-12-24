@@ -36,7 +36,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     const w=WordStore.getAllWords().find(x=>!synonymsOf(x).length); WordStore.toggleStudyList(w.en);
     const t=document.getElementById('custom-study-filter-toggle'); t.checked=true; t.dispatchEvent(new Event('change'));});
   await p.waitForTimeout(300);
-  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(500);
+  await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
   const nf=await p.evaluate(()=>({t:window.__toasts.join('|'), syn:!!(currentGameInstance&&currentGameInstance.currentQuestion&&currentGameInstance.currentQuestion.syn)}));
   ok(/eş anlamlısı kayıtlı kelime yok/.test(nf.t)&&!nf.syn,'filtrede eş anlamlı yoksa uyarı verir, normal sorar',nf);
   await p.evaluate(()=>{closeGame(); const t=document.getElementById('custom-study-filter-toggle'); t.checked=false; t.dispatchEvent(new Event('change'));});
@@ -51,11 +51,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     return {bad,nul};});
   ok(qa.bad.length===0&&qa.nul<5,'300 soru: tek doğru şık, çeldirici eş anlamlı/aynı anlamlı değil',qa);
   // Çoktan Seçmeli
-  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(600);
+  await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(600);
   const mc=await p.evaluate(()=>({h:document.getElementById('game-stage').innerText.slice(0,200), syn:!!currentGameInstance.currentQuestion.syn, all:currentGameInstance.words.every(w=>synonymsOf(w).length)}));
   ok(mc.syn&&/EŞ ANLAMLISI|Eş anlamlısı/.test(mc.h)&&mc.all,'Çoktan Seçmeli eş anlamlı sorar',mc);
   await p.screenshot({path:OUT+'syn_mc.png'});
-  await p.evaluate(()=>{const b=[...document.querySelectorAll('#quiz-options-container .game-option-btn')].find(b=>b.dataset.correct==='false'); b.click();}); await p.waitForTimeout(300);
+  await p.evaluate(()=>{const b=[...document.querySelectorAll('#quiz-options-container .mq-opt')].find(b=>b.dataset.correct==='false'); b.click();}); await p.waitForTimeout(950);
   const note=await p.textContent('#quiz-syn-note'); ok(note&&/≈/.test(note)&&/=/.test(note),'yanlışta açıklama: eş anlamlı + anlamlar',note);
   await p.screenshot({path:OUT+'syn_mc_wrong.png'});
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
@@ -82,7 +82,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // Kapat
   await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
   ok((await vis()).length===10&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi');
-  await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(500);
+  await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
   await p.evaluate(()=>closeGame());
   // telefonda
@@ -91,7 +91,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await m.screenshot({path:OUT+'syn_phone_dash.png', fullPage:false});
   await m.evaluate(()=>document.getElementById('synonym-mode-toggle').scrollIntoView({block:'center'})); await m.waitForTimeout(200);
   await m.screenshot({path:OUT+'syn_phone_toggle.png'});
-  await m.evaluate(()=>launchGame('multiple-choice')); await m.waitForTimeout(600);
+  await m.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await m.waitForTimeout(600);
   await m.evaluate(()=>{window.scrollTo(0, document.getElementById('game-stage').getBoundingClientRect().top+window.scrollY-60); document.body.scrollLeft=0;});
   await m.screenshot({path:OUT+'syn_phone.png'});
   ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'telefonda yatay taşma yok');

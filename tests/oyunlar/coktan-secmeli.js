@@ -18,65 +18,87 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   for(let i=0;i<dict.length;i+=400) await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})});
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
   let p=await page(b,{viewport:{width:1100,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
-  p.setDefaultTimeout(6000); const G=f=>p.evaluate(f);
-  const opts=()=>G(()=>[...document.querySelectorAll('#quiz-options-container .mc3d-text')].map(x=>x.textContent).join('|'));
-  await G(()=>launchGame('multiple-choice')); await p.waitForTimeout(700);
-  ok(await G(()=>WordStore.getWords().length>3000&&currentGameInstance.words.length===15),'15 soruluk test',await G(()=>({n:WordStore.getWords().length,q:currentGameInstance&&currentGameInstance.words.length,h:document.getElementById('game-stage').innerText.slice(0,200)})));
-  const o1=await opts(); await p.click('#quiz-star-btn'); await p.waitForTimeout(100);
-  ok(o1===await opts()&&await G(()=>document.getElementById('quiz-star-btn').classList.contains('on')),'yıldız şıkları karıştırmaz');
-  await p.click('#quiz-settings-btn'); await p.click('[data-dir="tr-to-en"]'); ok(o1===await opts(),'yön değişince mevcut soru aynı kalır');
-  await p.click('#quiz-shortcuts-toggle'); ok(o1===await opts(),'kısayol ayarı şıkları karıştırmaz'); await p.click('#quiz-shortcuts-toggle'); await p.click('#quiz-settings-close');
-  const pd=await G(()=>['r','c','a'].map(k=>{const e=new KeyboardEvent('keydown',{key:k,ctrlKey:true,cancelable:true,bubbles:true}); window.dispatchEvent(e); return e.defaultPrevented;}).some(Boolean));
-  ok(!pd&&await G(()=>!currentGameInstance.answered),'Ctrl+R / Ctrl+C / Ctrl+A engellenmez, cevap sayılmaz');
-  await p.mouse.move(10,10); await p.screenshot({path:OUT+'mc_q.png'});
-  // yanlış
-  await p.click('.game-option-btn[data-correct="false"]'); await p.waitForTimeout(900);
-  const back=await G(()=>({t:document.getElementById('mc3d-back').innerText,w:currentGameInstance.words[0]}));
-  ok(back.t.includes(back.w.en)&&back.t.includes(back.w.tr)&&/Senin seçtiğin/.test(back.t),'yanlışta tüm anlam + seçilenin anlamı',back);
+  p.setDefaultTimeout(6000); const G=(f,a)=>p.evaluate(f,a);
+  const tools=q=>q.evaluate(()=>{window.g=()=>currentGameInstance;
+    window.key=(k,o={})=>{const e=new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o});(document.activeElement||document.body).dispatchEvent(e);return e.defaultPrevented;};
+    window.pick=ok=>document.querySelector(`#quiz-options-container [data-correct="${ok}"]`).click();
+    window.log=[]; for(const m of ['recordSuccess','recordMistake']){const o=WordStore[m];WordStore[m]=function(id,t,s){log.push([m,String(id),s]);return o.call(this,id,t,s);};}});
+  await tools(p);
+  const opts=()=>G(()=>[...document.querySelectorAll('#quiz-options-container button span')].map(x=>x.textContent).join('|'));
+  const why=()=>p.waitForSelector('#mc3d-continue');
+  // --- ayar ekranı
+  await G(()=>launchGame('multiple-choice'));
+  ok(await G(()=>g().phase==='setup'&&!g().words.length&&!!document.getElementById('quiz-start')),'önce ayar ekranı, soru yok');
+  await p.click('[data-value="tempo"]'); await p.click('[data-value="10"]'); await p.waitForTimeout(80); await p.screenshot({path:OUT+'mc_setup.png'});
+  await p.click('#quiz-start');
+  ok(await G(()=>g().words.length===10&&g().words.every(w=>g().levelOf(w)===3)),'Tempo + 10 soru: yalnızca seviye 3');
+  await G(()=>{closeGame();launchGame('multiple-choice')}); ok(await G(()=>document.querySelectorAll('.mq-page .on').length===3&&g().settings.mode==='tempo'&&g().settings.size===10),'seçimler hatırlanır');
+  ok(await G(()=>{const o=g().pool;g().pool=o.filter(w=>g().levelOf(w)===1).slice(0,9);g().renderSetup();const r=[document.querySelector('[data-value="tempo"]').disabled,g().activeMode().id];g().start();r.push(g().words.length);g().pool=o;return r.join()==='true,rastgele,9'}),'kelimesi olmayan mod kapalı, Rastgele kullanılır');
+  await G(()=>{closeGame();launchGame('multiple-choice')}); await p.click('[data-value="rastgele"]'); await p.click('[data-value="15"]'); await p.click('#quiz-start');
+  ok(await G(()=>WordStore.getWords().length>3000&&g().words.length===15&&g().seenSessionWordIds.size===15),'15 soruluk test');
+  // --- soru
+  const o1=await opts(); await p.click('#quiz-star-btn');
+  ok(o1===await opts()&&await G(()=>document.getElementById('quiz-star-btn').classList.contains('on')&&document.activeElement===document.body),'yıldız şıkları karıştırmaz, odak kalmaz'); await p.click('#quiz-star-btn');
+  ok(!await G(()=>['r','c','a'].map(k=>key(k,{ctrlKey:true})).some(Boolean))&&await G(()=>!g().answered),'Ctrl+R / Ctrl+C / Ctrl+A engellenmez, cevap sayılmaz');
+  await p.waitForTimeout(400); await p.screenshot({path:OUT+'mc_q.png'});
+  ok(await G(()=>{key('1',{repeat:true});key('2',{repeat:true});return !g().answered&&g().currentIndex===0}),'basılı tutulan tuş cevap sayılmaz');
+  // --- yanlış
+  ok(await G(()=>{g().words[0]=WordStore.getWords().find(w=>w.en==='recent')||g().words[0];g().currentQuestion=null;g().render();return parseFloat(getComputedStyle(document.querySelector('.mq-word h1')).fontSize)}).then(f=>f>=46),'kısa kelime büyük yazılır'); await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_q.png'});
+  const w0=await G(()=>{const w=g().currentQuestion.word;pick(false);const i=g().answered.index;pick(true);return {en:w.en,tr:w.tr,c:g().currentQuestion.options[i].word,n:g().answers.length}});
+  ok(w0.n===1&&await G(()=>!key('Enter')&&g().currentIndex===0),'işaretlenirken ikinci dokunuş ve Enter sayılmaz');
+  await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_mark.png'}); ok(await G(()=>{const c=s=>getComputedStyle(document.querySelector(s));return c('.mq-opt.correct').color==='rgb(255, 255, 255)'&&c('.mq-opt.wrong').backgroundColor==='rgba(0, 0, 0, 0)'&&c('.mq-opt.wrong').borderTopWidth==='0px'}),'işaretlemede kırmızı/yeşil yok'); await why(); await p.waitForTimeout(350);
+  const t=await G(()=>document.getElementById('mq').innerText);
+  ok([w0.en,w0.tr,w0.c.en,w0.c.tr,'Senin seçtiğin','Doğrusu'].every(x=>t.includes(x)),'yanlışta tüm anlam + seçilenin anlamı',t);
+  ok(await G(()=>/Yanlış\. Doğrusu/.test(document.getElementById('mq-live').textContent)),'ekran okuyucuya bildirilir');
   await p.screenshot({path:OUT+'mc_wrong.png'});
-  await p.waitForTimeout(2500); ok(await G(()=>currentGameInstance.currentIndex===0),'yanlışta kendiliğinden geçmez');
-  await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-  ok(await G(()=>currentGameInstance.currentIndex===1&&!currentGameInstance.answered),'Enter bir soru ilerletir (çift basış atlatmaz)');
-  ok(await G(()=>currentGameInstance.currentDir==='tr-to-en'),'yeni yön sonraki soruda geçerli');
-  await p.screenshot({path:OUT+'mc_tren.png'});
-  // doğru, klavyeyle
-  await G(()=>{const i=currentGameInstance.currentQuestion.options.findIndex(o=>o.isCorrect); window.dispatchEvent(new KeyboardEvent('keydown',{key:'abcd'[i],bubbles:true,cancelable:true}));});
-  await p.waitForTimeout(750); await p.screenshot({path:OUT+'mc_right.png'}); await p.waitForTimeout(1300);
-  ok(await G(()=>currentGameInstance.currentIndex===2&&currentGameInstance.score===10),'doğru cevap kendiliğinden ilerler');
-  // fareyle gerçek Devam tıklaması
-  await p.click('.game-option-btn[data-correct="false"]'); await p.waitForTimeout(800); await p.click('#mc3d-continue'); await p.waitForTimeout(600);
-  ok(await G(()=>currentGameInstance.currentIndex===3),'Devam butonu tıklanabilir');
-  await G(()=>{MultipleChoiceGame.CORRECT_DELAY=30;});
-  for(let i=3;i<15;i++){ await p.click('.game-option-btn[data-correct="true"]'); await p.waitForFunction(n=>currentGameInstance.currentIndex>n||currentGameInstance.phase==='done',i); }
-  await p.waitForTimeout(1100);
-  ok(await G(()=>currentGameInstance.phase==='done'&&currentGameInstance.correctCount===13&&currentGameInstance.wrongCount===2),'bitiş: 13 doğru 2 yanlış');
+  await p.waitForTimeout(1800); ok(await G(()=>g().currentIndex===0),'yanlışta kendiliğinden geçmez');
+  ok(await G(()=>key('Enter',{repeat:true})&&g().currentIndex===0),'basılı Enter açıklamayı atlatmaz');
+  await p.focus('#quiz-star-btn'); await p.keyboard.press('Enter'); ok(await G(()=>g().currentIndex===0&&document.getElementById('quiz-star-btn').classList.contains('on')),'odaktaki yıldızda Enter yıldızı değiştirir, atlatmaz'); await p.keyboard.press('Enter');
+  await p.focus('#mc3d-continue'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok(await G(()=>g().currentIndex===1&&!g().answered),'Enter bir soru ilerletir (çift basış atlatmaz)');
+  // --- cümle
+  ok(await G(async()=>{await SentenceBank.load();const old=SentenceBank.get;SentenceBank.get=()=>({text:'They _ it.',tr:'Onu <b>yaptılar</b>.',answer:'did'});pick(false);await new Promise(r=>setTimeout(r,800));SentenceBank.get=old;const s=document.getElementById('mq-sent');return s.innerText.includes('They did it.')&&s.innerText.includes('<b>yaptılar</b>')}),'örnek cümle ve çevirisi');
+  await p.click('#mc3d-continue'); ok(await G(()=>g().currentIndex===2),'Devam düğmesi');
+  // --- TR→EN
+  await G(()=>{g().settings.direction='tr-to-en';g().currentQuestion=null;g().render();window.said=[];const o=AudioService.speak;AudioService.speak=x=>said.push(x);window.unsay=()=>AudioService.speak=o;});
+  ok(await G(()=>{key('r');return !said.length&&!document.getElementById('quiz-listen-btn')&&g().currentDir==='tr-to-en'}),'TR→EN: ses cevabı ele vermez'); await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_tren.png'});
+  await G(()=>{const i=g().currentQuestion.options.findIndex(o=>o.isCorrect);key('abcd'[i]);}); await p.waitForTimeout(500); await p.screenshot({path:OUT+'mc_right.png'}); await p.waitForTimeout(1000);
+  ok(await G(()=>g().currentIndex===3&&g().score===10&&log[log.length-1][0]==='recordSuccess'&&log[log.length-1][2]==='recall'),'doğru kendiliğinden ilerler, hatırlama olarak kaydedilir',await G(()=>log));
+  await G(()=>{pick(false)}); await why(); ok(await G(()=>{const a=document.getElementById('mq').innerText,q=g().currentQuestion;key('r');unsay();return said.length===1&&a.includes(q.word.en)&&a.includes(q.word.tr)&&a.indexOf('Doğrusu')<a.indexOf(q.word.en)}),'TR→EN yanlış: doğrusu İngilizce, R dinletir'); await p.keyboard.press('ArrowRight');
+  await G(()=>{g().settings.direction='en-to-tr';MultipleChoiceGame.CORRECT_DELAY=20;});
+  for(let i=4;i<15;i++){ await G(()=>pick(true)); await p.waitForFunction(n=>g().currentIndex>n||g().phase==='done',i); }
+  await p.waitForTimeout(200); ok(await G(()=>g().phase==='done'&&g().correctCount===12&&g().wrongCount===3&&/12\/15/.test(document.getElementById('mq').innerText)),'bitiş: 12/15');
+  ok(await G(()=>log.filter(x=>x[0]==='recordMistake').length===3&&g().wrongWords.every(w=>document.getElementById('mq').innerText.includes(w.tr))),'kaçanlar listelenir, her yanlış bir kez kaydedilir');
   await p.screenshot({path:OUT+'mc_done.png'});
-  const first=await G(()=>currentGameInstance.answers.map(a=>a.word.id));
-  await p.click('#quiz-retry-btn'); await p.waitForTimeout(500); ok(await G(()=>currentGameInstance.words.length===2&&currentGameInstance.retryOnly),'yanlışları tekrarla: 2 kelime');
-  await G(()=>currentGameInstance._startNewTest()); ok(await G(f=>0)===0&&(await p.evaluate(f=>currentGameInstance.words.length===15&&!currentGameInstance.words.some(w=>f.includes(w.id)),first)),'yeni test: önceki kelimeler yok');
-  // küçük havuz
-  ok(await G(()=>{const g=currentGameInstance; g.allWords=WordStore.getWords().slice(0,20); g.seenSessionWordIds.clear(); const a=g._pickNewWords(15),b=g._pickNewWords(15); return a.length===15&&b.length===15&&new Set(b.map(w=>w.id)).size===15;}),'küçük havuzda ikinci test de 15 kelime');
-  await G(()=>closeGame());
-  // oyundan yanlış ekranında çıkınca hata/dinleyici kalmaz
-  await G(()=>launchGame('multiple-choice')); await p.waitForTimeout(400); await p.click('.game-option-btn[data-correct="true"]'); await G(()=>closeGame()); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
-  // telefon: en uzun anlamlar
-  const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1200);
-  await m.evaluate(()=>{launchGame('multiple-choice'); const g=currentGameInstance; g.direction='en-to-tr'; g.words=WordStore.getWords().slice().sort((a,b)=>b.tr.length-a.tr.length).slice(0,15); g.currentQuestion=null; g.render(); }); await m.waitForTimeout(500);
-  await m.evaluate(()=>document.getElementById('mc3d-scene').scrollIntoView({block:'start'}));
-  await m.screenshot({path:OUT+'mc_ph_long.png'});
-  await m.tap('.game-option-btn[data-correct="false"]'); await m.waitForTimeout(900);
-  const vis=await m.evaluate(()=>{const r=document.getElementById('mc3d-continue').getBoundingClientRect(), f=document.getElementById('mc3d-back'); return {top:r.top,bottom:r.bottom,h:innerHeight,clip:Math.max(...[...f.children].filter(x=>!x.matches('.mc3d-glow')).map(x=>x.offsetTop+x.offsetHeight))-f.clientHeight,wide:document.documentElement.scrollWidth-innerWidth};});
-  ok(vis.clip<=1&&vis.wide<=1,'telefonda en uzun anlam kesilmez, taşma yok',vis); console.log('INFO devam',JSON.stringify(vis));
-  await m.screenshot({path:OUT+'mc_ph_wrong.png'});
-  await m.evaluate(()=>{closeGame(); launchGame('multiple-choice'); window.scrollTo(0,0);}); await m.waitForTimeout(600); await m.screenshot({path:OUT+'mc_ph.png'});
-  console.log('INFO D şıkkı alt', await m.evaluate(()=>Math.round([...document.querySelectorAll('.mc3d-key')].pop().getBoundingClientRect().bottom)+'/'+innerHeight));
-  await m.tap('.game-option-btn[data-correct="false"]'); await m.waitForTimeout(900);
-  const v2=await m.evaluate(()=>{const r=document.getElementById('mc3d-continue').getBoundingClientRect(); return r.top>0&&r.bottom<innerHeight;}); ok(v2,'telefonda Devam görünür');
-  // aşağı kaydırılmışken yanlış cevap
-  await m.evaluate(()=>{const g=currentGameInstance; g._advance();}); await m.waitForTimeout(600);
-  await m.evaluate(()=>window.scrollTo(0,document.body.scrollHeight)); await m.waitForTimeout(200);
-  await m.evaluate(()=>document.querySelector('.game-option-btn[data-correct="false"]').click()); await m.waitForTimeout(1300);
-  ok(await m.evaluate(()=>{const r=document.getElementById('mc3d-continue').getBoundingClientRect(); return r.top>60&&r.bottom<innerHeight;}),'kaydırılmışken de Devam görünür');
-  ok(p.errs.length===0&&m.errs.length===0,'sayfa hatası yok',[p.errs,m.errs]);
+  // --- tekrar turu: alıştırma
+  const first=await G(()=>g().answers.map(a=>a.word.id));
+  const rep=async good=>{await p.click('#quiz-retry-btn'); await G(()=>{window.R=g().words.slice();log.length=0;}); const n=await G(()=>R.length);
+    for(let i=0;i<n;i++){ await G(x=>pick(x),good); if(!good){await why(); await p.click('#mc3d-continue');} else await p.waitForFunction(k=>g().currentIndex>k||g().phase==='done',i); }};
+  await rep(false); ok(await G(()=>!log.length&&g().wrongCount===3&&g().phase==='done'),'tekrar turunda yanlış ikinci kez kaydedilmez',await G(()=>log));
+  await rep(true); ok(await G(()=>log.length===3&&log.every(x=>x[2]==='practice')&&R.every(w=>w.wrongCount>0&&WordProgress.stageOf(w)<=1)),'tekrar turundaki doğrular alıştırma: Zorlu listesinde kalır',await G(()=>log));
+  ok(await G(()=>!document.getElementById('quiz-retry-btn')&&/Hepsini bildin/.test(document.getElementById('mq').innerText)),'hepsi bilinince tekrar düğmesi yok');
+  await p.click('#quiz-next-test-btn'); ok(await G(f=>g().words.length===15&&!g().retryOnly&&!g().words.some(w=>f.includes(w.id)),first),'yeni test: önceki kelimeler yok');
+  ok(await G(()=>{const x=g(); x.allWords=WordStore.getWords().slice(0,20); x.seenSessionWordIds.clear(); const a=x._pickNewWords(15),c=x._pickNewWords(15); return a.length===15&&c.length===15&&new Set(c.map(w=>w.id)).size===15;}),'küçük havuzda ikinci test de 15 kelime');
+  // --- oyun ortasında çıkış
+  await G(()=>{pick(false);closeGame()}); await p.keyboard.press('Enter'); await p.waitForTimeout(800); ok(await G(()=>!currentGameInstance&&!document.querySelector('.mq:not(.hidden) #mc3d-continue')),'çıkınca zamanlayıcı ekran açmaz');
+  // --- kısayol kapalı
+  ok(await G(()=>{launchGame('multiple-choice');const c=document.getElementById('quiz-shortcuts-toggle');c.click();g().start();key('1');const r=!g().answered;closeGame();QuizSettings.shortcutsEnabled=true;QuizSettings.save();return r}),'klavye ayarı kapatılabilir');
+  await p.close();
+  // --- iki telefon boyutu, en uzun anlamlar ve sorular
+  for(const [name,o] of [['iphone',{...devices['iPhone 13']}],['kucuk',{viewport:{width:320,height:568},isMobile:true,hasTouch:true}]]){
+    const m=await page(b,o); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1200); await tools(m);
+    const fit=()=>m.evaluate(()=>{const c=[...document.querySelectorAll('.mq-in,.mq-word,.mq-opts,.mq-why,.mq-page')].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1).map(x=>x.className+x.scrollHeight+'/'+x.clientHeight);const d=document.querySelector('.mq-main');if(d&&d.getBoundingClientRect().bottom>innerHeight)c.push('düğme dışarıda');const small=[...document.querySelectorAll('.mq button')].filter(x=>{const r=x.getBoundingClientRect();return r.width<44||r.height<44});if(small.length)c.push('küçük düğme '+small.map(x=>x.id||x.textContent));return c});
+    await m.evaluate(()=>launchGame('multiple-choice')); let r=await fit(); ok(!r.filter(x=>!/mq-page/.test(x)).length,name+': ayar ekranı sığar',r); await m.screenshot({path:OUT+`mc_${name}_setup.png`});
+    ok(await m.evaluate(()=>{const e=document.elementFromPoint(innerWidth/2,20);return !!e.closest('.mq')}),name+': üst menünün önünde, tam ekran');
+    await m.tap('#quiz-start'); await m.waitForTimeout(400); r=await fit(); ok(!r.length,name+': soru sığar',r); await m.screenshot({path:OUT+`mc_${name}_q.png`});
+    for(const dir of ['en-to-tr','tr-to-en']){
+      await m.evaluate(d=>{const x=g();x._clearTimeouts();x.settings.direction=d;x.words=WordStore.getWords().slice().sort((a,b)=>b.tr.length-a.tr.length).slice(0,15);x.currentIndex=0;x.locked=false;x.awaitingContinue=false;x.currentQuestion=null;x.answered=null;x.render();},dir);
+      await m.waitForTimeout(400); r=await fit(); const q=await m.evaluate(()=>[parseFloat(getComputedStyle(document.querySelector('.mq-word h1')).fontSize),document.documentElement.scrollWidth-innerWidth,Math.max(...g().currentQuestion.options.map(o=>o.text.length)),g().currentQuestion.word.tr.length]); ok(q[1]<=0&&!r.some(x=>/düğme/.test(x)),`${name} ${dir}: en uzun metin taşmaz`,[r,q]); console.log('INFO',name,dir,JSON.stringify(r),q.join());
+      await m.screenshot({path:OUT+`mc_${name}_${dir}.png`});
+      await m.evaluate(()=>pick(false)); await m.waitForSelector('#mc3d-continue'); await m.waitForTimeout(350); r=await fit(); ok(!r.some(x=>/düğme|mq-in/.test(x)),`${name} ${dir}: açıklamada Devam görünür`,r); console.log('INFO',JSON.stringify(r)); await m.screenshot({path:OUT+`mc_${name}_${dir}_y.png`});
+    }
+    ok(m.errs.length===0,name+': sayfa hatası yok',m.errs); await m.close();
+  }
+  ok(p.errs.length===0,'sayfa hatası yok',p.errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();
