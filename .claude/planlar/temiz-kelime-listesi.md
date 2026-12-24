@@ -9,3 +9,6 @@ Neden: mevcut kelimelerin neredeyse tamamı PDF'lerden; uygulama Android'de para
 - Kalıplar (accuse of): serbest kaynaklar azını kapsıyor; Claude yazar.
 - İlerleme kelime adına bağlı; aynı kelime kalırsa korunur. Eski liste önce yedeklenir. Yükleme/silme işlemini kullanıcı panelden yapar.
 - İlk adım: 50 kelimelik deneme. Kullanıcı onaylamadan büyük işe geçilmez.
+- 50 kelimelik örnek gösterildi; kullanıcının görüşü bekleniyor.
+- 5.230 kelimelik ilk liste: zaferhoca.com.tr "Kelime Tekrar Defteri" (kullanıcı söyledi). Arama özetine göre derste kullanma, çoğaltma ve paylaşma serbest, ad/logo
+  kaldırılmaz; satılan uygulama için açık izin YOK. Site otomatik okumayı reddediyor (403), metin doğrudan okunamadı. Yazılı izin gelmeden ticari sürümde kullanılmaz.
