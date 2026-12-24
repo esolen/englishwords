@@ -68,6 +68,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   "dersler" bölümüne ekler. Plan: `.claude/planlar/kelime-yol-haritasi.md`. Kullanıcı liste bitene kadar turların sormadan sürmesini onayladı (kapsamı planda). Kelime verisi repoya KONMAZ (repo açık).
 - Aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
 
+## Telefonun geri tuşu (`BackButton`)
+
+- Oyun açıkken geri tuşu `closeGame()` çağırır (uygulamadan çıkmaz). `launchGame` geçmişe tek kayıt koyar, `closeGame` geri alır; oyunlar bununla ilgilenmez,
+  `history`'ye doğrudan DOKUNMAYIN. `history.back()` gecikmeli çalışır: `own` bayrağı "kapat + hemen yeni oyun aç" durumunda yeni oyunun kapanmasını önler.
+- Test: `tests/oyunlar/geri-tusu.js`.
+
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).

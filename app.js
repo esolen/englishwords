@@ -2057,6 +2057,7 @@ function launchGame(gameId) {
   if (GAMES[gameId]) {
     currentGameInstance = new GAMES[gameId]();
     currentGameInstance.init();
+    if (currentGameInstance) BackButton.opened();   // init oyunu kapatmış olabilir
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
     showToast('Bu oyun yakında eklenecektir!', 'info');
@@ -2078,7 +2079,28 @@ function closeGame() {
   updateHeaderBadges();
   if (AuthStore.deferred) AuthStore.reconnect();   // oyun sırasında ertelenen tazeleme
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  BackButton.closed();
 }
+
+// Telefonun / tarayıcının geri tuşu: oyundayken uygulamadan çıkmaz, ana ekrana döner.
+// Oyun açıkken geçmişte tek bir ek kayıt durur; oyun başka yoldan kapanınca o kayıt geri alınır.
+const BackButton = {
+  own: false,          // bekleyen popstate bizim history.back() çağrımızdan mı?
+  armed() { return !!(history.state && history.state.oyun); },
+  opened() { if (!this.armed()) history.pushState({ oyun: true }, ''); },
+  closed() {
+    if (!this.armed() || this.own) return;
+    this.own = true;
+    history.back();
+  },
+  popped() {
+    if (this.own) {
+      this.own = false;
+      if (currentGameInstance) this.opened();   // kapanır kapanmaz yeni oyun açıldıysa kaydı yeniden koy
+    } else if (currentGameInstance && !this.armed()) closeGame();
+  }
+};
+window.addEventListener('popstate', () => BackButton.popped());
 
 // Yardımcı fonksiyon: Fisher-Yates karıştırma
 function shuffleArray(array) {

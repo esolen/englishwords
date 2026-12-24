@@ -1,0 +1,39 @@
+const {chromium,devices}=require('playwright');
+const V=require('path').join(__dirname,'../node_modules/'), OUT=require('path').join(__dirname,'../.cikti/');
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,300)));if(!c)fails++;};
+async function setup(b,opts){const ctx=await b.newContext(opts); const page=await ctx.newPage();
+  const errs=[]; page.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
+  await page.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
+  await page.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
+  await page.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
+  await page.goto('http://localhost:'+process.env.PORT+'/'); await page.waitForTimeout(600); await page.addStyleTag({content:'.hidden{display:none !important}'});
+  await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
+  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.classList.add('hidden');});
+  return {page,errs};}
+// Telefonun geri tuşu: oyundan ana ekrana döner, uygulamadan çıkmaz
+(async()=>{
+  const b=await chromium.launch(); const {page:p,errs}=await setup(b,{...devices['iPhone 13']});
+  const st=()=>p.evaluate(()=>({oyun:!!currentGameInstance, ana:!document.getElementById('dashboard-view').classList.contains('hidden'), kayit:!!(history.state&&history.state.oyun), n:history.length}));
+  const geri=async()=>{await p.evaluate(()=>history.back()); await p.waitForTimeout(250);};
+  const n0=(await st()).n;
+  await p.evaluate(()=>{window.__ayni=1;});
+  for(const id of ['flashcards','multiple-choice','word-bomb','review-center','step-by-step-lessons','word-wheel']){
+    await p.evaluate(id=>launchGame(id),id); await p.waitForTimeout(250); const a=await st(); await geri(); const s=await st();
+    ok(a.oyun&&a.kayit&&!s.oyun&&s.ana&&!s.kayit&&await p.evaluate(()=>window.__ayni===1),id+': geri tuşu ana ekrana döner',{a,s});
+  }
+  ok(await p.evaluate(()=>!document.getElementById('wk')),'tam ekran kart kapanınca ekranda bir şey kalmaz');
+  await p.evaluate(()=>{launchGame('flashcards');}); await p.click('#wk-exit'); await p.waitForTimeout(250); let s=await st();
+  ok(!s.oyun&&!s.kayit&&s.n<=n0+1,'ekrandaki düğmeyle kapanınca geçmişte fazla kayıt kalmaz',s);
+  await p.evaluate(()=>{launchGame('flashcards'); closeGame(); launchGame('multiple-choice');}); await p.waitForTimeout(400); s=await st();
+  ok(s.oyun&&!s.ana&&s.kayit,'kapatıp hemen yeni oyun açınca yeni oyun açık kalır',s);
+  await geri(); s=await st(); ok(!s.oyun&&s.ana,'o oyunda da geri tuşu çalışır',s);
+  await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.restart(null,{skipSetup:true}); launchGame('word-bomb');}); await p.waitForTimeout(250); await geri(); s=await st();
+  ok(!s.oyun&&s.ana&&s.n<=n0+1,'oyundan oyuna geçince tek geri yeter',s);
+  // geri tuşuyla çıkışta verilmiş cevap kaybolmaz
+  const k=await p.evaluate(()=>{launchGame('flashcards'); const g=currentGameInstance; g.startDeck(); const w=g.entry.word; g.flip(); g.answer('known'); return WordProgress.key(w);}); await geri();
+  ok(await p.evaluate(k=>WordProgress.map.has?WordProgress.map.get(k).seen>0:WordProgress.map[k].seen>0,k),'geri tuşuyla çıkınca verilen cevap durur');
+  await p.reload(); await p.waitForTimeout(800); await p.evaluate(()=>launchGame('flashcards')); await p.waitForTimeout(200); await geri(); s=await st();
+  ok(!s.oyun&&s.ana,'sayfa yenilendikten sonra da çalışır',s);
+  ok(!errs.length,'sayfa hatası yok',errs);
+  await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
+})();
