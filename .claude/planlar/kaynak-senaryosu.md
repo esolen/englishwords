@@ -1,0 +1,18 @@
+# Kaynak araştırma ve kelime hazırlama senaryosu (ONAY BEKLİYOR, başlatılmadı)
+
+Roller: **Gemini** (kullanıcının Pro hesabı, uygulamadaki Deep Research) = geniş arama: web, YouTube, PDF. **Ajan** (gelistirici, Sonnet 5.6) = GitHub/npm'de
+bağımsız arama + lisans dosyasını açıp okuma. **Opus** = hakem: kararsızları inceler, kelimeleri yazar. **Kullanıcı** = son söz.
+Deep Research yalnızca uygulamadan kullanılır; API'den kullanımı ücretli. API için (kelime denetimi) faturalandırması kapalı ücretsiz anahtar.
+
+## Işık kuralı
+- YEŞİL: ücretsiz + lisans yazılı + ticari kullanım açık (CC0, CC BY, MIT, Apache, WordNet).
+- SARI: şartlı ya da belirsiz (CC BY-SA, "paylaşabilirsin", ticari izin yazmıyor). Karar Opus'ta; kaynak metni okunur. Çözülmezse kırmızı sayılır.
+- KIRMIZI: ücretli, NC, "izinsiz kullanılamaz", lisans yok, başkasının kitabını paylaşan PDF, sözlük sitesinden toplanmış veri.
+- Lisans kaynağın kendi sayfasından alıntıyla kanıtlanır. "Herkes paylaşıyor" ve "indirmesi ücretsiz" izin değildir. YouTube'dan içerik kopyalanmaz.
+
+## Adımlar
+1. Gemini ve ajan birbirinin sonucunu görmeden araştırır (ajan için ayrıca kullanıcı onayı).
+2. Opus listeleri birleştirir; ikisinin de yeşil dediğini de kaynağından doğrular, sarıları inceler. Kullanıcıya numaralı tablo.
+3. Kullanıcının onayladığı kaynaklar kayda geçer (ad, adres, lisans, tarih, yazılacak atıf).
+4. İlk 100 kelime: Opus yazar -> serbest sözlüklerle karşılaştırma -> Gemini denetler -> anlaşmazlıklar kullanıcıya.
+5. Beğenilirse 3.239 kelime, 100'erlik paketlerle. Uygulamadaki liste, yedek ve kullanıcı onayı olmadan değişmez.
