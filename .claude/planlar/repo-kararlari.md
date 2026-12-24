@@ -16,3 +16,7 @@
 | 2, 3, 4 | Seçilmedi | |
 
 Kelime denetleme, seviye ve Türkçe anlam kaynakları araştırıldı; karar bekliyor. Kelimeler ve anlamlar kendiliğinden DEĞİŞTİRİLMEZ.
+
+## İkinci liste: araçlar (kullanıcı "önce konuşalım" dedi, hiçbiri kurulmadı)
+
+Claudex Loop, Claude Mem, Strix, FreeLLMAPI, Agent Reach, Claude Code Setup, Whisper incelendi; karar bekliyor.
