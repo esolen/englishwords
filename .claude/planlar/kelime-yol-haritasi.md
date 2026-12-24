@@ -57,7 +57,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 
 ## Şu anki durum
 - Kabul edilen: **399 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-5. paketler). "a" listeden çıkarıldı, "alright" yerine "all right". Seçim: 6.396.
-- 2-5. paketler (200 kelime, sınavda en çok çıkanlar): ciddi hata 0, küçük düzeltme 14 kelime. Opus'un ilk 150 kelimesinde sıkı okumada ikinci cevabı savunulabilen ~10 soru
+- 2-5. paketler (200 kelime, sınavda en çok çıkanlar): ciddi hata 0, küçük düzeltme 17 kelime. Opus'un ilk 150 kelimesinde sıkı okumada 28 kelime düzeltildi; ikinci cevabı savunulabilen ~10 soru
   bulundu ve düzeltildi. Kör test 352/352, ikinci cevap yok. Ama test ajanı 352 soruyu 38 saniyede bitirdi: ne kadar titiz olduğu ÖLÇÜLMEDİ.
 - **Sonraki turda:** kör teste bilerek 10 hatalı soru karıştırılır; ajan yakalayamazsa bu kapıya güvenilmez, yöntem değişir.
 - Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 13 dk yazım, ajanlar ~325 bin token.
