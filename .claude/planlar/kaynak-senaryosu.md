@@ -27,4 +27,5 @@ Deep Research yalnızca uygulamadan kullanılır; API'den kullanımı ücretli. 
 - Geçiş notları: `library_import` var olan kelimenin anlamını DEĞİŞTİRMEZ, bu yüzden önce eski silinir sonra yeni alınır (ikisi arasında kelime görünmez,
   yedek şart). `fetchVisibleWords` id'ye göre AZALAN sıralar: uygulama listesi alfabetik olsun diye sıralama eklenmeli. İlerleme kelime adıyla tutulur,
   adı aynı kalan kelimelerde korunur. Yeni cümleler `sentences.json`'a, seviyeler `_levels.json`'a girmeli.
-- Gemini'ye tek ana prompt verildi: GÖREV 1 kaynak, 2 YouTube, 3 kelime kontrolü (50'şerlik dosyalar); çıktı `|` ile ayrılmış satırlar.
+- **Güncel karar (öncekilerin yerine geçer):** Gemini yalnızca ARAŞTIRIR (web + YouTube tek görevde birleşik; çıktı `|` ile ayrılmış satırlar). Kelimelerdeki son
+  hata kontrolünü Gemini değil **Opus** yapar: yazımdan ayrı bir turda, her şıkkı boşluğa koyarak + serbest sözlük karşılaştırması; emin olunmayan kullanıcıya sorulur.
