@@ -46,3 +46,9 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Kural: önce CEFR-J/Octanove; sınav listesi ve NGSL sırası karşılaştırma. Fark varsa öğretilen ANA anlamın seviyesi. Kaynağı
   olmayan/tek kaynaklı kelimeye Opus karar verir, benzer kelimelerle kıyaslar. Her kelimeye güven işareti: kaynaklar aynı / Opus karar verdi / emin değil.
 - Yayından sonra gerçek cevaplarla (isimsiz, toplu doğru oranı) yeniden ölçülebilir; ayrı iş, kullanıcı onayı gerekir.
+
+## Durum
+- Kullanıcı ajana izin verdi. Seçim bitti: 6.398 kayıt (341 kalıp): A1 998, A2 1.206, B1 1.473, B2 1.488, C1 984, C2 249. Dayanak: 4.742 akademik liste (1.941'inde sınav
+  listesi de aynı), 872 yalnızca sınav listesi (incelendi), 784 Opus kararı.
+- Sınavlarda 8+ kez geçen C2 kelimeleri C1'e indirildi. Kalıplar eski uygulama listesinden DEĞİL, sıfırdan seçildi.
+- Ajan kuralları `.claude/agents/kelime-yazari.md`. 1. paket (50 kelimelik deneme) yazılıyor; Opus denetleyecek.
