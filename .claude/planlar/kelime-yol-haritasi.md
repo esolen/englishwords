@@ -59,7 +59,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
   Kapsam yalnızca kelime yazma ve denetimdir. Eski kelimeleri silmek, yeni listeyi uygulamaya almak, ana dala birleştirmek ve plan dışı işler için
   yine açık onay gerekir. Kalite kapıları aynen sürer (Opus okuması, tuzaklı kör test, benzer cümle taraması). Aynı anda tek ajan.
-  Her turun sonunda kısa rapor + görseller + yedek zip gönderilir, sonra beklemeden sıradaki tura geçilir. Kullanıcı "dur" derse hemen durulur.
+  Her turun sonunda kısa rapor + görseller gönderilir, yedek özel depoya kaydedilir, sonra beklemeden sıradaki tura geçilir. Kullanıcı "dur" derse hemen durulur.
   Kullanım sınırı dolarsa ajan sınır açılınca kaldığı yerden sürdürülür; yeniden baştan başlatılmaz.
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
@@ -75,4 +75,5 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Bu yüzden kör test tek başına yetmez: Opus okuması asıl kapı, kör test ikinci göz. Her turda tuzaklı ve OK/X'li yönerge kullanılır.
 - Düzen: tek `kelime-yazari` ajanı 4 paketi arka arkaya yazar (her paketten sonra Opus okur, dersi iletir), sonra tek kör test. 200 kelime ≈ 11-13 dk yazım, ajanlar ~320 bin token.
 - Betikler (yedekte `betik/`): `paket2.js` paket üretir, `denetle.js`, `oku.js`, `son.js` düzeltir, `kor.js`, `puan.js`, `toplu.js` birleştirir, `gor.js` resim.
-- Her turdan sonra yedek zip kullanıcıya gönderilir; çalışma klasörü silinmişse kullanıcıdan istenir. 
+- **Yedek:** her kabul edilen paketten sonra `betik/yedekle.sh "mesaj"` özel depoya (`esolen/kelime-yedek`, kullanıcı onayladı) gönderir; zip artık gerekmez. Çalışma klasörü
+  silinmişse o depo oturuma eklenip klasörler geri kopyalanır. Depo asla herkese açık yapılmaz. 
