@@ -490,6 +490,7 @@ const WordProgress = {
     'time-attack': 'recognition',      // Türkçe→İngilizce sorularda 'recall'
     'night-courier': 'recognition',    // Zamana Karşı · Gece Kuryesi (TR→EN'de 'recall')
     'word-arena': 'recognition',
+    'word-wheel': 'recall',            // harflerden kurma; ipuçlu bulunan 'practice'
     'twin-bridge': 'self',             // iki şık: şans yüksek, en çok "Tanıdık"
     'lessons': 'recognition'           // cümle ve TR→EN sorularda 'recall'
   },
@@ -1630,7 +1631,7 @@ function setupModals() {
         } else if (filter === 'classic') {
           card.classList.toggle('hidden', !['flashcards', 'multiple-choice', 'review-center'].includes(gameId));
         } else if (filter === 'interactive') {
-          card.classList.toggle('hidden', !['matching', 'fill-blanks'].includes(gameId));
+          card.classList.toggle('hidden', !['matching', 'fill-blanks', 'word-wheel'].includes(gameId));
         } else if (filter === 'speed') {
           card.classList.toggle('hidden', !['word-bomb', 'time-attack', 'word-arena'].includes(gameId));
         }
@@ -1949,7 +1950,7 @@ const DashboardLayoutUI = {
 // Varsayılan kart sırası (data-game kimlikleri, index.html'deki DOM sırasıyla birebir uyumlu)
 const DEFAULT_CARD_ORDER = [
   'flashcards', 'multiple-choice', 'review-center', 'fill-blanks', 'word-bomb',
-  'time-attack', 'step-by-step-lessons', 'matching', 'word-arena'
+  'time-attack', 'step-by-step-lessons', 'matching', 'word-arena', 'word-wheel'
 ];
 
 // 8. Oyun Yöneticisi (Game Manager)
@@ -2843,7 +2844,7 @@ function applySynonymModeToDashboard() {
     card.classList.toggle('syn-hidden', on && !SYN_GAMES.includes(card.getAttribute('data-game') || ''));
   });
   const CAT = { lessons: ['step-by-step-lessons'], classic: ['flashcards', 'multiple-choice', 'review-center'],
-    interactive: ['matching', 'fill-blanks'], speed: ['word-bomb', 'time-attack', 'word-arena'] };
+    interactive: ['matching', 'fill-blanks', 'word-wheel'], speed: ['word-bomb', 'time-attack', 'word-arena'] };
   const twin = document.getElementById('twin-bridge-btn');     // öğretme oyunu: eş anlamlı sorusu yok
   if (twin) twin.classList.toggle('syn-hidden', on);
   let activeHidden = false;
@@ -8312,6 +8313,599 @@ class TwinBridgeScene3D extends ArenaScene3D {
 }
 
 GAMES['twin-bridge'] = TwinBridgeGame;
+
+// ============================================================================
+// MODÜL: KELİME ÇARKI (word-wheel) — harf çarkından kelime kurma; ipucu her zaman Türkçe anlamdır
+// ============================================================================
+// Bulmaca üretici (saf): çarkın harfleri havuzdaki herhangi bir 6-7 harfli kelimeden gelir, SORULAN kelimeler
+// kullanıcının gördüğü kelimelerdir; yetmezse seviyesine kadar olan yeniler (günlük hedefi aşmadan) eklenir.
+const WheelMaker = {
+  MAX_W: 8, MAX_H: 6, WORDS: 5, MIN: 3, NEW_PER_PUZZLE: 2, TRIES: 160,
+
+  counts(s) { const c = {}; for (const x of s) c[x] = (c[x] || 0) + 1; return c; },
+  fits(need, have) { for (const x in need) if (!(have[x] >= need[x])) return false; return true; },
+
+  // Çapraz bulmaca yerleşimi: her yeni kelime en az bir harften kesişir, yan yana değen harf anlamsız kelime oluşturmaz
+  layout(words) {
+    const grid = new Map(), slots = [], key = (x, y) => x + ',' + y;
+    const box = (extra = []) => { const xs = [], ys = []; [...grid.values(), ...extra].forEach(c => { xs.push(c.x); ys.push(c.y); }); return { x0: Math.min(...xs), y0: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 }; };
+    const put = (it, x, y, across) => {
+      const cells = [...it.en].map((ch, i) => { const cx = across ? x + i : x, cy = across ? y : y + i, k = key(cx, cy); if (!grid.has(k)) grid.set(k, { ch, x: cx, y: cy, dirs: [] }); const c = grid.get(k); c.dirs.push(across); return c; });
+      slots.push({ ...it, across, cells });
+    };
+    put(words[0], 0, 0, true);
+    for (const it of words.slice(1)) {
+      let best = null;
+      for (const c of [...grid.values()]) for (let i = 0; i < it.en.length; i++) {
+        if (it.en[i] !== c.ch || c.dirs.length > 1) continue;
+        const across = !c.dirs[0], dx = across ? 1 : 0, dy = across ? 0 : 1, x = c.x - dx * i, y = c.y - dy * i, n = it.en.length;
+        if (grid.has(key(x - dx, y - dy)) || grid.has(key(x + dx * n, y + dy * n))) continue;
+        let ok = true, cross = 0;
+        const extra = [];
+        for (let j = 0; j < n && ok; j++) {
+          const cx = x + dx * j, cy = y + dy * j, g = grid.get(key(cx, cy));
+          if (g) { if (g.ch !== it.en[j] || g.dirs.includes(across)) ok = false; else cross++; }
+          else if (grid.has(key(cx + dy, cy + dx)) || grid.has(key(cx - dy, cy - dx))) ok = false;
+          extra.push({ x: cx, y: cy });
+        }
+        if (!ok) continue;
+        const b = box(extra);
+        if (b.w > this.MAX_W || b.h > this.MAX_H) continue;
+        const cost = b.w * b.h + b.h * 3 - cross * 8 + Math.random();
+        if (!best || cost < best.cost) best = { cost, x, y, across };
+      }
+      if (best) put(it, best.x, best.y, best.across);
+    }
+    const b = box();
+    grid.forEach(c => { c.x -= b.x0; c.y -= b.y0; });
+    return { slots, cells: [...grid.values()], w: b.w, h: b.h };
+  },
+
+  // used: bu oturumda sorulmuş kelimeler (anahtar). null: bu havuzdan bulmaca kurulamıyor
+  make(words, used = new Set()) {
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult, level = LevelFocus.level || 1;
+    const all = uniqueWords(words).map(w => ({ w, en: normEn(w.en) })).filter(x => /^[a-z]{3,7}$/.test(x.en) && String(x.w.tr || '').trim());
+    all.forEach(x => {
+      const p = WordProgress.get(x.w);
+      x.c = this.counts(x.en); x.seen = !!(p && p.seen);
+      x.need = WordProgress.isDue(p) || (x.w.wrongCount || 0) > 0 ? 1 : 0;
+    });
+    const room = filtered ? Infinity : Math.min(this.NEW_PER_PUZZLE, DailyGoal.left());
+    const ask = all.filter(x => !used.has(x.en) && (x.seen || (room > 0 && (filtered || (Number(x.w.ydsLevel) || 1) <= level))));
+    // Çarkın harfleri: filtre açıkken bile bütün kelimelerden (harf kaynağı; sorulmaz)
+    const seeds = shuffleArray(uniqueWords(WordStore.getAllWords()).map(w => normEn(w.en)).filter(k => /^[a-z]{6,7}$/.test(k)));
+    let best = null;
+    for (let i = 0; i < Math.min(seeds.length, this.TRIES * 8) && !(i >= this.TRIES && best); i++) {
+      const have = this.counts(seeds[i]), can = ask.filter(x => this.fits(x.c, have));
+      if (can.length < this.MIN) continue;
+      const rank = shuffleArray(can).sort((a, b) => (b.seen - a.seen) || (b.need - a.need));
+      let fresh = 0;
+      const pick = [];
+      for (const x of rank) { if (pick.length >= this.WORDS + 1) break; if (!x.seen && ++fresh > room) continue; pick.push(x); }
+      if (pick.length < this.MIN) continue;
+      const l = this.layout(pick.sort((a, b) => b.en.length - a.en.length));
+      while (l.slots.length > this.WORDS) { const t = this.layout(l.slots.slice(0, this.WORDS).map(({ w, en, seen, need }) => ({ w, en, seen, need }))); Object.assign(l, t); if (t.slots.length <= this.WORDS) break; }
+      if (l.slots.length < this.MIN) continue;
+      const score = l.slots.length * 10 + l.slots.filter(s => s.seen).length * 4 + l.slots.filter(s => s.need).length * 3 - l.h * 0.5;
+      if (!best || score > best.score) best = { ...l, letters: shuffleArray([...seeds[i]]), score };
+    }
+    return best;
+  }
+};
+
+// Kurallar: açık olan ipucunun kelimesini kurmak 'recall' (yeni kelimede 'self'); harf ipucuyla ya da başka ipucu açıkken bulunan
+// kelime 'practice'. Yanlış dizilen harfler hata SAYILMAZ; yalnızca "Göster" recordMistake yazar. Süre yoktur.
+class WordWheelGame {
+  static PUZZLES = 3;
+
+  constructor() {
+    this.words = uniqueWords(WordStore.getWords());
+    this.byEn = new Map(uniqueWords(WordStore.getAllWords()).map(w => [normEn(w.en), w]));
+    this.used = new Set();
+    this.round = 0;
+    this.score = 0;
+    this.found = []; this.missed = [];
+    this.path = []; this.tap = false;
+    this.phase = 'loading';
+    this.scene = null; this.saved = false;
+    this.timers = new Set(); this.listeners = [];
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  get stage() { return document.getElementById('game-stage'); }
+  $(id) { return document.getElementById(id); }
+  on(t, type, fn) { t.addEventListener(type, fn); this.listeners.push(() => t.removeEventListener(type, fn)); }
+  _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
+
+  init() {
+    setGameHeader('Kelime Çarkı', 'Türkçe anlama bak, harfleri birleştirip İngilizcesini kur');
+    updateGameScore(0);
+    SentenceBank.load();
+    this.p = WheelMaker.make(this.words, this.used);
+    if (!this.p) { this._empty(); return; }
+    this.stage.innerHTML = `
+      <div id="ww" class="mc3d ww ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="tb-top"><span id="ww-count"></span><div class="tb-bar"><i id="ww-bar"></i></div></div>
+        <div id="ww-clue" class="tb-ask" aria-live="polite"></div>
+        <div id="ww-play" class="ww-play">
+          <div id="ww-board" class="ww-board"></div>
+          <p id="ww-note" class="ww-note" aria-live="polite"></p>
+          <div id="ww-wheel" class="ww-wheel">
+            <svg id="ww-line" class="ww-line" aria-hidden="true"><polyline fill="none" stroke="#f59e0b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div id="ww-letters"></div>
+            <button type="button" id="ww-word" class="ww-word" aria-label="Kelimeyi onayla"></button>
+          </div>
+          <button type="button" class="ww-tool" id="ww-shuffle" data-at="tl"><i data-lucide="shuffle"></i>Karıştır</button>
+          <button type="button" class="ww-tool" id="ww-hint" data-at="tr"><i data-lucide="lightbulb"></i>Harf aç</button>
+          <button type="button" class="ww-tool" id="ww-sentence" data-at="bl"><i data-lucide="message-square-text"></i>Cümle</button>
+          <button type="button" class="ww-tool" id="ww-show" data-at="br"><i data-lucide="eye"></i>Göster</button>
+        </div>
+        <div id="ww-over" class="tb-over hidden"></div>
+      </div>`;
+    if (window.lucide) window.lucide.createIcons();
+    this._bind();
+    this._puzzle();
+    NightCourierGame.loadThree().then(T => {
+      if (!T || this.phase === 'destroyed' || this.phase === 'done') return;
+      try {
+        this.scene = new WordWheelScene3D(T, this.$('ww-play'), this);
+        this.$('ww').classList.add('gl');
+        this._layout();
+        this.scene.regrow(this.found.length);
+      } catch (e) { console.warn('3D çark açılamadı:', e); this.sceneLost(); }
+    });
+  }
+
+  _empty() {
+    this.phase = 'empty';
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
+    this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><p class="text-white font-bold text-lg mb-2">Bu kelimelerle bulmaca kurulamadı</p>
+      <p class="text-slate-300 text-sm mb-5">${filtered ? 'Özel / Zorlu filtresindeki kelimeler ortak harflerle kesişmiyor. Filtreyi kapatıp yeniden dene.'
+        : 'Çark, daha önce gördüğün kısa kelimeleri sorar. Önce başka bir oyunda birkaç tur çalış, sonra buraya gel.'}</p>
+      <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
+  }
+
+  _bind() {
+    this.on(window, 'keydown', (e) => this._onKey(e));
+    this.on(window, 'resize', () => this._layout());
+    const wheel = this.$('ww-wheel');
+    const at = (e) => {
+      const r = wheel.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      return this.spots.findIndex(s => Math.hypot(s.x - x, s.y - y) < this.coin * 0.62);
+    };
+    this.on(wheel, 'pointerdown', (e) => {
+      if (this.phase !== 'play') return;
+      const i = at(e);
+      if (i < 0) return;
+      e.preventDefault();
+      try { wheel.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+      this.pid = e.pointerId; this.dragging = false;
+      if (!this.tap) this.path = [i];
+      else if (this.path[this.path.length - 1] === i) this.path.pop();      // aynı harfe yeniden dokunmak geri alır
+      else if (!this.path.includes(i)) this.path.push(i);
+      this._path();
+    });
+    this.on(wheel, 'pointermove', (e) => {
+      if (this.pid !== e.pointerId || !this.path.length) return;
+      const i = at(e), n = this.path.length;
+      if (i < 0 || i === this.path[n - 1]) return;
+      if (i === this.path[n - 2]) this.path.pop();
+      else if (!this.path.includes(i)) this.path.push(i);
+      else return;
+      this.dragging = true;
+      this._path();
+    });
+    const up = (e, ok) => {
+      if (this.pid !== e.pointerId) return;
+      this.pid = null;
+      if (!ok) { this._clear(); return; }
+      if (this.dragging) this._submit(); else { this.tap = this.path.length > 0; this._path(); }
+    };
+    this.on(wheel, 'pointerup', (e) => up(e, true));
+    this.on(wheel, 'pointercancel', (e) => up(e, false));
+    this.$('ww-word').addEventListener('click', () => { if (this.tap) this._submit(); });
+    this.$('ww-note').addEventListener('click', () => this._note(''));
+    this.$('ww-shuffle').addEventListener('click', () => { if (this.phase !== 'play') return; this._clear(); this.p.letters = shuffleArray(this.p.letters); AudioService.playSfx('click'); this._layout(); });
+    this.$('ww-hint').addEventListener('click', () => this._hint());
+    this.$('ww-sentence').addEventListener('click', () => this._sentence());
+    this.$('ww-show').addEventListener('click', () => this._show());
+    this.$('ww-board').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cell]');
+      if (!b || this.phase !== 'play') return;
+      const c = this.p.cells[Number(b.dataset.cell)], own = this.p.slots.filter(s => !s.done && s.cells.includes(c));
+      if (own.length) this._select(own[(own.indexOf(this.slot) + 1) % own.length]);     // kesişimde ikinci dokunuş öbür kelimeye geçer
+    });
+  }
+
+  _onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      const go = this.$('ww-continue');
+      if (e.repeat || (!go && !this.path.length)) return;
+      e.preventDefault();
+      if (go) go.click(); else this._submit();
+      return;
+    }
+    if (this.phase !== 'play') return;
+    if (e.key === 'Backspace') { e.preventDefault(); this.path.pop(); this.tap = this.path.length > 0; this._path(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const open = this.p.slots.filter(s => !s.done), n = open.length;
+      e.preventDefault();
+      this._select(open[(open.indexOf(this.slot) + (e.key === 'ArrowDown' ? 1 : n - 1)) % n]);
+      return;
+    }
+    const ch = e.key.length === 1 ? (e.key === 'ı' || e.key === 'İ' ? 'i' : e.key.toLowerCase()) : '';
+    const i = e.repeat || !ch ? -1 : this.p.letters.findIndex((l, j) => l === ch && !this.path.includes(j));
+    if (i >= 0) { this.path.push(i); this.tap = true; this._path(); }
+  }
+
+  // --- Bölüm ----------------------------------------------------------------
+  _puzzle() {
+    this.phase = 'play';
+    this.bonus = new Set();
+    this.path = []; this.tap = false;
+    this.p.cells.forEach(c => { c.open = false; });
+    // Hiç görülmemiş kelimenin ilk harfi açık gelir
+    this.p.slots.forEach(s => { this.used.add(s.en); s.done = false; s.hinted = false; if (!s.seen) s.cells[0].open = true; });
+    this.$('ww-board').innerHTML = this.p.cells.map((c, i) => `<button type="button" class="ww-cell" data-cell="${i}" tabindex="-1"></button>`).join('');
+    this._note('Harfleri parmağınla birleştir ya da tek tek dokun');
+    this.slot = this.p.slots.find(s => s.seen) || this.p.slots[0];
+    this._layout();
+    this._select(this.slot);
+  }
+
+  _layout() {
+    const wrap = this.$('ww'), play = this.$('ww-play');
+    if (!wrap || !play || !this.p) return;
+    const top = wrap.getBoundingClientRect().top + window.scrollY;
+    wrap.style.height = Math.max(470, Math.min(780, window.innerHeight - Math.min(top, 170) - 14)) + 'px';
+    const W = play.clientWidth, H = play.clientHeight, D = Math.round(Math.min(280, W * 0.64, H * 0.5)), R = D / 2;
+    const room = H - D - 40, size = Math.floor(Math.min(48, (W - 16) / this.p.w, room / this.p.h));
+    const bx = (W - size * this.p.w) / 2, by = 6 + (room - size * this.p.h) / 2;
+    this.$('ww-board').querySelectorAll('.ww-cell').forEach((b, i) => {
+      const c = this.p.cells[i];
+      Object.assign(b.style, { left: bx + c.x * size + 'px', top: by + c.y * size + 'px', width: size - 3 + 'px', height: size - 3 + 'px', fontSize: size * 0.58 + 'px' });
+    });
+    const wx = (W - D) / 2, wy = H - D - 8, n = this.p.letters.length;
+    Object.assign(this.$('ww-wheel').style, { left: wx + 'px', top: wy + 'px', width: D + 'px', height: D + 'px' });
+    this.$('ww-note').style.bottom = D + 12 + 'px';      // uzun yazı yukarı büyür, çarkın harflerini kapatmaz
+    this.coin = Math.min(58, D * 0.245);
+    this.spots = this.p.letters.map((_, i) => { const a = -Math.PI / 2 + i / n * Math.PI * 2; return { x: R + Math.cos(a) * R * 0.7, y: R + Math.sin(a) * R * 0.7 }; });
+    this.$('ww-letters').innerHTML = this.p.letters.map((l, i) => `<span class="ww-letter" style="left:${this.spots[i].x}px;top:${this.spots[i].y}px;width:${this.coin}px;height:${this.coin}px;font-size:${this.coin * 0.56}px">${l.toUpperCase()}</span>`).join('');
+    const side = Math.max(4, (wx - 62) / 2);
+    document.querySelectorAll('.ww-tool').forEach(b => {
+      const at = b.dataset.at;
+      b.style.top = (at[0] === 't' ? wy : wy + D - 58) + 'px';
+      b.style.left = (at[1] === 'l' ? side : W - side - 62) + 'px';
+    });
+    this.geo = { W, H, D, size, wheel: { x: wx + R, y: wy + R, r: R }, cells: this.p.cells.map(c => ({ x: bx + (c.x + 0.5) * size - 1.5, y: by + (c.y + 0.5) * size - 1.5 })), coins: this.spots.map(s => ({ x: wx + s.x, y: wy + s.y })) };
+    if (this.scene) this.scene.place(this.geo);
+    this._cells(); this._path();
+  }
+
+  _cells() {
+    this.$('ww-board').querySelectorAll('.ww-cell').forEach((b, i) => {
+      const c = this.p.cells[i], on = !!this.slot && !this.slot.done && this.slot.cells.includes(c);
+      b.classList.toggle('open', c.open);
+      b.classList.toggle('on', on);
+      b.textContent = c.open ? c.ch.toUpperCase() : '';
+    });
+    if (this.scene) this.scene.wake();
+  }
+
+  _select(s) {
+    this.slot = s;
+    const done = this.p.slots.filter(x => x.done).length;
+    this.$('ww-count').innerHTML = `Bölüm <b>${this.round + 1}</b> / ${WordWheelGame.PUZZLES}`;
+    this.$('ww-bar').style.width = `${(this.round + done / this.p.slots.length) / WordWheelGame.PUZZLES * 100}%`;
+    this.$('ww-clue').innerHTML = `<p class="tb-mean">${escapeHtml(askTr(s.w))}</p><p class="tb-hint">${s.en.length} harf${s.seen ? '' : ' · yeni kelime, ilk harfi açık'}</p>`;
+    this._cells();
+  }
+
+  _note(html) { this.$('ww-note').innerHTML = html; }
+
+  _path() {
+    const on = this.path.map(i => this.spots[i]);
+    this.$('ww-line').querySelector('polyline').setAttribute('points', on.map(s => `${s.x},${s.y}`).join(' '));
+    this.$('ww-letters').querySelectorAll('.ww-letter').forEach((el, i) => el.classList.toggle('on', this.path.includes(i)));
+    const w = this.$('ww-word');
+    w.textContent = this.path.map(i => this.p.letters[i].toUpperCase()).join('') + (this.tap && this.path.length > 2 ? ' ✓' : '');
+    w.classList.toggle('ready', this.tap && this.path.length > 2);
+    if (this.scene) this.scene.wake();
+  }
+  _clear() { this.path = []; this.tap = false; this._path(); }
+
+  _submit() {
+    const word = this.path.map(i => this.p.letters[i]).join('');
+    this._clear();
+    if (this.phase !== 'play' || word.length < 3) return;
+    const same = this.p.slots.find(s => s.en === word);
+    if (same && !same.done) { this._fill(same, same === this.slot ? 'found' : 'other'); return; }
+    const w = this.byEn.get(word);
+    if (same) this._note(`<b>${escapeHtml(word)}</b> zaten bulundu`);
+    else if (w && !this.bonus.has(word)) {
+      this.bonus.add(word);
+      this.score += 5; updateGameScore(this.score);
+      AudioService.playSfx('pop');
+      this._note(`Bonus: <b>${escapeHtml(w.en)}</b> = ${escapeHtml(w.tr)}`);
+    } else {
+      this._note(w ? `<b>${escapeHtml(word)}</b> bonusunu aldın` : `<b>${escapeHtml(word)}</b> kelime listende yok, başka bir dizilim dene`);
+      const el = this.$('ww-wheel');
+      if (!this.reducedMotion) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+    }
+  }
+
+  // how: found (açık ipucunun kelimesi) / other (başka kelime ya da harfleri kesişimlerden dolan) / shown (Göster)
+  _fill(s, how) {
+    s.done = true;
+    const fresh = s.cells.filter(c => !c.open);
+    s.cells.forEach(c => { c.open = true; });
+    if (how === 'shown') {
+      WordStore.recordMistake(s.w.id, 'word-wheel');
+      this.missed.push(s.w);
+      AudioService.playSfx('wrong');
+    } else {
+      const clean = how === 'found' && !s.hinted;
+      WordStore.recordSuccess(s.w.id, 'word-wheel', !clean ? 'practice' : s.seen ? undefined : 'self');
+      this.score += clean ? 10 + s.en.length * 2 : 5;
+      updateGameScore(this.score);
+      this.found.push(s.w);
+      AudioService.playSfx('correct');
+      this._note(`✓ <b>${escapeHtml(s.w.en)}</b> = ${escapeHtml(s.w.tr)}`);
+      if (this.scene) this.scene.regrow(this.found.length);
+    }
+    if (this.scene) this.scene.flip(fresh.map(c => this.p.cells.indexOf(c)));
+    // Harflerinin hepsi kesişimlerden açılan kelime de tamamdır
+    this.p.slots.filter(x => !x.done && x.cells.every(c => c.open)).forEach(x => this._fill(x, 'other'));
+    if (how !== 'shown') this._advance();
+  }
+
+  _advance() {
+    if (this.phase !== 'play') return;
+    const open = this.p.slots.filter(s => !s.done);
+    if (open.length) { this._select(this.slot.done ? open.sort((a, b) => b.cells.filter(c => c.open).length - a.cells.filter(c => c.open).length)[0] : this.slot); return; }
+    this.phase = 'wait';
+    this._cells();
+    this.$('ww-bar').style.width = `${(this.round + 1) / WordWheelGame.PUZZLES * 100}%`;
+    this._later(() => this._chapter(), this.reducedMotion ? 300 : 1300);
+  }
+
+  _hint() {
+    if (this.phase !== 'play') return;
+    const c = this.slot.cells.find(x => !x.open);
+    if (!c) return;
+    c.open = true;
+    this.slot.hinted = true;
+    AudioService.playSfx('click');
+    if (this.scene) this.scene.flip([this.p.cells.indexOf(c)]);
+    const full = this.p.slots.filter(x => !x.done && x.cells.every(y => y.open));
+    if (full.length) full.forEach(x => { if (!x.done) this._fill(x, 'other'); }); else this._cells();
+  }
+
+  _sentence() {
+    if (this.phase !== 'play') return;
+    const s = SentenceBank.get(this.slot.w);
+    this._note(s ? escapeHtml(s.text).replace('_', '<b>____</b>') : 'Bu kelimenin örnek cümlesi yok');
+  }
+
+  _show() {
+    if (this.phase !== 'play') return;
+    const s = this.slot;
+    this.phase = 'explain';
+    this._clear();
+    this._fill(s, 'shown');
+    this._cells();
+    this._over(`<h3 class="tb-title">Cevap buydu</h3><div class="tb-pair one">${this._wordHtml(s.w, true)}</div>`, () => { this.phase = 'play'; this._note(''); this._advance(); });
+  }
+
+  _wordHtml(w, sentence) {
+    const s = sentence && SentenceBank.get(w);
+    const [x, y = ''] = s ? s.text.split('_') : [''];
+    return `<div class="tb-side"><div class="tb-word"><b>${escapeHtml(w.en)}</b><button type="button" class="tb-say" data-say="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)} dinle"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
+      <p class="tb-tr">${escapeHtml(w.tr)}</p>${s ? `<p class="tb-sent">${escapeHtml(x)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, x))}</b>${escapeHtml(y)}</p>` : ''}</div>`;
+  }
+
+  _over(html, then) {
+    const o = this.$('ww-over');
+    o.innerHTML = `<div class="tb-card">${html}<button type="button" id="ww-continue" class="mc3d-continue ok">Devam <span>Enter ↵</span></button></div>`;
+    o.classList.remove('hidden');
+    o.scrollTop = 0;
+    if (window.lucide) window.lucide.createIcons();
+    o.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.say)));
+    this.$('ww-continue').addEventListener('click', () => { o.classList.add('hidden'); o.innerHTML = ''; then(); }, { once: true });
+  }
+
+  _chapter() {
+    this.phase = 'chapter';
+    this._over(`<h3 class="tb-title">Bölüm ${this.round + 1} tamam</h3><div class="tb-pair ww-list">${this.p.slots.map(s => this._wordHtml(s.w)).join('')}</div>`, () => {
+      this.round++;
+      const next = this.round < WordWheelGame.PUZZLES ? WheelMaker.make(this.words, this.used) : null;
+      if (!next) { this._finish(); return; }
+      this.p = next;
+      this._puzzle();
+    });
+  }
+
+  // 3D açılamazsa / telefon belleği geri alırsa düz tahta ve düğmelerle oyun sürer
+  sceneLost() {
+    if (this.scene) { const s = this.scene; this.scene = null; s.dispose(); }
+    const el = this.$('ww');
+    if (el) { el.classList.remove('gl'); el.querySelectorAll('canvas').forEach(c => c.remove()); }
+  }
+
+  _save() {
+    if (this.saved || !(this.found.length + this.missed.length)) return;
+    this.saved = true;
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('word-wheel', this.score, []); } catch (e) { /* yoksay */ }
+  }
+
+  _finish() {
+    this.phase = 'done';
+    this._save();
+    this._cleanup();
+    WordProgress.flush();
+    AudioService.playSfx(this.missed.length ? 'pop' : 'win');
+    const n = this.found.length, total = n + this.missed.length, pct = Math.round(n / total * 100);
+    const row = (w, bad) => `<div class="tb-row one ${bad ? 'bad' : ''}"><div><b>${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div></div>`;
+    this.stage.innerHTML = `
+      <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene"><div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
+          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${n}</span><span class="mc3d-medal-sub">kelime kurdun</span></div></div></div>
+        <h3 class="text-2xl font-extrabold text-white font-display mb-1">${this.missed.length ? 'Tur bitti' : 'Bütün kelimeleri sen kurdun'}</h3>
+        <p class="text-slate-300 text-sm mb-4">Puanın <b>${this.score}</b>${this.missed.length ? ` · ${this.missed.length} kelimenin cevabına baktın` : ''}</p>
+        <div class="w-full space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">${this.missed.map(w => row(w, true)).join('')}${this.found.map(w => row(w)).join('')}</div>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          ${this.missed.length ? `<button id="ww-retry" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış (${this.missed.length})</button>` : ''}
+          <button id="ww-new" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">Yeni Tur</button>
+          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const go = (game) => { this.destroy(); currentGameInstance = game; game.init(); };
+    if (this.missed.length) this.$('ww-retry').addEventListener('click', () => go(new ReviewCenterGame(this.missed)));
+    this.$('ww-new').addEventListener('click', () => go(new WordWheelGame()));
+  }
+
+  _cleanup() {
+    this.timers.forEach(clearTimeout); this.timers.clear();
+    this.listeners.forEach(off => off()); this.listeners = [];
+    if (this.scene) { this.scene.dispose(); this.scene = null; }
+  }
+
+  destroy() {
+    this._save();
+    this.phase = 'destroyed';
+    this._cleanup();
+  }
+}
+
+// Yalnızca çizer. z=0 düzlemi ekran pikseliyle birebir çakışır (40 px = 1 birim): harfler HTML'de net kalır, taşlar ve çark arkada
+// 3D durur. Bulunan her kelime bahçeye bir ağaç ya da çiçek diker. Kareler yalnızca hareket sürerken istenir (TwinBridgeScene3D._wake).
+class WordWheelScene3D extends TwinBridgeScene3D {
+  static PX = 40;
+  static PLANTS = 18;
+  _hero() { this.hero = new this.T.Group(); }
+
+  _world() {
+    const T = this.T, sc = this.scene, r = this._rng(77), PI = Math.PI;
+    sc.background.set(0x9cc6ea);
+    this.clouds = [];
+    const mat = this.mat = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    const add = (parts, parent = sc) => { const m = new T.Mesh(this._merge(parts), mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+    // Bahçe: çarkın üst kenarına göre konur (place)
+    this.land = new T.Group(); sc.add(this.land);
+    const S = (rad) => new T.SphereGeometry(rad, 40, 20);
+    add([[S(1), '#a9cf9a', [-7, -3.2, -13], [11, 4.6, 3], null, { ao: 0.1 }], [S(1), '#94c088', [8, -3.6, -11], [11, 4.4, 3], null, { ao: 0.1 }],
+      [S(1), '#7fb56c', [-6, -4.6, -6.5], [10, 4.9, 2.6], null, { ao: 0.1 }], [S(1), '#74ac62', [6.5, -4.9, -5], [10.5, 4.8, 2.6], null, { ao: 0.1 }],
+      [new T.PlaneGeometry(60, 30), '#6aa257', [0, -16.4, -3.4], 1, null, { ao: 0 }]], this.land);
+    const C = [];
+    for (let i = 0; i < 7; i++) { const x = (r() - 0.5) * 26, y = 3 + r() * 6; for (let k = 0; k < 3; k++) C.push([this._rock(0.8 + r() * 0.5, i * 3 + k, 2, 0.04), '#f4f8ff', [x + k - 1, y + (k === 1 ? 0.35 : 0), -15], [1.2, 0.6, 0.6], null, { ao: 0.15 }]); }
+    add(C, this.land).castShadow = false;
+    this.plants = Array.from({ length: WordWheelScene3D.PLANTS }, (_, i) => {
+      const parts = i % 3 === 0
+        ? [[new T.CylinderGeometry(0.07, 0.11, 0.7, 7), '#7a5638', [0, 0.35, 0]], [this._rock(0.5, i, 2, 0.09), ['#5f9e54', '#e2a24a', '#d97b8c'][i / 3 % 3], [0, 1, 0], 1, null, { ao: 0.45 }], [this._rock(0.32, i + 5, 2, 0.09), ['#6fae60', '#ecb45e', '#e58c9c'][i / 3 % 3], [0.32, 0.8, 0.12], 1, null, { ao: 0.4 }]]
+        : [[new T.CylinderGeometry(0.025, 0.03, 0.42, 5), '#4b8a57', [0, 0.21, 0]], ...[0, 1, 2, 3, 4].map(k => [S(0.095), ['#f472b6', '#fbbf24', '#f8fafc', '#a78bfa'][i % 4], [Math.cos(k * PI * 0.4) * 0.12, 0.46 + Math.sin(k * PI * 0.4) * 0.12, 0], [1, 1, 0.5], null, { ao: 0 }]), [S(0.075), '#f59e0b', [0, 0.46, 0.05], 1, null, { ao: 0 }]];
+      const m = add(parts, this.land);
+      m.scale.setScalar(0); m.userData = { now: 0, want: 0, size: i % 3 ? 1.25 : 1.05 };
+      return m;
+    });
+    // Çark: yüzü kameraya dönük kalın ahşap disk, altın kenar
+    const face = (g) => { g.rotateX(PI / 2); return g; };
+    this.wheel = add([[face(new T.CylinderGeometry(1.04, 1.1, 0.2, 64)), '#8a5a2e', [0, 0, -0.14], 1, null, { ao: 0.3 }], [face(new T.CylinderGeometry(0.98, 0.98, 0.06, 64)), '#e9d3a4', [0, 0, -0.03], 1, null, { ao: 0 }],
+      [new T.TorusGeometry(1, 0.045, 10, 72), '#e8b44c', [0, 0, 0], 1, null, { ao: 0 }], [new T.TorusGeometry(0.4, 0.012, 8, 48), '#c99b52', [0, 0, 0.005], 1, null, { ao: 0 }]]);
+    const coin = this._merge([[face(new T.CylinderGeometry(0.5, 0.52, 0.2, 40)), '#ffffff', [0, 0, 0.1], 1, null, { ao: 0.12 }]]);
+    this.coins = this._inst(coin, mat, 8, true);
+    this.tiles = this._inst(this._merge([[this._box(1, 1, 0.34, 0.09), '#ffffff', [0, 0, 0], 1, null, { ao: 0.16 }]]), mat, 48, true);
+    this.spin = new Map();
+  }
+
+  _xy(p) { const k = WordWheelScene3D.PX; return [(p.x - this.g.W / 2) / k, (this.g.H / 2 - p.y) / k]; }
+
+  place(g) {
+    this.g = g;
+    const k = WordWheelScene3D.PX, u = g.H / k;
+    this.resize(g.W, g.H);
+    this.camera.position.set(0, 0, u / 2 / Math.tan(this.camera.fov * Math.PI / 360));
+    this.camera.rotation.set(0, 0, 0);
+    const [wx, wy] = this._xy(g.wheel);
+    this.wheel.position.set(wx, wy, -0.1);
+    this.wheel.scale.set(g.wheel.r / k, g.wheel.r / k, 1.6);
+    this.wheel.rotation.x = -0.12;
+    this.land.position.y = wy + g.wheel.r / k + 0.35;
+    // Bitkiler çarkın iki yanında, arkadan öne
+    const half = g.W / k / 2;
+    this.plants.forEach((m, i) => {
+      const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), x = side * (half * (0.98 - (row * 0.37 % 0.62)));
+      m.position.set(x, -0.15 - (row % 3) * 0.55, -3.1 + (row % 3) * 0.5);
+    });
+    this.wake();
+  }
+
+  resize(w, h) {
+    if (w === this.W && h === this.H) return;
+    ArenaScene3D.prototype.resize.call(this, w, h);
+    this.canvas.style.height = '100%';
+    this.camera.updateProjectionMatrix();
+  }
+
+  goLow() { const { W, H } = this; super.goLow(); this.W = 0; this.resize(W, H); this._wake(0); }
+
+  wake() { this._wake(this.game.reducedMotion ? 0 : 0.35); }
+  regrow(n) { this.plants.forEach((m, i) => { m.userData.want = i < n ? m.userData.size : 0; }); this._wake(this.game.reducedMotion ? 0 : 0.9); }
+  flip(list) {
+    if (this.game.reducedMotion) { this.wake(); return; }
+    list.forEach((i, j) => this.spin.set(i, -j * 0.07));
+    this._wake(0.7 + list.length * 0.07);
+    const c = this.g.cells[list[Math.floor(list.length / 2)]];
+    if (c && list.length > 1) this._burst(...this._xy(c));
+  }
+
+  _burst(x, y) {
+    this.burst(x, 0, '#fde68a', 26, 4);
+    for (let n = 0; n < 26; n++) { const j = ((this.p.i - n + this.N) % this.N) * 3; this.p.pos[j + 1] = y; this.p.pos[j + 2] = 0.4; }
+  }
+
+  render(dt, raw = dt) {
+    if (!this.g) return;
+    const G = this.game, k = WordWheelScene3D.PX, still = G.reducedMotion, s = (this.g.size - 3) / k;
+    this.t += dt;
+    G.p.cells.forEach((c, i) => {
+      const [x, y] = this._xy(this.g.cells[i]), on = G.slot && !G.slot.done && G.slot.cells.includes(c);
+      let rx = 0, z = c.open ? 0.05 : -0.12;
+      if (this.spin.has(i)) {
+        const v = this.spin.get(i) + dt / 0.42;
+        if (v >= 1) this.spin.delete(i); else { this.spin.set(i, v); const q = Math.max(0, v); rx = (1 - q) * (1 - q) * Math.PI * 2; z += Math.sin(q * Math.PI) * 0.5; }
+      }
+      this._set(this.tiles, i, x, y, z - 0.17, 0, s, s, c.open ? (on ? '#ffdf8c' : '#fbf1d9') : on ? '#f0b13c' : '#4f7ea6', 1, rx);
+    });
+    this._flush(this.tiles, G.p.cells.length);
+    this.lift = this.lift || [];
+    this.g.coins.forEach((c, i) => {
+      const [x, y] = this._xy(c), on = G.path.includes(i), d = G.coin / k;
+      this.lift[i] = still ? +on : (this.lift[i] || 0) + (on - (this.lift[i] || 0)) * Math.min(1, dt * 16);
+      this._set(this.coins, i, x, y, this.lift[i] * 0.12, 0, d, d, on ? '#f59e0b' : '#fffaf0', 1);
+    });
+    this._flush(this.coins, this.g.coins.length);
+    this.plants.forEach(m => { const u = m.userData; u.now = still ? u.want : u.now + (u.want - u.now) * Math.min(1, dt * 6); m.visible = u.now > 0.02; m.scale.setScalar(Math.max(0.001, u.now)); });
+    const P = this.p;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3;
+      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
+      P.life[i] -= dt; P.vel[j + 1] -= 13 * dt;
+      for (let c = 0; c < 3; c++) P.pos[j + c] += P.vel[j + c] * dt;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = this.pts.geometry.attributes.color.needsUpdate = true;
+    this.sun.position.set(-6, 11, 14); this.sun.target.position.set(0, 0, -1);
+    this.camera.updateMatrixWorld();
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (!this.low && dt > 0 && raw < 0.25 && ++this.warm > 20) {
+      this.frames.push(raw);
+      if (this.frames.length === 40) { const avg = this.frames.reduce((a, f) => a + f, 0) / 40; this.frames = []; if (avg > 0.03) this.goLow(); }
+    }
+  }
+}
+
+GAMES['word-wheel'] = WordWheelGame;
+
 
 
 

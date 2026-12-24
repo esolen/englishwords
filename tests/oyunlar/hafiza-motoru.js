@@ -38,7 +38,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(ord,'zamanı gelen tekrar oturuma ilk sırada alınıyor');
   // --- ana ekran ---
   const cards=await page.evaluate(()=>Array.from(document.querySelectorAll('.game-card[data-game]')).map(c=>c.getAttribute('data-game')));
-  ok(cards.length===9 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'9 kart; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
+  ok(cards.length===10 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'10 kart; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
   await page.evaluate(()=>updateHeaderBadges());
   const due=await page.evaluate(()=>document.getElementById('review-due-count').textContent);
   ok(/^\d+ tekrar$/.test(due),'Günlük Tekrar kartında sayaç: '+due,due);

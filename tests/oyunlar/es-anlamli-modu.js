@@ -19,7 +19,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
   let p=await page(b,{viewport:{width:1200,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
   const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#game-modules-grid .game-card')].filter(c=>c.offsetParent!==null).map(c=>c.dataset.game));
-  ok((await vis()).length===9,'mod kapalı: 9 oyun',await vis());
+  ok((await vis()).length===10,'mod kapalı: 10 oyun',await vis());
   await p.click('#synonym-mode-toggle'); await p.waitForTimeout(500);
   const v1=await vis(); ok(v1.length===8&&['word-arena','matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack','word-bomb'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 8 oyun',v1);
   ok(!!(await p.$('#synonym-mode-banner')),'bilgi şeridi görünür');
@@ -81,7 +81,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Kapat
   await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
-  ok((await vis()).length===9&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi');
+  ok((await vis()).length===10&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi');
   await p.evaluate(()=>launchGame('multiple-choice')); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
   await p.evaluate(()=>closeGame());

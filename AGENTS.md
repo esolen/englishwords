@@ -167,8 +167,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch).
 - Düzenleme modu kapalıyken kart tıklaması normal çalışır; açıkken `editing` guard tıklamayı engeller.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (9 kart): flashcards, multiple-choice,
-  review-center, fill-blanks, word-bomb, time-attack, step-by-step-lessons, matching, word-arena.
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (10 kart): flashcards, multiple-choice,
+  review-center, fill-blanks, word-bomb, time-attack, step-by-step-lessons, matching, word-arena, word-wheel.
   `resetLayout()` bu diziye göre sıralar. Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
@@ -222,7 +222,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
-- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ayrı dashboard kartı YOK (9 kart düzeni korunur): Kolaydan Zora kartındaki `#level-test-btn`
+- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ayrı dashboard kartı YOK (kart düzeni korunur): Kolaydan Zora kartındaki `#level-test-btn`
   ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer; sonuçtan sonra aynı nesne harita/ders olarak sürer.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
   Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
@@ -356,9 +356,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
+## Kelime Çarkı (`word-wheel`, `WheelMaker` + `WordWheelGame`, 3D)
+
+- Harf çarkından kelime kurup küçük çapraz bulmacayı doldurma; ipucu her zaman Türkçe anlamların tamamı (`askTr`). 3 bölüm, bölüm başına 3-5 kelime, süre yok. Kendi kartı var (10. kart).
+- `WheelMaker.make`: çarkın harfleri bütün kelimelerden (harf kaynağı, sorulmaz); SORULANLAR görülmüş kelimeler. Bölüm başına en çok 2 yeni kelime (seviyeye kadar,
+  günlük hedefi aşmadan; ilk harfi açık). Filtre açıkken yalnızca filtredeki kelimeler sorulur. Yalnızca boşluksuz 3-7 harfli kelimeler; tahta en çok 8x6 (telefon).
+- Kayıt: açık ipucunun kelimesi `recall` (yeni kelimede `self`); "Harf aç" ile ya da başka ipucu açıkken bulunan `practice`. Yanlış dizilim hata DEĞİLDİR; yalnızca
+  "Göster" `recordMistake` yazar ("Devam" beklenir). Havuzdaki başka kelime bonustur (5 puan, kayıtsız). `Confused` yazılmaz.
+- `WordWheelScene3D` (`TwinBridgeScene3D`'den) yalnızca çizer; z=0 düzlemi piksellerle çakışır, harfler HTML'dir. Yerleşim tek yerde: `_layout()`. WebGL yoksa düz görünüm.
+- Eş anlamlı moduna uygun değil (`SYN_GAMES`'te yok). Test: `tests/oyunlar/kelime-carki.js`.
+
 ## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
 
-- Yazımı benzeyen kelimeleri ayırma. Ayrı kart yok (9 kart): Günlük Tekrar kartındaki `#twin-bridge-btn` ve giriş ekranındaki `#review-twin-btn`. Eş anlamlı modunda gizli.
+- Yazımı benzeyen kelimeleri ayırma. Ayrı kart yok: Günlük Tekrar kartındaki `#twin-bridge-btn` ve giriş ekranındaki `#review-twin-btn`. Eş anlamlı modunda gizli.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
 - Çift seçimi `TwinPairs.find`: `Confused` çiftleri → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
   `likeness`: harf farkı 1-2; aynı kökün ekli hâlleri ve İngiliz/Amerikan yazımı ikiz değildir. `clash` (ortak anlam, eş anlam, anlamda ortak sözcük) iki doğru cevabı
@@ -421,7 +431,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Gece Kuryesi (`night-courier`, Zamana Karşı'nın 3D modu)
 
 - Zamana Karşı süre ekranında **Klasik / Gece Kuryesi** seçimi var (`time_attack_mode_v1`). Ayrı dashboard kartı YOK
-  (9 kart düzeni korunur); `GAMES['night-courier']` doğrudan açılırsa seçim ekranına yönlendirir.
+  (kart düzeni korunur); `GAMES['night-courier']` doğrudan açılırsa seçim ekranına yönlendirir.
 - Mantık `NightCourierGame`'de: 3 şerit, kapılar mantıksal `z` (ZFAR=120 → 0) ile yaklaşır; kapı geçerken oyuncunun
   şeridi cevaptır. Kurallar Zamana Karşı ile aynı (`Date.now()` sayaç, 5'li seride +2 sn, yanlışta −3 sn, doğru
   cevap "Devam" denene kadar kalır, kelime 3 kapı sonra tekrar, turda kelime başına 1 `recordMistake`). Şıklar `pickDistractorWords`
@@ -526,7 +536,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb, matching, word-arena.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb, matching, word-arena, word-wheel.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.

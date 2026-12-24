@@ -43,3 +43,7 @@ Denetimde düzeltilen: "ters boşluk" (bir kelimenin yanlış şık olduğu cüm
 5. **Düşen Kelimeler** (`recognition`): birkaç kelime birden iner, üç anlam sepeti. Zamana Karşı / Bomba ile en çok örtüşen budur; en sona.
 
 Yer: beş oyun mevcut kartların içine sığmaz. Öneri: her biri kendi kartı; 9 kart kuralı ve `DEFAULT_CARD_ORDER` o zaman kullanıcı onayıyla değişir.
+
+# Son durum
+- Kelime Çarkı YAPILDI. Kullanıcı "sisteme yükle, diğerlerini beklet, Kelime Kartları'na geçelim" dedi: Arena + İkizler + Çark ana dala alındı; sırada Kelime Kartları (önce taslak).
+  Zirve Yarışı, Balon, Yılan, Düşen beklemede: kullanıcı söyleyene kadar (Zirve Yarışı, Balon, Yılan, Düşen) BAŞLANMAZ.
