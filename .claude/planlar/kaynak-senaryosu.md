@@ -22,3 +22,9 @@ Deep Research yalnızca uygulamadan kullanılır; API'den kullanımı ücretli. 
   anlamlı/cümle Claude'dan. Uygulamaya "Kaynaklar" bölümü konacak. Eski havuz, yenisi hazır olup kullanıcı onaylayana dek durur.
 - YouTube (Gemini ile) yalnızca "hangi kelimeler vurgulanıyor" sinyalidir; videodaki anlam ve cümle alınmaz.
 - İlk 100 kelime yazıldı, kullanıcının incelemesinde; Gemini denetimi yapılmadı. Liste repoda değil, dosya olarak kullanıcıya gönderildi.
+- Kullanıcı kararı: yeni liste ayrı ve ALFABETİK tek dosyada büyür (şu an 150), uygulamaya parça parça eklenmez. Eski kelimeler "Listeyi indir" ile tek
+  dosyada toplanır; liste bitince kaldırılır, yenisi topluca girer. Bunların hepsi kullanıcı onayıyla.
+- Geçiş notları: `library_import` var olan kelimenin anlamını DEĞİŞTİRMEZ, bu yüzden önce eski silinir sonra yeni alınır (ikisi arasında kelime görünmez,
+  yedek şart). `fetchVisibleWords` id'ye göre AZALAN sıralar: uygulama listesi alfabetik olsun diye sıralama eklenmeli. İlerleme kelime adıyla tutulur,
+  adı aynı kalan kelimelerde korunur. Yeni cümleler `sentences.json`'a, seviyeler `_levels.json`'a girmeli.
+- Gemini'ye tek ana prompt verildi: GÖREV 1 kaynak, 2 YouTube, 3 kelime kontrolü (50'şerlik dosyalar); çıktı `|` ile ayrılmış satırlar.
