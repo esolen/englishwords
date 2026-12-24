@@ -58,3 +58,8 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - Anlam kısa ve doğal olsun; "(olumsuz yönüyle) herkesin bildiği üzere, kötü ün salacak kadar" gibi zorlama yazma. Argo karşılık ("zula") yazma.
 - Dilbilgisi terimi geçen cümlede bilgi tam doğru olsun ("inversion": özneden önce gelen YARDIMCI fiildir).
 - Fiil + edat kalıbında nesne araya girebilir: "_ our old car with an electric one", cevap "replace". Yalnızca nesnesi zorunlu olarak araya giren kalıplarda yap.
+- (2. paket) `icin` alanına anlam grubunun tamamını değil TEK anlamı yaz: "açıklamak" (doğru), "açıklamak, ifşa etmek" (uzun).
+- "delayed" = gecikti/rötar yaptı, "postponed" = ertelendi. Yakın kavramların Türkçesini karıştırma.
+- (İlk 150 kelimenin denetimi) İki doğru cevap doğuran örnekler: "looking for _ customers" (potential / former), "a _ amount of money" (considerable / tiny),
+  "Older people _ to wake up earlier" (tend / refuse), "The box was _ heavy" (very / equally), "managed to _ her fear" (overcome / hide). Çare: cümleye diğer şıkları çelişkili
+  yapan ikinci bir bilgi ekle ("has no customers in Asia yet, so…"). "deny/forget/refuse/hide/regret" gibi her cümleye uyan fiilleri çok dikkatli kullan.
