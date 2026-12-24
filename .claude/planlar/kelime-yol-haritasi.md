@@ -56,6 +56,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
+- **DURAKLATILDI (24 Aralık 2026, kullanıcı).** "Devam et" denince: 18. paketin çıktısı (`018-cikti.json`) yazıldı, OKUNMADI; oradan başla, sonra 019-021 (girdileri hazır). İki saatlik kontrol görevi kapalı; yeniden aç.
 - **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
   Kapsam yalnızca kelime yazma ve denetimdir. Eski kelimeleri silmek, yeni listeyi uygulamaya almak, ana dala birleştirmek ve plan dışı işler için
   yine açık onay gerekir. Kalite kapıları aynen sürer (Opus okuması, tuzaklı kör test, benzer cümle taraması). Aynı anda tek ajan.
