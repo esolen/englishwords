@@ -10,3 +10,8 @@
 - Düzeltilecek hatalar (gerçek oyunda denendi): (1) basılı tutulan tuş (`e.repeat`) soruları peş peşe cevaplıyor; (2) "Yanlışları tekrarla" turundaki
   doğrular tam sayılıyor: iki tekrar kelimeyi hemen Zorlu listesinden çıkarıyor → tekrar turu `practice` olmalı, yanlışı da ikinci kez `recordMistake` etmemeli.
 - Değişmeyecek: soru/şık üretimi, `Confused`, 15 soruda kesişmeme, puan/seri kuralı, eş anlamlı modu, klavye (1-4/A-D, R, Enter).
+
+## Görünüm REDDEDİLDİ (24.12.2026)
+Kullanıcı düz renk + koyu zeminli hâli gerçek ekranlarda görünce: "Çok itici duruyor, hiç uygulama ile alakası yok." Kod dalda duruyor ama ana dala BİRLEŞTİRİLMEZ.
+Ders: yeni ekran ana ekranın dilinden çıkar (lacivert zemin, yuvarlak ince çerçeveli kart, mavi-mor vurgu, Inter/Outfit) ve taslak ana ekranla YAN YANA gösterilir.
+Yeni taslak: `coktan-secmeli-taslak-2.html` (`v=a` koyu kart, `v=b` mavi kart). Onay gelmeden kodlanmaz. Oyun mantığı ve hata düzeltmeleri kalır, yalnızca görünüm değişir.
