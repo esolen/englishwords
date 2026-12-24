@@ -52,3 +52,9 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 ## Ana ajanın bulduğu hatalardan dersler
 - "Family plays a _ role" cümlesine "minor" da uyuyordu; "no physical injury, but the _ effects" cümlesine "economic" de uyuyordu. İki doğru cevap = en ciddi hata.
 - "Children _ learn faster" cümlesine "never" de dilbilgisi olarak uyar; zarf sorularında karşıt anlamlı zarf kullanma.
+- (1. paket) Şıklar fazla kolaydı: "a brilliant _" için "elbow, ceiling", "wrote a _" için "receipt, password", "compete" için "cough, sneeze". A2 ve üstünde şıklar konuya
+  yakın ama cümleye uymayan sözcükler olsun; öğrenci cümleyi anlamadan eleyemesin. Yine de şık testinden geçmeli.
+- İngiliz yazımı kullan, eş anlamlı ve cümlelerde de: immunisation, realise, favour, centre.
+- Anlam kısa ve doğal olsun; "(olumsuz yönüyle) herkesin bildiği üzere, kötü ün salacak kadar" gibi zorlama yazma. Argo karşılık ("zula") yazma.
+- Dilbilgisi terimi geçen cümlede bilgi tam doğru olsun ("inversion": özneden önce gelen YARDIMCI fiildir).
+- Fiil + edat kalıbında nesne araya girebilir: "_ our old car with an electric one", cevap "replace". Yalnızca nesnesi zorunlu olarak araya giren kalıplarda yap.

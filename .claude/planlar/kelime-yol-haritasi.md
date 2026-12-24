@@ -52,3 +52,5 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   listesi de aynı), 872 yalnızca sınav listesi (incelendi), 784 Opus kararı.
 - Sınavlarda 8+ kez geçen C2 kelimeleri C1'e indirildi. Kalıplar eski uygulama listesinden DEĞİL, sıfırdan seçildi.
 - Ajan kuralları `.claude/agents/kelime-yazari.md`. 1. paket (50 kelimelik deneme) yazılıyor; Opus denetleyecek.
+- 1. paket sonucu: 50 kelimede ciddi hata 0; Opus 14 kelimede düzeltme yaptı (9 fazla kolay şık, 2 anlam yazımı, 2 yazım, 2 çeviri, 2 cümle; bazıları aynı kelimede). Kör test 49/49,
+  ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
