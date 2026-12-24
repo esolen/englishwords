@@ -39,3 +39,10 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - NGSL 2.809 kelimenin 1.002'si, NAWL 959'un 486'sı sınav listesinde. Havuzda olmayan: 16 + 202 (protein, amendment, precipitation, infinite gibi akademik kelimeler).
 - Birleşim: sınav + NGSL + NAWL = 5.516; + A1-A2 = 6.222; + en az 2 kanalda geçen YouTube = 6.260 (A1 999, A2 1.236, B1 1.311, B2 1.289, C1 870, C2 312, seviyesi
   belirlenecek 243). Elenecek: tek başına anlamsızlar (pre, semi, ex, founds, mid, neo, sub, trans). Öneri: ilk yayın ~6.000 + seçilmiş kalıplar (kullanıcı onayı bekliyor).
+
+## Seviye belirleme yöntemi (6.000 kelime ve "Kaynaklar" bölümü ONAYLANDI; yöntem onay bekliyor)
+- Ölçüm: ~6.232 adayın 4.972'sinin seviyesi CEFR-J/Octanove'da var, 1.042'sinin yalnızca sınav listesinde, 218'inin hiç yok. Sınav listesi ile ortak 2.195
+  kelimede 1.966 aynı, 137 bir kademe, 92 iki+ kademe farklı (sınav listesi CEFR-J'den türemiş olabilir; tam bağımsız sayma).
+- Kural: önce CEFR-J/Octanove; sınav listesi ve NGSL sırası karşılaştırma. Fark varsa öğretilen ANA anlamın seviyesi. Kaynağı
+  olmayan/tek kaynaklı kelimeye Opus karar verir, benzer kelimelerle kıyaslar. Her kelimeye güven işareti: kaynaklar aynı / Opus karar verdi / emin değil.
+- Yayından sonra gerçek cevaplarla (isimsiz, toplu doğru oranı) yeniden ölçülebilir; ayrı iş, kullanıcı onayı gerekir.
