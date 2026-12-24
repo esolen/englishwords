@@ -254,6 +254,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   yarıya TR→EN (`recall`). Eş anlamlı modunda tüm sorular "≈ ?".
 - Her duraklamadan dönüşte `resume()`: yakın düşmanlar itilir, 1,6 sn koruma. Temas hasarı saniyede en çok 42.
 - Hedef YDS seviyesi süreyle artar (45 sn'de bir; başlangıç için `LevelFocus`). Denge (simülasyon): orta oyuncu ~2,5-3,5 dk; sayıları değiştirirseniz yeniden ölçün.
+- **Görünüm:** gökyüzü adası (taş meydan, ağaçlar, fenerler, bulut denizi), kâşif ve dört düşman türü. Bütün biçimler kodla çizilir; dışarıdan model/doku
+  alınmaz. Ada parçaları `_merge` ile tek geometride (köşe rengi + dip gölgesi), düşmanlar InstancedMesh; kanat/kol hareketi `limb` özniteliğiyle ekran
+  kartında. Sınır: telefonda ≤150 çizim, ≤300 bin üçgen (şu an ~70 / ~170 bin). Parlama düşük, renkler yumuşak kalsın (göz rahatlığı).
+- "Animasyonları azalt" (`arena_calm_v1`, giriş ve duraklatma ekranında): sallanma/sarsıntı durur, oyunun hızı DEĞİŞMEZ.
+- Dururken sahne yeniden çizilmez (pil). Yavaşlık tur boyunca ölçülür (`goLow`: ışıma/gölge kapanır, leke gölge). WebGL bağlamı kaybolursa oyun durur,
+  `rebuildScene` sahneyi yeniden kurar; ilerleme `WordArenaGame`'de olduğundan kaybolmaz.
+- Kural tuzakları (testi var): duraklatma koruması 10 sn'de bir; yanlış cevap canı artıramaz; doğru cevaptan sonra güç ekranı 1,4 sn bekler (`levelAt`);
+  güç sorusundan sonra kelime anı en az 2,5 sn sonra; aynı kelime arka arkaya sorulmaz (`lastKey`, tekrarlar dahil); bitişte her kelime bir kez sayılır.
 - Skor/rekor `_save()` ile bir kez (yarıda çıkılırsa da); rekor `word_arena_best_v1` tam saniye. `cleanupRun()` sahne, dinleyici, zamanlayıcıyı temizler.
 
 ## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)

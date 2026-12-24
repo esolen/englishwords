@@ -6381,33 +6381,27 @@ GAMES['word-bomb'] = WordBombGame;
 // ============================================================================
 class ArenaScene3D {
   constructor(T, wrap, game) {
-    this.T = T;
-    this.game = game;
-    this.wrap = wrap;
-    this.t = 0;
-    this.shake = 0;
-    this.shift = 0;               // üstteki soru paneli kadar görüntü aşağı kayar
-    this.frames = [];
-    this.low = false;
-    this.disposables = [];
+    this.T = T; this.game = game; this.wrap = wrap;
+    this.t = 0; this.shake = 0; this.shift = 0; this.frames = []; this.warm = 0; this.low = false; this.disposables = [];
     this.mobile = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
     const r = this.renderer = new T.WebGLRenderer({ antialias: !this.mobile, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2));
     r.toneMapping = T.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.02;
     r.outputColorSpace = T.SRGBColorSpace;
     r.shadowMap.enabled = true;
     this.canvas = r.domElement;
     this.canvas.className = 'ar3d-canvas';
+    this.onLost = (e) => { e.preventDefault(); this.lost = true; game.sceneLost(); };
+    this.canvas.addEventListener('webglcontextlost', this.onLost);
     wrap.insertBefore(this.canvas, wrap.firstChild);
     this.scene = new T.Scene();
-    this.scene.background = this._tex(4, 256, (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, 0, h);
-      ['#0b1030', '#1e1b4b', '#4c1d95', '#0f172a'].forEach((k, i) => g.addColorStop([0, 0.4, 0.75, 1][i], k));
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-    });
-    this.camera = new T.PerspectiveCamera(42, 1, 0.1, 140);
+    this.scene.background = new T.Color(0x3d5a86);   // bulut aralarından görünen gök
+    this.camera = new T.PerspectiveCamera(38, 1, 0.1, 160);
     this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.v = new T.Vector3(); this.s = new T.Vector3();
     this.e = new T.Euler(); this.c = new T.Color();
+    this.wind = { value: 0 };
+    this._light();
     this._world();
     this._enemies();
     this._items();
@@ -6415,9 +6409,10 @@ class ArenaScene3D {
     this._hero();
     this._effects();
     try {
-      this.composer = new T.EffectComposer(r);
+      // Bilgisayarda kenar yumuşatma ışıma katmanında da sürsün
+      this.composer = new T.EffectComposer(r, this.mobile ? undefined : new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }));
       this.composer.addPass(new T.RenderPass(this.scene, this.camera));
-      this.bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), this.mobile ? 0.3 : 0.36, 0.45, 0.95);
+      this.bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.22, 0.5, 1);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new T.OutputPass());
     } catch (e) { this.composer = null; }
@@ -6435,80 +6430,191 @@ class ArenaScene3D {
     return t;
   }
 
-  _world() {
-    const T = this.T, R = WordArenaGame.R, sc = this.scene;
-    sc.add(new T.HemisphereLight(0xc4b5fd, 0x1e1b4b, 1.5));
-    const sun = this.sun = new T.DirectionalLight(0xfff1d6, 2.4);
+  // Her açılışta aynı ada: sabit tohumlu rastgele
+  _rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+
+  _light() {
+    const T = this.T, sc = this.scene;
+    sc.add(new T.HemisphereLight(0xbfd2ff, 0x6b6a45, 1.15));
+    const sun = this.sun = new T.DirectionalLight(0xffd9a0, 2.9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, this.mobile ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
-    sun.shadow.bias = -0.002;
+    sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
     sc.add(sun, sun.target);
-    // Altıgen karolu zemin
-    const tiles = (line, fill) => (c, w) => {
-      c.fillStyle = fill[0]; c.fillRect(0, 0, w, w);
-      const a = 34, hx = a * Math.sqrt(3), hy = a * 1.5;
-      for (let r = -1; r * hy < w + a; r++) for (let q = -1; q * hx < w + hx; q++) {
-        const x = q * hx + (r & 1 ? hx / 2 : 0), y = r * hy;
-        c.beginPath();
-        for (let k = 0; k < 6; k++) { const t = Math.PI / 3 * k + Math.PI / 6; c.lineTo(x + Math.cos(t) * (a - 2), y + Math.sin(t) * (a - 2)); }
-        c.closePath();
-        c.fillStyle = fill[1 + Math.abs((q * 7 + r * 13) % (fill.length - 1))]; c.fill();
-        c.strokeStyle = line; c.lineWidth = 2; c.stroke();
-      }
-    };
-    const map = this._tex(1024, 1024, tiles('#4338ca', ['#1e1b4b', '#312e81', '#2e2a78', '#37348c', '#2a2670']));
-    const glow = this._tex(1024, 1024, tiles('#241f6b', ['#000', '#000', '#000', '#060515', '#000']));
-    const floor = new T.Mesh(this._keep(new T.CircleGeometry(R + 0.5, 96)),
-      this._keep(new T.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.75, metalness: 0.1 })));
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    const rock = this._keep(new T.MeshStandardMaterial({ color: 0x3b3566, roughness: 0.95, flatShading: true }));
-    const body = new T.Mesh(this._keep(new T.CylinderGeometry(R + 0.5, R * 0.55, 6, 40, 3)), rock);
-    body.position.y = -3.02;
-    const rim = new T.Mesh(this._keep(new T.TorusGeometry(R + 0.5, 0.13, 10, 128)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(1.3, 0.75, 2.4) })));
-    rim.rotation.x = Math.PI / 2;
-    sc.add(floor, body, rim);
-    // Kenar kristalleri ve uçuşan kayalar
-    const put = (mesh, n, fn) => { for (let i = 0; i < n; i++) { fn(i); this.m.compose(this.v, this.q, this.s); mesh.setMatrixAt(i, this.m); } sc.add(mesh); };
-    const cry = new T.InstancedMesh(this._keep(new T.ConeGeometry(0.28, 1, 5)), this._keep(new T.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0e7490, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.3, flatShading: true })), 54);
-    put(cry, 54, (i) => {
-      const a = Math.floor(i / 3) / 18 * Math.PI * 2 + (i % 3) * 0.035, h = 0.5 + ((i * 37) % 10) / 11;
-      this.v.set(Math.cos(a) * (R + 0.1), h / 2, Math.sin(a) * (R + 0.1));
-      this.q.setFromEuler(this.e.set(((i * 13) % 7 - 3) * 0.08, i, ((i * 29) % 7 - 3) * 0.08));
-      this.s.set(1, h, 1);
-    });
-    const rocks = new T.InstancedMesh(this._keep(new T.IcosahedronGeometry(1, 0)), rock, 40);
-    put(rocks, 40, (i) => {
-      const a = i * 2.4, d = R + 5 + (i * 7) % 22;
-      this.v.set(Math.cos(a) * d, -3 - (i * 5) % 9, Math.sin(a) * d);
-      this.q.setFromEuler(this.e.set(i, i * 2, i * 3));
-      this.s.setScalar(0.4 + (i % 5) * 0.35);
-    });
-    const N = 260, p = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, d = R + 4 + Math.random() * 45; p.set([Math.cos(a) * d, -14 + Math.random() * 12, Math.sin(a) * d], i * 3); }
-    const g = this._keep(new T.BufferGeometry());
-    g.setAttribute('position', new T.BufferAttribute(p, 3));
-    sc.add(new T.Points(g, this._keep(new T.PointsMaterial({ color: 0xddd6fe, size: 0.16, transparent: true, opacity: 0.8 }))));
+    // Küçük gökyüzü yansıması: kristal ve metaller düz plastik görünmesin
+    const env = new T.Scene(), g = new T.SphereGeometry(10, 16, 12), p = g.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; this.c.set(y > 0 ? 0xffe9c9 : 0x5a6b52).lerp(new T.Color(y > 0 ? 0x86a9e8 : 0x2b3547), Math.abs(y)); col.push(this.c.r, this.c.g, this.c.b); }
+    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }), pm = new T.PMREMGenerator(this.renderer);
+    env.add(new T.Mesh(g, mat));
+    const rt = this._keep(pm.fromScene(env, 0.04));
+    sc.environment = rt.texture; sc.environmentIntensity = 0.45;
+    pm.dispose(); g.dispose(); mat.dispose();
   }
 
-  // Basit parçaları tek geometride birleştirir (renk köşelerde durur; tek çizimde yüzlerce düşman)
+  // --- Biçim araçları -------------------------------------------------------
+  _rock(r, seed, detail = 1, rough = 0.22) {
+    const g = new this.T.IcosahedronGeometry(r, detail), p = g.attributes.position;
+    const h = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.72 + seed * 9.17) * 43758.5453; return s - Math.floor(s); };
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (h(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 2 * rough;
+      p.setXYZ(i, x * k, y * k, z * k);
+    }
+    g.userData.flat = true;
+    return g;
+  }
+  _lathe(pts, seg = 16) { return new this.T.LatheGeometry(pts.map(p => new this.T.Vector2(p[0], p[1])), seg); }
+
+  // Parçaları tek geometride birleştirir: renk köşelerde durur, alt kısımlar hafif koyulaşır (dip gölgesi).
+  // parça = [geometri, renk, konum, ölçek, dönüş, { limb: [tür, yan, eksenY], ao }]
   _merge(parts) {
-    const T = this.T, pos = [], nor = [], col = [];
-    for (const [geo, color, at, sc, rot] of parts) {
-      const g = geo.toNonIndexed();
+    const T = this.T, pos = [], nor = [], col = [], limb = [];
+    for (const [geo, color, at = [0, 0, 0], sc = 1, rot, o = {}] of parts) {
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      if (geo.userData.flat) g.computeVertexNormals();
+      g.computeBoundingBox();
+      const y0 = g.boundingBox.min.y, yh = Math.max(1e-4, g.boundingBox.max.y - y0), src = g.attributes.position.array.slice();
       this.m.compose(this.v.set(...at), this.q.setFromEuler(this.e.set(...(rot || [0, 0, 0]))), this.s.set(...(Array.isArray(sc) ? sc : [sc, sc, sc])));
       g.applyMatrix4(this.m);
-      const c = Array.isArray(color) ? color : this.c.set(color).toArray();
+      const c = Array.isArray(color) ? color : this.c.set(color).toArray(), ao = o.ao == null ? 0.38 : o.ao, l = o.limb || [0, 0, 0];
       const p = g.attributes.position.array, n = g.attributes.normal.array;
-      for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c[0], c[1], c[2]); }
+      for (let i = 0; i < p.length; i += 3) {
+        const k = 1 - ao * (1 - Math.min(1, (src[i + 1] - y0) / yh * 1.3));
+        pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c[0] * k, c[1] * k, c[2] * k); limb.push(...l);
+      }
       g.dispose(); geo.dispose();
     }
     const out = this._keep(new T.BufferGeometry());
     out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
     out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    out.setAttribute('limb', new T.Float32BufferAttribute(limb, 3));
     return out;
+  }
+
+  // --- Ada ------------------------------------------------------------------
+  _world() {
+    const T = this.T, R = WordArenaGame.R, RO = this.RO = R + 3.4, sc = this.scene, rnd = this._rng(4242), TAU = Math.PI * 2;
+    // Yerleşim önce belirlenir; dip gölgeleri ve ışık lekeleri zemin dokusuna boyanır
+    const props = [], ring = (n, off, d, kind, size, jit = 0) => { for (let i = 0; i < n; i++) props.push({ kind, a: (i + off) / n * TAU + (rnd() - 0.5) * jit, d: d + (rnd() - 0.5) * jit * 2, s: size * (0.85 + rnd() * 0.35), k: rnd() }); };
+    ring(8, 0.5, R + 0.95, 'lamp', 1);
+    ring(8, 0, R + 1.5, 'pillar', 1);
+    ring(15, 0.3, R + 2.2, 'tree', 1, 0.24);
+    ring(22, 0.7, R + 2.2, 'bush', 0.55, 0.3);
+    ring(16, 0.15, R + 2.3, 'rock', 0.6, 0.3);
+    ring(8, 0.24, R + 1.2, 'crystal', 0.8, 0.1);
+    props.forEach(p => { p.x = Math.cos(p.a) * p.d; p.z = Math.sin(p.a) * p.d; });
+    const S = 2048, U = S / (RO * 2), px = v => S / 2 + v * U;
+    const map = this._tex(S, S, (c) => {
+      const blob = (x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col + a + ')'); g.addColorStop(1, col + '0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+      c.fillStyle = '#5f8f4e'; c.fillRect(0, 0, S, S);
+      for (let i = 0; i < 420; i++) blob(rnd() * S, rnd() * S, 50 + rnd() * 150, ['rgba(126,170,86,', 'rgba(58,108,70,', 'rgba(160,178,92,'][i % 3], 0.16);
+      c.lineWidth = 2;
+      for (let i = 0; i < 9000; i++) { const x = rnd() * S, y = rnd() * S; c.strokeStyle = i % 2 ? 'rgba(172,204,112,.28)' : 'rgba(38,82,52,.28)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 6, y - 5 - rnd() * 7); c.stroke(); }
+      // Taş meydan: halkalar hâlinde, kenarı aşınmış, araları yosunlu
+      const stone = (r0, r1, a0, a1, tone) => {
+        const g = 1.8, P = []; const seg = Math.max(2, Math.ceil((a1 - a0) * r1 / 0.5));
+        const j = () => (rnd() - 0.5) * 2.4;
+        for (let i = 0; i <= seg; i++) { const a = a0 + (a1 - a0) * i / seg; P.push([a, r1 * U - g]); }
+        for (let i = seg; i >= 0; i--) { const a = a0 + (a1 - a0) * i / seg; P.push([a, r0 * U + g]); }
+        c.beginPath();
+        P.forEach(([a, r], i) => { const edge = i % (seg + 1) === 0 ? 1 : i % (seg + 1) === seg ? -1 : 0, up = i <= seg ? 1 : -1, aa = a + edge * up * g / r; c.lineTo(S / 2 + Math.cos(aa) * r + j(), S / 2 + Math.sin(aa) * r + j()); });
+        c.closePath();
+        const [h, s, l] = tone;
+        c.fillStyle = `hsl(${h + (rnd() - 0.5) * 12} ${s}% ${l + (rnd() - 0.5) * 9}%)`;
+        c.shadowColor = 'rgba(34,40,28,.6)'; c.shadowBlur = 5; c.shadowOffsetY = 3; c.fill();
+        c.shadowColor = 'transparent'; c.save(); c.clip();
+        c.strokeStyle = 'rgba(255,240,206,.2)'; c.lineWidth = 4; c.stroke();
+        const am = (a0 + a1) / 2, rm = (r0 + r1) / 2 * U;
+        for (let i = 0; i < 5; i++) blob(S / 2 + Math.cos(am) * rm + (rnd() - 0.5) * 90, S / 2 + Math.sin(am) * rm + (rnd() - 0.5) * 90, 12 + rnd() * 36, rnd() > 0.45 ? 'rgba(54,56,66,' : 'rgba(250,236,204,', 0.17);
+        if (rnd() < 0.2) blob(S / 2 + Math.cos(am) * rm, S / 2 + Math.sin(am) * rm, 44, 'rgba(92,134,72,', 0.6);
+        c.restore();
+      };
+      blob(S / 2, S / 2, 14.6 * U, 'rgba(84,86,66,', 0.9);
+      const band = (r0, r1, n, tone, miss = 0) => { const o = rnd(); for (let i = 0; i < n; i++) if (rnd() >= miss) stone(r0, r1, (i + o) / n * TAU, (i + 1 + o) / n * TAU, tone); };
+      const A = [32, 9, 47], B = [34, 26, 50];
+      band(0.02, 1.5, 6, B); band(1.5, 2.3, 16, A); band(3.4, 4.7, 18, A); band(4.7, 6.1, 24, A); band(6.1, 6.8, 40, B); band(6.8, 8.3, 30, A); band(8.3, 9.8, 36, A, 0.03); band(9.8, 11.2, 42, A, 0.12); band(11.2, 12.6, 48, A, 0.42); band(12.6, 14, 52, A, 0.78);
+      // Pusula yıldızı (altın kakma)
+      band(2.3, 3.4, 14, [215, 16, 37]);
+      c.save(); c.translate(S / 2, S / 2);
+      for (let i = 0; i < 16; i++) { c.save(); c.rotate(i / 16 * TAU); const L = (i % 4 === 0 ? 5.6 : i % 2 === 0 ? 3.3 : 2.4) * U, w = (i % 4 === 0 ? 0.42 : 0.26) * U; for (const k of [1, -1]) { c.beginPath(); c.moveTo(0, -L); c.lineTo(w * k, -w * 1.6); c.lineTo(0, 0); c.closePath(); c.fillStyle = k > 0 ? 'rgba(214,168,84,.7)' : 'rgba(146,102,46,.7)'; c.fill(); } c.restore(); }
+      c.strokeStyle = 'rgba(222,176,88,.75)'; c.lineWidth = 5; [3.4, 2.32].forEach(r => { c.beginPath(); c.arc(0, 0, r * U, 0, TAU); c.stroke(); });
+      c.restore();
+      // Çiçekler
+      for (let i = 0; i < 520; i++) { const a = rnd() * TAU, d = (13 + rnd() * 7) * U, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d; c.fillStyle = ['#fff6dc', '#f7c8d8', '#ffe08a', '#c9d4ff'][i % 4]; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.57) * 3, y + Math.sin(k * 1.57) * 3, 2.6, 0, TAU); c.fill(); } c.fillStyle = '#e0a03c'; c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); }
+      props.forEach(p => { const r = { tree: 1.7, pillar: 1.25, bush: 0.9, rock: 1, lamp: 0.7, crystal: 0.9 }[p.kind]; blob(px(p.x) + 6, px(p.z) + 6, r * U, 'rgba(18,34,30,', 0.6); if (p.kind === 'lamp') { const q = (p.d - 1.4) / p.d; blob(px(p.x * q), px(p.z * q), 3.1 * U, 'rgba(255,196,96,', 0.34); } });
+      const g = c.createRadialGradient(S / 2, S / 2, S * 0.4, S / 2, S / 2, S / 2); g.addColorStop(0, 'rgba(30,54,44,0)'); g.addColorStop(1, 'rgba(30,54,44,.45)'); c.fillStyle = g; c.fillRect(0, 0, S, S);
+    });
+    const top = new T.Mesh(this._keep(new T.CircleGeometry(RO, 96)), this._keep(new T.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0 })));
+    top.rotation.x = -Math.PI / 2; top.receiveShadow = true;
+    // Kıyı: çim sarkması + katmanlı kaya
+    const wob = (g, amp, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i); if (Math.hypot(p.getX(i), p.getZ(i)) < 0.2) continue; const k = 1 + amp * (Math.sin(a * 5 + seed + y) * 0.5 + Math.sin(a * 11 + seed * 2 - y * 2) * 0.35 + Math.sin(a * 23 + y * 5) * 0.25); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.userData.flat = true; return g; };
+    const P = [];
+    P.push([wob(new T.CylinderGeometry(RO, RO + 0.1, 0.7, 96, 1, true), 0.004, 1), '#5c8a49', [0, -0.35, 0]]);
+    P.push([wob(new T.CylinderGeometry(RO + 0.05, RO * 0.93, 1.8, 72, 2, true), 0.02, 2), '#8a6f54', [0, -1.5, 0]]);
+    P.push([wob(new T.CylinderGeometry(RO * 0.93, RO * 0.7, 4, 60, 3, true), 0.045, 3), '#6b6470', [0, -4.3, 0]]);
+    P.push([wob(new T.CylinderGeometry(RO * 0.7, RO * 0.22, 6, 44, 4, true), 0.08, 4), '#565468', [0, -9.2, 0]]);
+    // Oyun sınırı: alçak taş bordür
+    for (let i = 0; i < 88; i++) if (rnd() > 0.07) { const a = i / 88 * TAU, h = 0.26 + rnd() * 0.12; P.push([this._box(1.12, h, 0.46, 0.06), rnd() > 0.5 ? '#a9a597' : '#97968f', [Math.cos(a) * (R + 0.22), h / 2 - 0.03, Math.sin(a) * (R + 0.22)], 1, [0, -a + Math.PI / 2 + (rnd() - 0.5) * 0.06, 0]]); }
+    const glow = [], crys = [], leafs = [], leafCol = ['#5f9e54', '#74ae58', '#4b8a57', '#e2a24a', '#d97a4e'];
+    const place = (p, parts, out) => parts.forEach(([g, col, at, s = 1, rot = [0, 0, 0], o]) => { const ca = Math.cos(p.r), sa = Math.sin(p.r); out.push([g, col, [p.x + (at[0] * ca + at[2] * sa) * p.s, at[1] * p.s, p.z + (-at[0] * sa + at[2] * ca) * p.s], Array.isArray(s) ? s.map(v => v * p.s) : s * p.s, [rot[0], rot[1] + p.r, rot[2]], o]); });
+    props.forEach((p, i) => {
+      p.r = p.kind === 'pillar' || p.kind === 'lamp' ? -p.a - Math.PI / 2 : p.k * 6.28;
+      if (p.kind === 'tree') {
+        place(p, [[this._lathe([[0.3, 0], [0.18, 0.35], [0.14, 1.1], [0.1, 1.7]], 7), '#7a5638', [0, 0, 0]]], P);
+        const c = leafCol[i % 7 === 0 ? 3 : i % 9 === 0 ? 4 : i % 3];
+        place(p, [[this._rock(0.95, i, 2, 0.1), c, [0, 2.05, 0], [1, 0.86, 1]], [this._rock(0.62, i + 9, 2, 0.1), c, [0.62, 1.75, 0.2], [1, 0.85, 1]], [this._rock(0.58, i + 5, 2, 0.1), c, [-0.5, 1.72, 0.38], [1, 0.85, 1]], [this._rock(0.6, i + 3, 2, 0.1), c, [-0.05, 2.75, -0.1], [1, 0.9, 1]]].map(x => { x[4] = [0, 0, 0]; x[5] = { ao: 0.5 }; return x; }), leafs);
+      } else if (p.kind === 'bush') place(p, [[this._rock(0.8, i, 1, 0.12), leafCol[i % 3], [0, 0.4, 0], [1, 0.75, 1]], [this._rock(0.55, i + 4, 1, 0.12), leafCol[(i + 1) % 3], [0.72, 0.28, 0.1], [1, 0.75, 1]]], leafs);
+      else if (p.kind === 'rock') place(p, [[this._rock(0.8, i, 1, 0.2), '#8d8b90', [0, 0.3, 0], [1.1, 0.8, 0.95]], [this._rock(0.4, i + 3, 1, 0.2), '#7b7a82', [0.85, 0.12, 0.3]], [this._rock(0.5, i + 6, 1, 0.16), '#6f9a55', [-0.08, 0.72, 0], [1, 0.36, 0.95], [0, 0, 0], { ao: 0.1 }]], P);
+      else if (p.kind === 'pillar') {
+        const h = [2.5, 1.2, 2.5, 1.7][i % 4], tall = h === 2.5, st = '#c4bda8';
+        const parts = [[this._box(1.15, 0.28, 1.15, 0.05), '#a8a292', [0, 0.14, 0]], [this._lathe([[0.48, 0], [0.5, 0.1], [0.4, 0.2], [0.37, 0.3]], 14), st, [0, 0.28, 0]]];
+        const flute = new T.CylinderGeometry(0.34, 0.38, h, 14, 1); flute.userData.flat = true; parts.push([flute, st, [0, 0.55 + h / 2, 0]]);
+        if (tall) parts.push([this._lathe([[0.34, 0], [0.46, 0.14], [0.5, 0.24], [0, 0.24]], 14), st, [0, 0.55 + h, 0]], [this._box(1.05, 0.2, 1.05, 0.04), '#b3ad9b', [0, 0.89 + h, 0]], [this._rock(0.42, i, 1, 0.16), '#6f9a55', [0.12, 1 + h, 0], [1.1, 0.3, 1], [0, 0, 0], { ao: 0.1 }]);
+        else { parts.push([this._rock(0.36, i, 1, 0.25), st, [0, 0.55 + h, 0], [1, 0.6, 1]]); const dr = new T.CylinderGeometry(0.34, 0.34, 1, 14); dr.userData.flat = true; parts.push([dr, '#b8b19d', [1.05, 0.32, 0.15], 1, [0.3, 0, Math.PI / 2]]); }
+        place(p, parts, P);
+      } else if (p.kind === 'lamp') {
+        place(p, [[this._box(0.4, 0.22, 0.4, 0.04), '#8f8a7e', [0, 0.11, 0]], [this._lathe([[0.09, 0], [0.055, 0.2], [0.05, 1.5]], 8), '#3d4152', [0, 0.2, 0]], [this._lathe([[0, 0], [0.2, 0], [0.24, 0.08], [0.17, 0.1]], 6), '#3d4152', [0, 1.68, 0]], [this._lathe([[0.32, 0], [0.12, 0.2], [0.05, 0.34], [0, 0.36]], 6), '#4b5068', [0, 2.12, 0]]], P);
+        place(p, [[this._lathe([[0, 0], [0.13, 0.02], [0.19, 0.2], [0.14, 0.36], [0, 0.38]], 6), [2.3, 1.42, 0.55], [0, 1.77, 0], 1, [0, 0, 0], { ao: 0 }]], glow);
+      } else [[0, 0, 0, 1.5, 0, 0], [0.34, 0, 0.1, 0.95, 0.1, -0.35], [-0.3, 0, 0.16, 1.1, 0.12, 0.3], [0.05, 0, -0.32, 0.8, -0.35, 0]].forEach(([x, y, z, h, rx, rz], k) => { const g = this._lathe([[0.001, 0], [0.2, 0.05], [0.23, 0.62], [0.001, 1]], 6); g.userData.flat = true; place(p, [[g, k % 2 ? '#6fd3e8' : '#8fb6ff', [x, y, z], [1, h, 1], [rx, k, rz], { ao: 0.55 }]], crys); });
+    });
+    // Uzakta süzülen küçük adalar
+    [[-30, -13, -20, 4.6], [27, -9, -27, 3.4], [34, -17, 6, 5.4], [-33, -18, 14, 5], [4, -15, -38, 6], [20, -20, 30, 4.4], [-16, -19, 33, 3.6]].forEach(([x, y, z, r], i) => {
+      P.push([wob(new T.CylinderGeometry(r, r * 0.96, 0.5, 22), 0.05, i), '#6a9a55', [x, y, z]], [wob(new T.CylinderGeometry(r * 0.96, r * 0.12, r * 1.3, 20, 3), 0.12, i), '#6a6272', [x, y - r * 0.65 - 0.2, z]]);
+      for (let k = 0; k < 3; k++) { const a = k * 2.1 + i, d = r * 0.5; P.push([new T.CylinderGeometry(0.12, 0.2, 1.3, 6), '#7a5638', [x + Math.cos(a) * d, y + 0.8, z + Math.sin(a) * d]]); leafs.push([this._rock(1.05, i * 3 + k, 2, 0.1), leafCol[(i + k) % 5], [x + Math.cos(a) * d, y + 2, z + Math.sin(a) * d], 1, [0, 0, 0], { ao: 0.5 }]); }
+    });
+    const solid = (parts, mat, cast) => { const m = new T.Mesh(this._merge(parts), this._keep(mat)); m.castShadow = cast; m.receiveShadow = cast; sc.add(m); return m; };
+    solid(P, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), true);
+    solid(leafs, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), true);
+    solid(glow, new T.MeshBasicMaterial({ vertexColors: true }), false);
+    solid(crys, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.15, emissive: 0x2a5f8a, emissiveIntensity: 0.5 }), true);
+    // Çim tutamları
+    const blade = [-0.5, 0, 0.5].map((k, i) => { const g = new T.ConeGeometry(0.05, 0.4 + (i === 1 ? 0.14 : 0), 3); return [g, '#86b45c', [k * 0.16, 0.2, Math.abs(k) * 0.08], 1, [0, 0, -k * 0.7], { ao: 0.6 }]; });
+    const tufts = new T.InstancedMesh(this._merge(blade), this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 })), 460);
+    for (let i = 0; i < 460; i++) { const a = rnd() * TAU, d = i < 250 ? R + 0.7 + rnd() * 2.4 : 11.6 + rnd() * 5; this.m.compose(this.v.set(Math.cos(a) * d, 0, Math.sin(a) * d), this.q.setFromEuler(this.e.set(0, rnd() * 6, 0)), this.s.setScalar(0.7 + rnd() * 0.7)); tufts.setMatrixAt(i, this.m); }
+    tufts.receiveShadow = true;
+    sc.add(top, tufts);
+    // Bulut denizi
+    const cloud = this._tex(1024, 1024, (c, w) => {
+      const r2 = this._rng(77); c.clearRect(0, 0, w, w);
+      for (let i = 0; i < 46; i++) { const cx = r2() * w, cy = r2() * w, big = 40 + r2() * 90; for (let k = 0; k < 9; k++) { const x = cx + (r2() - 0.5) * big * 3, y = cy + (r2() - 0.5) * big * 0.9, r = big * (0.35 + r2() * 0.5); for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) { if (x + ox < -r || x + ox > w + r || y + oy < -r || y + oy > w + r) continue; const g = c.createRadialGradient(x + ox, y + oy - r * 0.2, 0, x + ox, y + oy, r); g.addColorStop(0, 'rgba(255,238,224,.34)'); g.addColorStop(0.6, 'rgba(214,214,240,.2)'); g.addColorStop(1, 'rgba(190,200,236,0)'); c.fillStyle = g; c.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } } }
+    });
+    cloud.wrapS = cloud.wrapT = T.RepeatWrapping;
+    this.clouds = [[-24, 3, 0.9, 0xb9c6ea], [-15, 2.2, 0.55, 0xffffff]].map(([y, rep, op, col], i) => {
+      const map = i ? this._keep(cloud.clone()) : cloud; map.repeat.set(rep, rep); map.needsUpdate = true;
+      const m = new T.Mesh(this._keep(new T.CircleGeometry(95, 40)), this._keep(new T.MeshBasicMaterial({ map, color: col, transparent: true, opacity: op, depthWrite: false })));
+      m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = -2 + i; sc.add(m); return map;
+    });
+  }
+
+  // Köşeleri kırılmış kutu
+  _box(w, h, d, b) {
+    const T = this.T, s = new T.Shape(), x = w / 2 - b, z = d / 2 - b;
+    s.moveTo(-x, -z); s.lineTo(x, -z); s.lineTo(x, z); s.lineTo(-x, z); s.closePath();
+    const g = new T.ExtrudeGeometry(s, { depth: h - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 });
+    g.rotateX(-Math.PI / 2); g.translate(0, b - h / 2, 0);
+    return g;
   }
 
   _inst(geo, mat, n, shadow) {
@@ -6522,106 +6628,246 @@ class ArenaScene3D {
     return m;
   }
 
+  // Kanat/kol/bacak hareketi ekran kartında: limb = [tür, yan, eksen yüksekliği]; tür 1 kanat, 2 kol-bacak
+  _moving(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = this.wind;
+      const head = 'attribute vec3 limb; uniform float uT;\n';
+      const body = `
+        float ph = uT + float(gl_InstanceID) * 1.7;
+        if (limb.x > 1.5) { float a = sin(ph * 6.0 + limb.y * 1.57) * 0.55; float y = transformed.y - limb.z; float z = transformed.z; transformed.y = limb.z + y * cos(a) - z * sin(a); transformed.z = y * sin(a) + z * cos(a); }
+        else if (limb.x > 0.5) { float a = sin(ph * 15.0) * 0.6 * limb.y; float x = transformed.x - limb.y * 0.45; float y = transformed.y - limb.z; transformed.x = limb.y * 0.45 + x * cos(a) - y * sin(a); transformed.y = limb.z + x * sin(a) + y * cos(a); }`;
+      sh.vertexShader = head + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + body);
+    };
+    return mat;
+  }
+
   _enemies() {
-    const T = this.T, S = (r, a = 14, b = 10) => new T.SphereGeometry(r, a, b);
+    const T = this.T, S = (r, a = 18, b = 12) => new T.SphereGeometry(r, a, b), cone = (r, h, n = 7) => new T.ConeGeometry(r, h, n);
+    const N = { ao: 0 };
     // Gözler +Z yönüne bakar
-    const eyes = (y, z, dx, r, glow) => [-1, 1].flatMap(k => [
-      [S(r, 10, 8), glow || [0.8, 0.8, 0.85], [k * dx, y, z], 1],
-      ...(glow ? [] : [[S(r * 0.55, 8, 6), '#0b0620', [k * dx, y, z + r * 0.62], 1]])
-    ]);
-    const cone = (r, h, n = 6) => new T.ConeGeometry(r, h, n);
-    const mat = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 }));
-    const slime = this._merge([[S(1, 20, 14), '#a855f7', [0, 0.72, 0], [1, 0.8, 1]], [S(1, 16, 8), '#7e22ce', [0, 0.18, 0], [1.13, 0.22, 1.13]], ...eyes(0.95, 0.8, 0.36, 0.24),
-      [cone(0.16, 0.5), '#e9d5ff', [0, 1.65, 0], 1]]);
-    const bat = this._merge([[S(0.75, 14, 10), '#fb7185', [0, 1.1, 0], [0.9, 0.85, 1.15]], [new T.TetrahedronGeometry(0.95), '#e11d48', [-1, 1.25, -0.2], [1, 0.16, 0.7], [0, 0.5, 0.25]], [new T.TetrahedronGeometry(0.95), '#e11d48', [1, 1.25, -0.2], [1, 0.16, 0.7], [0, -0.5, -0.25]],
-      ...eyes(1.25, 0.72, 0.28, 0.17, [2.4, 1.9, 0.5]), [cone(0.16, 0.45, 5), '#9f1239', [-0.38, 1.8, 0], 1], [cone(0.16, 0.45, 5), '#9f1239', [0.38, 1.8, 0], 1]]);
-    const golem = this._merge([[new T.DodecahedronGeometry(1), '#64748b', [0, 1, 0], [1, 0.95, 0.9]], [new T.DodecahedronGeometry(0.42), '#475569', [-1.05, 0.7, 0.2], 1], [new T.DodecahedronGeometry(0.42), '#475569', [1.05, 0.7, 0.2], 1],
-      ...eyes(1.25, 0.82, 0.33, 0.15, [3, 0.9, 0.2]), [new T.BoxGeometry(0.7, 0.12, 0.2), [2.4, 0.6, 0.15], [0, 0.75, 0.86], 1]]);
-    const spikes = [];
-    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; spikes.push([cone(0.17, 0.62, 5), '#fecdd3', [Math.cos(a) * 1.05, 0.85, Math.sin(a) * 1.05], 1, [0, -a, -Math.PI / 2]]); }
-    const crown = [-0.4, 0, 0.4].map(x => [cone(0.17, 0.5, 4), [1.9, 1.2, 0.25], [x, 2.02 - Math.abs(x) * 0.25, 0.1], 1]);
-    const boss = this._merge([[S(1, 26, 18), '#be123c', [0, 1, 0], [1, 0.95, 1]], ...spikes, ...crown, ...eyes(1.3, 0.84, 0.34, 0.24), [new T.TorusGeometry(0.34, 0.07, 6, 14, Math.PI), '#4c0519', [0, 0.72, 0.93], 1]]);
-    this.kinds = { slime: this._inst(slime, mat, 170, true), bat: this._inst(bat, mat, 170, true), golem: this._inst(golem, mat, 170, true), boss: this._inst(boss, mat, 8, true) };
+    const eyes = (y, z, dx, r, brow) => [-1, 1].flatMap(k => [
+      [S(r, 12, 10), [0.92, 0.92, 0.95], [k * dx, y, z], [1, 1.12, 0.6], null, N],
+      [S(r * 0.58, 10, 8), '#1b1030', [k * dx * 0.9, y - r * 0.04, z + r * 0.42], [1, 1.15, 0.6], null, N],
+      [S(r * 0.2, 6, 6), [1.3, 1.3, 1.3], [k * dx * 0.9 + r * 0.2, y + r * 0.32, z + r * 0.72], 1, null, N],
+      ...(brow ? [[this._box(r * 2.1, r * 0.5, r * 0.6, r * 0.1), brow, [k * dx, y + r * 1.02, z + r * 0.2], 1, [0, 0, k * 0.42], N]] : [])]);
+    const mat = this._keep(this._moving(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.02 })));
+    const jelly = this._keep(this._moving(new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.2, metalness: 0 })));
+    const slime = this._merge([
+      [this._lathe([[0, 0], [1.08, 0], [1.2, 0.1], [1.12, 0.3], [1.02, 0.62], [0.82, 1.05], [0.52, 1.36], [0.24, 1.6], [0.08, 1.92], [0, 2]], 26), '#9b5de5', [0, 0, 0], 1, null, { ao: 0.45 }],
+      ...[[1.02, 0.5], [0.95, 2.1], [1.04, 3.6], [0.98, 5.1]].map(([d, a]) => [S(0.26, 10, 8), '#8447cf', [Math.cos(a) * d, 0.1, Math.sin(a) * d], [1.3, 0.55, 1.3]]),
+      ...eyes(0.86, 0.8, 0.33, 0.25, '#5b2aa0'), [new T.TorusGeometry(0.17, 0.045, 6, 12, Math.PI), '#3b1670', [0, 0.52, 1.03], 1, [-0.2, 0, Math.PI], N],
+      [S(0.16, 8, 6), '#e6cfff', [-0.42, 1.28, 0.42], [1.2, 0.7, 0.6], [0, -0.6, 0.6], N]]);
+    const wing = (k) => { const s = new T.Shape(); s.moveTo(0, 0.1); s.quadraticCurveTo(0.7, 0.75, 1.75, 0.42); s.quadraticCurveTo(1.5, 0.12, 1.42, -0.28); s.quadraticCurveTo(1.08, -0.08, 0.92, -0.5); s.quadraticCurveTo(0.6, -0.2, 0.36, -0.52); s.quadraticCurveTo(0.2, -0.2, 0, -0.22); const g = new T.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-1.15);
+      if (k < 0) { const n = g.toNonIndexed ? (g.index ? g.toNonIndexed() : g) : g, p = n.attributes.position; for (let i = 0; i < p.count; i += 3) { const a = [0, 1, 2].map(j => [-p.getX(i + j), p.getY(i + j), p.getZ(i + j)]); p.setXYZ(i, ...a[0]); p.setXYZ(i + 1, ...a[2]); p.setXYZ(i + 2, ...a[1]); } n.computeVertexNormals(); return n; }
+      return g; };
+    const bat = this._merge([[S(0.72), '#e5566d', [0, 1.1, 0], [0.95, 0.92, 1]], [S(0.5), '#f6a5a9', [0, 0.95, 0.32], [0.8, 0.8, 0.7]],
+      ...[-1, 1].flatMap(k => [[wing(k), '#a62a4b', [k * 0.45, 1.2, -0.1], 1, null, { ao: 0.2, limb: [1, k, 1.2] }], [cone(0.2, 0.62, 5), '#a62a4b', [k * 0.4, 1.86, 0], 1, [0, 0, -k * 0.3]], [cone(0.1, 0.4, 5), '#f6a5a9', [k * 0.4, 1.84, 0.1], 1, [0, 0, -k * 0.3], N], [cone(0.055, 0.17, 5), [0.95, 0.93, 0.88], [k * 0.12, 0.76, 0.72], 1, [Math.PI, 0, 0], N], [cone(0.09, 0.24, 5), '#7e1d38', [k * 0.2, 0.42, 0.05], 1, [Math.PI, 0, 0]]]),
+      ...eyes(1.2, 0.62, 0.25, 0.2, '#7e1d38')]);
+    const G = (r, s) => this._rock(r, s, 1, 0.13);
+    const golem = this._merge([[G(0.86, 1), '#8b8a93', [0, 1.28, 0], [1.12, 0.95, 0.85]], [G(0.46, 2), '#9a99a2', [0, 2.05, 0.2], [1.1, 0.85, 1]], [G(0.5, 3), '#6f6d79', [0, 0.72, 0], [1.1, 0.7, 0.9]],
+      ...[-1, 1].flatMap(k => [[G(0.42, 4 + k), '#7d7b87', [k * 1.02, 1.62, 0], 1], [G(0.3, 6 + k), '#6f6d79', [k * 1.2, 1.08, 0.08], [0.9, 1.3, 0.9], null, { limb: [2, k, 1.6] }], [G(0.42, 8 + k), '#8b8a93', [k * 1.24, 0.6, 0.14], 1, null, { limb: [2, k, 1.6] }], [G(0.34, 10 + k), '#6f6d79', [k * 0.42, 0.28, 0], [1, 1, 1.2], null, { limb: [2, -k, 0.8] }], [G(0.36, 12 + k), '#6f9a55', [k * 1.02, 1.93, -0.04], [1.05, 0.4, 1], null, N],
+        [this._rock(0.1, 1, 0, 0), [2.4, 1.1, 0.3], [k * 0.19, 2.08, 0.63], [1.3, 0.9, 0.6], null, N]]),
+      [G(0.3, 15), '#6f9a55', [0.05, 2.4, 0.1], [1.2, 0.4, 1.1], null, N], [this._rock(0.24, 2, 0, 0), [2.2, 0.95, 0.25], [0, 1.36, 0.72], [1, 1.2, 0.5], null, N]]);
+    const horn = (k) => { const c = new T.CatmullRomCurve3([[0, 0, 0], [k * 0.4, 0.12, 0], [k * 0.68, 0.45, 0.05], [k * 0.62, 0.86, 0.16]].map(p => new T.Vector3(...p))); const g = new T.TubeGeometry(c, 10, 0.17, 8), p = g.attributes.position; for (let i = 0; i <= 10; i++) { const ctr = c.getPointAt(i / 10), f = 1 - i / 10 * 0.92; for (let j = 0; j <= 8; j++) { const n = i * 9 + j; p.setXYZ(n, ctr.x + (p.getX(n) - ctr.x) * f, ctr.y + (p.getY(n) - ctr.y) * f, ctr.z + (p.getZ(n) - ctr.z) * f); } } g.computeVertexNormals(); return g; };
+    const spikes = []; for (let i = 0; i < 11; i++) { const a = Math.PI * (0.62 + i / 10 * 1.76) + Math.PI / 2 - 0.62 * 0; spikes.push([cone(0.15, 0.5, 6), '#f3d9b8', [Math.cos(a) * 1.02, 0.62, Math.sin(a) * 1.02], 1, [0, -a, -Math.PI / 2]]); }
+    const boss = this._merge([[this._lathe([[0, 0], [0.95, 0.02], [1.14, 0.3], [1.12, 0.8], [0.95, 1.3], [0.6, 1.66], [0, 1.8]], 30), '#c2334d', [0, 0, 0], 1, null, { ao: 0.5 }], [S(0.72), '#f0a08a', [0, 0.68, 0.52], [0.95, 0.8, 0.8]], ...spikes,
+      ...[-1, 1].flatMap(k => [[horn(k), '#f3d9b8', [k * 0.6, 1.42, 0]], [G(0.3, 3), '#8f1f38', [k * 0.5, 0.12, 0.35], [1, 0.6, 1.4]], [cone(0.07, 0.2, 5), [0.95, 0.93, 0.88], [k * 0.2, 0.86, 1.08], 1, null, N]]),
+      ...eyes(1.22, 0.83, 0.33, 0.22, '#6e1429'), [new T.TorusGeometry(0.3, 0.05, 6, 16, Math.PI), '#4c0f1d', [0, 0.78, 1.06], 1, [0, 0, 0], N],
+      [this._lathe([[0.42, 0], [0.46, 0.05], [0.42, 0.24]], 16), [0.95, 0.62, 0.16], [0, 1.68, 0], 1, null, N], ...Array.from({ length: 7 }, (_, i) => { const a = i / 7 * 6.283; return [cone(0.1, 0.34, 4), [1.05, 0.7, 0.2], [Math.cos(a) * 0.42, 2.06, Math.sin(a) * 0.42], 1, null, N]; })]);
+    this.kinds = { slime: this._inst(slime, jelly, 170, true), bat: this._inst(bat, mat, 170, true), golem: this._inst(golem, this._keep(this._moving(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))), 170, true), boss: this._inst(boss, jelly, 8, true) };
   }
 
   _items() {
-    const T = this.T;
-    this.bullets = this._inst(this._keep(new T.SphereGeometry(0.15, 8, 6)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(2.6, 2.1, 0.7) })), 260);
-    this.gems = this._inst(this._keep(new T.OctahedronGeometry(0.2)), this._keep(new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x155e75, roughness: 0.15, metalness: 0.4, flatShading: true })), 240);
-    this.orbs = this._inst(this._keep(new T.OctahedronGeometry(0.34)), this._keep(new T.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 1.2, roughness: 0.15, metalness: 0.3, flatShading: true })), 4);
+    const T = this.T, dia = (r, h) => { const g = this._lathe([[0.001, -h], [r, -h * 0.12], [r * 0.72, h * 0.3], [0.001, h * 0.42]], 6); g.userData.flat = true; return this._keep(g.toNonIndexed()); };
+    const flat = (g) => { g.computeVertexNormals(); return g; };
+    this.bullets = this._inst(this._keep(new T.SphereGeometry(0.1, 10, 8)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(1.7, 1.05, 0.3) })), 260);
+    this.gems = this._inst(flat(dia(0.2, 0.36)), this._keep(new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x1b7fa0, emissiveIntensity: 0.55, roughness: 0.1, metalness: 0.1, flatShading: true })), 240);
+    this.orbs = this._inst(flat(dia(0.32, 0.6)), this._keep(new T.MeshStandardMaterial({ color: 0x8fdcff, emissive: 0x2a86c8, emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.1, flatShading: true })), 4);
   }
 
   _pads() {
-    const T = this.T;
-    const beamTex = this._tex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.75)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    const PR = WordArenaGame.PAD_R;
-    const base = this._keep(new T.CylinderGeometry(PR, PR + 0.12, 0.12, 40)), ring = this._keep(new T.TorusGeometry(PR, 0.08, 8, 48));
-    const disc = this._keep(new T.CircleGeometry(PR - 0.05, 40)), beam = this._keep(new T.CylinderGeometry(PR * 0.94, PR, 3.4, 32, 1, true));
+    const T = this.T, PR = WordArenaGame.PAD_R;
+    const beamTex = this._tex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.7)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    // Taş kaide + işlemeli halka
+    const rune = this._tex(256, 256, (c, w) => { c.translate(w / 2, w / 2); c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 118, 0, 7); c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 88, 0, 7); c.stroke(); for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, -110); c.lineTo(i % 3 ? 5 : 11, -101); c.lineTo(0, -92); c.lineTo(i % 3 ? -5 : -11, -101); c.closePath(); c.fill(); } });
+    const base = this._merge([[this._lathe([[0, 0], [PR + 0.22, 0], [PR + 0.2, 0.09], [PR + 0.08, 0.14], [0, 0.14]], 40), '#4a4c5e', [0, 0, 0], 1, null, { ao: 0.3 }], ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 6.283; return [this._box(0.34, 0.2, 0.2, 0.03), '#c9b27a', [Math.cos(a) * (PR + 0.13), 0.1, Math.sin(a) * (PR + 0.13)], 1, [0, -a + Math.PI / 2, 0]]; })]);
+    const bm = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 }));
+    const face = this._keep(new T.CircleGeometry(PR, 40)), disc = this._keep(new T.CircleGeometry(PR * 0.93, 40)), beam = this._keep(new T.CylinderGeometry(PR * 1.02, PR * 0.98, 2.6, 32, 1, true));
     this.pads = WordArenaGame.COLORS.map(col => {
       const c = new T.Color(col), g = new T.Group();
-      const b = new T.Mesh(base, this._keep(new T.MeshStandardMaterial({ color: c.clone().multiplyScalar(0.35), roughness: 0.5 })));
-      b.position.y = 0.06; b.receiveShadow = true;
-      const r = new T.Mesh(ring, this._keep(new T.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.7) })));
-      r.rotation.x = Math.PI / 2; r.position.y = 0.13;
-      const d = new T.Mesh(disc, this._keep(new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 })));
-      d.rotation.x = -Math.PI / 2; d.position.y = 0.14;
-      const l = new T.Mesh(beam, this._keep(new T.MeshBasicMaterial({ color: c, map: beamTex, transparent: true, opacity: 0.4, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })));
-      l.position.y = 1.8;
-      g.add(b, r, d, l);
-      g.visible = false;
-      this.scene.add(g);
-      return { g, disc: d, beam: l };
+      const b = new T.Mesh(base, bm); b.receiveShadow = true;
+      const f = new T.Mesh(face, this._keep(new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, depthWrite: false }))); f.rotation.x = -Math.PI / 2; f.position.y = 0.15;
+      const r = new T.Mesh(face, this._keep(new T.MeshBasicMaterial({ color: c.clone().multiplyScalar(1.25), map: rune, transparent: true, depthWrite: false }))); r.rotation.x = -Math.PI / 2; r.position.y = 0.17; r.renderOrder = 2;
+      const d = new T.Mesh(disc, this._keep(new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthWrite: false }))); d.rotation.x = -Math.PI / 2; d.position.y = 0.16; d.renderOrder = 1;
+      const l = new T.Mesh(beam, this._keep(new T.MeshBasicMaterial({ color: c, map: beamTex, transparent: true, opacity: 0.4, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }))); l.position.y = 1.45;
+      g.add(b, f, d, r, l); g.visible = false; this.scene.add(g);
+      return { g, disc: d, beam: l, rune: r };
     });
   }
 
+  // Kâşif: kapüşonlu pelerin, atkı, kristal asa. Eklemli: bacaklar, pelerin, atkı ve asa ayrı oynar.
   _hero() {
-    const T = this.T, h = this.hero = new T.Group();
-    const M = (o) => this._keep(new T.MeshStandardMaterial(o)), G = (g) => this._keep(g);
-    const white = M({ color: 0xaab8cc, roughness: 0.3, metalness: 0.2 }), blue = M({ color: 0x2563eb, roughness: 0.35, metalness: 0.3 }), dark = M({ color: 0x0f172a, roughness: 0.25, metalness: 0.5 });
-    const cyan = this._keep(new T.MeshBasicMaterial({ color: new T.Color(0.5, 1.9, 2.3) }));
-    const add = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx) => { const m = new T.Mesh(G(geo), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; this.bodyG.add(m); return m; };
+    const T = this.T, h = this.hero = new T.Group(), S = (r, a = 20, b = 14) => new T.SphereGeometry(r, a, b), N = { ao: 0 };
+    const cloth = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, side: T.DoubleSide }));
+    const part = (parts, y = 0) => { const m = new T.Mesh(this._merge(parts), cloth); m.castShadow = true; m.position.y = y; return m; };
+    const blue = '#2f6fd0', deep = '#1f4a96', gold = '#e8b44c', skin = '#f3c8a0', coat = '#efe6d2';
     this.bodyG = new T.Group();
-    add(new T.SphereGeometry(0.42, 20, 14), blue, 0, 0.62, 0, 1, 0.95, 0.9);
-    add(new T.SphereGeometry(0.46, 22, 16), white, 0, 1.24, 0, 1.08, 0.9, 1);
-    add(new T.SphereGeometry(0.36, 18, 12), dark, 0, 1.24, 0.2, 1.1, 0.72, 0.9);
-    [-0.15, 0.15].forEach(x => add(new T.SphereGeometry(0.07, 8, 8), cyan, x, 1.27, 0.51, 1, 1.5, 0.6));
-    add(new T.CylinderGeometry(0.02, 0.02, 0.3, 6), white, 0, 1.8, 0);
-    add(new T.SphereGeometry(0.08, 10, 8), cyan, 0, 1.98, 0);
-    add(new T.TorusGeometry(0.3, 0.06, 8, 24), cyan, 0, 0.2, 0).rotation.x = Math.PI / 2;
+    const torso = part([
+      [this._lathe([[0, 0.34], [0.36, 0.34], [0.4, 0.42], [0.34, 0.7], [0.27, 0.95], [0.18, 1.04], [0, 1.05]], 18), coat],
+      [this._lathe([[0.37, 0], [0.385, 0.03], [0.37, 0.1], [0.34, 0.12]], 18), '#7a4a2a', [0, 0.52, 0]], [this._box(0.15, 0.13, 0.08, 0.02), gold, [0, 0.58, 0.37], 1, null, N],
+      ...[-1, 1].flatMap(k => [[new T.CapsuleGeometry(0.095, 0.24, 4, 8), coat, [k * 0.37, 0.82, 0.08], 1, [-0.5, 0, k * 0.5]], [S(0.105, 10, 8), '#7a4a2a', [k * 0.47, 0.68, 0.2]]])]);
+    const head = this.head = part([
+      [S(0.38), skin, [0, 0, 0.05], [1, 0.95, 0.92], null, { ao: 0.2 }],
+      [this._lathe([[0.36, -0.32], [0.45, -0.18], [0.47, 0.04], [0.4, 0.26], [0.24, 0.42], [0.1, 0.52], [0, 0.55]], 20), blue, [0, 0.02, -0.11], [1.02, 1, 1.02], [-0.78, 0, 0], { ao: 0.25 }],
+      [new T.ConeGeometry(0.17, 0.5, 10), blue, [0, 0.3, -0.58], 1, [-1.7, 0, 0]], [S(0.075, 10, 8), gold, [0, 0.27, -0.84], 1, null, N],
+      [new T.TorusGeometry(0.36, 0.05, 8, 26), gold, [0, 0.1, 0.1], [1.06, 1.06, 1], [-0.62, 0, 0], N],
+      ...[-1, 1].flatMap(k => [[S(0.058, 10, 8), '#2a1a16', [k * 0.13, 0.09, 0.35], [1.15, 1.5, 0.6], null, N], [S(0.05, 8, 6), '#f09a86', [k * 0.23, -0.05, 0.33], [1.2, 0.7, 0.4], null, N]]),
+      [S(0.2, 10, 8), '#6b3f22', [0.03, 0.27, 0.2], [1.3, 0.5, 0.62], [-0.5, 0, 0.12], N]], 1.32);
+    const cw = 14, ch = 5, cg = new T.PlaneGeometry(1, 1, cw, ch), cp = cg.attributes.position;
+    for (let i = 0; i < cp.count; i++) { const u = cp.getX(i) + 0.5, v = 0.5 - cp.getY(i), a = Math.PI * (0.94 + u * 1.12), r = 0.27 + v * 0.36 + Math.sin(u * Math.PI * 5) * 0.03 * v; cp.setXYZ(i, Math.cos(a) * r, -v * 0.88, Math.sin(a) * r * 0.92); }
+    cg.computeVertexNormals();
+    this.cape = part([[cg, blue, [0, 0, 0], 1, null, { ao: 0.45 }], [new T.TorusGeometry(0.28, 0.09, 8, 22), '#e8694a', [0, 0.02, 0.03], [1, 0.95, 1], [Math.PI / 2, 0, 0], N]], 1.04);
+    const sc = new T.BoxGeometry(0.17, 0.045, 0.62, 1, 1, 4); sc.translate(0, 0, -0.31);
+    this.scarf = part([[sc, '#e8694a', [0.14, 0, -0.2], 1, [0.35, 0.25, 0], N]], 1.06);
+    this.legs = [-1, 1].map(k => { const m = part([[new T.CapsuleGeometry(0.1, 0.16, 4, 8), deep, [0, -0.12, 0]], [S(0.135, 12, 8), '#6b3f22', [0, -0.29, 0.05], [1, 0.72, 1.4]]], 0.4); m.position.x = k * 0.16; return m; });
+    this.bodyG.add(torso, head, this.cape, this.scarf, ...this.legs);
     this.gun = new T.Group();
-    const gun = new T.Mesh(G(new T.CylinderGeometry(0.1, 0.14, 0.6, 10)), dark);
-    gun.rotation.x = Math.PI / 2; gun.position.set(0.55, 0.75, 0.25); gun.castShadow = true;
-    const tip = new T.Mesh(G(new T.SphereGeometry(0.1, 8, 8)), this._keep(new T.MeshBasicMaterial({ color: new T.Color(2.2, 1.6, 0.4) })));
-    tip.position.set(0.55, 0.75, 0.58);
-    this.gun.add(gun, tip);
+    const staff = part([[new T.CylinderGeometry(0.035, 0.05, 1.5, 8), '#7a5230', [0, 0, 0], 1, null, { ao: 0.2 }], [new T.TorusGeometry(0.15, 0.032, 8, 18, 4.6), gold, [0, 0.9, 0], 1, [0, 0, -0.75], N], [this._lathe([[0.05, 0], [0.075, 0.04], [0.05, 0.1]], 10), gold, [0, 0.68, 0], 1, null, N]]);
+    const cr = this._lathe([[0.001, -0.17], [0.1, 0], [0.001, 0.19]], 6); cr.userData.flat = true;
+    this.tip = new T.Mesh(this._merge([[cr, [1, 1, 1], [0, 0, 0], 1, null, N]]), this._keep(new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.5, 0.75) })));
+    this.tip.position.y = 0.92; staff.add(this.tip);
+    staff.position.set(0.5, 0.86, 0.26); staff.rotation.x = 0.42;
+    this.gun.add(staff);
     h.add(this.bodyG, this.gun);
-    this.shield = new T.Mesh(G(new T.SphereGeometry(1.15, 24, 16)), this._keep(new T.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.2, depthWrite: false, blending: T.AdditiveBlending })));
-    this.shield.position.y = 0.85;
-    h.add(this.shield);
-    this.lamp = new T.PointLight(0x7dd3fc, 12, 8, 1.6);
-    this.lamp.position.set(0, 3.4, 0);
-    h.add(this.lamp);
+    this.shield = new T.Mesh(this._keep(new T.SphereGeometry(1.12, 28, 18)), this._keep(new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: 'varying vec3 n; varying vec3 e; void main(){ vec4 m = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix*normal); e = normalize(-m.xyz); gl_Position = projectionMatrix*m; }',
+      fragmentShader: 'varying vec3 n; varying vec3 e; void main(){ float f = pow(1.-abs(dot(n,e)), 2.4); gl_FragColor = vec4(vec3(.45,.82,1.)*(.06+f*.75), 1.); }' })));
+    this.shield.position.y = 0.85; h.add(this.shield);
+    // Ayak altı halkası: kalabalıkta kâşif kaybolmasın
+    this.mark = new T.Mesh(this._keep(new T.RingGeometry(0.6, 0.7, 40)), this._keep(new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })));
+    this.mark.rotation.x = -Math.PI / 2; this.mark.position.y = 0.03; h.add(this.mark);
     this.scene.add(h);
+    h.scale.setScalar(1.12);
   }
 
   _effects() {
     const T = this.T;
+    const rt = this._tex(256, 256, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, w * 0.3, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.8, 'rgba(255,255,255,.55)'); g.addColorStop(0.93, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+    const geo = this._keep(new T.PlaneGeometry(2, 2));
     this.rings = Array.from({ length: 6 }, () => {
-      const m = new T.Mesh(this.ringGeo || (this.ringGeo = this._keep(new T.RingGeometry(0.88, 1, 64))),
-        this._keep(new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending })));
-      m.rotation.x = -Math.PI / 2; m.position.y = 0.25; m.visible = false;
-      m.userData.life = 0;
-      this.scene.add(m);
-      return m;
+      const m = new T.Mesh(geo, this._keep(new T.MeshBasicMaterial({ map: rt, color: 0xfbbf24, transparent: true, depthWrite: false })));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.2; m.visible = false; m.userData.life = 0; this.scene.add(m); return m;
     });
     const N = this.N = 420;
     this.p = { pos: new Float32Array(N * 3).fill(-99), vel: new Float32Array(N * 3), col: new Float32Array(N * 3), life: new Float32Array(N), i: 0 };
     const g = this._keep(new T.BufferGeometry());
-    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
-    g.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
-    this.pts = new T.Points(g, this._keep(new T.PointsMaterial({ size: 0.2, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })));
-    this.pts.frustumCulled = false;
-    this.scene.add(this.pts);
+    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3)); g.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
+    const dot = this._tex(64, 64, (c, w) => { const q = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); q.addColorStop(0, '#fff'); q.addColorStop(0.45, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, w, w); });
+    this.pts = new T.Points(g, this._keep(new T.PointsMaterial({ map: dot, size: 0.3, vertexColors: true, transparent: true, depthWrite: false })));
+    this.pts.frustumCulled = false; this.scene.add(this.pts);
+  }
+
+  _set(mesh, i, x, y, z, ry, sx, sy, light, sz = sx, rx = 0) {
+    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, 0, 'YXZ')), this.s.set(sx, sy, sz));
+    mesh.setMatrixAt(i, this.m);
+    mesh.setColorAt(i, light == null ? this.c.setRGB(1, 1, 1) : typeof light === 'number' ? this.c.setRGB(light, light, light) : this.c.set(light));
+  }
+
+  render(dt, raw) {
+    const g = this.game, p = g.player, still = g.reducedMotion;
+    this.t += dt;
+    if (!still) { this.wind.value = this.t; this.clouds.forEach((c, i) => { c.offset.x = this.t * (0.0012 + i * 0.0016); }); }
+    const t = this.t, n = { slime: 0, bat: 0, golem: 0, boss: 0 };
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      const m = this.kinds[e.kind], hop = still ? 0 : Math.abs(Math.sin(t * 6 * e.pace + e.seed)), grow = Math.min(1, e.age * 3);
+      const y = e.kind === 'bat' ? 0.35 + hop * 0.25 : e.kind === 'golem' ? hop * 0.05 : hop * e.r * 0.4, sq = e.kind === 'slime' ? 0.88 + hop * 0.22 : 1;
+      this._set(m, n[e.kind]++, e.x, y, e.z, Math.atan2(p.x - e.x, p.z - e.z), e.r * grow * (2 - sq) * 1.06, e.r * grow * sq * 1.06, e.flash > 0 ? 2 : 1);
+    }
+    for (const k in this.kinds) this._flush(this.kinds[k], n[k]);
+    g.bullets.forEach((b, i) => this._set(this.bullets, i, b.x, 0.9, b.z, Math.atan2(b.vx, b.vz), 0.85, 0.85, null, 2.6));
+    this._flush(this.bullets, Math.min(260, g.bullets.length));
+    g.gems.forEach((b, i) => this._set(this.gems, i, b.x, 0.5 + (still ? 0 : Math.sin(t * 3 + i) * 0.08), b.z, t * 1.4 + i, b.v > 1 ? 1.35 : 1, b.v > 1 ? 1.35 : 1, b.v > 1 ? '#cbb2ff' : '#8fe6ff'));
+    this._flush(this.gems, g.gems.length);
+    const orb = g.orbitPoints(); orb.forEach((o, i) => this._set(this.orbs, i, o.x, 0.9, o.z, t * 3, 1, 1)); this._flush(this.orbs, orb.length);
+    this.pads.forEach((pad, i) => {
+      const d = g.wave && g.wave.pads[i]; pad.g.visible = !!d; if (!d) return;
+      pad.g.position.set(d.x, 0, d.z); pad.disc.scale.setScalar(Math.max(0.001, d.charge)); pad.rune.rotation.z = still ? 0 : t * 0.25;
+      pad.beam.material.opacity = 0.34 + d.charge * 0.35;
+    });
+    const h = this.hero; h.position.set(p.x, 0, p.z);
+    const turn = (o, a, k) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * k); };
+    turn(this.bodyG, Math.atan2(p.dirX, p.dirZ), 12); turn(this.gun, p.aim, 18);
+    const run = this.run = (this.run || 0) + ((p.moving ? 1 : 0) - (this.run || 0)) * Math.min(1, dt * 9), st = Math.sin(t * 13) * run;
+    this.legs[0].rotation.x = st * 0.8; this.legs[1].rotation.x = -st * 0.8;
+    this.bodyG.position.y = still ? 0 : Math.abs(Math.cos(t * 13)) * 0.07 * run + Math.sin(t * 2.4) * 0.012;
+    this.bodyG.rotation.x = 0.14 * run; this.head.rotation.x = -0.2 - 0.12 * run; this.cape.rotation.x = 0.42 * run + (still ? 0 : Math.sin(t * 5) * 0.05); this.scarf.rotation.x = -0.35 * run + (still ? 0 : Math.sin(t * 7) * 0.12);
+    this.shield.visible = p.grace > 0;
+    this.mark.material.color.set(p.hurt > 0 ? 0xff4d5e : 0xffffff); this.mark.material.opacity = p.hurt > 0 ? 0.95 : 0.6;
+    if (this.blobs) {      // gölge kapalıyken ayak altı lekesi
+      let k = 0;
+      for (const e of g.enemies) if (!e.dead && k < 400) this._set(this.blobs, k++, e.x, 0.02, e.z, 0, e.r * 1.3, 1);
+      if (h.visible) this._set(this.blobs, k++, p.x, 0.02, p.z, 0, 0.5, 1);
+      this._flush(this.blobs, k);
+    }
+    this.sun.position.set(p.x - 9, 15, p.z + 4); this.sun.target.position.set(p.x, 0, p.z);
+    for (const r of this.rings) {
+      if (!r.visible) continue;
+      const u = r.userData;
+      u.life -= dt * 1.7;
+      if (u.life <= 0) { r.visible = false; continue; }
+      r.scale.setScalar(u.radius * (1 - u.life * u.life) + 0.1);
+      r.material.opacity = u.life * 0.85;
+    }
+    const P = this.p;
+    for (let i = 0; i < this.N; i++) {
+      const j = i * 3;
+      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
+      P.life[i] -= dt;
+      P.vel[j + 1] -= 13 * dt;
+      P.pos[j] += P.vel[j] * dt; P.pos[j + 1] = Math.max(0.05, P.pos[j + 1] + P.vel[j + 1] * dt); P.pos[j + 2] += P.vel[j + 2] * dt;
+    }
+    this.pts.geometry.attributes.position.needsUpdate = true;
+    this.pts.geometry.attributes.color.needsUpdate = true;
+    // Kamera oyuncuyu izler; sarsıntı hafiftir, "Animasyonları azalt" açıkken yoktur
+    const cam = this.camera, k = this.placed ? Math.min(1, dt * 5) : 1; this.placed = true;
+    this.fx0 = (this.fx0 || 0) + (p.x - (this.fx0 || 0)) * k; this.fz0 = (this.fz0 || 0) + (p.z - (this.fz0 || 0)) * k;
+    this.shake = Math.max(0, this.shake - dt * 2);
+    const sh = still ? 0 : this.shake * this.shake * 0.3;
+    cam.position.set(this.fx0 + Math.sin(t * 47) * sh, this.dist * 0.8, this.fz0 + this.dist * 0.6 + Math.sin(t * 53 + 1) * sh); cam.lookAt(this.fx0, 0, this.fz0);
+    this.shift += (g.panelPx - this.shift) * (still ? 1 : Math.min(1, dt * 6)); cam.setViewOffset(this.W, this.H, 0, -this.shift / 2, this.W, this.H); cam.updateMatrixWorld();
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
+    // Otomatik kalite: tur boyunca ölçülür (düşman çoğalınca da yavaşlayabilir). İlk kareler ve sekme dönüşleri sayılmaz
+    if (!this.low && dt > 0 && raw < 0.25 && ++this.warm > 30) {
+      this.frames.push(raw);
+      if (this.frames.length === 60) { const avg = this.frames.reduce((a, b) => a + b, 0) / 60; this.frames = []; if (avg > 0.027) this.goLow(); }
+    }
+  }
+
+  // Yavaş cihaz: ışıma ve gerçek gölge kapanır, çözünürlük düşer, gölge yerine leke çizilir
+  goLow() {
+    const T = this.T;
+    this.low = true;
+    if (this.composer) { this.composer.dispose(); this.composer = null; }
+    this.sun.castShadow = false;
+    const tex = this._tex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(18,28,26,.6)'); g.addColorStop(1, 'rgba(18,28,26,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
+    const geo = this._keep(new T.PlaneGeometry(2.4, 2.4)); geo.rotateX(-Math.PI / 2);
+    this.blobs = this._inst(geo, this._keep(new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })), 401);
+    this.renderer.setPixelRatio(1);
+    this.resize(this.W, this.H);
+  }
+  resize(w, h) {
+    this.W = w; this.H = h; this.renderer.setSize(w, h, false); this.canvas.style.height = h + 'px'; this.camera.aspect = w / h;
+    const half = Math.tan(this.camera.fov * Math.PI / 360); this.dist = Math.max(20, 7.6 / half / (w / h));   // dar ekranda da yatayda en az ~15 birim
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+  }
+  _flush(mesh, n) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+
+  // Dünya noktasının ekrandaki yeri (px)
+  project(x, z, y = 0) {
+    this.v.set(x, y, z).project(this.camera);
+    return { x: (this.v.x + 1) / 2 * this.W, y: (1 - this.v.y) / 2 * this.H };
   }
 
   burst(x, z, color, n, speed = 5) {
@@ -6647,129 +6893,15 @@ class ArenaScene3D {
   fx(type, d) {
     if (type === 'kill') this.burst(d.x, d.z, { slime: '#c084fc', bat: '#fb7185', golem: '#94a3b8', boss: '#fda4af' }[d.kind], d.kind === 'boss' ? 60 : 9, d.kind === 'boss' ? 10 : 5);
     else if (type === 'correct') { this.ring(d.x, d.z, 7, d.color); this.burst(d.x, d.z, d.color, 60, 9); this.burst(d.x, d.z, '#ffffff', 20, 6); }
-    else if (type === 'wrong') { this.burst(d.x, d.z, '#f43f5e', 40, 8); this.shake = 0.7; }
+    else if (type === 'wrong') { this.burst(d.x, d.z, '#f43f5e', 40, 8); this.shake = 0.6; }
     else if (type === 'nova') this.ring(d.x, d.z, d.r, '#22d3ee');
     else if (type === 'level') { this.ring(d.x, d.z, 5, '#fbbf24'); this.burst(d.x, d.z, '#fde68a', 40, 7); }
     else if (type === 'boss') this.shake = 0.8;
     else if (type === 'dead') { this.hero.visible = false; this.burst(d.x, d.z, '#60a5fa', 90, 10); this.ring(d.x, d.z, 6, '#60a5fa'); this.shake = 1; }
   }
 
-  resize(w, h) {
-    this.W = w; this.H = h;
-    this.renderer.setSize(w, h, false);
-    this.canvas.style.height = h + 'px';
-    this.camera.aspect = w / h;
-    // Dar ekranda da çevre görünsün: yatayda en az ~15 birim
-    const half = Math.tan(this.camera.fov * Math.PI / 360);
-    this.dist = Math.max(18.5, 7.6 / half / (w / h));
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
-  }
-
-  // Dünya noktasının ekrandaki yeri (px)
-  project(x, z, y = 0) {
-    this.v.set(x, y, z).project(this.camera);
-    return { x: (this.v.x + 1) / 2 * this.W, y: (1 - this.v.y) / 2 * this.H };
-  }
-
-  _set(mesh, i, x, y, z, ry, sx, sy, light) {
-    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(0, ry, 0)), this.s.set(sx, sy, sx));
-    mesh.setMatrixAt(i, this.m);
-    mesh.setColorAt(i, light == null ? this.c.setRGB(1, 1, 1) : typeof light === 'number' ? this.c.setRGB(light, light, light) : this.c.set(light));
-  }
-
-  render(dt, raw) {
-    const g = this.game, p = g.player, still = g.reducedMotion;
-    this.t += dt;
-    const t = this.t, n = { slime: 0, bat: 0, golem: 0, boss: 0 };
-    for (const e of g.enemies) {
-      if (e.dead) continue;
-      const m = this.kinds[e.kind], hop = still ? 0 : Math.abs(Math.sin(t * 6 * e.pace + e.seed)), grow = Math.min(1, e.age * 3);
-      const y = e.kind === 'bat' ? 0.25 + hop * 0.3 : e.kind === 'golem' ? hop * 0.08 : hop * e.r * 0.45, sq = e.kind === 'slime' ? 0.86 + hop * 0.24 : 1;
-      this._set(m, n[e.kind]++, e.x, y, e.z, Math.atan2(p.x - e.x, p.z - e.z), e.r * grow * (2 - sq) * 1.02, e.r * grow * sq, e.flash > 0 ? 3.2 : 1);
-    }
-    for (const k in this.kinds) this._flush(this.kinds[k], n[k]);
-    g.bullets.forEach((b, i) => this._set(this.bullets, i, b.x, 0.75, b.z, Math.atan2(b.vx, b.vz), 1, 1));
-    this._flush(this.bullets, Math.min(260, g.bullets.length));
-    g.gems.forEach((b, i) => this._set(this.gems, i, b.x, 0.42 + (still ? 0 : Math.sin(t * 3 + i) * 0.1), b.z, t * 2 + i, b.v > 1 ? 1.35 : 1, b.v > 1 ? 1.35 : 1, b.v > 1 ? '#c4b5fd' : '#67e8f9'));
-    this._flush(this.gems, g.gems.length);
-    const orb = g.orbitPoints();
-    orb.forEach((o, i) => this._set(this.orbs, i, o.x, 0.8, o.z, t * 5, 1, 1));
-    this._flush(this.orbs, orb.length);
-
-    this.pads.forEach((pad, i) => {
-      const d = g.wave && g.wave.pads[i];
-      pad.g.visible = !!d;
-      if (!d) return;
-      pad.g.position.set(d.x, 0, d.z);
-      pad.disc.scale.setScalar(Math.max(0.001, d.charge));
-      pad.beam.material.opacity = 0.32 + (still ? 0 : Math.sin(t * 4 + i) * 0.08) + d.charge * 0.35;
-    });
-
-    const h = this.hero;
-    h.position.set(p.x, still ? 0.05 : 0.08 + Math.sin(t * 5) * 0.05, p.z);
-    const turn = (o, a, k) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * k); };
-    turn(this.bodyG, Math.atan2(p.dirX, p.dirZ), 12);
-    turn(this.gun, p.aim, 18);
-    this.bodyG.rotation.x += ((p.moving ? 0.2 : 0) - this.bodyG.rotation.x) * Math.min(1, dt * 8);
-    h.scale.setScalar(p.hurt > 0 ? 1.08 : 1);
-    this.lamp.color.set(p.hurt > 0 ? 0xff3355 : 0x7dd3fc);
-    this.shield.visible = p.grace > 0;
-    this.sun.position.set(p.x - 7, 17, p.z + 6);
-    this.sun.target.position.set(p.x, 0, p.z);
-
-    for (const r of this.rings) {
-      if (!r.visible) continue;
-      const u = r.userData;
-      u.life -= dt * 2.1;
-      if (u.life <= 0) { r.visible = false; continue; }
-      r.scale.setScalar(u.radius * (1 - u.life * u.life) + 0.1);
-      r.material.opacity = u.life;
-    }
-    const P = this.p;
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3;
-      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
-      P.life[i] -= dt;
-      P.vel[j + 1] -= 13 * dt;
-      P.pos[j] += P.vel[j] * dt; P.pos[j + 1] = Math.max(0.05, P.pos[j + 1] + P.vel[j + 1] * dt); P.pos[j + 2] += P.vel[j + 2] * dt;
-    }
-    this.pts.geometry.attributes.position.needsUpdate = true;
-    this.pts.geometry.attributes.color.needsUpdate = true;
-
-    // Kamera oyuncuyu izler
-    const cam = this.camera, k = this.placed ? Math.min(1, dt * 5) : 1;
-    this.placed = true;
-    this.fx0 = (this.fx0 || 0) + (p.x - (this.fx0 || 0)) * k;
-    this.fz0 = (this.fz0 || 0) + (p.z - (this.fz0 || 0)) * k;
-    this.shake = Math.max(0, this.shake - dt * 2);
-    const sh = still ? 0 : this.shake * 0.35;
-    cam.position.set(this.fx0 + (Math.random() - 0.5) * sh, this.dist * 0.86, this.fz0 + this.dist * 0.52 + (Math.random() - 0.5) * sh);
-    cam.lookAt(this.fx0, 0, this.fz0);
-    this.shift += (g.panelPx - this.shift) * Math.min(1, dt * 6);
-    cam.setViewOffset(this.W, this.H, 0, -this.shift / 2, this.W, this.H);
-    cam.updateMatrixWorld();
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
-
-    // Otomatik kalite: ilk saniyeler yavaşsa ışıma ve gölge kapanır, çözünürlük düşer
-    if (!this.low && this.frames.length < 90) {
-      this.frames.push(raw);
-      if (this.frames.length === 90 && this.frames.slice(30).reduce((a, b) => a + b, 0) / 60 > 0.027) {
-        this.low = true;
-        if (this.composer) { this.composer.dispose(); this.composer = null; }
-        this.sun.castShadow = false;
-        this.renderer.setPixelRatio(1);
-        this.resize(this.W, this.H);
-      }
-    }
-  }
-
-  _flush(mesh, n) {
-    mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-
   dispose() {
+    this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
     this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     if (this.composer) this.composer.dispose();
@@ -6806,9 +6938,10 @@ class ArenaScene2D {
     const g = this.game, c = this.ctx, p = g.player;
     this.shift += (g.panelPx - this.shift) * Math.min(1, dt * 6);
     const dot = (x, z, r, col, stroke) => { const q = this.project(x, z); c.beginPath(); c.arc(q.x, q.y, r * this.k, 0, 6.2832); if (stroke) { c.strokeStyle = col; c.lineWidth = stroke; c.stroke(); } else { c.fillStyle = col; c.fill(); } };
-    c.fillStyle = '#0b1030'; c.fillRect(0, 0, this.W, this.H);
-    dot(0, 0, WordArenaGame.R + 0.5, '#312e81');
-    dot(0, 0, WordArenaGame.R + 0.5, '#a78bfa', 4);
+    c.fillStyle = '#3d5a86'; c.fillRect(0, 0, this.W, this.H);
+    dot(0, 0, WordArenaGame.R + 0.5, '#4f7a48');
+    dot(0, 0, 12.6, '#7b6d62');
+    dot(0, 0, WordArenaGame.R + 0.5, '#a9a597', 4);
     if (g.wave) g.wave.pads.forEach((d, i) => { const col = WordArenaGame.COLORS[i]; dot(d.x, d.z, WordArenaGame.PAD_R, col, 4); if (d.charge > 0) dot(d.x, d.z, WordArenaGame.PAD_R * d.charge, col); });
     g.gems.forEach(b => dot(b.x, b.z, 0.16, '#67e8f9'));
     g.enemies.forEach(e => dot(e.x, e.z, e.r, e.flash > 0 ? '#fff' : { slime: '#a855f7', bat: '#fb7185', golem: '#94a3b8', boss: '#e11d48' }[e.kind]));
@@ -6822,6 +6955,7 @@ class ArenaScene2D {
 
 class WordArenaGame {
   static BEST_KEY = 'word_arena_best_v1';
+  static CALM_KEY = 'arena_calm_v1';
   static R = 17;               // ada yarıçapı (birim)
   static PAD_R = 1.35;         // cevap dairesi
   static HOLD = 0.6;           // cevap için dairede durma süresi (sn)
@@ -6851,6 +6985,18 @@ class WordArenaGame {
     this.scene = null;
     this.saved = null;
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    try { const c = localStorage.getItem(WordArenaGame.CALM_KEY); if (c) this.reducedMotion = c === '1'; } catch (e) { /* depolama kapalı */ }
+  }
+
+  // "Animasyonları azalt": sallanma, zıplama ve sarsıntı durur, parçacık azalır (oyunun hızı değişmez)
+  calmHtml() { return `<label class="ar3d-calm"><input type="checkbox" id="arena-calm" ${this.reducedMotion ? 'checked' : ''}> Animasyonları azalt</label>`; }
+  bindCalm() {
+    const el = this.$('arena-calm');
+    if (el) el.addEventListener('change', () => {
+      this.reducedMotion = el.checked;
+      if (this.wrap) this.wrap.classList.toggle('mc3d-still', el.checked);
+      try { localStorage.setItem(WordArenaGame.CALM_KEY, el.checked ? '1' : '0'); } catch (e) { /* yoksay */ }
+    });
   }
 
   get stage() { return document.getElementById('game-stage'); }
@@ -6893,7 +7039,9 @@ class WordArenaGame {
         </div>
         ${best ? `<p class="mb-4 text-sm text-slate-400">Rekorun <b class="text-amber-300">${this.fmtTime(best.time)}</b>, ${best.gold || 0} kelime</p>` : ''}
         <button id="arena-start-btn" class="px-8 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Adaya İn</button>
+        ${this.calmHtml()}
       </div>`;
+    this.bindCalm();
     this.$('arena-start-btn').addEventListener('click', () => { AudioService.playSfx('click'); this.startRun(); });
   }
 
@@ -6910,7 +7058,7 @@ class WordArenaGame {
     this.wave = null; this.nextWaveAt = 3; this.waveGap = 5;
     this.spawnAcc = 0; this.fireAcc = 0; this.novaAcc = 0; this.nextBossAt = 60;
     this.collected = []; this.missed = new Map(); this.seen = new Set(); this.repeats = []; this.asked = 0;
-    this.queue = []; this.pendingLevelUps = 0; this.hudAcc = 0; this.slow = 1; this.panelPx = 0;
+    this.queue = []; this.lastKey = null; this.pendingLevelUps = 0; this.levelAt = 0; this.pauseGraceAt = -99; this.hudAcc = 0; this.slow = 1; this.panelPx = 0;
     this.keys = {}; this.joy = null; this.auto = null;
     updateGameScore(0);
     this.stage.innerHTML = `
@@ -6938,11 +7086,8 @@ class WordArenaGame {
     const run = this.run = (this.run || 0) + 1;
     NightCourierGame.loadThree().then(T => {
       if (run !== this.run || this.phase !== 'loading') return;
-      try { this.scene = T ? new ArenaScene3D(T, this.wrap, this) : null; } catch (e) {
-        console.warn('3D arena açılamadı:', e);
-        this.wrap.querySelectorAll('canvas').forEach(c => c.remove());
-      }
-      if (!this.scene) this.scene = new ArenaScene2D(this.wrap, this);
+      this.T = T;
+      this.makeScene();
       this.$('arena-loading').remove();
       this.resize();
       this.bindRunEvents();
@@ -6951,6 +7096,30 @@ class WordArenaGame {
       this.notice(this.scene.canvas && window.matchMedia('(pointer: coarse)').matches ? 'Parmağını sürükleyerek koş' : 'WASD veya ok tuşlarıyla koş', 'cyan');
       this.raf = requestAnimationFrame(ts => this.loop(ts));
     });
+  }
+
+  makeScene() {
+    try { this.scene = this.T ? new ArenaScene3D(this.T, this.wrap, this) : null; } catch (e) {
+      console.warn('3D arena açılamadı:', e);
+      this.scene = null;
+      this.wrap.querySelectorAll('canvas').forEach(c => c.remove());
+    }
+    if (!this.scene) this.scene = new ArenaScene2D(this.wrap, this);
+  }
+
+  // Telefon 3D belleği geri aldı (uygulama değiştirme, bellek darlığı): oyun durur, sahne yeniden kurulur
+  sceneLost() {
+    this.pause();
+    this._later(() => this.rebuildScene(), 300);
+  }
+
+  rebuildScene() {
+    if (!this.scene || !this.scene.lost || document.hidden) return;      // gizliyken kurulmaz, dönünce kurulur
+    this.canvasOff.forEach(off => off());
+    this.scene.dispose();
+    this.makeScene();
+    this.resize();
+    this.bindCanvas();
   }
 
   xpFor(level) { return 5 + level * 3 + Math.floor(level * level * 0.5); }
@@ -6982,8 +7151,14 @@ class WordArenaGame {
     this.on(window, 'keyup', (e) => { this.keys[String(e.key || '').toLowerCase()] = false; });
     this.on(window, 'blur', () => this.releaseInput());     // tuş basılı kalmış gibi yürümesin
     this.on(window, 'resize', () => this.resize());
-    this.on(document, 'visibilitychange', () => { if (document.hidden) this.pause(); });
-    const c = this.scene.canvas;
+    this.on(document, 'visibilitychange', () => { if (document.hidden) this.pause(); else this.rebuildScene(); });
+    this.on(this.$('arena-pause-btn'), 'click', () => this.togglePause());
+    this.on(this.$('arena-q'), 'click', (e) => { const b = e.target.closest('[data-pad]'); if (b) this.walkTo(Number(b.dataset.pad)); });
+    this.bindCanvas();
+  }
+
+  bindCanvas() {
+    const c = this.scene.canvas, from = this.listeners.length;
     const pos = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     this.on(c, 'pointerdown', (e) => {
       if (this.phase !== 'play') return;
@@ -6996,8 +7171,7 @@ class WordArenaGame {
     const end = (e) => { if (this.joy && this.joy.id === e.pointerId) this.joy = null; };
     this.on(c, 'pointerup', end);
     this.on(c, 'pointercancel', end);
-    this.on(this.$('arena-pause-btn'), 'click', () => this.togglePause());
-    this.on(this.$('arena-q'), 'click', (e) => { const b = e.target.closest('[data-pad]'); if (b) this.walkTo(Number(b.dataset.pad)); });
+    this.canvasOff = this.listeners.splice(from);
   }
 
   releaseInput() { this.keys = {}; this.joy = null; }
@@ -7007,6 +7181,7 @@ class WordArenaGame {
     const top = this.wrap.getBoundingClientRect().top + window.scrollY;
     const h = Math.round(Math.max(420, Math.min(window.innerHeight - top - (window.innerWidth < 640 ? 30 : 14), 720)));
     this.scene.resize(Math.max(280, this.wrap.clientWidth), h);
+    this.idle = 0;
   }
 
   // --- Döngü -------------------------------------------------------------------
@@ -7016,8 +7191,10 @@ class WordArenaGame {
     this.last = ts;
     if (this.phase === 'play') this.update(dt);
     if (!this.scene) return;
-    // Oyun durakken (açıklama, soru) sahne donuk kalır; ölürken efektler sürer
-    this.scene.render(this.phase === 'play' || this.phase === 'dying' ? dt : 0, raw);
+    // Oyun durakken (açıklama, soru) son görüntü ekranda kalır, yeniden çizilmez (pil); ölürken efektler sürer
+    const live = this.phase === 'play' || this.phase === 'dying';
+    this.idle = live ? 0 : this.idle + 1;
+    if (this.idle < 3 && !this.scene.lost) this.scene.render(live ? dt : 0, raw);
     this.drawMarks();
     this.drawJoy();
     this.raf = requestAnimationFrame(t => this.loop(t));
@@ -7065,7 +7242,7 @@ class WordArenaGame {
     }
 
     if (this.wave) { this.updateWave(dt); if (this.phase !== 'play') return; }
-    else if (this.pendingLevelUps > 0) { this.openLevelUp(); return; }
+    else if (this.pendingLevelUps > 0 && this.t >= this.levelAt) { this.openLevelUp(); return; }
     else if (this.t >= this.nextWaveAt) this.startWave();
 
     this._weapons(dt);
@@ -7131,6 +7308,8 @@ class WordArenaGame {
     if (e.kind === 'boss') d *= 0.3;
     const p = this.player, dx = e.x - p.x, dz = e.z - p.z, l = Math.hypot(dx, dz) || 1;
     e.x += dx / l * d; e.z += dz / l * d;
+    const far = Math.hypot(e.x, e.z) / WordArenaGame.R;      // adanın dışına düşmesin
+    if (far > 1) { e.x /= far; e.z /= far; }
   }
 
   _moveEnemies(dt) {
@@ -7178,7 +7357,11 @@ class WordArenaGame {
     e.dead = true;
     this.kills++;
     this.scene.fx('kill', e);
-    const drop = (x, z, v) => { if (this.gems.length < 230) this.gems.push({ x, z, v }); };
+    const drop = (x, z, v) => {
+      if (this.gems.length >= 230) { this.gems[Math.floor(Math.random() * this.gems.length)].v += v; return; }   // yer yoksa değeri kaybolmasın
+      const k = Math.max(1, Math.hypot(x, z) / (WordArenaGame.R - 0.7));      // oyuncunun erişebileceği yere
+      this.gems.push({ x: x / k, z: z / k, v });
+    };
     if (e.kind === 'boss') for (let i = 0; i < 12; i++) drop(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, 2);
     else drop(e.x, e.z, e.kind === 'golem' ? 3 : 1);
   }
@@ -7193,11 +7376,11 @@ class WordArenaGame {
   pickWord() {
     this.asked++;
     const due = this.repeats.findIndex(r => r.at <= this.asked);
-    if (due >= 0) return this.repeats.splice(due, 1)[0].word;
+    if (due >= 0) { const again = this.repeats.splice(due, 1)[0].word; this.lastKey = WordProgress.key(again); return again; }
     if (!this.queue.length) this.queue = WordProgress.order(this.pool, { gameType: 'word-arena', limit: 400 }).slice();
     const max = Math.min(5, (LevelFocus.current() || 1) + Math.floor(this.t / 45));
     let i = this.queue.findIndex(w => (Number(w.ydsLevel) || 1) <= max && WordProgress.key(w) !== this.lastKey);
-    if (i < 0) i = 0;
+    if (i < 0) i = Math.max(0, this.queue.findIndex(w => WordProgress.key(w) !== this.lastKey));
     // Seviye süzgeci kuyruğun sonundaki (günlük hedefi aşan) yeni kelimelere atlamasın
     if (DailyGoal.left() <= 0 && !WordProgress.get(this.queue[i])) {
       const j = this.queue.findIndex(w => WordProgress.get(w) && WordProgress.key(w) !== this.lastKey);
@@ -7316,13 +7499,14 @@ class WordArenaGame {
       this.scene.fx('correct', { x: at.x, z: at.z, color: WordArenaGame.COLORS[i] });
       for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - at.x, e.z - at.z) < 7) { if (e.kind === 'boss') this.hurtEnemy(e, 70); else this.killEnemy(e); }
       this.addXp(8);
+      this.levelAt = this.t + 1.4;                       // önce doğru cevabın anlamı okunsun, güç ekranı sonra
       AudioService.playSfx('correct');
       this.notice(q.kind === 'syn' ? synonymExplainText(q.syn) : `${q.word.en} = ${q.word.tr}`, 'green');
       this.updateHud();
       return;
     }
     this._wrong(q, o);
-    p.hp = Math.max(5, p.hp - 15);                       // yanlış cevap tek başına öldürmez
+    p.hp = Math.max(Math.min(5, p.hp), p.hp - 15);       // yanlış cevap tek başına öldürmez, can da kazandırmaz
     AudioService.playSfx('wrong');
     this.scene.fx('wrong', i < 0 ? p : pads[i]);
     this.updateHud();
@@ -7367,8 +7551,14 @@ class WordArenaGame {
     if (['play', 'dying', 'over', 'destroyed'].includes(this.phase)) return;
     this.$('arena-overlay').classList.add('hidden');
     this.$('arena-overlay').innerHTML = '';
-    this.player.grace = 1.6;
-    this.enemies.forEach(e => { if (Math.hypot(e.x - this.player.x, e.z - this.player.z) < 4) this.push(e, 2.5); });
+    // Koruma duraklatmada en çok 10 saniyede bir verilir; yoksa art arda duraklatan hiç ölmez
+    const paused = this.phase === 'pause';
+    if (!paused || this.t - this.pauseGraceAt > 10) {
+      if (paused) this.pauseGraceAt = this.t;
+      this.player.grace = 1.6;
+      this.enemies.forEach(e => { if (Math.hypot(e.x - this.player.x, e.z - this.player.z) < 4) this.push(e, 2.5); });
+    }
+    if (this.phase === 'quiz') this.nextWaveAt = Math.max(this.nextWaveAt, this.t + 2.5);   // iki soru üst üste gelmesin
     this.phase = 'play';
     this.updateHud();
     if (document.hidden) this.pause();
@@ -7384,7 +7574,8 @@ class WordArenaGame {
       <h3 class="text-xl font-bold text-white mb-1">Duraklatıldı</h3>
       <p class="text-sm text-slate-300 mb-4">${this.fmtTime(this.t)}, ${this.gold} kelime, seviye ${this.level}</p>
       <div class="flex justify-center gap-3"><button class="mc3d-continue" data-main>Devam <span>(Enter)</span></button>
-      <button id="arena-quit-btn" class="px-4 rounded-xl bg-slate-800 text-slate-200 text-sm border border-slate-600">Turu Bitir</button></div></div>`);
+      <button id="arena-quit-btn" class="px-4 rounded-xl bg-slate-800 text-slate-200 text-sm border border-slate-600">Turu Bitir</button></div>${this.calmHtml()}</div>`);
+    this.bindCalm();
     this.$('arena-overlay').querySelector('[data-main]').addEventListener('click', () => this.resume());
     this.$('arena-quit-btn').addEventListener('click', () => { this.phase = 'dying'; this._save(); this.renderOver(); });
   }
@@ -7513,7 +7704,8 @@ class WordArenaGame {
     this.phase = 'over';
     updateGameScore(score);
     if (isRecord) AudioService.playSfx('win');
-    const missed = Array.from(this.missed.values()).map(m => m.word), total = this.collected.length + missed.length;
+    const missed = Array.from(this.missed.values()).map(m => m.word);
+    const known = this.collected.filter(w => !this.missed.has(WordProgress.key(w))), total = known.length + missed.length;   // her kelime bir kez
     const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
     const list = (title, arr, tone) => arr.length ? `<div><p class="text-xs text-slate-400 mb-1.5">${title} (${arr.length})</p>
       <div class="space-y-1.5 max-h-56 overflow-y-auto">${arr.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-${tone}-500/30 text-sm"><b class="text-${tone}-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">= ${escapeHtml(w.tr)}</span></div>`).join('')}</div></div>` : '';
@@ -7524,11 +7716,11 @@ class WordArenaGame {
         <h3 class="text-2xl font-bold font-display text-white mb-1">${isRecord ? 'Yeni rekor!' : 'Ada düştü'}</h3>
         <p class="text-slate-400 text-sm mb-4">${prev ? (isRecord ? `Eski rekorun ${this.fmtTime(prev.time)}.` : `Rekorun ${this.fmtTime(prev.time)}.`) : 'İlk turun, sıradaki hedef bunu geçmek.'}</p>
         <div class="w-full max-w-lg grid grid-cols-4 gap-2.5 mb-6">
-          ${stat('Doğru', this.gold, 'text-emerald-300')}${stat('İlk seferde', total ? '%' + Math.round(this.collected.length / total * 100) : '-', 'text-white')}
+          ${stat('Doğru', this.gold, 'text-emerald-300')}${stat('İlk seferde', total ? '%' + Math.round(known.length / total * 100) : '-', 'text-white')}
           ${stat('Seviye', this.level, 'text-cyan-300')}${stat('Düşman', this.kills, 'text-violet-300')}
         </div>
-        <div class="w-full grid grid-cols-1 ${missed.length && this.collected.length ? 'sm:grid-cols-2' : ''} gap-4 mb-5 text-left">
-          ${list('Kaçırdığın kelimeler', missed, 'rose')}${list('Bildiğin kelimeler', this.collected, 'emerald')}
+        <div class="w-full grid grid-cols-1 ${missed.length && known.length ? 'sm:grid-cols-2' : ''} gap-4 mb-5 text-left">
+          ${list('Kaçırdığın kelimeler', missed, 'rose')}${list('Bildiğin kelimeler', known, 'emerald')}
         </div>
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="arena-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
@@ -7553,6 +7745,8 @@ class WordArenaGame {
     clearTimeout(this._noticeTimer);
     this.listeners.forEach(off => off());
     this.listeners = [];
+    (this.canvasOff || []).forEach(off => off());
+    this.canvasOff = [];
     if (this.scene) { this.scene.dispose(); this.scene = null; }
   }
 
