@@ -1130,6 +1130,63 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
   .fb3d-options .mc3d-letter { display: none; }
 }
 
+/* === Mini Deneme (Boşluk Doldurma): seçim ekranı, sınav, sonuç === (tahta ve tuşlar .fb3d-* / .mc3d-* ile ortak) */
+.me-menu { width: 100%; max-width: 640px; display: grid; gap: 14px; }
+.me-choice { padding: 16px; border-radius: 18px; text-align: center; color: #e2e8f0; background: linear-gradient(180deg, #134e4a, #0f2a33); border: 1px solid rgba(153,246,228,.28); box-shadow: 0 8px 0 #0b3b38; }
+.me-choice h3 { font-size: 1.2rem; font-weight: 800; color: #fff; }
+.me-choice p { margin: 6px 0 12px; font-size: .9rem; line-height: 1.4; }
+.me-choice .me-why { margin: 10px 0; font-weight: 700; color: #99f6e4; }
+.me-seg { display: inline-flex; gap: 6px; }
+.me-seg button { min-height: 40px; padding: 8px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #cbd5e1; background: #1e293b; border: 1px solid #475569; }
+.me-seg button.on { color: #042f2e; background: #5eead4; border-color: #ccfbf1; }
+.me-seg button.on::before { content: '✓ '; }
+.me-start { width: 100%; max-width: 280px; min-height: 46px; border-radius: 12px; font-weight: 800; color: #fff; background: #0d9488; box-shadow: 0 5px 0 #115e59; }
+.me-start:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #115e59; }
+.me-start:disabled { opacity: .45; }
+.me-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; color: #94a3b8; }
+.me-top b { color: #e2e8f0; }
+.me-warn { padding: 2px 8px; border-radius: 8px; border: 2px solid #fbbf24; color: #fde68a; font-size: 12px; font-weight: 800; }
+.me-warn[hidden] { display: none; }
+.me-timer { font-variant-numeric: tabular-nums; font-weight: 800; color: #e2e8f0; }
+.me-timer.low { color: #fde68a; text-decoration: underline; }
+.me .fb3d-board { min-height: 150px; justify-content: center; }
+.fb3d-slot.me-filled { min-width: 0; background: #334155; box-shadow: 0 4px 0 #0b1220; }
+.me .mc3d-key.me-picked .mc3d-cap { transform: translateY(-2px); background: linear-gradient(180deg, #0f766e, #115e59); border: 3px solid #fff; color: #fff; }
+.me .mc3d-key.me-picked .mc3d-cap::after { content: '✓'; margin-left: auto; font-weight: 800; }
+.me-nav { width: 100%; display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; margin-top: 10px; }
+.me-nav button { min-height: 44px; padding: 6px 4px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #e2e8f0; background: #1e293b; border: 1px solid #475569; }
+.me-nav button:disabled { opacity: .35; }
+.me-nav button.on { color: #451a03; background: #fbbf24; border-color: #fde68a; }
+.me-map { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 8px; margin-top: 14px; }
+.me-map button { position: relative; min-height: 40px; border-radius: 10px; font-size: 13px; font-weight: 800; color: #94a3b8; background: transparent; border: 2px dashed #64748b; }
+.me-map button.done { color: #042f2e; background: #5eead4; border: 2px solid #5eead4; }
+.me-map button.flag::after { content: '⚑'; position: absolute; top: -8px; right: -5px; padding: 0 3px; border-radius: 6px; font-size: 12px; line-height: 16px; color: #451a03; background: #fbbf24; }
+.me-map button.now { outline: 3px solid #fff; outline-offset: 2px; }
+.me-legend { margin: 10px 0 14px; font-size: 11px; text-align: center; color: #94a3b8; }
+.me-confirm { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(2,6,23,.82); }
+.me-confirm[hidden] { display: none; }
+.me-confirm > div { width: 100%; max-width: 340px; padding: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; border-radius: 18px; text-align: center; background: #0f172a; border: 1px solid #475569; }
+.me-confirm p { width: 100%; margin-bottom: 6px; font-weight: 700; color: #fff; }
+.me-confirm button { min-height: 44px; padding: 8px 18px; border-radius: 12px; font-size: 14px; font-weight: 700; color: #e2e8f0; background: #1e293b; border: 1px solid #475569; }
+.me-confirm #me-yes { color: #fff; background: #0d9488; border-color: #5eead4; }
+.me-list { width: 100%; margin-bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; list-style: none; }
+.me-res { padding: 10px 12px; border-radius: 12px; text-align: left; font-size: .9rem; line-height: 1.45; color: #e2e8f0; background: rgba(15,23,42,.75); border: 1px solid #334155; border-left: 5px solid #10b981; overflow-wrap: anywhere; }
+.me-res.bad { border-color: #fb7185; border-width: 2px 2px 2px 8px; }
+.me-res.blank { border: 2px dashed #fbbf24; }
+.me-res-head { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 12px; color: #94a3b8; }
+.me-res.ok .me-res-head b { color: #6ee7b7; }
+.me-res.bad .me-res-head b { color: #fda4af; }
+.me-res.blank .me-res-head b { color: #fde68a; }
+.me-res-sent { font-weight: 600; color: #fff; }
+.me-res-sent b { color: #5eead4; text-decoration: underline; }
+.me-res-tr { color: #99f6e4; }
+.me-res-mean { margin-top: 4px; }
+.me-res-mine { margin-top: 4px; color: #fecdd3; }
+@media (max-width: 639px) {
+  .me .fb3d-scene { margin-bottom: 18px; }
+  .me .fb3d-board { min-height: 118px; padding: 10px 12px 12px; }
+}
+
 /* === Kelime Bombası 3D === (sahne: BombScene3D; .has3d yoksa SVG bomba görünür) */
 .bomb-scene { display: grid; }
 .bomb-scene > svg, .bomb-canvas, .bomb-explain { grid-area: 1 / 1; }

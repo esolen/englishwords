@@ -20,7 +20,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   let p=await page(b,{viewport:{width:1100,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
   p.setDefaultTimeout(6000); const G=f=>p.evaluate(f);
 
-  await G(()=>launchGame('fill-blanks')); await p.waitForTimeout(900);
+  await G(()=>launchGame('fill-blanks')); await p.click('#fb-practice-btn'); await p.waitForTimeout(900);
   const a=await G(()=>{const g=currentGameInstance; return {n:g.queue.length,phase:g.phase,sent:g.words.filter(w=>SentenceBank.get(w)).length,cov:WordStore.getWords().filter(w=>SentenceBank.get(w)).length,bank:SentenceBank.map.size};});
   ok(a.n===15&&a.sent===15&&a.phase==='play'&&a.cov>=570,'15 soru, hepsi cümleli; kütüphanede karşılık',a);
   // tüm cümleler: soru üretimi
@@ -53,11 +53,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.click('#blank-options-container [data-correct="true"]'); await p.waitForTimeout(80); await G(()=>{closeGame(); launchGame('matching');}); await p.waitForTimeout(1200);
   ok(await G(()=>!document.querySelector('.fb3d,.fb3d-fly')),'uçuş sırasında çıkınca başka oyunun üstüne yazmaz'); await G(()=>closeGame());
   // cümle dosyası yüklenemezse
-  const n=await page(b,{viewport:{width:1000,height:900},serviceWorkers:'block'}); await n.route('**/sentences.json',r=>r.abort()); await login(n,'ayse','Ayse12345'); await n.waitForTimeout(1000); await n.evaluate(()=>launchGame('fill-blanks')); await n.waitForTimeout(600);
+  const n=await page(b,{viewport:{width:1000,height:900},serviceWorkers:'block'}); await n.route('**/sentences.json',r=>r.abort()); await login(n,'ayse','Ayse12345'); await n.waitForTimeout(1000); await n.evaluate(()=>launchGame('fill-blanks')); await n.click('#fb-practice-btn'); await n.waitForTimeout(600);
   ok(await n.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.kind==='meaning'&&currentGameInstance.queue.length===15),'cümleler yüklenemezse anlamdan sorar'); await n.screenshot({path:OUT+'fb_mean.png'}); await n.close();
   // telefon
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1000);
-  await m.evaluate(()=>launchGame('fill-blanks')); await m.waitForTimeout(800);
+  await m.evaluate(()=>launchGame('fill-blanks')); await m.click('#fb-practice-btn'); await m.waitForTimeout(800);
   await m.evaluate(()=>{const g=currentGameInstance; g.queue[0]={word:WordStore.getWords().find(x=>x.en==='moderate'),repeat:0}; g.render(); window.scrollTo(0,0);}); await m.waitForTimeout(700); await m.screenshot({path:OUT+'fb_ph.png'});
   const bt=await m.evaluate(()=>Math.round([...document.querySelectorAll('.mc3d-key')].pop().getBoundingClientRect().bottom)); ok(bt<=664,'telefonda uzun cümle + 4 şık sığar',bt);
   await m.tap('#blank-options-container [data-correct="false"]'); await m.waitForTimeout(1900); await m.screenshot({path:OUT+'fb_ph_wrong.png'});

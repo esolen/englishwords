@@ -4513,8 +4513,9 @@ class FillBlanksGame {
   static REPEAT_GAP = 4;
   static MAX_REPEATS = 2;
 
-  constructor(retryWords = null) {
+  constructor(retryWords = null, { practice = false } = {}) {
     this.retryWords = retryWords && retryWords.length ? retryWords : null;
+    this.practice = practice;   // seçim ekranı atlanır ("Yeni Tur")
     this.words = [];
     this.queue = [];
     this.index = 0;
@@ -4533,9 +4534,68 @@ class FillBlanksGame {
 
   get stage() { return document.getElementById('game-stage'); }
 
+  // Eş anlamlı modunda ve belirli kelimelerle açılışta seçim sorulmaz
   init() {
+    if (this.retryWords || this.practice || SynonymMode.on) this._startPractice();
+    else this._renderMenu();
+  }
+
+  // Alıştırma / Mini Deneme seçimi
+  _renderMenu() {
+    setGameHeader('Boşluk Doldurma', 'Alıştırma ya da mini deneme');
+    updateGameScore(0);
+    this.phase = 'menu';
+    this.timed = true;
+    const st = this.stage;
+    if (!st) return;
+    st.innerHTML = `
+      <div class="me-menu">
+        <section class="me-choice">
+          <h3>Alıştırma</h3>
+          <p>Her cevabın doğrusunu hemen görürsün; yanlışın az sonra yeniden sorulur.</p>
+          <button type="button" id="fb-practice-btn" class="me-start">Alıştırma</button>
+        </section>
+        <section class="me-choice exam">
+          <h3>Mini Deneme</h3>
+          <p>Sınav gibi: cümle soruları art arda; doğrular en sonda gösterilir.</p>
+          <div class="me-seg" role="group" aria-label="Süre">
+            <button type="button" data-timed="1" class="on" aria-pressed="true">Süreli</button>
+            <button type="button" data-timed="0" aria-pressed="false">Süresiz</button>
+          </div>
+          <p id="fb-exam-why" class="me-why">Cümleler hazırlanıyor…</p>
+          <button type="button" id="fb-exam-btn" class="me-start" disabled>Mini Deneme</button>
+        </section>
+      </div>`;
+    document.getElementById('fb-practice-btn').addEventListener('click', () => this._startPractice());
+    st.querySelectorAll('.me-seg button').forEach(b => b.addEventListener('click', () => {
+      this.timed = b.dataset.timed === '1';
+      st.querySelectorAll('.me-seg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      this._menuNote();
+    }));
+    document.getElementById('fb-exam-btn').addEventListener('click', () => {
+      this.destroy();
+      currentGameInstance = new MiniExamGame(this.timed);
+      currentGameInstance.init();
+    });
+    SentenceBank.load().then(() => { if (this.phase === 'menu') this._menuNote(); });
+  }
+
+  // Mini Deneme kaç soruluk olacak; açılamıyorsa nedeni
+  _menuNote() {
+    const why = document.getElementById('fb-exam-why');
+    const btn = document.getElementById('fb-exam-btn');
+    if (!why || !btn || !SentenceBank.map && SentenceBank.loading) return;
+    const n = SentenceBank.map ? Math.min(MiniExamGame.SIZE, MiniExamGame.pool().length) : 0;
+    btn.disabled = n < MiniExamGame.MIN;
+    why.textContent = !SentenceBank.map ? 'Cümle dosyası indirilemedi. Bağlantını kontrol edip bu oyunu yeniden aç.'
+      : n < MiniExamGame.MIN ? `Seçili kelimelerinde cümlesi olan en az ${MiniExamGame.MIN} kelime gerekiyor (şu an ${n}).`
+      : `${n} soru · ${this.timed ? `${n} dakika` : 'süre sınırı yok'}`;
+  }
+
+  _startPractice() {
     setGameHeader('Boşluk Doldurma', 'Cümledeki boşluğa uyan kelimeyi yerleştir');
     updateGameScore(0);
+    this.phase = 'loading';
     if (this.stage) this.stage.innerHTML = '<p class="text-slate-400 text-sm p-8">Cümleler hazırlanıyor…</p>';
     window.addEventListener('keydown', this.keyHandler);
     SentenceBank.load().then(() => {
@@ -4842,7 +4902,7 @@ class FillBlanksGame {
 
   _restart(words) {
     this.destroy();
-    currentGameInstance = new FillBlanksGame(words);
+    currentGameInstance = new FillBlanksGame(words, { practice: true });
     currentGameInstance.init();
   }
 
@@ -4853,6 +4913,340 @@ class FillBlanksGame {
     this._clearTimers();
     if (this.flying) this.flying.remove();
     window.removeEventListener('keydown', this.keyHandler);
+  }
+}
+
+// ============================================================================
+// MODÜL 8b: YDS MİNİ DENEME (Boşluk Doldurma'nın seçim ekranından)
+// ============================================================================
+// Sınav gibi: cümle soruları, 4 şık (cümle bankasındaki elle yazılmış çeldiriciler), doğrular en sonda.
+// Cevaplar _commit() ile TEK SEFERDE ve yalnızca denemeyi başlatan hesaba kaydedilir: bitişte,
+// yarıda çıkışta ve sayfa kapanırken. Boş soru kaydedilmez. Doğru şık DOM'a işaretlenmez.
+class MiniExamGame {
+  static SIZE = 20;
+  static MIN = 5;
+  static MINUTE = 60000;   // süreli denemede soru başına
+  static WARN_MS = 60000;
+  static POINTS = 15;
+
+  static pool() { return uniqueWords(WordStore.getWords()).filter(w => SentenceBank.get(w)); }
+
+  constructor(timed = true) {
+    this.timed = timed;
+    this.uid = AuthStore.user && AuthStore.user.id;
+    this.questions = [];
+    this.index = 0;
+    this.score = 0;
+    this.phase = 'loading';
+    this.committed = false;
+    this.confirming = false;
+    this.startTime = 0;
+    this.endTime = 0;
+    this.usedMs = 0;
+    this.ticker = null;
+    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.keyHandler = (e) => this._onKey(e);
+    this.tickHandler = () => this._tick();
+    this.hideHandler = (e) => {
+      if (e.persisted || this.phase !== 'exam') return;   // geri dönülebilecek sayfa: deneme sürer
+      this._commit();
+      WordProgress.flush(true);
+    };
+  }
+
+  get stage() { return document.getElementById('game-stage'); }
+
+  init() {
+    setGameHeader('Mini Deneme', 'Doğrular ve yanlışlar deneme bitince gösterilir');
+    updateGameScore(0);
+    if (this.stage) this.stage.innerHTML = '<p class="text-slate-400 text-sm p-8">Cümleler hazırlanıyor…</p>';
+    SentenceBank.load().then(() => { if (this.phase === 'loading') this._start(); });
+  }
+
+  _start() {
+    if (!this._owner()) { closeGame(); return; }   // yüklenirken oturum değişti
+    const pool = MiniExamGame.pool();
+    if (pool.length < MiniExamGame.MIN) {
+      if (this.stage) this.stage.innerHTML = '<div class="text-center p-6"><p class="text-slate-300 mb-4">Deneme için yeterli cümleli kelime yok.</p><button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>';
+      return;
+    }
+    this.questions = WordProgress.order(pool, { gameType: 'fill-blanks', skill: 'context', limit: MiniExamGame.SIZE })
+      .map(word => this._build(word));
+    this.phase = 'exam';
+    this.startTime = Date.now();
+    this.endTime = this.timed ? this.startTime + this.questions.length * MiniExamGame.MINUTE : 0;
+    this._showScore(false);
+    this._frame();
+    this._paint();
+    window.addEventListener('keydown', this.keyHandler);
+    window.addEventListener('pagehide', this.hideHandler);
+    document.addEventListener('visibilitychange', this.tickHandler);
+    this.ticker = setInterval(this.tickHandler, 250);
+  }
+
+  // Cümle ve şık sırası soru başına bir kez belirlenir
+  _build(word) {
+    const s = SentenceBank.get(word);
+    const [before, after = ''] = s.text.split('_');
+    return { word, before, after, tr: s.tr, answer: s.answer, options: shuffleArray([s.answer, ...s.distractors]), choice: null, flag: false };
+  }
+
+  _showScore(on) {
+    const el = document.getElementById('game-score-container');
+    if (el) el.style.display = on ? '' : 'none';
+  }
+
+  _frame() {
+    const st = this.stage;
+    if (!st) return;
+    st.innerHTML = `
+      <div class="mc3d fb3d me w-full max-w-2xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="me-top">
+          <span>Soru <b id="me-no">1</b> / ${this.questions.length}</span>
+          <span id="me-warn" class="me-warn" role="status" hidden>⚠ Son 1 dakika</span>
+          <span id="me-timer" class="me-timer">${this.timed ? '' : 'Süresiz'}</span>
+        </div>
+        <div class="fb3d-scene" id="me-scene">
+          <div class="fb3d-board" id="me-board"><div class="fb3d-body"><p class="fb3d-text" id="me-sentence"></p></div></div>
+        </div>
+        <div class="mc3d-options fb3d-options" id="me-options"></div>
+        <div class="me-nav">
+          <button type="button" id="me-prev">← Önceki</button>
+          <button type="button" id="me-flag" aria-pressed="false">⚑ Sonra bak</button>
+          <button type="button" id="me-next">Sonraki →</button>
+        </div>
+        <div class="me-map" id="me-map" role="group" aria-label="Soru haritası">
+          ${this.questions.map((q, i) => `<button type="button" data-q="${i}">${i + 1}</button>`).join('')}
+        </div>
+        <p class="me-legend">Dolu kutu: cevaplandı · kesik çizgili: boş · ⚑: sonra bak</p>
+        <button type="button" id="me-finish" class="me-start">Bitir</button>
+        <p class="mc3d-kbd text-[11px] text-slate-500 mt-3 text-center">Klavye: 1-2-3-4 ile seç • ← → ile gez • M ile işaretle</p>
+        <div id="me-confirm" class="me-confirm" role="dialog" aria-modal="true" aria-labelledby="me-confirm-text" hidden>
+          <div>
+            <p id="me-confirm-text"></p>
+            <button type="button" id="me-cancel">Vazgeç</button>
+            <button type="button" id="me-yes">Evet, bitir</button>
+          </div>
+        </div>
+      </div>`;
+    const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
+    on('me-prev', () => this._go(this.index - 1));
+    on('me-next', () => this._go(this.index + 1));
+    on('me-flag', () => this._flag());
+    on('me-finish', () => this._ask());
+    on('me-cancel', () => this._closeAsk());
+    on('me-yes', () => this._finish());
+    st.querySelectorAll('#me-map button').forEach(b => b.addEventListener('click', () => {
+      this._go(Number(b.dataset.q));
+      keepSceneVisible(document.getElementById('me-scene'), this.reducedMotion);
+    }));
+    attachCardTilt(document.getElementById('me-scene'), document.getElementById('me-board'), this.reducedMotion);
+    this._tick();
+  }
+
+  // Ekrandaki soru
+  _paint() {
+    const q = this.questions[this.index];
+    const box = document.getElementById('me-options');
+    if (!box) return;
+    document.getElementById('me-no').textContent = this.index + 1;
+    box.innerHTML = q.options.map((text, i) => `
+      <button type="button" class="game-option-btn mc3d-key" data-index="${i}">
+        <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${escapeHtml(text)}</span></span>
+      </button>`).join('');
+    box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => this._choose(Number(b.dataset.index))));
+    document.getElementById('me-prev').disabled = this.index === 0;
+    document.getElementById('me-next').disabled = this.index === this.questions.length - 1;
+    this._marks();
+  }
+
+  // Seçim, işaret ve harita (tuşlar yeniden kurulmaz: odak kalır)
+  _marks() {
+    const q = this.questions[this.index];
+    const picked = q.choice === null ? '' : q.options[q.choice];
+    document.getElementById('me-sentence').innerHTML = `${escapeHtml(q.before)}<span class="fb3d-slot ${picked ? 'me-filled' : ''}" id="me-slot" ${picked ? '' : 'aria-label="boşluk"'}>${picked ? escapeHtml(FillBlanksGame.prototype._cased(picked, q.before)) : '&nbsp;'}</span>${escapeHtml(q.after)}`;
+    document.querySelectorAll('#me-options button').forEach((b, i) => {
+      b.classList.toggle('me-picked', i === q.choice);
+      b.setAttribute('aria-pressed', i === q.choice);
+    });
+    const flag = document.getElementById('me-flag');
+    flag.classList.toggle('on', q.flag);
+    flag.setAttribute('aria-pressed', q.flag);
+    document.querySelectorAll('#me-map button').forEach((b, i) => {
+      const x = this.questions[i], done = x.choice !== null, now = i === this.index;
+      b.className = [done ? 'done' : '', x.flag ? 'flag' : '', now ? 'now' : ''].join(' ').trim();
+      b.setAttribute('aria-label', `Soru ${i + 1}: ${done ? 'cevaplandı' : 'boş'}${x.flag ? ', sonra bak' : ''}`);
+      if (now) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  }
+
+  // Süre dolduysa deneme biter; bu durumda gelen dokunuş/tuş işlenmez
+  _tick() {
+    if (this.phase !== 'exam') return true;
+    // Oturum kapandı ya da başka hesap girdi: bu denemeden hiçbir şey yazılmaz
+    if (!this._owner()) { this.committed = true; closeGame(); return true; }
+    const now = Date.now();
+    if (!this.timed) return false;
+    const left = this.endTime - now;
+    if (left <= 0) { this._finish(true); return true; }
+    const sec = Math.ceil(left / 1000);
+    const timer = document.getElementById('me-timer');
+    const warn = document.getElementById('me-warn');
+    if (timer) { timer.textContent = `⏱ ${this._clock(sec)}`; timer.classList.toggle('low', left <= MiniExamGame.WARN_MS); }
+    if (warn) warn.hidden = left > MiniExamGame.WARN_MS;
+    return false;
+  }
+
+  _clock(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+
+  _choose(i) {
+    if (this._tick() || this.confirming) return;
+    const q = this.questions[this.index];
+    if (i < 0 || i >= q.options.length) return;
+    q.choice = q.choice === i ? null : i;   // aynı şıkka basınca boşalır
+    this._marks();
+  }
+
+  _go(i) {
+    if (this._tick() || this.confirming || i < 0 || i >= this.questions.length) return;
+    this.index = i;
+    this._paint();
+  }
+
+  _flag() {
+    if (this._tick() || this.confirming) return;
+    const q = this.questions[this.index];
+    q.flag = !q.flag;
+    this._marks();
+  }
+
+  _ask() {
+    if (this._tick()) return;
+    const blank = this.questions.filter(q => q.choice === null).length;
+    const flagged = this.questions.filter(q => q.flag).length;
+    const parts = [blank ? `${blank} boş` : '', flagged ? `${flagged} işaretli` : ''].filter(Boolean).join(', ');
+    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorun var. Bitirilsin mi?` : 'Bütün soruları cevapladın. Bitirilsin mi?';
+    this.confirming = true;
+    document.getElementById('me-confirm').hidden = false;
+    document.getElementById('me-cancel').focus({ preventScroll: true });
+  }
+
+  _closeAsk() {
+    this.confirming = false;
+    const box = document.getElementById('me-confirm');
+    if (box) box.hidden = true;
+  }
+
+  _onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || this.phase !== 'exam') return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const key = String(e.key || '').toLowerCase();
+    if (this.confirming) {
+      if (key === 'escape') { e.preventDefault(); this._closeAsk(); }
+      return;
+    }
+    if (['1', '2', '3', '4'].includes(key)) { e.preventDefault(); this._choose(Number(key) - 1); }
+    else if (key === 'arrowleft') { e.preventDefault(); this._go(this.index - 1); }
+    else if (key === 'arrowright') { e.preventDefault(); this._go(this.index + 1); }
+    else if (key === 'm') { e.preventDefault(); this._flag(); }
+  }
+
+  _owner() { return !!(AuthStore.user && AuthStore.user.id === this.uid); }
+
+  _right(q) { return q.choice !== null && q.options[q.choice] === q.answer; }
+
+  // Cevapların hafızaya yazıldığı TEK yer (deneme başına bir kez)
+  _commit() {
+    if (this.committed) return;
+    this.committed = true;
+    if (!this._owner()) return;
+    // Ekran sayaçları ve kelime tablosu her cevapta değil, sonda bir kez yenilenir
+    const notify = WordStore.notifyUpdate;
+    WordStore.notifyUpdate = () => {};
+    try {
+      this.questions.forEach(q => {
+        if (q.choice === null) return;
+        if (this._right(q)) WordStore.recordSuccess(q.word.id, 'fill-blanks', 'context');
+        else WordStore.recordMistake(q.word.id, 'fill-blanks', 'context');
+      });
+    } finally {
+      WordStore.notifyUpdate = notify;
+    }
+    WordStore.notifyUpdate();
+  }
+
+  _stopExam() {
+    clearInterval(this.ticker);
+    window.removeEventListener('keydown', this.keyHandler);
+    window.removeEventListener('pagehide', this.hideHandler);
+    document.removeEventListener('visibilitychange', this.tickHandler);
+    this._showScore(true);
+  }
+
+  _finish(timeUp = false) {
+    if (this.phase !== 'exam') return;
+    this.usedMs = (this.timed ? Math.min(Date.now(), this.endTime) : Date.now()) - this.startTime;
+    this._commit();
+    this.phase = 'done';
+    this.confirming = false;
+    this._stopExam();
+    this.score = this.questions.filter(q => this._right(q)).length * MiniExamGame.POINTS;
+    updateGameScore(this.score);
+    if (this._owner()) AuthStore.recordStatToBackend('fill-blanks', this.score, []);
+    WordProgress.flush();
+    this._renderResult(timeUp);
+  }
+
+  _renderResult(timeUp) {
+    const st = this.stage;
+    if (!st) return;
+    const total = this.questions.length;
+    const right = this.questions.filter(q => this._right(q)).length;
+    const blank = this.questions.filter(q => q.choice === null).length;
+    const pct = Math.round((right / total) * 100);
+    const missed = this.questions.filter(q => !this._right(q)).map(q => q.word);
+    const byEn = new Map(WordStore.getAllWords().map(w => [WordProgress.key(w), w]));
+    const row = (q, i) => {
+      const kind = q.choice === null ? 'blank' : this._right(q) ? 'ok' : 'bad';
+      const chosen = kind === 'bad' ? q.options[q.choice] : '';
+      const mean = chosen && byEn.get(chosen);
+      return `<li class="me-res ${kind}">
+        <p class="me-res-head"><span>Soru ${i + 1}</span><b>${kind === 'ok' ? '✓ Doğru' : kind === 'bad' ? '✗ Yanlış' : '○ Boş'}</b></p>
+        <p class="me-res-sent">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
+        <p class="me-res-tr">${escapeHtml(q.tr)}</p>
+        <p class="me-res-mean"><b>${escapeHtml(q.word.en)}</b> = ${escapeHtml(q.word.tr)}</p>
+        ${chosen ? `<p class="me-res-mine">Senin seçtiğin: <b>${escapeHtml(chosen)}</b>${mean ? ` = ${escapeHtml(mean.tr)}` : ''}</p>` : ''}
+      </li>`;
+    };
+    const stat = (label, n) => `<div class="mc3d-stat"><p>${label}</p><b class="text-white">${n}</b></div>`;
+    AudioService.playSfx(right === total ? 'win' : 'pop');
+    st.innerHTML = `
+      <div class="mc3d fb3d me w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
+        <div class="mc3d-medal-scene">
+          <div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
+            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${right}/${total} doğru</span></div>
+          </div>
+        </div>
+        <h3 class="text-2xl font-extrabold text-white font-display">${timeUp ? 'Süre Doldu' : 'Deneme Bitti'}</h3>
+        <p class="text-slate-400 text-sm mb-3">Kullanılan süre: <b class="text-slate-200">${this._clock(Math.round(this.usedMs / 1000))}</b></p>
+        <div class="w-full grid grid-cols-3 gap-2.5 mb-5">${stat('Doğru', right)}${stat('Yanlış', total - right - blank)}${stat('Boş', blank)}</div>
+        <ol class="me-list">${this.questions.map(row).join('')}</ol>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          ${missed.length ? `<button id="me-study-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış (${missed.length})</button>` : ''}
+          <button id="me-again-btn" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm">Yeni Deneme</button>
+          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
+        </div>
+      </div>`;
+    const open = (game) => { this.destroy(); currentGameInstance = game; game.init(); window.scrollTo(0, 0); };
+    const study = document.getElementById('me-study-btn');
+    if (study) study.addEventListener('click', () => open(new FillBlanksGame(missed)));
+    document.getElementById('me-again-btn').addEventListener('click', () => open(new MiniExamGame(this.timed)));
+    window.scrollTo(0, 0);
+  }
+
+  destroy() {
+    if (this.phase === 'exam') { this._commit(); this._stopExam(); }
+    this.phase = 'destroyed';
   }
 }
 
@@ -11955,6 +12349,7 @@ const AuthStore = {
     const handleLogout = async () => {
       if (leaving) return;
       leaving = true;
+      if (currentGameInstance instanceof MiniExamGame) closeGame();   // yarım denemenin cevapları oturum açıkken yazılsın
       // Önce bekleyenler gönderilir (en çok 4 sn), SONRA oturum kapatılır; tersi olursa sunucu kayıtları reddeder
       const sendAll = async () => { while (WordProgress.busy) await new Promise(r => setTimeout(r, 50)); await WordProgress.flush(); await ListSync.flush(); };
       await Promise.race([sendAll().catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
