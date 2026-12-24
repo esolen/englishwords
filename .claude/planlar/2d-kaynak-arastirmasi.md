@@ -1,4 +1,4 @@
-# 2D kararı ve ücretsiz kaynak araştırması (rapor sunuldu, seçim BEKLENİYOR; hiçbiri kurulmadı)
+# 2D kararı ve ücretsiz kaynak araştırması (kullanıcı ilk üçünü onayladı)
 
 **Kullanıcı kararı:** "3D hiç güzel olmuyor, 2D üzerinden devam edelim." Yeni tasarımlar düz 2D. `repo-kararlari.md` içindeki 3D araçları (5, 6, 7, 9, 10) artık geçersiz.
 Mevcut 3D sahneler (8 adet) kendiliğinden silinmez; her oyun kendi sırası gelince kullanıcı onayıyla 2D'ye geçer.
@@ -15,3 +15,5 @@ Mevcut 3D sahneler (8 adet) kendiliğinden silinmez; her oyun kendi sırası gel
 | PlayableIntelligence/game-creator | Lisans dosyası YOK (README MIT, package.json ISC) | Hayır |
 | Leonxlnx/taste-skill | MIT | Hayır: tanıtım sitesi için, 228 MB, her turda kendi betiğini çalıştırıyor |
 | nextlevelbuilder/ui-ux-pro-max-skill, pbakaus/impeccable | Doğrulanamadı (depo açılamadı) | Karar verilmedi |
+
+**Durum:** 1) iki beceri kuruldu (`.claude/skills/`: accessibility, performance, core-web-vitals, motion-design; lisansları yanında) · 2) Çoktan Seçmeli 2D taslağı onay bekliyor · 3) Tailwind + lucide sabitleme: sırada, YAPILMADI.
