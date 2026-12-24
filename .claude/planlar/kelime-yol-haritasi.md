@@ -68,7 +68,8 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.
-- 14-17. paketler (200 kelime): ciddi hata 0, 10 kelimede küçük düzeltme, 5 seviye, 8 benzer cümle yenilendi. Kör test (3. tuzak takımı): 12/12, gerçek hata 0.
+- 14-17. paketler (200 kelime): ciddi hata 0, 10 kelimede küçük düzeltme, 5 seviye, 8 benzer cümle yenilendi. Kör test (3. tuzak takımı): 11/12, gerçek hata 0.
+- **Ara denetim (1.000. kelime):** rastgele 100 eski kelime yeniden okundu; yanlış anlam 0, 2 zayıf soru düzeltildi (approve, initial).
 - **Benzer cümle denetimi** (`betik/benzer.js`): her turda bütün liste taranır; bu turda 17 cümle yenilendi. Listenin yazdırdığı çiftlere Opus bakar.
 - **Kör test ölçüldü.** Eski yönerge gevşekti (352 soruda 0 bulgu). Yeni yönerge: her şık ayrı ayrı OK/X yargılanır, 12 tuzak soru karıştırılır (`betik/tuzak.js`, `kor.js`, `puan.js`).
   İki turda da 12 tuzağın 8'ini yakaladı; kaçanlar: tend/refuse, despite/without, virtually/obviously, device/method. 6-9. paketlerde ve 1-5. paketlerde gerçek hata bulmadı,
