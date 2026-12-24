@@ -69,3 +69,7 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
   "obviously, clearly, probably, apparently" gibi yorum zarflarını şık yapma; hemen her cümleye uyarlar.
 - (8. paket) Tanım cümlesinde şık tanıma da uymamalı: "A thermometer is a _ for measuring temperature" için "method" savunulabilir.
 - (Kör test) "It costs a lot of money to _ an old house" (maintain / demolish), "the hotel is in a _ location, two minutes from the main square" (central / rural) da iki cevaplıydı.
+- (10-13. paketler) "remote island" = ücra ada; içinde insan yaşıyorsa "ıssız" denmez. "take after" yalnızca anne babaya benzemektir; "resemble" için eş anlamlı değildir.
+- Çeviride, `tr` alanındaki anlam görünsün: "financial" → "mali sorunlar", "evoke" → "akla getirir"; "involvement" cümlesinde "karıştığını".
+- Aynı konu tekrar tekrar kullanılmasın (portakal ve C vitamini, egzersiz ve kalp, müzedeki eski paralar, uykusuzluk ve hafıza, "Teachers … the progress of their students").
+  Benzer cümle başka kelimenin cevabını ele verir. Her pakette konuları çeşitlendir: ulaşım, hayvanlar, meslekler, spor, ev, teknoloji, coğrafya.

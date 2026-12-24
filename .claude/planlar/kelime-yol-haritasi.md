@@ -56,8 +56,11 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
-- Kabul edilen: **599 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-9. paketler). Seçim 6.396; kalan ~5.800.
+- Kabul edilen: **799 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-13. paketler). Seçim 6.396; kalan ~5.600.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
+- 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
+  önceden yeniden yazılan sorular da geçti.
+- **Benzer cümle denetimi** (`betik/benzer.js`): her turda bütün liste taranır; bu turda 17 cümle yenilendi. Listenin yazdırdığı çiftlere Opus bakar.
 - **Kör test ölçüldü.** Eski yönerge gevşekti (352 soruda 0 bulgu). Yeni yönerge: her şık ayrı ayrı OK/X yargılanır, 12 tuzak soru karıştırılır (`betik/tuzak.js`, `kor.js`, `puan.js`).
   İki turda da 12 tuzağın 8'ini yakaladı; kaçanlar: tend/refuse, despite/without, virtually/obviously, device/method. 6-9. paketlerde ve 1-5. paketlerde gerçek hata bulmadı,
   Opus'un ilk 150 kelimesinde 6 zayıf soru buldu (düzeltildi; sonraki testte yeniden sorulacak: efficient, central, overcome, emphasise, maintain, benefit, prescribe, expansion).
