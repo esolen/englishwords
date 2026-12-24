@@ -61,6 +61,9 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   yine açık onay gerekir. Kalite kapıları aynen sürer (Opus okuması, tuzaklı kör test, benzer cümle taraması). Aynı anda tek ajan.
   Her turun sonunda kısa rapor + görseller + yedek zip gönderilir, sonra beklemeden sıradaki tura geçilir. Kullanıcı "dur" derse hemen durulur.
   Kullanım sınırı dolarsa ajan sınır açılınca kaldığı yerden sürdürülür; yeniden baştan başlatılmaz.
+  **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
+  azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
+  Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
 - Kabul edilen: **799 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-13. paketler). Seçim 6.396; kalan ~5.600.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
