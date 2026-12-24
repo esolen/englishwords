@@ -54,3 +54,10 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Ajan kuralları `.claude/agents/kelime-yazari.md`. 1. paket (50 kelimelik deneme) yazılıyor; Opus denetleyecek.
 - 1. paket sonucu: 50 kelimede ciddi hata 0; Opus 14 kelimede düzeltme yaptı (9 fazla kolay şık, 2 anlam yazımı, 2 yazım, 2 çeviri, 2 cümle; bazıları aynı kelimede). Kör test 49/49,
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
+
+## DURAKLATILDI (kullanıcı isteği)
+Kullanıcı "kaldığımız yerden devam" yazmadan paket yazılmaz, ajan çağrılmaz. Çalışan ajan yok.
+- Hazır: 150 kelime (`yeni-liste.json`) + 1. paket 50 kelime (`paket/001-son.json`, henüz listeye birleştirilmedi) = 200. Kullanıcının biçim onayı bekleniyor.
+- Sırada: 2-5. paketler (200 kelime, sınavda en çok çıkanlardan), her paket Opus denetimi, 4 pakete tek kör test ("alright" ve "inversion" cümleleri de dahil).
+- Son hata kontrolü 150 kelimeye henüz yapılmadı (kör test onlara da uygulanacak).
+- Veriler ve betikler kullanıcıya `kelime-calismasi-yedek.zip` olarak gönderildi; çalışma klasörü silinmişse kullanıcıdan bu dosya istenir.
