@@ -32,3 +32,10 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - Dictionary-App: MIT ama kelimelerin kaynağı yazmıyor -> kullanılmaz. AWL: ticari izin belirsiz -> kullanılmaz, yerine NAWL. Kaikki = Wiktionary; kullanıcı erişim istemedi.
 - YouTube (10 kanal, videolar Opus tarafından izlenmedi): 1.307 farklı kelime/kalıp; 745'i sınav listesinde; 3+ kanalda 52; havuzda olmayan 279 (183 kelime, 96 kalıp).
   Yalnızca "önemli görülen kelime" sinyali. Doğal olmayanlar ("fertilely", "comprise of", "outearn") elenir.
+
+## NGSL + NAWL karşılaştırması
+- Dosyalar: `kotoiro/data` sürümü (özgün NGSL_12_stats.csv, NAWL_12_lemmatized_for_teaching.csv); lisans CC BY-SA 4.0, `henulibo/NGSL_NAWL` NOTICE dosyasında okundu.
+  Atıf: Browne, C., Culligan, B., Phillips, J. New General Service List 1.2 / New Academic Word List 1.2, newgeneralservicelist.com. Tatoeba: kullanıcı "dursun" dedi.
+- NGSL 2.809 kelimenin 1.002'si, NAWL 959'un 486'sı sınav listesinde. Havuzda olmayan: 16 + 202 (protein, amendment, precipitation, infinite gibi akademik kelimeler).
+- Birleşim: sınav + NGSL + NAWL = 5.516; + A1-A2 = 6.222; + en az 2 kanalda geçen YouTube = 6.260 (A1 999, A2 1.236, B1 1.311, B2 1.289, C1 870, C2 312, seviyesi
+  belirlenecek 243). Elenecek: tek başına anlamsızlar (pre, semi, ex, founds, mid, neo, sub, trans). Öneri: ilk yayın ~6.000 + seçilmiş kalıplar (kullanıcı onayı bekliyor).
