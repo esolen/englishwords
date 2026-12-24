@@ -444,23 +444,23 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   dodge/coin). İlk ~2 sn yavaşsa bloom kapanır, çözünürlük düşer. Three.js yüklenemez/WebGL yoksa 2D canvas yedeği çalışır.
 - `cleanupRun()` sahneyi `dispose()` eder (WebGL bağlamı, doku/geometri). Yeni doku/geometri `this.track()` ile kaydedilmeli.
 
-## Kelime Kartları 3D (`flashcards`)
+## Kelime Kartları (`flashcards`, `.wk-*`)
 
-- CSS 3D (WebGL değil; yazılar net kalsın): `.fc3d-scene` perspektif, arkada 2 hayalet kart (deste), kalınlık için
-  `.fc3d-layer` katmanları, `.fc3d-flip` ile Y ekseninde yaylı çevirme, fareyle eğilme + parlama (`--rx/--ry`, `.fc3d-sheen`).
-- Kaydırma: sağa = Biliyorum (`recordSuccess`), sola = Zorlandım (`recordMistake`, aynı destede kelime başına 1 kez).
-  Dokunma/Boşluk = çevir, ← → tuşları, S = dinle, B = önceki kart. Butonlar: Geri / Zorlandım / Çevir / Biliyorum.
-- Ön yüzde İngilizce kelime boyutu en uzun sözcüğe göre küçülür (`--len`), heceden bölünmez; arka yüzde anlamların TAMAMI.
-- Açılışta ayar ekranı (`FlashcardSettings`, `flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed` (kart başına),
-  deste 10/20/30/50, otomatik seslendirme (EN yüz görününce). Deste `this.queue` = `{word, dir, repeat}`; aynı İngilizce
-  kelime bir destede bir kez. Kartlarda YDS rozeti + hafıza aşaması; kelime türü etiketi YOK. Cevap yüzünde eş anlamlılar
-  (`word.synonyms`, havuzda varsa Türkçesiyle).
-- "Zorlandım": ilk kararda bir kez `recordMistake`; kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez). Tekrar
-  kartında "Biliyorum" → `recordSuccess(id,'flashcards','practice')` (aynı gün ilerletmez), `learned` işaretlenir.
-  Geri dönüp ilk kararı Biliyorum yapınca bekleyen tekrarlar silinir. Skor = ilk seferde bilinenler (`first`).
-- Bitişte özet: aşama atlayanlar (`stageBefore` ile karşılaştırma) + yarına kadar tekrar edilecekler.
-- `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle deste açar ("Zorlandıklarımı Tekrarla"). `destroy()` klavye
-  dinleyicisini ve zamanlayıcıları kaldırır. `prefers-reduced-motion` açıkken animasyonlar kapanır.
+- **Tam ekran, seviye renginde tek kart** (CSS 3D). `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır.
+  Kolaydan Zora'nın öğretme kartı hâlâ eski `.fc3d-*` stillerini kullanır; SİLMEYİN.
+- Renkler `.wk [data-level]` (1 koyu yeşil, 2 mavi, 3 kahve, 4 gül, 5 mor): ölçülerek seçildi (beyaz yazı ≥4,8:1, renk körlüğünde ayrışır). Tek renk değiştirmeyin,
+  beşini birlikte ölçün. Renk tek işaret değildir: "Seviye N" yazısı KALIR. Manzara, desen, parlak geçiş yok (kullanıcı: göz yorar).
+- Yazı: Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz). Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
+- **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
+  (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.
+- Arka yüz: kelime + anlamların TAMAMI + `SentenceBank` cümlesi (yoksa boş) + eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı kartın içinde yazar.
+  Uzun metin `fit()` ile küçülür, sığmazsa kart içinde kayar; kayan alanlarda `touch-action: pan-y` şart (yoksa parmakla kaydırma çalışmaz).
+- **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zirve = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur (aktif havuz + `levelOf`);
+  seçili modda kelime yoksa düğme kapalıdır ve "Rastgele" kullanılır. "Zorlandıklarım" destesi moda bakmaz.
+- Ayar ekranı (`FlashcardSettings`, `flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez.
+- "Zorlandım": kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez); tekrarda "Biliyorum" → `practice` + `learned`. **Geri dönüp aynı kararı vermek ikinci kez
+  kaydedilmez** (`saved`). İlk karar Biliyorum'a dönerse bekleyen tekrarlar silinir. Beceri `self` (en çok Tanıdık). Skor = ilk seferde bilinenler.
+- `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar ("Zorlandıklarım"). Test: `tests/oyunlar/kelime-kartlari.js`.
 
 ## E-posta ve "Şifremi unuttum"
 
@@ -526,7 +526,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `user_words.antonyms` (JSONB) eklendi; `turkish` TEXT'e genişletildi (uzun anlamlar kesilmez). `backfillYdsLevels`
   eş anlamlıları artık EZMEZ, mevcut listeyle birleştirir.
 - Kelime Kartları cevap yüzünde eş (en çok 5) ve zıt (en çok 3) anlamlılar yalnızca İngilizce çip olarak görünür; havuzda
-  Türkçesi olan çipe dokununca anlamların tamamı toast ile gösterilir (kart dönmez).
+  Türkçesi olan çipe dokununca anlamların tamamı kartın içinde gösterilir (kart dönmez).
 
 ## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
 
