@@ -15,3 +15,8 @@
 Kullanıcı düz renk + koyu zeminli hâli gerçek ekranlarda görünce: "Çok itici duruyor, hiç uygulama ile alakası yok." Kod dalda duruyor ama ana dala BİRLEŞTİRİLMEZ.
 Ders: yeni ekran ana ekranın dilinden çıkar (lacivert zemin, yuvarlak ince çerçeveli kart, mavi-mor vurgu, Inter/Outfit) ve taslak ana ekranla YAN YANA gösterilir.
 Yeni taslak: `coktan-secmeli-taslak-2.html` (`v=a` koyu kart, `v=b` mavi kart). Onay gelmeden kodlanmaz. Oyun mantığı ve hata düzeltmeleri kalır, yalnızca görünüm değişir.
+
+## Üçüncü taslak: Takımyıldızı (onay bekliyor)
+Kullanıcı 2. taslağa "Bu kadar mı yapabiliyorsun, yok mu yaratıcı, uygulamaya entegre bir şeyin" dedi. `coktan-secmeli-taslak-3.html`: her test gizli bir şekil; doğru cevap yıldız yakar,
+yanlış yıldız sönük kalır, tekrar turunda yakılır, sonda şekil görünür, "Gökyüzüm"de birikir. Açık sorular: 10/25 soruluk şekiller, yıldızla kaydet düğmesinin yeri, koleksiyonun nerede saklanacağı.
+Kullanıcı ayrıca ana ekranı ve menüyü de yeniden tasarlamak istiyor (kaynak listesi istendi).
