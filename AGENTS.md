@@ -35,6 +35,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Yalnızca ücretsiz (kullanıcı kuralı):** ücretli servis, abonelik, kredi ya da sonradan ücret çıkaran araç/model önerilmez, eklenmez.
 - **Ticari kullanıma uygun olmalı:** uygulama Android'de para kazanmak için yayımlanacak. Dışarıdan kod, veri, görsel ya da ses eklenmeden önce lisansı
   okunur; lisansı olmayan, "ticari olmaz" (NC) diyen ya da kaynağı belirsiz olan kullanılmaz. Önce rapor, sonra kullanıcı onayı, en son ekleme.
+- **Yeni tasarımlar 2D (kullanıcı kararı):** yeni 3D sahne ya da 3D efekt EKLENMEZ. Aşağıda anlatılan mevcut 3D sahneler, oyun sırası gelip kullanıcı onaylayana kadar olduğu gibi durur.
 - Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (filtre aktifse yalnızca study-list).
   Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
 - "Zorlu Kelimeler" istatistiği **tek kaynak**: yanlış cevap anında `WordStore.recordMistake(id, game)`
