@@ -65,3 +65,5 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
   yapan ikinci bir bilgi ekle ("has no customers in Asia yet, so…"). "deny/forget/refuse/hide/regret" gibi her cümleye uyan fiilleri çok dikkatli kullan.
 - (3. paket) Kelimeyi doğal olduğu biçimde kullan: "have a serious implication" doğal değildir ("implications" denir). Tekil kullanılamıyorsa başka cümle kur
   ("One important _ of the study is that…").
+- (6. paket) "The two copies are _ identical; only an expert could tell them apart": "obviously" da savunulabilirdi. Derece zarflarında (virtually, absolutely, highly)
+  "obviously, clearly, probably, apparently" gibi yorum zarflarını şık yapma; hemen her cümleye uyarlar.
