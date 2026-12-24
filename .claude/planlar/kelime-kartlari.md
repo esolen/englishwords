@@ -2,10 +2,9 @@
 
 - İlk taslak (masa + kırmızı/yeşil kutular) REDDEDİLDİ ("çok kötü"): oyuncak gibi kutu, düşük ayrıntılı sahne kullanma.
 - İkinci taslak, iki tarz: **A Gece Mavisi** (beyaz kart, Bricolage Grotesque) / **B Altın Kenarlı** (bordo-altın iskambil, Fraunces). Yazı tipleri OFL. Seçim bekleniyor.
-- Kullanıcı A/B seçmedi, "hayal gücünü en iyi şekilde kullanmaya devam et" dedi. Üçüncü taslak **Gün Doğumu** (onay BEKLENİYOR): kart bir manzara; yer = kelimenin seviyesi
-  (kıyı, orman gölü, dağlar, çöl, kutup), zaman = hafıza aşaması (Yeni gece, Tanıdık şafak, Biliyor gündüz, Bağlamda altın saat, Usta kutup ışıkları). Yeni kelimeye "Biliyorum" denince
-  gün doğar. Kartlar en çok Tanıdık'a taşır (`self`), diğer zamanlar öbür oyunlarla açılır. Bitişte kelimelerin manzaraları bir arada. Hepsi kodla SVG; üretici `scene(yer, zaman, tohum)`:
-  `.claude/planlar/kelime-kartlari-taslak.html` (yazı tipleri gömülmemiş).
+- A/B ve "Gün Doğumu" (her kart bir manzara) taslakları BIRAKILDI. Kullanıcı: "Seviyelere göre kart rengi olsun. Bu tarz işlem göz yorabilir."
+- **Dördüncü taslak (onay BEKLENİYOR):** seviye başına tek düz renk, desen/geçiş yok: 1 yeşil #3f7a62, 2 mavi #3f719b, 3 hardal #8a6a2f, 4 kiremit #a2574a, 5 mor #755a97
+  (beyaz yazıyla karşıtlık en az 5:1). Arka yüz aynı rengin çok açık tonu. Zemin sade koyu gri. Çalışan taslak: `kelime-kartlari-taslak.html` (yazı tipleri gömülmemiş).
 - Tam ekran: ince üst çubuk (geri, kart başına renkli çizgi, yıldız), büyük dikey 3D deste. Kaydırınca kart döner, "Biliyorum/Zorlandım" etiketi çıkar.
 - Önce yalnızca "Cevabı gör" düğmesi. Zorlandım / Biliyorum düğmeleri ve kaydırma, cevap görüldükten sonra açılır (görmeden "Biliyorum" denemez).
 - Arka yüzde anlamların tamamı, cümle bankasından örnek cümle + çevirisi, eş/zıt anlamlılar.
