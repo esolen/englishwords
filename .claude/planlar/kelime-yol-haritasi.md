@@ -13,3 +13,10 @@ Uygulamadaki 5 seviyeye eşleme önerisi: 1 = A1-A2, 2 = B1, 3 = B2, 4 = C1, 5 =
 
 Ölçü: ilk 100 kelimenin ilk hâlinde Opus kendi yazdığında 6 düzeltme buldu (2 eksik etiket, 4 zayıf soru). "Sıfır hata" sözü verilmez.
 Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
+
+## Tartışma notları (ajan, kullanıcı "ajan denemeye başlasın" demeden BAŞLAMAZ)
+- Paket boyu 150 değil **50** önerildi (~197 paket): amaç hız değil, her kelimeye dikkat. Kullanıcı en sağlıklı sayıyı Opus'un seçmesini istedi.
+- Kapılar: otomatik denetim -> Opus okuması -> kör test (cevabı görmeyen ayrı bir okuma soruyu çözer; başka şıkkı ya da iki şıkkı seçerse soru düşer) -> son tur.
+- Şüpheli olan listeye girmez: cümlesi şüpheliyse cümlesiz girer (oyun anlamdan sorar), anlamı şüpheliyse kelime bekletilir.
+- Pakette 1'den çok ciddi hata (yanlış anlam, iki doğru cevap) varsa paketin tamamı yeniden yazılır.
+- Kullanıcı Gemini'nin bulgu raporunu gönderecek.
