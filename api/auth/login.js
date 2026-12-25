@@ -1,5 +1,5 @@
 // POST /api/auth/login
-//   { username, password }                       → giriş, oturum anahtarı döner
+//   { username, password }                       → giriş (username: kullanıcı adı ya da e-posta), oturum anahtarı döner
 //   { action: 'logout' }            (Bearer)     → oturumu sonlandırır
 //   { action: 'change_password', current_password, new_password } (Bearer)
 //   { action: 'account' }                           (Bearer) → kullanıcı adı + e-posta durumu
@@ -13,6 +13,9 @@
 const { getPool, ensureTables, parseBody } = require('../_db');
 const auth = require('../_auth');
 const mail = require('../_mail');
+
+// Hiçbir şifreyle eşleşmeyen kayıt (hesap yokken de aynı hesaplama yapılsın diye)
+const NOBODY = `scrypt$16384$8$1$${Buffer.alloc(16).toString('base64')}$${Buffer.alloc(64).toString('base64')}`;
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -159,26 +162,40 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ success: true, token, user: { id: u.id, username: u.username }, is_admin: auth.isAdminUsername(u.username) });
     }
 
-    const username = String(body.username || '').trim().toLowerCase();
+    const ident = String(body.username || '').trim().toLowerCase().normalize('NFC');
     const password = String(body.password || '');
-    if (!username || !password) {
-      return res.status(400).json({ success: false, error: 'Kullanıcı adı ve şifre zorunludur.' });
+    if (!ident || ident.length > 254 || !password) {
+      return res.status(400).json({ success: false, error: 'Kullanıcı adı ya da e-posta ve şifre zorunludur.' });
     }
 
     const ip = auth.clientIp(req);
-    if (await auth.isRateLimited(pool, 'login_user', username, 8, 15) ||
+    if (await auth.isRateLimited(pool, 'login_user', ident, 8, 15) ||
         await auth.isRateLimited(pool, 'login_ip', ip, 30, 15)) {
       return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
     }
 
-    const result = await pool.query('SELECT id, username, password_hash, email_verified, pending_email, email_prompted, disabled FROM users WHERE username = $1', [username]);
-    const user = result.rows[0];
-    const check = user ? await auth.verifyPassword(password, user.password_hash) : { ok: false };
+    // E-posta yazıldıysa birden çok hesap olabilir (doğrulanmamış adres herkesçe yazılabilir): önce doğrulanmış olan,
+    // en çok 3 hesap; yalnızca şifresi tutan açılır.
+    const found = (await pool.query(
+      `SELECT id, username, password_hash, email_verified, pending_email, email_prompted, disabled FROM users
+        WHERE username = $1 OR ($2 AND ((email_verified AND LOWER(email) = $1) OR LOWER(pending_email) = $1))
+        ORDER BY (username = $1) DESC, (email_verified AND LOWER(COALESCE(email, '')) = $1) DESC, id LIMIT 3`,
+      [ident, ident.includes('@')])).rows;
+    let user = null, check = { ok: false };
+    const tried = new Set([ident]);
+    for (const u of found) {
+      // Kullanıcı adının kilidi e-postayla aşılamaz. Kilitli hesap sessizce atlanır: ayrı bir hata, adresin hesabı olduğunu belli ederdi.
+      if (u.username !== ident && await auth.isRateLimited(pool, 'login_user', u.username, 8, 15)) continue;
+      tried.add(u.username);
+      check = await auth.verifyPassword(password, u.password_hash);
+      if (check.ok) { user = u; break; }
+    }
+    if (tried.size === 1 && !found.some(u => u.username === ident)) await auth.verifyPassword(password, NOBODY);   // yanıt süresi de belli etmesin
 
-    if (!user || !check.ok) {
-      await auth.recordAttempt(pool, 'login_user', username);
+    if (!user) {
+      for (const key of tried) await auth.recordAttempt(pool, 'login_user', key);
       await auth.recordAttempt(pool, 'login_ip', ip);
-      return res.status(401).json({ success: false, error: 'Kullanıcı adı veya şifre hatalı.' });
+      return res.status(401).json({ success: false, error: 'Kullanıcı adı, e-posta ya da şifre hatalı.' });
     }
 
     if (user.disabled) {
@@ -189,7 +206,8 @@ module.exports = async function handler(req, res) {
     if (check.needsRehash) {
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(check.matched || password), user.id]);
     }
-    await auth.clearAttempts(pool, 'login_user', username);
+    await auth.clearAttempts(pool, 'login_user', ident);
+    if (ident !== user.username) await auth.clearAttempts(pool, 'login_user', user.username);
     await pool.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = $1', [user.id]);
 
     const token = await auth.createSession(pool, user.id);

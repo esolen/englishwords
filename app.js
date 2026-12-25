@@ -13517,10 +13517,7 @@ const AuthStore = {
   setupGateEvents() {
     const form = document.getElementById('gate-auth-form');
     const toggleBtn = document.getElementById('gate-toggle-mode-btn');
-    const btnText = document.getElementById('gate-auth-btn-text');
-    const descText = document.getElementById('auth-gate-desc');
     const errorBox = document.getElementById('gate-auth-error');
-    const errorText = document.getElementById('gate-auth-error-text');
     const logoutBtn = document.getElementById('app-logout-btn');
 
     let isRegisterMode = false;
@@ -13528,23 +13525,16 @@ const AuthStore = {
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
         isRegisterMode = !isRegisterMode;
-        if (btnText) btnText.textContent = isRegisterMode ? 'Kayıt Ol' : 'Giriş Yap';
-        const forgotRow = document.getElementById('gate-forgot-row');
-        if (forgotRow) forgotRow.classList.toggle('hidden', isRegisterMode);
-        const emailRow = document.getElementById('gate-email-row');
-        const emailInput = document.getElementById('gate-email');
-        if (emailRow) emailRow.classList.toggle('hidden', !isRegisterMode);
-        if (emailInput) emailInput.required = isRegisterMode;
-        if (descText) {
-          descText.textContent = isRegisterMode
-            ? 'Yeni bir hesap oluşturarak kelime havuzunuzu oluşturun.'
-            : 'Kelime havuzunuza ve oyunlara erişmek için lütfen giriş yapın.';
-        }
-        const pwInput = document.getElementById('gate-password');
-        if (pwInput) pwInput.placeholder = isRegisterMode ? 'En az 8 karakter, harf + rakam' : '••••••••';
-        toggleBtn.textContent = isRegisterMode
-          ? 'Zaten hesabınız var mı? Giriş Yapın'
-          : 'Hesabınız yok mu? Hemen Ücretsiz Kayıt Olun';
+        const text = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+        document.getElementById('auth-gate-view').classList.toggle('kayit', isRegisterMode);
+        text('gate-form-title', isRegisterMode ? 'Yeni hesap' : 'Giriş yap');
+        text('gate-auth-btn-text', isRegisterMode ? 'Kayıt ol' : 'Giriş yap');
+        text('gate-username-label', isRegisterMode ? 'Kullanıcı adı' : 'Kullanıcı adı ya da e-posta');
+        toggleBtn.textContent = isRegisterMode ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Ücretsiz kayıt ol';
+        const user = document.getElementById('gate-username'), email = document.getElementById('gate-email'), pw = document.getElementById('gate-password');
+        if (user) user.maxLength = isRegisterMode ? 30 : 254;
+        if (email) email.required = isRegisterMode;
+        if (pw) pw.autocomplete = isRegisterMode ? 'new-password' : 'current-password';
         if (errorBox) errorBox.classList.add('hidden');
       });
     }

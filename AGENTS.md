@@ -317,7 +317,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   baş/son boşluksuz hâli dener, eski biçimle eşleşirse `matched` ile yeniden kaydeder (şifre değişmez). Yeni şifre kuralı:
   en az 8 karakter, en az bir harf + bir rakam (`passwordPolicyError`, istemci ve sunucuda aynı).
 - Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
-- Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 5 kayıt.
+- Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 30 kayıt (okul, yurt ve telefon hatları tek adresi paylaşır).
+- **E-postayla giriş:** `@` varsa doğrulanmış, sonra bekleyen adreslerde aranır; en çok 3 hesapta şifre denenir, yalnızca tutan açılır. Hatalar hem yazılana hem bulunan kullanıcı adlarına işlenir;
+  kilitli hesap SESSİZCE atlanır, hata metni her durumda aynıdır (adresin hesabı olduğu belli edilmez). Giriş ekranı `.gate*` stilleridir, Tailwind'e bağlı değildir.
 - Çıkış ve şifre değiştirme `POST /api/auth/login` içinde `action: 'logout' | 'change_password'` ile işlenir.
   **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an **12 — DOLU**: `_` ile başlayanlar sayılmaz);
   yeni dosya EKLEMEYİN; mevcut bir uca `action` ekleyin (yönetim işlemleri `api/admin.js` içinde).

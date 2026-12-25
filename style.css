@@ -1737,7 +1737,7 @@ body { margin: 0; }
 .hs .hs-seg [aria-pressed="true"] { color: var(--hs-yazi); font-weight: 800; border-bottom-color: var(--hs-yazi); }
 .hs-words { padding: 0; list-style: none; }
 .hs-words li { display: flex; align-items: center; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--hs-cizgi); }
-.hs-words .hs-word { flex: 1; display: block; width: auto; min-width: 0; height: auto; min-height: 46px; border-radius: 8px; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.hs-words .hs-word { flex: 1; display: block; place-items: normal; width: auto; min-width: 0; height: auto; min-height: 46px; border-radius: 8px; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .hs-words b { font-size: 1.125rem; font-weight: 700; }
 .hs-words i { display: none; font-style: normal; font-size: .875rem; color: var(--hs-soluk); }
 .hs-words em { margin-left: 4px; font-style: normal; font-size: .875rem; color: var(--hs-soluk); }
@@ -1818,3 +1818,27 @@ body:not(.in-game) #toast-container { left: 16px; right: 16px; bottom: calc(var(
 }
 @media (prefers-reduced-motion: reduce) { .hs *, .hs-sheet, .hs-sheet *, .game-card { animation: none !important; transition: none !important; } }
 body:not(.in-game):has(#auth-gate-view.hidden) #bg-glow { display: none; }
+
+/* ---- Giriş / kayıt ekranı (ana ekranla aynı renkler; Tailwind'e bağlı değil) ---- */
+.gate { position: relative; z-index: 50; display: flex; min-height: 100vh; padding: 28px 20px; background: var(--hs-zemin); color: var(--hs-yazi); font-size: 1rem; line-height: 1.4; }
+.gate.hidden, .gate .hidden { display: none; }
+:where(.gate) :where(*) { box-sizing: border-box; margin: 0; }
+:where(.gate) :where(button, input) { padding: 0; border: 0 solid; background: none; color: inherit; font: inherit; }
+.gate-in { width: 100%; max-width: 400px; margin: auto; }
+.gate h1 { font-family: Outfit, Inter, system-ui, sans-serif; font-size: 2rem; font-weight: 800; line-height: 1.12; }
+.gate h2 { font-size: 1.25rem; font-weight: 700; }
+.gate-desc { margin: 10px 0 28px; font-size: 1.0625rem; color: var(--hs-soluk); }
+.gate label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.gate input { width: 100%; min-height: 52px; padding: 8px 14px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-yuzey); font-size: 1.0625rem; }
+.gate-rule { margin-top: 6px; font-size: .9375rem; color: var(--hs-soluk); }
+.gate-new { display: none; }
+.gate.kayit .gate-new { display: block; }
+.gate.kayit #gate-forgot-row { display: none; }
+.gate button { cursor: pointer; }
+.gate-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.gate-switch { display: flex; justify-content: center; width: 100%; margin-top: 10px; }
+.gate-error { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--hs-yazi); border-radius: 14px; font-weight: 600; }
+.gate-go { width: 100%; min-height: 58px; margin-top: 18px; border-radius: 14px; background: var(--hs-vurgu); color: var(--hs-zemin); font-size: 1.125rem; font-weight: 800; }
+.gate button.gate-go { background: var(--hs-vurgu); color: var(--hs-zemin); }
+.gate-go:disabled { opacity: .6; }
+.gate :focus-visible { outline: 3px solid var(--hs-odak); outline-offset: 2px; }

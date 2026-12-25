@@ -34,8 +34,9 @@ module.exports = async function handler(req, res) {
     const emailErr = auth.emailPolicyError(email);
     if (emailErr) return res.status(400).json({ success: false, error: 'E-posta: ' + emailErr });
 
+    // Sınır ağ başınadır: okul, yurt ve telefon hatları tek adresi paylaşır
     const ip = auth.clientIp(req);
-    if (await auth.isRateLimited(pool, 'register_ip', ip, 5, 60)) {
+    if (await auth.isRateLimited(pool, 'register_ip', ip, 30, 60)) {
       return res.status(429).json({ success: false, error: 'Bu ağdan çok fazla hesap oluşturuldu. Lütfen daha sonra tekrar deneyin.' });
     }
 

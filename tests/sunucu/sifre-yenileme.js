@@ -46,7 +46,7 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   // Hesabım → e-posta ekle
   await p.evaluate(()=>AuthStore.openChangePasswordModal()); await p.waitForTimeout(600);
   ok(/Henüz e-posta eklenmedi/.test(await p.textContent('#cp-email-status')),'Hesabım: e-posta durumu gösteriliyor');
-  await c.end();
+
   await p.fill('#cp-email','Ornek.Test@Example.com'); await p.click('#cp-email-save'); await p.waitForTimeout(1200);
   ok(/doğrulama bağlantısı gönderildi/.test(await p.textContent('#cp-email-msg')),'doğrulama e-postası gönderildi mesajı');
   await p.screenshot({path:OUT+'acc_modal.png'});
@@ -92,8 +92,27 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await post('login',{action:'request_reset',identifier:'deniz'}); ms=mails(); const tok3=/reset=([A-Za-z0-9_-]+)/.exec(ms[ms.length-1].text)[1];
   [s,d]=await post('login',{action:'reset_password',token:tok3,new_password:'Kilit1234'}); ok(s===200&&d.token,'kilitliyken e-postayla yenileme çalışır');
   [s,d]=await post('login',{username:'deniz',password:'Kilit1234'}); ok(s===200,'yenileme sonrası kilit kalktı');
+  // e-postayla giriş
+  await c.query("DELETE FROM auth_attempts");
+  const h=async x=>auth.hashPassword(x), giris=(u,p)=>post('login',{username:u,password:p});
+  await c.query("INSERT INTO users (username,password_hash,email,email_verified,pending_email) VALUES ('iki1',$1,'iki@x.com',TRUE,NULL),('iki2',$2,NULL,FALSE,'iki@x.com'),('bekleyen',$3,NULL,FALSE,'bek@x.com')",[await h('Birinci1'),await h('Ikinci22'),await h('Bekler33')]);
+  [s,d]=await giris(' IKI@x.com ','Birinci1'); ok(s===200&&d.user.username==='iki1','doğrulanmış e-postayla giriş (büyük harf, boşluk)',d);
+  [s,d]=await giris('iki@x.com','Ikinci22'); ok(s===200&&d.user.username==='iki2','aynı adresli iki hesap: şifresi tutan açılır',d);
+  [s,d]=await giris('bek@x.com','Bekler33'); ok(s===200&&d.user.username==='bekleyen','doğrulanmamış e-postayla da giriş',d);
+  [s,d]=await giris('iki1','Birinci1'); ok(s===200,'kullanıcı adıyla giriş sürer');
+  const y1=await giris('iki@x.com','Yanlis11'), y2=await giris('yok@x.com','Yanlis11'), y3=await giris('yokboyle','Yanlis11'); ok(y1[0]===401&&[y2,y3].every(y=>y[0]===401&&y[1].error===y1[1].error),'hata metni hesabın varlığını belli etmez',[y1,y2,y3]);
+  await c.query("DELETE FROM auth_attempts"); for(let i=0;i<8;i++) await giris('iki1','Yanlis11');
+  [s,d]=await giris('iki1','Birinci1'); ok(s===429,'kullanıcı adı kilitlendi'); [s,d]=await giris('iki@x.com','Birinci1'); ok(s===401&&d.error===y1[1].error,'kilit e-postayla aşılamaz, kilitli olduğu da belli olmaz',d); [s,d]=await giris('iki@x.com','Ikinci22'); ok(s===200,'aynı adresli öbür hesap etkilenmez',d);
+  await c.query("DELETE FROM auth_attempts"); for(let i=0;i<8;i++) await giris('iki@x.com','Yanlis11');
+  [s]=await giris('iki@x.com','Birinci1'); const [s2]=await giris('iki1','Birinci1'); ok(s===429&&s2===429,'e-postayla yapılan hatalar kullanıcı adını da kilitler',[s,s2]);
+  await c.query("DELETE FROM auth_attempts"); await c.query("UPDATE users SET disabled=TRUE WHERE username='iki1'"); [s]=await giris('iki@x.com','Birinci1'); ok(s===403,'dondurulmuş hesap e-postayla da açılmaz');
+  // giriş ekranı
+  await p.setViewportSize({width:320,height:568}); await p.evaluate(()=>{localStorage.clear();}); await p.goto('http://localhost:'+process.env.PORT+'/'); await p.waitForSelector('#gate-username'); await p.waitForTimeout(300);
+  const ekran=()=>p.evaluate(()=>({tasma:document.documentElement.scrollWidth-innerWidth,kural:[...document.querySelectorAll('.gate-new')].map(e=>e.getClientRects().length>0).join(),etiket:document.getElementById('gate-username-label').textContent,kucuk:[...document.querySelectorAll('.gate button,.gate input')].filter(e=>e.offsetHeight&&e.offsetHeight<44).length}));
+  let e=await ekran(); ok(e.tasma<=0&&e.kural==='false,false,false'&&/e-posta/.test(e.etiket)&&!e.kucuk,'giriş: e-posta da yazılabilir, 320 px sığar',e); await p.setViewportSize({width:390,height:800}); await p.screenshot({path:require('path').join(__dirname,'../.cikti/giris.png')});
+  await p.click('#gate-toggle-mode-btn'); e=await ekran(); ok(e.tasma<=0&&e.kural==='true,true,true'&&e.etiket==='Kullanıcı adı'&&!e.kucuk,'kayıt: kurallar hep görünür',e); await p.screenshot({path:require('path').join(__dirname,'../.cikti/kayit.png')}); await p.click('#gate-toggle-mode-btn');
   // istek sınırı
   let last; for(let i=0;i<4;i++){ [s,d]=await post('login',{action:'request_reset',identifier:'spam@x.com'}); last=s; } ok(last===429,'aynı adrese saatte 3 istekten fazlası engellenir');
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
-  await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
+  await c.end(); await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();
