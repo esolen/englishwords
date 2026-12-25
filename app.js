@@ -511,6 +511,8 @@ const Confused = {
 
 const WordProgress = {
   STAGE_NAMES: ['Yeni', 'Tanıdık', 'Biliyor', 'Bağlamda', 'Usta'],
+  // İstatistik'teki açıklamalar; aşama kuralları (SKILL_CAP, günde bir aşama) değişirse bunlar da değişmeli
+  STAGE_NOTES: ['Henüz çalışmadınız', 'Tanıştınız, henüz pekişmedi', 'Anlamını doğru bildiniz', 'Cümle içinde doğru bildiniz', 'Başka bir gün cümlede yine bildiniz'],
   STAGE_COLORS: ['#475569', '#b45309', '#94a3b8', '#eab308', '#a855f7'],
   STAGE_ICONS: ['⚪', '🥉', '🥈', '🥇', '🏆'],
   INTERVALS: [0, 1, 3, 7, 21],          // gün (aşama başına)
@@ -1558,7 +1560,7 @@ const HomeScreen = {
     }
     this.el('hs-progress').hidden = !seen;
     if (seen) {
-      this.el('hs-stages').innerHTML = sum.stages.map((n, i) => `<div><b>${this.num(n)}</b><span>${WordProgress.STAGE_NAMES[i]}</span></div>`).join('');
+      this.el('hs-stages').innerHTML = sum.stages.map((n, i) => `<li><span><b>${WordProgress.STAGE_NAMES[i]}</b><small>${WordProgress.STAGE_NOTES[i]}</small></span> <strong>${this.num(n)}</strong></li>`).join('');
       this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())), 'Tekrar sayıları');
     }
   },

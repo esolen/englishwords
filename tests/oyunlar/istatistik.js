@@ -33,6 +33,10 @@ async function page(b,opts){const ctx=await b.newContext(Object.assign({serviceW
   await yolla(t2,[{day:gun(),device:'tablet22',answers:11,fresh:3,moved:0},{day:gun(3),device:'tablet22',answers:30,fresh:10,moved:4},{day:gun(7),device:'tablet22',answers:50,fresh:0,moved:0}]);
   await p.reload(); await hazir(p); ok(await G(()=>HomeScreen.page)==='istatistik','yenilenince aynı bölüm'); ok((await cubuk()).join()==='0,0,0,30,0,0,20','iki cihaz toplanır, 7 günden eskisi görünmez',await cubuk());
   await p.screenshot({path:OUT+'istatistik-1.png',fullPage:true});
+  // aşama adları açıklanır, dar ekranda taşmaz
+  const as=()=>G(()=>[...document.querySelectorAll('#hs-stages li')].map(l=>[l.querySelector('b').textContent,l.querySelector('small').textContent,l.querySelector('strong').textContent])); let s=await as();
+  ok(s.length===5&&s.every(x=>x[0]&&x[1]&&/^[\d.]+$/.test(x[2]))&&s[3][0]==='Bağlamda'&&/Cümle/.test(s[3][1]),'beş aşamanın her birinde ad, açıklama ve sayı',s);
+  const eski=p.viewportSize(); await p.setViewportSize({width:320,height:640}); ok(await G(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#hs-stages li')].every(l=>l.scrollWidth<=l.clientWidth)),'320 pikselde taşmaz'); await p.screenshot({path:OUT+'istatistik-320.png',fullPage:true}); await p.setViewportSize({width:390,height:760}); await G(()=>document.getElementById('hs-past-sum').scrollIntoView()); await p.screenshot({path:OUT+'istatistik-asama.png'}); await p.setViewportSize(eski);
   // depo silinince sunucudan geri gelir (cihaz kimliği aynı)
   await G(()=>localStorage.removeItem('study_days_v1_'+AuthStore.user.id)); await p.reload(); await hazir(p); ok((await cubuk())[6]===20,'cihazdaki kopya silinirse sunucudan döner',await cubuk());
   // internetsiz cevap, bağlantı dönünce gider

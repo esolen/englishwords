@@ -332,7 +332,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## İstatistik (`StudyDays`, `HomeScreen.renderStats`)
 
-- Susamuru + haftanın tek cümlelik özeti (`weekText`), son 7 günün cevap çubukları, üç sayı (çalışılan gün / yeni / ilerleyen), aşamalar, önümüzdeki 7 günün tekrarları. Üslup kibar "siz".
+- Susamuru + haftanın tek cümlelik özeti (`weekText`), son 7 günün cevap çubukları, üç sayı (çalışılan gün / yeni / ilerleyen), aşamalar (ad + tek satır açıklama, `WordProgress.STAGE_NOTES`), önümüzdeki 7 günün tekrarları. Üslup kibar "siz".
 - Az çalışılan ya da boş hafta SUÇLANMAZ ("0 gün çalıştınız" yazılmaz); gün serisi (streak), rozet, bildirim YOK. Kayıt bu bölümle başladı: geçmiş tahmin edilmez.
 - Kayıt tek yerde: `WordProgress.record` → `StudyDays.add` (cevap, ilk görülme, aşama atlama; ilk görülme "ilerleyen" sayılmaz). Cihazda `study_days_v1_<uid>` = `{mine, others}`, cihaz kimliği `study_device_v1` (rastgele).
 - Sunucu: `study_days (user_id, day, device)`; `POST /api/words {action:'progress', days}` satırı en büyük değerle günceller (tekrar gönderim iki kez saymaz), `GET /api/words` ve `?progress=1` `days` döner
