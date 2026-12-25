@@ -3026,7 +3026,8 @@ function keepSceneVisible(scene, reduced) {
 class MqScreen {
   static ICONS = {
     ok: '<path d="M4 12.500l5.500 5.500L20 7"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>'
   };
 
   // ---------------------------------------------------------------- Çerçeve
@@ -3719,234 +3720,8 @@ class DifficultWordsGame {
 
 
 // ============================================================================
-// MODÜL 5: KELİME KULESİ (EŞLEŞTİRME) — 3D sahne + oyun
-// Sahne yalnızca çizer: add() / wrong() / finish(); oyun mantığını sahneye taşımayın.
+// MODÜL 5: KELİME KULESİ (EŞLEŞTİRME) — 2D (.mq + .mt)
 // ============================================================================
-class TowerScene3D {
-  static FLOOR = 0.46;
-
-  constructor(T, wrap, total, reducedMotion) {
-    this.T = T;
-    this.wrap = wrap;
-    this.total = total;
-    this.still = !!reducedMotion;
-    this.disposables = [];
-    this.floors = [];
-    this.t = 0;
-    this.shake = 0;
-    this.red = 0;
-    this.done = false;
-    this.viewH = 2.4;          // kameranın gösterdiği yükseklik (kule uzadıkça büyür)
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = T.ACESFilmicToneMapping;
-    r.outputColorSpace = T.SRGBColorSpace;
-    r.domElement.className = 'mt3d-canvas';
-    this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(30, 0.5, 0.1, 80);
-    this._light();
-    this._build();
-    this.attach(wrap);
-    this.onResize = () => this.resize();
-    window.addEventListener('resize', this.onResize);
-    this.last = performance.now();
-    const loop = (now) => {
-      this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.last = now;
-      this.update(dt);
-      r.render(this.scene, this.camera);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  // Aynı tuval bitiş ekranına taşınabilir
-  attach(wrap) { this.wrap = wrap; wrap.appendChild(this.renderer.domElement); this.resize(); }
-
-  _keep(o) { this.disposables.push(o); return o; }
-
-  _light() {
-    const T = this.T, env = new T.Scene();
-    env.background = new T.Color(0x312e55);
-    const geo = new T.BoxGeometry(1, 1, 1), mats = [];
-    [[0xffffff, 7, [0, 7, 3], [6, 0.2, 3]], [0xc4b5fd, 5, [-7, 1, 3], [0.2, 6, 2]], [0x7dd3fc, 5, [7, 1, 2], [0.2, 6, 2]]].forEach(([c, k, p, s]) => {
-      const m = new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
-      mats.push(m);
-      const b = new T.Mesh(geo, m);
-      b.position.set(...p); b.scale.set(...s);
-      env.add(b);
-    });
-    const pm = new T.PMREMGenerator(this.renderer);
-    this.scene.environment = this._keep(pm.fromScene(env, 0.03)).texture;
-    pm.dispose(); geo.dispose(); mats.forEach(m => m.dispose());
-    const key = new T.DirectionalLight(0xffffff, 1.7);
-    key.position.set(-3, 6, 6);
-    this.scene.add(key);
-    this.alarm = new T.PointLight(0xff2244, 0, 14, 1.2);
-    this.alarm.position.set(0, 2, 3);
-    this.scene.add(this.alarm);
-  }
-
-  _build() {
-    const T = this.T;
-    this.tower = new T.Group();
-    this.scene.add(this.tower);
-    const stone = this._keep(new T.MeshStandardMaterial({ color: 0x475569, metalness: 0.35, roughness: 0.6 }));
-    const base = new T.Mesh(this._keep(new T.CylinderGeometry(1.25, 1.4, 0.24, 48)), stone);
-    base.position.y = -0.12;
-    const ring = new T.Mesh(this._keep(new T.TorusGeometry(1.27, 0.035, 10, 64)), this._keep(new T.MeshBasicMaterial({ color: 0xa78bfa })));
-    ring.rotation.x = Math.PI / 2;
-    this.tower.add(base, ring);
-    // Işıklı pencereler
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 48;
-    const g = c.getContext('2d');
-    g.fillStyle = '#000'; g.fillRect(0, 0, 128, 48);
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = ['#fff3c4', '#fde68a', '#fff7dd', '#fcd34d', '#fff3c4'][i];
-      g.fillRect(9 + i * 23, 11, 15, 25);
-    }
-    this.winTex = this._keep(new T.CanvasTexture(c));
-    this.winTex.colorSpace = T.SRGBColorSpace;
-    const H = TowerScene3D.FLOOR;
-    this.floorGeo = this._keep(new T.BoxGeometry(1.28, H - 0.07, 1.28));
-    this.slabGeo = this._keep(new T.BoxGeometry(1.42, 0.07, 1.42));
-    this.slabMat = this._keep(new T.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.28 }));
-    // Çatı ve fener (kule bitince belirir)
-    this.gold = this._keep(new T.MeshStandardMaterial({ color: 0xfcd34d, metalness: 0.55, roughness: 0.3, emissive: 0xf59e0b, emissiveIntensity: 0.55 }));
-    this.roof = new T.Group();
-    const cone = new T.Mesh(this._keep(new T.ConeGeometry(0.92, 0.8, 4)), this.gold);
-    cone.position.y = 0.4; cone.rotation.y = Math.PI / 4;
-    const ball = new T.Mesh(this._keep(new T.OctahedronGeometry(0.19)), this._keep(new T.MeshBasicMaterial({ color: 0xfffbeb })));
-    ball.position.y = 1.02;
-    this.star = ball;
-    this.roof.add(cone, ball);
-    this.roof.visible = false;
-    this.tower.add(this.roof);
-    // Parçacıklar: toz ve havai fişek
-    const N = this.N = 150;
-    this.p = { pos: new Float32Array(N * 3).fill(99), vel: new Float32Array(N * 3), col: new Float32Array(N * 3), life: new Float32Array(N), next: 0 };
-    const pg = this._keep(new T.BufferGeometry());
-    pg.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
-    pg.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
-    this.points = new T.Points(pg, this._keep(new T.PointsMaterial({ size: 0.1, vertexColors: true, transparent: true, depthWrite: false })));
-    this.points.frustumCulled = false;
-    this.scene.add(this.points);
-  }
-
-  resize() {
-    const w = this.wrap.clientWidth || 160, h = this.wrap.clientHeight || 300;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-  }
-
-  _spray(n, y, colors, speed, up) {
-    if (this.still) return;
-    const T = this.T, c = new T.Color();
-    for (let i = 0; i < n; i++) {
-      const k = this.p.next = (this.p.next + 1) % this.N, j = k * 3, a = Math.random() * Math.PI * 2, s = speed * (0.5 + Math.random() * 0.7);
-      const spread = up ? 0.75 : 0;
-      this.p.pos[j] = Math.cos(a) * spread; this.p.pos[j + 1] = y; this.p.pos[j + 2] = Math.sin(a) * spread;
-      this.p.vel[j] = Math.cos(a) * s; this.p.vel[j + 1] = up ? 0.4 + Math.random() : (Math.random() * 2 - 0.7) * speed; this.p.vel[j + 2] = Math.sin(a) * s;
-      c.set(colors[i % colors.length]);
-      this.p.col[j] = c.r; this.p.col[j + 1] = c.g; this.p.col[j + 2] = c.b;
-      this.p.life[k] = 0.6 + Math.random() * 0.6;
-    }
-  }
-
-  get height() { return this.floors.length * TowerScene3D.FLOOR; }
-
-  add() {
-    const T = this.T, i = this.floors.length;
-    if (i >= this.total) return;
-    const hue = 0.74 - 0.3 * (i / Math.max(1, this.total - 1));   // mordan camgöbeğine
-    const color = new T.Color().setHSL(hue, 0.68, 0.5);
-    const mat = this._keep(new T.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.3, emissive: 0xffffff, emissiveMap: this.winTex, emissiveIntensity: 1.1 }));
-    const f = new T.Group();
-    const body = new T.Mesh(this.floorGeo, mat), slab = new T.Mesh(this.slabGeo, this.slabMat);
-    body.position.y = (TowerScene3D.FLOOR - 0.07) / 2;
-    slab.position.y = TowerScene3D.FLOOR - 0.035;
-    f.add(body, slab);
-    f.rotation.y = i * 0.13;
-    const y = i * TowerScene3D.FLOOR;
-    f.userData = { y, t: this.still ? 1 : 0, landed: this.still };
-    f.position.y = this.still ? y : y + 3;
-    this.floors.push(f);
-    this.tower.add(f);
-  }
-
-  wrong() { this.shake = 1; this.red = 1; }
-
-  finish() {
-    this.done = true;
-    this.roof.visible = true;
-    this.roof.position.y = this.height;
-    this.roof.scale.setScalar(this.still ? 1 : 0.01);
-    this.nextBoom = 0.35;
-  }
-
-  update(dt) {
-    this.t += dt;
-    for (const f of this.floors) {
-      const u = f.userData;
-      if (u.t >= 1) continue;
-      u.t = Math.min(1, u.t + dt / 0.55);
-      const q = Math.min(1, u.t / 0.6);
-      f.position.y = u.y + 3 * (1 - q * q);
-      if (q >= 1) {
-        if (!u.landed) { u.landed = true; this._spray(16, u.y + 0.05, ['#e2e8f0', '#c4b5fd', '#94a3b8'], 1.5, true); }
-        const s = Math.sin((u.t - 0.6) / 0.4 * Math.PI);        // yere oturunca basılıp toparlanır
-        f.scale.set(1 + s * 0.13, 1 - s * 0.22, 1 + s * 0.13);
-      }
-      if (u.t >= 1) f.scale.setScalar(1);
-    }
-    this.shake = Math.max(0, this.shake - dt * 1.6);
-    this.red = Math.max(0, this.red - dt * 1.4);
-    this.alarm.intensity = this.red * 60;
-    this.alarm.position.y = this.height * 0.6 + 0.5;
-    this.tower.rotation.z = this.still ? 0 : Math.sin(this.t * 26) * this.shake * 0.07;
-    this.tower.rotation.y = this.still ? 0.6 : this.done ? this.tower.rotation.y + dt * 0.7 : 0.6 + Math.sin(this.t * 0.35) * 0.5;
-    if (this.done) {
-      const s = this.roof.scale.x;
-      this.roof.scale.setScalar(s + (1 - s) * (1 - Math.pow(0.003, dt)));
-      this.star.rotation.y += dt * 2;
-      this.nextBoom -= dt;
-      if (this.nextBoom <= 0) {
-        this.nextBoom = 0.75;
-        const cs = [['#fbbf24', '#fff7dd'], ['#a78bfa', '#f0abfc'], ['#38bdf8', '#a5f3fc'], ['#34d399', '#d1fae5']][Math.floor(Math.random() * 4)];
-        this._spray(34, this.height + 0.6 + Math.random() * 0.9, cs, 2.2, false);
-      }
-    }
-    // Kamera: kule uzadıkça geri çekilir; tepesinde yeni kat için pay kalır
-    const want = Math.max(2.6, this.height + (this.done ? 2.1 : 1.3));
-    this.viewH += (want - this.viewH) * (this.still ? 1 : 1 - Math.pow(0.02, dt));
-    const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    const d = Math.max(this.viewH / 2 / half, 2.95 / 2 / half / this.camera.aspect) + 1.1;
-    const mid = half * d - 0.62;                 // taban her zaman tuvalin altına oturur
-    this.camera.position.set(0, mid + d * 0.13, d);
-    this.camera.lookAt(0, mid, 0);
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3;
-      if (this.p.life[i] <= 0) { this.p.pos[j] = 99; continue; }
-      this.p.life[i] -= dt;
-      this.p.vel[j + 1] -= 2.4 * dt;
-      for (let c = 0; c < 3; c++) this.p.pos[j + c] += this.p.vel[j + c] * dt;
-    }
-    this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.geometry.attributes.color.needsUpdate = true;
-  }
-
-  dispose() {
-    cancelAnimationFrame(this.raf);
-    window.removeEventListener('resize', this.onResize);
-    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
-  }
-}
-
 // Kelime Kulesi:
 //  * Tahtada en çok 6 çift durur (telefonda kaydırma gerekmez); 2 çift çözülünce yerine 2 yeni çift gelir.
 //  * Aynı sütundan ikinci kart seçmek yalnızca seçimi değiştirir, YANLIŞ SAYILMAZ.
@@ -3954,7 +3729,7 @@ class TowerScene3D {
 //    rekor kırmasın). Zorlu listesine yalnızca ilk seçilen (sorulan) kelime, turda bir kez yazılır.
 //  * Cevabı açıklamada görülen kelimeler ve mecburen doğru olan son çift 'practice' ile kaydedilir (aşama atlatmaz).
 //  * Eş anlamlı modunda "kelime ≈ eş anlamlısı" eşleştirilir.
-class MatchingGame {
+class MatchingGame extends MqScreen {
   static DIFFICULTIES = {
     easy:   { key: 'easy',   label: 'Kolay', pairs: 6 },
     medium: { key: 'medium', label: 'Orta',  pairs: 10 },
@@ -3962,16 +3737,20 @@ class MatchingGame {
   };
   static BEST_KEY = 'matching_best_times_v1';
   static SOUND_KEY = 'matching_speak_v1';
+  static LEVEL_KEY = 'matching_level_v1';
   static BOARD = 6;
   static PENALTY_MS = 3000;
   static KEYS = { en: ['1', '2', '3', '4', '5', '6'], tr: ['q', 'w', 'e', 'r', 't', 'y'] };
 
   constructor() {
+    super();
+    this.cls = 'mt';
     const all = WordStore.getWords();
     const syn = synonymModeWords(all);
     this.synMode = !!syn && uniqueWords(syn).length >= MatchingGame.DIFFICULTIES.easy.pairs;
     this.pool = uniqueWords(this.synMode ? syn : all);
     this.difficulty = 'medium';
+    try { const d = localStorage.getItem(MatchingGame.LEVEL_KEY); if (MatchingGame.DIFFICULTIES[d]) this.difficulty = d; } catch (e) { /* depolama kapalı */ }
     this.phase = 'select';     // select | play | explain | ending | result | destroyed
     this.timers = [];
     this.timerId = null;
@@ -3979,7 +3758,7 @@ class MatchingGame {
     this.startedAt = null;     // null: sayaç duruyor
     this.saved = null;
     this.score = 0;
-    this.scene3d = null;
+    this.built = [];           // kuleye konan çiftler (alttan üste)
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     try { this.speakOn = localStorage.getItem(MatchingGame.SOUND_KEY) !== '0'; } catch (e) { this.speakOn = true; }
     this.keyHandler = (e) => this.onKey(e);
@@ -3990,20 +3769,18 @@ class MatchingGame {
   }
 
   init() {
-    setGameHeader('Kelime Kulesi', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştirin, her çiftle kuleye bir kat ekleyin!'
-      : 'Kelimeyi anlamıyla eşleştirin, her çiftle kuleye bir kat ekleyin!');
+    setGameHeader('Kelime Kulesi', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştirin'
+      : 'Kelimeyi anlamıyla eşleştirin');
     if (SynonymMode.on && !this.synMode && synonymModeWords(this.pool)) {
       showToast('Seçili kelimelerin 6\'dan azının eş anlamlısı var; bu oyun Türkçe anlamlarla açılıyor.', 'warning');
     }
     window.addEventListener('keydown', this.keyHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
-    loadThree();   // zorluk seçilirken 3D sahne insin
     this.renderDifficultySelect();
   }
 
   _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
   _clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; }
-  _dispose3D() { if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; } }
 
   // --- Süre ---
   ms() { return this.elapsed + (this.startedAt == null ? 0 : Date.now() - this.startedAt); }
@@ -4023,38 +3800,47 @@ class MatchingGame {
   }
   _bestFor(d) { const v = Number(this._loadBest()[d]); return Number.isFinite(v) && v > 0 ? v : null; }
 
-  // --- Zorluk seçimi ---
+  // Düz kule çizimi: alttan üste daralan katlar. on: dolu kat sayısı
+  towerHtml(n, on) {
+    return `<span class="mt-tower ${on >= n ? 'done' : ''}" aria-hidden="true"><svg class="mt-flag" viewBox="0 0 20 22"><path d="M4 22V2l13 5-13 5" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${
+      Array.from({ length: n }, (_, i) => { const k = n - 1 - i; return `<i class="${k < on ? 'on' : ''}" data-k="${k}" style="--w:${this._width(k, n)}%"></i>`; }).join('')}</span>`;
+  }
+  _width(k, n) { return Math.round(100 - 44 * k / Math.max(1, n - 1)); }
+
+  // --- Kat sayısı seçimi ---
   renderDifficultySelect() {
     this._reset();
     this.phase = 'select';
     updateGameScore(0);
-    const stage = document.getElementById('game-stage');
-    if (!stage) return;
-    const available = this.pool.length;
-    stage.innerHTML = `
-      <div class="mc3d mt3d w-full max-w-2xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <h3 class="text-2xl font-bold font-display text-white mb-1">Kuleniz kaç katlı olsun?</h3>
-        <p class="text-slate-400 text-sm mb-5 text-center">Her doğru eşleşme bir kat. Havuzunda <b class="text-purple-300">${available}</b> ${this.synMode ? 'eş anlamlısı olan ' : ''}kelime var.</p>
-        <div class="mt3d-levels">
-          ${Object.values(MatchingGame.DIFFICULTIES).map(d => {
-            const best = this._bestFor(d.key), enough = available >= d.pairs;
-            return `
-            <button class="mc3d-key matching-diff-btn" data-diff="${d.key}" ${enough ? '' : 'disabled'}>
-              <span class="mc3d-cap mt3d-level">
-                <span class="mt3d-mini" aria-hidden="true">${Array.from({ length: d.pairs }, (_, i) => `<i style="--n:${i / (d.pairs - 1)}"></i>`).join('')}</span>
-                <b>${d.label}</b><span>${d.pairs} kat</span>
-                <small>${!enough ? `en az ${d.pairs} kelime gerekir` : best ? 'Rekor ' + MatchingGame.formatTime(best) : 'Rekor yok'}</small>
-              </span>
-            </button>`;
-          }).join('')}
+    const have = this.pool.length, L = Object.values(MatchingGame.DIFFICULTIES);
+    const can = L.filter(d => have >= d.pairs);
+    const now = can.find(d => d.key === this.difficulty) || can[can.length - 1];   // az kelimede seçim silinmez
+    if (!this.frame(1, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime Kulesi</h1></div></div>
+      <div class="mq-page">
+        <h2>Kuleniz kaç katlı olsun?</h2>
+        <div class="mt-levels">
+          ${L.map(d => `<button type="button" class="matching-diff-btn ${d === now ? 'on' : ''}" aria-pressed="${d === now}" data-diff="${d.key}" ${have >= d.pairs ? '' : 'disabled'}>
+            ${this.towerHtml(d.pairs, d.pairs)}<b>${d.pairs} kat</b><span>${have >= d.pairs ? d.label : `En az ${d.pairs} kelime`}</span></button>`).join('')}
         </div>
-        <p class="text-xs text-slate-400 mt-5 text-center">Yanlış eşleştirme süreye 3 saniye ekler; doğrusunu görüp devam edersiniz.</p>
-      </div>`;
-    stage.querySelectorAll('.matching-diff-btn').forEach(btn => btn.addEventListener('click', () => {
-      this.difficulty = btn.getAttribute('data-diff');
+        <p class="mq-note" id="mt-best"></p>
+        <p class="mq-note">${this.synMode ? 'Soldaki kelimeyi sağdaki eş anlamlısıyla' : 'Soldaki kelimeyi sağdaki anlamıyla'} eşleştirin; her doğru çift kuleye bir kat ekler. Yanlış eşleştirme süreye 3 saniye ekler.</p>
+      </div>
+      <button type="button" class="mq-main" id="mt-start" ${now ? '' : 'disabled'}>Başla</button>`)) return;
+    this.root.classList.remove('mt-wide');
+    const pick = (key) => {
+      this.difficulty = key;
+      this.root.querySelectorAll('.matching-diff-btn').forEach(b => { const on = b.dataset.diff === key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      const best = this._bestFor(key);
+      document.getElementById('mt-best').textContent = best ? `Bu kuledeki rekorunuz ${MatchingGame.formatTime(best)}.` : 'Bu kulede henüz rekorunuz yok.';
+    };
+    if (now) pick(now.key);
+    this.root.querySelectorAll('.matching-diff-btn').forEach(btn => btn.addEventListener('click', () => {
+      pick(btn.dataset.diff);
+      try { localStorage.setItem(MatchingGame.LEVEL_KEY, this.difficulty); } catch (e) { /* yoksay */ }
       AudioService.playSfx('click');
-      this.startGame();
     }));
+    this.on('mt-start', () => this.startGame());
   }
 
   // --- Çift seçimi ---
@@ -4090,7 +3876,6 @@ class MatchingGame {
     clearInterval(this.timerId);
     this.timerId = null;
     this.startedAt = null;
-    this._dispose3D();
   }
 
   startGame() {
@@ -4105,9 +3890,11 @@ class MatchingGame {
     this.total = pairs.length;
     this.fullRound = pairs.length === want;   // eksik turda rekor yazılmaz
     this.queue = pairs;
+    this.all = pairs.slice();
     this.board = { en: Array(MatchingGame.BOARD).fill(null), tr: Array(MatchingGame.BOARD).fill(null) };
     this.selected = null;
     this.matched = this.moves = this.wrong = this.streak = this.maxStreak = this.score = this.clean = 0;
+    this.built = [];
     this.missed = new Map();
     this.revealed = new Set();
     this.saved = null;
@@ -4126,63 +3913,56 @@ class MatchingGame {
   }
 
   _frame() {
-    const stage = document.getElementById('game-stage');
-    if (!stage) return;
-    const slot = (side, i) => `<div class="mt3d-slot" data-side="${side}" data-i="${i}"></div>`;
-    const best = this._bestFor(this.difficulty);
-    stage.innerHTML = `
-      <div class="mc3d mt3d w-full max-w-4xl ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mt3d-hud">
-          <div id="mt-tower" class="mt3d-tower" aria-hidden="true"></div>
-          <div class="mt3d-info">
-            <span class="mt3d-time"><i data-lucide="timer" class="w-4 h-4"></i><b id="matching-timer">00:00</b><em id="mt-delta"></em></span>
-            <span>Kat <b id="mt-count">0 / ${this.total}</b></span>
-            <span>Seri <b id="mt-streak">0</b></span>
-            ${best ? `<span class="mt3d-best">Rekor ${MatchingGame.formatTime(best)}</span>` : ''}
-          </div>
-          <div class="mt3d-tools">
-            <button id="mt-sound" class="mc3d-chipbtn" aria-pressed="${this.speakOn}"></button>
-            <button id="matching-diff-change-btn" class="mc3d-chipbtn">Zorluk</button>
-          </div>
-        </div>
-        <div class="mt3d-play">
-          <div class="mt3d-col en" id="en-column">${Array.from({ length: MatchingGame.BOARD }, (_, i) => slot('en', i)).join('')}</div>
-          <div class="mt3d-col tr" id="tr-column">${Array.from({ length: MatchingGame.BOARD }, (_, i) => slot('tr', i)).join('')}</div>
-          <div id="mt-explain" class="mt3d-explain hidden" role="dialog" aria-live="polite"></div>
-        </div>
-        <p class="mc3d-kbd mt-3 text-center text-[11px] text-slate-500">Klavye: soldakiler 1-6, sağdakiler Q W E R T Y • yanlıştan sonra Enter</p>
-      </div>`;
+    const slot = (side, i) => `<div class="mt-slot" data-side="${side}" data-i="${i}"></div>`;
+    const col = (side) => `<div class="mt-col ${side}" id="${side}-column">${Array.from({ length: MatchingGame.BOARD }, (_, i) => slot(side, i)).join('')}</div>`;
+    if (!this.frame(1, `
+      <div class="mq-top">${this.exitHtml()}
+        <span class="mt-time"><b id="matching-timer">00:00</b></span><span class="mt-delta" id="mt-delta"></span>
+        <span class="mq-no" id="mt-count"></span>
+        <button type="button" class="mq-round" id="mt-sound"></button></div>
+      <div class="mt-area">
+        <div class="mt-board ${this.synMode ? '' : 'tr-wide'}" id="mt-board">${col('en')}<div class="mt-mid" id="mt-tower">${this.towerHtml(this.total, 0)}</div>${col('tr')}</div>
+        <div id="mt-explain" class="mt-explain hidden"></div>
+      </div>`)) return;
+    this.root.classList.add('mt-wide');
+    this._columns();
     this._soundLabel();
-    if (window.lucide) window.lucide.createIcons();
-    document.getElementById('matching-diff-change-btn').addEventListener('click', () => this.renderDifficultySelect());
-    document.getElementById('mt-sound').addEventListener('click', () => {
+    this._stats();
+    this.on('mt-sound', () => {
       this.speakOn = !this.speakOn;
       try { localStorage.setItem(MatchingGame.SOUND_KEY, this.speakOn ? '1' : '0'); } catch (e) { /* yoksay */ }
       this._soundLabel();
     });
-    stage.querySelector('.mt3d-play').addEventListener('click', (e) => {
-      const slotEl = e.target.closest('.match-card') && e.target.closest('.mt3d-slot');
-      if (slotEl) this.select(slotEl.dataset.side, Number(slotEl.dataset.i));
+    document.getElementById('mt-board').addEventListener('click', (e) => {
+      const slotEl = e.target.closest('.mt-card') && e.target.closest('.mt-slot');
+      if (!slotEl) return;
+      if (e.detail) e.target.closest('.mt-card').blur();
+      this.select(slotEl.dataset.side, Number(slotEl.dataset.i));
     });
-    const wrap = document.getElementById('mt-tower');
-    const gen = this.gen = (this.gen || 0) + 1;
-    loadThree().then(T => {
-      if (gen !== this.gen || !wrap.isConnected || this.scene3d || !['play', 'explain', 'ending'].includes(this.phase)) return;
-      if (!T) { wrap.classList.add('hidden'); return; }
-      try {
-        this.scene3d = new TowerScene3D(T, wrap, this.total, this.reducedMotion);
-        for (let i = 0; i < this.matched; i++) this.scene3d.add();
-        if (this.phase === 'ending') this.scene3d.finish();
-      } catch (e) { console.warn('3D kule açılamadı:', e); this.scene3d = null; wrap.classList.add('hidden'); }
-    });
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play') this._fitAll(); });
+  }
+
+  // Telefonda sol sütun, turdaki en uzun İngilizce sözcük bölünmeden sığacak kadar; kalanı uzun Türkçe anlamlara
+  _columns() {
+    const board = document.getElementById('mt-board');
+    if (!board || this.synMode) return;
+    const st = getComputedStyle(board), mid = document.getElementById('mt-tower').offsetWidth;
+    const free = board.clientWidth - parseFloat(st.paddingLeft) * 2 - mid - parseFloat(st.columnGap) * 2;
+    const c = this._ruler || (this._ruler = document.createElement('canvas').getContext('2d'));
+    c.font = `700 14px 'Atkinson Next', system-ui, sans-serif`;
+    const need = Math.max(...this.all.flatMap(p => p.word.en.split(/[\s/-]+/)).map(x => c.measureText(x).width)) + 28;
+    board.style.setProperty('--en', `${Math.round(Math.min(free * 0.57, Math.max(free * 0.42, need)))}px`);
   }
 
   _soundLabel() {
     const b = document.getElementById('mt-sound');
-    if (b) { b.textContent = this.speakOn ? 'Ses açık' : 'Ses kapalı'; b.setAttribute('aria-pressed', String(this.speakOn)); }
+    if (!b) return;
+    b.innerHTML = this.icon(this.speakOn ? 'sound' : 'mute');
+    b.setAttribute('aria-pressed', String(this.speakOn));
+    b.setAttribute('aria-label', 'Kelimeyi seslendir');
   }
 
-  _slotEl(side, i) { return document.querySelector(`#game-stage .mt3d-slot[data-side="${side}"][data-i="${i}"]`); }
+  _slotEl(side, i) { return document.querySelector(`#mt-board .mt-slot[data-side="${side}"][data-i="${i}"]`); }
 
   // Boş yerlere yeni çiftler (ikişer ikişer: tek çift gelirse eşi hemen belli olur)
   _refill() {
@@ -4203,13 +3983,30 @@ class MatchingGame {
     const el = this._slotEl(side, i), p = this.board[side][i];
     if (!el || !p) return;
     const text = side === 'en' ? p.word.en : p.right;
-    const longest = Math.max(...String(text).split(/[\s\-/]+/).map(x => x.length), 1);
-    const size = text.length > 90 ? 'xs' : text.length > 45 ? 'sm' : '';
-    el.innerHTML = `
-      <button class="mc3d-key match-card-3d match-card ${size}" style="--len:${longest};--d:${order * 45}ms">
-        <span class="mc3d-cap"><span class="mc3d-letter mc3d-kbd">${MatchingGame.KEYS[side][i].toUpperCase()}</span><span class="mc3d-text">${escapeHtml(text)}</span></span>
-      </button>`;
+    el.innerHTML = `<button type="button" class="mt-card" aria-pressed="false"><em>${MatchingGame.KEYS[side][i].toUpperCase()}</em><span ${side === 'en' || this.synMode ? 'lang="en"' : ''}>${escapeHtml(text).replace(/\/(?=\S)/g, '/<wbr>')}</span></button>`;
+    const card = el.firstElementChild;
+    this._fitCard(card, side);
+    card.style.setProperty('--d', `${order * 35}ms`);
+    card.classList.add('in');           // giriş hareketi ölçümden sonra
   }
+
+  // Yazı kutusuna sığana kadar küçülür (kesilmez); en küçükte de sığmazsa satır büyür, tahta kayar
+  _fitCard(card, side) {
+    const board = document.getElementById('mt-board'), t = card.lastElementChild;
+    if (!board) return;
+    const st = getComputedStyle(board), rows = MatchingGame.BOARD;
+    const room = (board.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 8 * (rows - 1)) / rows - 12;
+    let f = side === 'en' ? 21 : 18;
+    t.style.fontSize = f + 'px';
+    while (f > (side === 'en' ? 12 : 13) && (t.offsetHeight > room || t.scrollWidth > t.clientWidth + 1 || this._split(t))) { f -= 1; t.style.fontSize = f + 'px'; }
+  }
+  // Tek bir sözcük satıra sığmayıp ortasından bölünüyor mu?
+  _split(t) {
+    const c = this._ruler || (this._ruler = document.createElement('canvas').getContext('2d')), s = getComputedStyle(t);
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return t.textContent.split(/[\s/-]+/).some(x => c.measureText(x).width > t.clientWidth - 3);
+  }
+  _fitAll() { this._columns(); document.querySelectorAll('#mt-board .mt-card').forEach(c => this._fitCard(c, c.parentElement.dataset.side)); }
 
   // --- Seçim ---
   select(side, i) {
@@ -4221,22 +4018,24 @@ class MatchingGame {
     const isEnglish = side === 'en' || this.synMode;
     AudioService.playSfx('click');
     if (s && s.side === side) {
-      s.el.classList.remove('selected');
+      this._press(s.el, false);
       this.selected = null;
       if (s.i === i) return;        // aynı karta ikinci dokunuş: seçimi bırak
     }
     if (this.speakOn && isEnglish) AudioService.speak(side === 'en' ? pair.word.en : pair.right);
     if (!this.selected) {
       this.selected = { side, i, pair, el };
-      el.classList.add('selected');
+      this._press(el, true);
       return;
     }
     this.selected = null;
     this.moves++;
-    s.el.classList.remove('selected');
+    this._press(s.el, false);
     if (s.pair === pair) this._match(pair, s, { side, i, el });
     else this._miss(s, { side, i, pair, el });
   }
+
+  _press(el, on) { el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); }
 
   _match(pair, a, b) {
     const word = pair.word, key = pair.key;
@@ -4245,6 +4044,7 @@ class MatchingGame {
     WordStore.recordSuccess(word.id, 'matching', forced || !known ? 'practice' : '');
     if (known) this.clean++;
     this.matched++;
+    this.built.push(pair);
     this.streak++;
     this.maxStreak = Math.max(this.maxStreak, this.streak);
     this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
@@ -4262,36 +4062,29 @@ class MatchingGame {
       this.board[t.side][t.i] = { gone: true };
       t.el.classList.add('correct');
       t.el.disabled = true;
-      this._fly(t.el);
+      t.el.firstElementChild.innerHTML = this.icon('ok');
     }
-    const wait = this.reducedMotion ? 120 : 430;
+    this.say('Doğru');
+    const floor = this.built.length - 1, wait = this.reducedMotion ? 200 : 430;
     this._later(() => {
       for (const t of [a, b]) {
         this.board[t.side][t.i] = null;
         const el = this._slotEl(t.side, t.i);
         if (el) el.innerHTML = '';
       }
-      if (this.scene3d) this.scene3d.add();
+      this._floor(floor);
       if (last) {
         AudioService.playSfx('win');
-        this._later(() => { if (this.scene3d) this.scene3d.finish(); }, 600);
-        this._later(() => this.renderComplete(), this.reducedMotion ? 300 : 1300);
+        const tw = document.querySelector('#mt-tower .mt-tower');
+        if (tw) tw.classList.add('done');
+        this._later(() => this.renderComplete(), this.reducedMotion ? 300 : 1000);
       } else if (this.board.en.filter(p => !p).length >= 2) this._refill();
     }, wait);
   }
 
-  // Eşleşen kart kuleye uçar
-  _fly(el) {
-    const target = document.getElementById('mt-tower');
-    if (this.reducedMotion || !el.animate || !target || !target.offsetWidth) return;
-    const a = el.getBoundingClientRect(), b = target.getBoundingClientRect();
-    const dx = b.left + b.width / 2 - a.left - a.width / 2, dy = b.top + b.height * 0.3 - a.top - a.height / 2;
-    el.style.zIndex = 5;
-    el.animate([
-      { transform: 'none', opacity: 1 },
-      { transform: 'translate3d(0,-10px,60px) scale(1.05)', opacity: 1, offset: 0.3 },
-      { transform: `translate3d(${dx}px,${dy}px,0) rotateY(180deg) scale(.15)`, opacity: 0.2 }
-    ], { duration: 430, easing: 'ease-in', fill: 'forwards' });
+  _floor(k) {
+    const el = document.querySelector(`#mt-tower i[data-k="${k}"]`);
+    if (el) el.classList.add('on');
   }
 
   _miss(first, second) {
@@ -4303,7 +4096,6 @@ class MatchingGame {
     this._clock();
     this._stats();
     AudioService.playSfx('wrong');
-    if (this.scene3d) this.scene3d.wrong();
     const asked = first.pair;
     if (!this.missed.has(asked.key)) {
       this.missed.set(asked.key, asked.word);
@@ -4312,39 +4104,43 @@ class MatchingGame {
     this.revealed.add(asked.key);
     this.revealed.add(second.pair.key);
     const delta = document.getElementById('mt-delta');
-    if (delta) { delta.textContent = '+3 sn'; delta.classList.remove('show'); void delta.offsetWidth; delta.classList.add('show'); }
-    first.el.classList.add('wrong');
-    second.el.classList.add('wrong');
-    const row = (p) => `<p class="mt3d-row"><b>${escapeHtml(p.word.en)}</b>${this.synMode ? ` ≈ <b>${escapeHtml(p.right)}</b>` : ''} = ${escapeHtml(p.word.tr)}</p>`;
-    const show = () => {
-      const box = document.getElementById('mt-explain');
-      if (this.phase !== 'explain' || !box) return;
-      box.innerHTML = `
-        <p class="mt3d-top">Bu ikisi eş değil. Doğruları:</p>
-        ${row(first.pair)}${row(second.pair)}
-        <button id="mt-continue" class="mc3d-continue">Devam <span>(Enter)</span></button>`;
-      box.classList.remove('hidden');
-      const btn = document.getElementById('mt-continue');
-      btn.addEventListener('click', () => this._continue());
-      btn.focus({ preventScroll: true });
-    };
-    this.bad = [first.el, second.el];
-    this._later(show, this.reducedMotion ? 0 : 420);
+    if (delta) { delta.textContent = '+3 sn'; this._later(() => { delta.textContent = ''; }, 2500); }
+    for (const t of [first, second]) { t.el.classList.add('wrong'); t.el.firstElementChild.innerHTML = this.icon('x'); }
+    this.bad = [first, second];
+    this._later(() => this._explain(first.pair, second.pair), this.reducedMotion ? 0 : 550);
+  }
+
+  // İki kelimenin de anlamlarının tamamı; "Devam" beklenir, süre durur
+  _explain(...pairs) {
+    const box = document.getElementById('mt-explain');
+    if (this.phase !== 'explain' || !box) return;
+    box.innerHTML = `
+      <div class="mq-page"><h2>Bu ikisi eş değil</h2>
+        ${pairs.map(p => `<div class="mq-miss"><div><b lang="en">${escapeHtml(p.word.en)}${this.synMode ? ` ≈ ${escapeHtml(p.right)}` : ''}</b><span>${escapeHtml(p.word.tr)}</span></div>
+          <button type="button" class="mq-round mt-say" data-word="${escapeHtml(p.word.en)}" aria-label="${escapeHtml(p.word.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
+        <p class="mq-note">Süreye 3 saniye eklendi. Siz okurken süre durur.</p></div>
+      <button type="button" class="mq-main" id="mt-continue">Devam</button>`;
+    box.classList.remove('hidden');
+    document.getElementById('mt-board').inert = true;
+    this.say(`Yanlış. ${pairs.map(p => `${p.word.en}: ${p.word.tr}`).join('. ')}`);
+    box.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(b.dataset.word); }));
+    this.on('mt-continue', () => this._continue());
+    document.getElementById('mt-continue').focus({ preventScroll: true });
   }
 
   _continue() {
     const box = document.getElementById('mt-explain');
     if (this.phase !== 'explain' || !box || box.classList.contains('hidden')) return;
     box.classList.add('hidden');
-    (this.bad || []).forEach(el => el.classList.remove('wrong'));
+    document.getElementById('mt-board').inert = false;
+    (this.bad || []).forEach(t => { t.el.classList.remove('wrong'); t.el.firstElementChild.textContent = MatchingGame.KEYS[t.side][t.i].toUpperCase(); });
     this.phase = 'play';
     if (!document.hidden) this._resume();
   }
 
   _stats() {
-    const c = document.getElementById('mt-count'), s = document.getElementById('mt-streak');
-    if (c) c.textContent = `${this.matched} / ${this.total}`;
-    if (s) s.textContent = this.streak;
+    const c = document.getElementById('mt-count');
+    if (c) { c.textContent = `${this.matched}/${this.total}`; c.setAttribute('aria-label', `${this.total} katın ${this.matched} tanesi tamam`); }
   }
 
   onKey(e) {
@@ -4352,6 +4148,8 @@ class MatchingGame {
     const t = e.target;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     if (this.phase === 'explain') {
+      const other = t && t.closest && t.closest('button');
+      if (other && other.id !== 'mt-continue') return;   // odaktaki düğme (dinle, geri) kendi işini yapsın
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._continue(); }
       return;
     }
@@ -4380,42 +4178,30 @@ class MatchingGame {
   }
 
   renderComplete() {
-    const stage = document.getElementById('game-stage');
-    if (!stage || this.phase !== 'ending') return;
+    if (this.phase !== 'ending') return;
     this.phase = 'result';
     clearInterval(this.timerId);
-    const { time, prev, isRecord } = this.saved;
-    const missed = Array.from(this.missed.values());
-    const acc = Math.round(this.clean / this.total * 100);
-    const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
-    stage.innerHTML = `
-      <div class="mc3d mt3d text-center w-full max-w-lg mx-auto flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div id="mt-final" class="mt3d-final" aria-hidden="true"></div>
-        <h3 class="text-2xl font-bold font-display text-white mb-1">${isRecord ? 'Yeni rekor!' : 'Kule tamamlandı!'}</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.total} katı ${MatchingGame.formatTime(time)} sürede çıktınız.${prev ? (isRecord ? ` Eski rekorunuz ${MatchingGame.formatTime(prev)}.` : ` Rekorunuz ${MatchingGame.formatTime(prev)}.`) : ''}</p>
-        <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
-          ${stat('İlk seferde', '%' + acc, 'text-white')}${stat('Yanlış', this.wrong, 'text-rose-300')}
-          ${stat('En iyi seri', this.maxStreak, 'text-amber-300')}${stat('Puan', this.score, 'text-emerald-300')}
-        </div>
-        ${missed.length ? `
-          <p class="w-full text-xs text-slate-400 text-left mb-1.5">Karıştırdığın kelimeler (${missed.length})</p>
-          <div class="w-full space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
-            ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm"><b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
-          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç karıştırmadan bitirdiniz!</p>'}
-        <div class="flex items-center justify-center gap-2 flex-wrap">
-          ${missed.length ? '<button id="matching-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Karıştırdıklarımı Çalış</button>' : ''}
-          <button id="matching-new-btn" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-sm">Yeni Kule</button>
-          <button id="matching-diff-btn2" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm">Zorluk Değiştir</button>
-          <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
-    const final = document.getElementById('mt-final');
-    if (this.scene3d) this.scene3d.attach(final);
-    else final.classList.add('hidden');
-    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    on('matching-new-btn', () => this.startGame());
-    on('matching-diff-btn2', () => this.renderDifficultySelect());
-    on('matching-study-btn', () => {
+    const { time, prev, isRecord } = this.saved, T = MatchingGame.formatTime;
+    const missed = Array.from(this.missed.values()), n = this.built.length;
+    const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(prev)}` : '';
+    if (!this.frame(1, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kule tamamlandı</h1></div></div>
+      <div class="mq-page">
+        <p class="mq-big">${T(time)}</p>
+        <p class="mq-sum">${record ? record + '<br>' : ''}${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan</p>
+        <div class="mt-built">${this.built.map((p, k) => `<p class="${this.missed.has(p.key) ? 'miss' : ''}" lang="en" style="--w:${this._width(k, n)}%">${escapeHtml(p.word.en)}</p>`).reverse().join('')}</div>
+        ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
+          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div>
+            <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
+        <button type="button" class="ta-link" id="matching-diff-btn2">Kat sayısını değiştir</button>
+      </div>
+      ${missed.length ? '<button type="button" class="mq-main two" id="matching-study-btn">Karıştırdıklarımı çalış</button>' : ''}
+      <button type="button" class="mq-main" id="matching-new-btn">Yeni kule</button>`)) return;
+    this.root.classList.remove('mt-wide');
+    this.root.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
+    this.on('matching-new-btn', () => this.startGame());
+    this.on('matching-diff-btn2', () => this.renderDifficultySelect());
+    this.on('matching-study-btn', () => {
       this.destroy();
       currentGameInstance = new ReviewCenterGame(missed);
       currentGameInstance.init();

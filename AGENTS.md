@@ -165,19 +165,22 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Skor (`recordStatToBackend`, doğru başına 15) yalnızca bitişte.
 - Test: `tests/oyunlar/mini-deneme.js`.
 
-## Kelime Kulesi (`matching`, eski Eşleştirme, 3D)
+## Kelime Kulesi (`matching`, eski Eşleştirme, `.mt`, 2D)
 
-- Zorluk: kolay 6 / orta 10 / zor 14 çift = kule katı. Rekor (en kısa süre) `matching_best_times_v1`; eksik turda yazılmaz.
-- Tahtada en çok 6 çift durur; 2 yer boşalınca 2 yeni çift gelir (`_refill`; tek çift gelirse eşi belli olur). Telefonda kart + kule
-  kaydırmadan sığmalı. Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez; uçuş sürerken oynanabilir (`gone`).
+- Tam ekran, `MqScreen` çerçevesi (`.mq` + `.mt`). İki sütunun ortasında düz bir kule (`towerHtml`) yükselir: her doğru çift bir kat doldurur, son katta bayrak çıkar. 3D, kırmızı/yeşil yok.
+- Kat sayısı: kolay 6 / orta 10 / zor 14 çift (`matching_level_v1` hatırlanır), sonra "Başla". Rekor (en kısa süre) `matching_best_times_v1`; eksik turda yazılmaz.
+- Tahtada en çok 6 çift durur; 2 yer boşalınca 2 yeni çift gelir (`_refill`; tek çift gelirse eşi belli olur). Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez;
+  kartlar giderken oynanabilir (`gone`).
 - **Aynı sütundan ikinci kart yanlış SAYILMAZ**, seçim değişir. Yanlışta yalnızca ilk seçilen (sorulan) kelime, turda bir kez
-  `recordMistake` edilir; süre durur, +3 sn ceza, iki kelimenin tüm anlamları "Devam" denene kadar kalır.
+  `recordMistake` edilir; süre durur, +3 sn ceza, iki kelimenin tüm anlamları "Devam" denene kadar kalır (`#mt-explain`, tahta `inert`).
 - Cevabı açıklamada görülen kelimeler (`revealed`) ve mecburen doğru olan son çift `practice` ile kaydedilir.
 - `_clash`: aynı kelime, ortak anlam ya da birbirinin eş anlamlısı olan iki kelime aynı turda olmaz (iki doğru cevap doğar).
 - Eş anlamlı modunda (`SYN_GAMES`) kelime ≈ eş anlamlısı eşleştirilir; havuzda en az 6 uygun kelime yoksa normal açılır.
-- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-6 / QWERTY / Enter. Sekme gizlenince süre durur.
-- 3D: `TowerScene3D` (Three.js; yalnızca çizer: `add/wrong/finish/attach`; tuval bitiş ekranına taşınır) + CSS `.mt3d-*`.
-  WebGL yoksa kule gizlenir, oyun çalışır. Skor `_save()` ile bir kez; `destroy()`/`_reset()` zamanlayıcı ve sahneyi temizler.
+- Yazı sığana kadar küçülür (`_fitCard`; İngilizce en az 12, Türkçe en az 13 px), kesilmez, sözcük bölünmez. Telefonda sol sütun turun en uzun sözcüğüne göre açılır (`_columns`);
+  çok uzun anlam yalnızca kendi satırını büyütür, gerekirse tahta kayar. Ölçüm `in` giriş hareketi eklenmeden yapılır.
+- Bitişte `.mt-built`: kulenin katlarında kelimeler, karıştırılanlar boş çerçeveli. Skor `_save()` ile bir kez.
+- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-6 / QWERTY / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
+- Test: `tests/oyunlar/kelime-kulesi.js`.
 
 ## Dashboard kart düzeni
 

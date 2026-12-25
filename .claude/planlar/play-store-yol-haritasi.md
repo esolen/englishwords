@@ -19,7 +19,7 @@ Ayrıntılı sorun listesi: `yeni-kullanici-raporu.md`. Karakter: `karakter.py` 
 
 ## Oyunlar (12 → 8) — azaltma YAPILDI, sırada 2D çizimler
 - Kalır: Kolaydan Zora (2D yol), Kelime Kartları, Günlük Tekrar, Boşluk Doldurma, Çoktan Seçmeli.
-- 2D olur: Kelime Kulesi (Eşleştirme), Kelime Çarkı, Zamana Karşı.
+- 2D olur: Kelime Çarkı. (Zamana Karşı ve Kelime Kulesi YAPILDI)
 - Birleşir: İkizler Köprüsü → Günlük Tekrar içinde; Kelime Bombası → Zamana Karşı içinde "3 canla" seçeneği.
 - Kalkar: Gece Kuryesi, Kelime Arenası.
 - Hatalar: yanlıştan hemen sonra "Bunu Öğrendim" düğmesi; Çark'ta alt düğme yazısı kesik; uzun başlıklar bölünüyor.

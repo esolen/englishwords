@@ -819,6 +819,64 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 @media (max-width: 350px) { .ta .mq-top { gap: 6px; } .ta-time b { font-size: 24px; } .ta-lives svg { width: 18px; } }
 @media (prefers-reduced-motion: reduce) { .ta-water { transition: none; } }
 
+/* ============================================================================
+   KELİME KULESİ (.mt) — .mq çerçevesi; iki sütunun ortasında yükselen düz kule
+   ============================================================================ */
+.mt-tower { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; }
+.mt-tower i { flex: 1; min-height: 0; width: var(--w); border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--hs-cizgi); position: relative; overflow: hidden; }
+.mt-tower i::after { content: ""; position: absolute; inset: 0; background: currentColor; transform: scaleX(0); }
+.mt .mt-tower i.on { background: none; }
+.mt-tower i.on::after { transform: none; transition: transform .28s cubic-bezier(.05,.7,.1,1); }
+.mt-flag { flex: none; width: 18px; height: 20px; margin-left: 12px; opacity: 0; }
+.mt-tower.done .mt-flag { opacity: 1; transition: opacity .3s; }
+.mt-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 4px; }
+.mt-levels button { min-width: 0; padding: 14px 6px 12px; border-radius: 16px; background: var(--hs-yuzey); color: inherit; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.mt-levels .mt-tower { width: 48px; height: auto; margin-bottom: 12px; }
+.mt-levels .mt-tower i { flex: none; height: 9px; border-radius: 2px; box-shadow: none; }
+.mt-levels b { font-size: 19px; font-weight: 700; }
+.mt-levels button > span:last-child { font-size: 16px; line-height: 1.25; text-align: center; }
+.mt-levels button:disabled { opacity: .5; }
+.mt .mq-main:disabled { opacity: .5; }
+.mt .mq-note + .mq-note { padding-top: 8px; }
+.mt-wide .mq-top { padding-bottom: 8px; }
+.mt-time { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mt-delta { flex: 1; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.mt-area { position: relative; flex: 1; min-height: 0; }
+.mt-board { height: 100%; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: minmax(0,1fr) 34px minmax(0,1fr); gap: 0 10px; padding: 2px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.mt-col { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mt-slot { flex: 1 0 0; min-width: 0; min-height: auto; display: grid; }   /* satırlar eşit; yalnızca çok uzun anlam kendi satırını büyütür */
+.mt-card { width: 100%; min-width: 0; min-height: 44px; padding: 4px 9px; border: 2px solid var(--hs-kenar); border-radius: 14px; display: flex; align-items: center; gap: 8px; text-align: left; color: inherit; line-height: 1.24; }
+.mt-card span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.mt-col.en .mt-card span { font-weight: 700; }
+.mt-card em { display: none; flex: none; min-width: 20px; font-style: normal; font-size: 15px; font-weight: 700; color: var(--hs-soluk); }
+.mt-card.correct em, .mt-card.wrong em { display: grid; color: inherit; }
+.mt-card em svg { width: 20px; height: 20px; }
+.mt-card.in { animation: mt-in .22s cubic-bezier(.05,.7,.1,1) var(--d, 0ms) backwards; }
+@keyframes mt-in { from { opacity: 0; transform: translateY(10px); } }
+.mt-card.selected { border-color: #fff; background: var(--hs-yuzey); box-shadow: inset 0 0 0 2px #fff; }
+.mt-card.correct { background: #fff; border-color: #fff; color: var(--hs-zemin); animation: mt-go .43s ease-in forwards; }
+.mt-col.tr .mt-card.correct { --to: -34px; }
+@keyframes mt-go { 0%, 45% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(var(--to, 34px)); } }
+.mt-card.wrong { border-color: #fff; }
+.mt-card.wrong span { text-decoration: line-through; text-decoration-thickness: 2px; }
+.mt-explain { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--hs-zemin); }
+.mt-explain.hidden { display: none; }
+.mt-explain .mq-page, .mt-explain .mq-main { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; }
+.mt-explain .mq-main { width: calc(100% - 40px); max-width: 420px; }
+.mt-explain .mq-page h2 { font-size: 20px; padding-top: 24px; }
+.mt-explain .mq-miss b { font-size: 28px; line-height: 1.2; }
+.mt-explain .mq-miss span { font-size: 20px; padding-top: 2px; }
+.mt-explain .mq-miss { padding: 18px 0; }
+.mt-built { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 22px; }
+.mt-built p { width: var(--w); min-height: 32px; padding: 4px 10px; border-radius: 6px; display: grid; place-items: center; text-align: center; font-size: 16px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; background: #fff; color: var(--hs-zemin); }
+.mt-built p.miss { background: none; color: #fff; box-shadow: inset 0 0 0 2px var(--hs-kenar); }
+@media (hover: hover) and (pointer: fine) { .mt-card em { display: grid; } }
+@media (min-width: 700px) { .mq-in.mt-wide { max-width: 760px; } .mt-board { grid-template-columns: minmax(0,1fr) 72px minmax(0,1fr); gap: 0 18px; } }
+@media (max-width: 699px) { .mt-board.tr-wide { grid-template-columns: var(--en, 42%) 34px minmax(0,1fr); } }   /* Türkçe anlamlar daha uzun */
+@media (max-width: 350px) { .mt-board { grid-template-columns: minmax(0,1fr) 22px minmax(0,1fr); } .mt-board.tr-wide { grid-template-columns: var(--en, 42%) 22px minmax(0,1fr); } .mt-board { gap: 0 7px; padding-left: 10px; padding-right: 10px; } }
+@media (max-height: 640px) { .mt-levels .mt-tower i { height: 5px; } .mt-explain .mq-miss { padding: 12px 0; } }
+@media (prefers-reduced-motion: reduce) { .mt-tower i.on::after, .mt-tower.done .mt-flag { transition: none; } .mt .mt-card.correct { animation: none; } }
+
 /* Yönetim paneli: sözlük içe aktarma */
 .admin-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .78rem; color: #cbd5e1; cursor: pointer; }
 .admin-check input { margin-top: .15rem; accent-color: #8b5cf6; }
@@ -1149,73 +1207,6 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
   .me .fb3d-scene { margin-bottom: 18px; }
   .me .fb3d-board { min-height: 118px; padding: 10px 12px 12px; }
 }
-
-/* === Kelime Kulesi (Eşleştirme) 3D === (kule: TowerScene3D; kartlar .mc3d-key ile ortak) */
-.mt3d-levels { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.mt3d .mt3d-level { flex-direction: column; justify-content: flex-end; gap: 2px; padding: 14px 8px; text-align: center; }
-.mt3d-level b { font-size: 1.1rem; color: #fff; }
-.mt3d-level span { font-size: .85rem; }
-.mt3d-level small { font-size: .75rem; color: #fcd34d; }
-.mt3d-levels .mc3d-key:disabled { opacity: .45; }
-.mt3d-mini { height: 128px; margin-bottom: 8px; display: flex; flex-direction: column-reverse; align-items: center; }
-.mt3d-mini i { width: 40px; height: 8px; border-radius: 2px; border-bottom: 1.5px solid #0f172a; background: color-mix(in srgb, #22d3ee calc(var(--n) * 100%), #8b5cf6); }
-.mt3d-hud { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 28px; }
-.mt3d-info { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 14px; color: #cbd5e1; }
-.mt3d-info b { color: #fff; font-variant-numeric: tabular-nums; }
-.mt3d-time { display: inline-flex; align-items: center; gap: 6px; color: #fcd34d; }
-.mt3d-info .mt3d-time b { color: #fcd34d; font-size: 1.1rem; }
-.mt3d-best { color: #94a3b8; }
-.mt3d-time em { font-style: normal; font-weight: 800; color: #fda4af; opacity: 0; }
-@keyframes mt3dDelta { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.mt3d-time em.show { animation: mt3dDelta 1.5s ease-out; }
-.mt3d-tools { display: flex; gap: 8px; font-size: 12px; }
-.mt3d-canvas { width: 100%; height: 100%; display: block; }
-.mt3d-play { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 214px; perspective: 1300px; }
-.mt3d-hud .mt3d-tower { position: absolute; left: 50%; top: calc(100% + 18px); width: 206px; height: 480px; transform: translateX(-50%); pointer-events: none; }
-.mt3d:has(.mt3d-tower.hidden) .mt3d-play { column-gap: 18px; }
-.mt3d-col { min-width: 0; display: grid; grid-template-rows: repeat(6, minmax(68px, 1fr)); gap: 13px; transform-style: preserve-3d; }
-.mt3d-col.en { transform: rotateY(9deg); transform-origin: 100% 50%; }
-.mt3d-col.tr { transform: rotateY(-9deg); transform-origin: 0 50%; }
-.mt3d-slot { position: relative; min-width: 0; border-radius: 15px; background: rgba(15,23,42,.45); box-shadow: inset 0 2px 6px rgba(0,0,0,.5); }
-/* Eski .match-card kuralları (yatay ortalama, kenarlık) burada geçersizdir */
-.mt3d .match-card-3d.mc3d-key, .mt3d .match-card-3d.mc3d-key:hover:not(:disabled) { position: relative; width: 100%; height: 100%; min-height: 0; box-shadow: none; cursor: pointer; animation: mt3d-in .38s cubic-bezier(.2,.9,.3,1.15) var(--d, 0ms) backwards; }
-@keyframes mt3d-in { from { transform: translate3d(0, -26px, 120px) rotateX(50deg); opacity: 0; } }
-.mt3d .match-card-3d .mc3d-cap { padding: 6px 12px; min-height: 0; }
-.mt3d .match-card-3d .mc3d-text { flex: 1; text-align: center; line-height: 1.22; font-size: 14px; }
-.mt3d-col.en .match-card-3d .mc3d-cap { background: linear-gradient(180deg, #4338ca, #312e81); border-color: #6366f1; }
-.mt3d-col.en .match-card-3d { background: #1e1b4b; }
-.mt3d-col.en .match-card-3d .mc3d-text { font-size: 17px; font-weight: 700; }
-.mt3d .match-card-3d.sm .mc3d-text { font-size: 13px; }
-.mt3d .match-card-3d.xs .mc3d-text { font-size: 12px; font-weight: 500; }
-.mt3d .match-card-3d.selected { background: #92400e !important; }
-.mt3d .match-card-3d.selected .mc3d-cap { transform: translateY(-13px); background: linear-gradient(180deg, #f59e0b, #b45309); border-color: #fde68a; color: #fff; }
-.mt3d .match-card-3d.wrong .mc3d-cap { background: linear-gradient(180deg, #be123c, #881337); border-color: #fb7185; }
-.mt3d .match-card-3d.correct .mc3d-cap { background: linear-gradient(180deg, #10b981, #047857); border-color: #6ee7b7; }
-.mt3d .match-card-3d.wrong { animation: mc3d-shake .4s ease; }
-.mt3d-explain { position: absolute; z-index: 6; left: 50%; top: 50%; width: min(460px, 100%); transform: translate(-50%, -50%); padding: 18px 20px 20px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 9px 0 #4c0519, 0 26px 40px rgba(0,0,0,.6); }
-.mt3d-explain.hidden { display: none; }
-.mt3d-top { font-size: .85rem; font-weight: 600; color: #fecdd3; }
-.mt3d-row { margin-top: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(0,0,0,.28); font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
-.mt3d-explain .mc3d-continue { margin-top: 14px; }
-.mt3d-final { width: 260px; height: 300px; margin: -8px 0 4px; }
-.mt3d-final.hidden { display: none; }
-@media (max-width: 760px) {
-  .mt3d-hud { flex-wrap: nowrap; gap: 10px; margin: -8px 0 12px; }
-  .mt3d-hud .mt3d-tower { position: static; transform: none; flex: 0 0 76px; width: 76px; height: 88px; }
-  .mt3d-info { gap: 2px 12px; font-size: 13px; }
-  .mt3d-tools { flex-direction: column; font-size: 11px; }
-  .mt3d-play { column-gap: 10px; }
-  .mt3d-col { grid-template-rows: repeat(6, minmax(50px, auto)); gap: 10px; }
-  .mt3d-col.en, .mt3d-col.tr { transform: none; }
-  .mt3d .match-card-3d .mc3d-cap { padding: 5px 8px; }
-  .mt3d .match-card-3d .mc3d-text { font-size: 13px; }
-  .mt3d-col.en .match-card-3d .mc3d-text { font-size: min(15.5px, calc((50vw - 58px) / (var(--len, 8) * .6))); }
-  .mt3d .match-card-3d.xs .mc3d-text { font-size: 11.5px; }
-  .mt3d-mini { height: 116px; }
-  .mt3d-levels { gap: 9px; }
-  .mt3d-final { height: 230px; }
-}
-@media (prefers-reduced-motion: reduce) { .mt3d-time em.show { opacity: 1; } }
 
 /* === Kolaydan Zora · Zirve Tırmanışı 3D === (dağ: MountainScene3D; kart .fc3d-*, test .mc3d-* ile ortak) */
 .ls3d-canvas { width: 100%; height: 100%; display: block; }
