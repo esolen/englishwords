@@ -225,6 +225,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
   seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
   yoksa "Yine de çalış" (tekrar). Ders eş anlamlı sormaz ve sunucu ister: eş anlamlı modunda ve `degraded` `'ag'`/`'sunucu'` iken önerilmez (yerine kartlar).
+  "Seviyemi bul" (`#hs-find-level`) seviyesi ölçülmemiş kullanıcıda ikinci iş olarak ilk ders bitene kadar kalır (`lesson_done_v1_<uid>`; en çok 100 kelimeye dek). Test: `ilk-gun`.
   50'den çok birikmiş tekrar sayıyla yazılmaz (`WordProgress.dueText`: "50+", "Tekrar zamanı geldi"): borç gibi görünmesin.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.

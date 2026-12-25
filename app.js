@@ -1472,6 +1472,8 @@ const HomeScreen = {
     const half = lesson && words.length ? StepByStepLessonsGame.openLesson() : null;
     // Görülenlerin hepsi bugün öğrenildiyse "tekrar bitti" demek yanlış olur
     const doneTitle = seen < 10 ? 'İlk kelimelerinizle tanıştınız' : seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimeniz tamam` : 'Bekleyen tekrarınız yok';
+    // Seviyesi ölçülmemiş yeni kullanıcıya "Seviyemi bul", ilk ders bitene kadar ikinci iş olarak durur
+    const findLevel = lesson && !LevelFocus.level && seen < LevelFocus.NEWCOMER && !!user && !StepByStepLessonsGame.anyFinished(user.id);
     let title, sub, go, start, nextTitle = '', next = [];
     if (!words.length) {
       title = 'Bu seçimde kelime yok'; sub = 'Kelime seçiminizi değiştirince devam edebilirsiniz.';
@@ -1485,7 +1487,7 @@ const HomeScreen = {
       if (lesson) {
         sub = 'Kartlarla tanışın, sonra sorularla deneyin.'; go = 'İlk dersi başlat'; start = 'step-by-step-lessons';
         if (whole) sub = 'Kartlarla tanışın, sonra 10 soruyla deneyin.';
-        if (!LevelFocus.level) { nextTitle = 'İsterseniz önce'; next = ['hs-find-level']; }
+        if (findLevel) { nextTitle = 'İsterseniz önce'; next = ['hs-find-level']; }
       } else { sub = 'Kartı çevirin, anlamına bakın.'; go = 'Kartlarla başla'; start = 'flashcards'; }
     } else if (due) {
       const many = due > WordProgress.BACKLOG_LIMIT;
@@ -1503,6 +1505,10 @@ const HomeScreen = {
       nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-quick'];
     }
     if (!lesson) next = next.filter(id => id !== 'hs-lesson');
+    if (findLevel && words.length && !next.includes('hs-find-level')) {      // liste uzamasın: en çok iki satır
+      next = [...next.slice(0, 1), 'hs-find-level'];
+      nextTitle = half || !nextTitle ? 'Ya da' : nextTitle;
+    }
     this.startGame = start;
     this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
     this.el('hs-review-sub').textContent = `${WordProgress.dueText(due)} kelime bekliyor`;
@@ -7041,6 +7047,8 @@ class StepByStepLessonsGame extends MqScreen {
       }));
     } catch (e) { /* yoksay */ }
   }
+  // Bu cihazda en az bir ders sonuna kadar götürüldü mü (Bugün'deki "Seviyemi bul" önerisi o zaman kalkar)
+  static anyFinished(uid) { try { return localStorage.getItem(`lesson_done_v1_${uid}`) === '1'; } catch (e) { return true; } }
   _clearOpen() { try { localStorage.removeItem(StepByStepLessonsGame._openKey(this._uid)); } catch (e) { /* yoksay */ } }
 
   // Kartta kalındıysa o karttan, testte kalındıysa testin başından sürer. asked/missed geri geldiği için hiçbir cevap iki kez yazılmaz.
@@ -7534,6 +7542,7 @@ class StepByStepLessonsGame extends MqScreen {
     this._clearTimers();
     this._loading('Sonuç kaydediliyor...');
     this._clearOpen();
+    try { localStorage.setItem(`lesson_done_v1_${this._uid}`, '1'); } catch (e) { /* yoksay */ }
     this._push({
       action: 'complete', level_number: this.level, correct_count: this.score, total_questions: this.total,
       completed_words: passed ? this.known : [],     // yalnızca ilk seferde bilinenler tamamlanır
