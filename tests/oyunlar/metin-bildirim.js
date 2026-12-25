@@ -82,9 +82,9 @@ function tara(){
   const iyi=(r,ad)=>ok(r.n>0&&!r.cakisan.length,ad+': bildirim düğmelerin üstüne gelmez',r);
   iyi(await kesisen('#hs-start',UZUN),'Bugün');
   await G(()=>launchGame('step-by-step-lessons',{lesson:true})); await p.waitForFunction(()=>currentGameInstance&&currentGameInstance.phase==='cards'); await bekle(500);
-  iyi(await kesisen('#lesson-prev-btn, #lesson-again-btn, #lesson-flip-btn, #lesson-known-btn, #exit-game-btn',UZUN),'Kolaydan Zora kartı 320x568');
+  iyi(await kesisen('.wk-foot button, .mq-top button, #lesson-skip-btn',UZUN),'Kolaydan Zora kartı 320x568');
   await G(()=>{window.scrollTo(0,0); currentGameInstance.startQuiz();}); await bekle(500);
-  iyi(await kesisen('#game-stage .mc3d-key, #exit-game-btn',UZUN),'Kolaydan Zora testi 320x568');
+  iyi(await kesisen('.mq-opt, .mq-top button',UZUN),'Kolaydan Zora testi 320x568');
   await G(()=>closeGame()); await bekle(300);
   await G(()=>{launchGame('flashcards'); currentGameInstance.startDeck(); currentGameInstance.flip();}); await bekle(500);
   iyi(await kesisen('.wk-foot button, .wk-top button',UZUN),'Kelime Kartları');

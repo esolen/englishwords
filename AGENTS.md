@@ -13,7 +13,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
   - `HomeScreen` — ana ekran ve menü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
-  - `StepByStepLessonsGame` + `MountainScene3D` — "Kolaydan Zora" (harita → kartlar → 4 şıklı test).
+  - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D). `MountainScene3D` artık yalnızca Seviyemi Bul'undur.
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
   - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
@@ -267,16 +267,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `levelOf` kullanmalı (`/api/words`, `/api/lessons`, admin `library_list`). `_yds.js classifyLevel` yalnızca listede olmayan tek sözcükler için yedektir.
 - Yönetici bir kelimenin seviyesini panelden değiştirirse `yds_level = 10 + seviye` yazılır ve listenin önüne geçer.
 
-## Kolaydan Zora · Zirve Tırmanışı (`step-by-step-lessons`, 3D)
+## Kolaydan Zora (`step-by-step-lessons`, `.ls`, 2D)
 
-- Akış: harita (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
+- **Tam ekran, `MqScreen` çerçevesi** (`.mq.ls`; kullanıcı 3D dağ yerine ana ekranla aynı sade görünümü istedi). Seviye listesi (`.ls-level`, seçili beyaz; yarım ders o seviyedeyse düğme "Derse devam et"), kart Kelime Kartları'nın `WkCard`'ıdır
+  ("Anlamını gör" → "Öğrendim" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Ana ekrana dön" vardır.
+  "Geçmek için 8 doğru" yalnızca ilk soruda yazar. Sarı yalnızca o ekranın ana düğmesinde. Yıldız bildirimi testte kelimeyi yazmaz (cevabı verirdi).
+- Akış: seviye listesi (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
 - Test: bankada cümlesi olan kelime cümle içinde (`recall`; cümle az önce kartta görüldüğü için `context` GÖNDERMEYİN), diğerleri yarı yarıya
   EN→TR (`recognition`) / TR→EN (`recall`). 4 şık. Yanlışta ve cümle sorusunda "Devam"; yanlış kelime sonda bir kez daha (`practice`, puansız).
 - Geçme: ilk seferde ≥%80. Yalnızca ilk seferde bilinen kelimeler `completed_words` olur; kaçırılanlar yeni derste gelir. Kalınca AYNI 10
   kelime tekrar edilir (önce kaçırılanların kartları); ikinci denemenin doğruları `practice`.
 - Ders seçimi seviye içinde de kolaydan zora: bitmemişlerin en kolay 25'inden 10'u (yanlış yapılmışlar öncelikli). Seviyenin son dersi, bitmiş
   kelimelerden tekrarlarla 10'a tamamlanır (`new_words`). Hafızada "Biliyor"+ olan (ve zorlu olmayan) kelimeye kart gösterilmez, testte sorulur.
-- Harita en son çalışılan seviyeyle açılır (`lesson_last_level_v1_<uid>`); seviyeler kilitli değildir.
+- Seviye listesi en son çalışılan seviyeyle açılır (`lesson_last_level_v1_<uid>`); seviyeler kilitli değildir.
 - **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
   bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
 - GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.
@@ -286,13 +289,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Sonuç gönderilemezse `lesson_pending_v1_<uid>`'de bekler, haritada/"Şimdi dene"de gönderilir; kaydedilmeden "seviye açıldı" denmez.
 - Bekleyen sonuçlar yalnızca `LessonQueue` üzerinden gider (tek gönderim, sırayla; açılışta ve bağlantı dönünce de). Sırada bekleyen `set_level`, sunucudaki seviyenin önüne geçer. Test: `tests/oyunlar/hesaba-ozel.js`.
 - `run` sayacı geç gelen yanıtların başka oyunun üstüne yazmasını önler. Ana ekran rozeti `/api/words` → `lesson_level`.
-- 3D: `MountainScene3D` yalnızca çizer (`map/camp/climb/slip/celebrate/attach/detach`); 50 basamak = 5 seviye x 10, 8. basamak altın (geçme
-  çizgisi). WebGL yoksa `#ls3d-view` gizli kalır, oyun çalışır. Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez.
+- Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez. Testler: `tests/oyunlar/kolaydan-zora*.js`.
 
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
 - Kolaydan Zora'nın başlangıç seviyesini ölçer. Ana ekranda ayrı oyun satırı YOK: Ben bölümündeki `#level-test-btn`,
-  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer; sonuçtan sonra aynı nesne harita/ders olarak sürer.
+  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer ama henüz eski 3D görünümdedir (`.ls3d-*`, `MountainScene3D`; kendi `_html/_loading/_error`'u); sonuçtan sonra `_lessons()` yeni bir ders nesnesi açar.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
   Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
   ±1 ~%99. Sabitleri (`MIN/MAX/SURE/GRID`) değiştirirseniz yeniden ölçün.
@@ -492,7 +494,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Seçim ve sonuç ekranı deniz mavisidir; vurgu sarısı yalnızca ana düğmede.
   `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
 - **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
-  Kolaydan Zora'nın öğretme kartı hâlâ eski `.fc3d-*` stillerini kullanır; SİLMEYİN.
+  Kart parçaları (çizim, boy, çevirme, kaydırma) `WkCard`'dadır; Kolaydan Zora'nın öğrenme kartı da onu kullanır, değişiklik ikisini de etkiler.
 - Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
 - **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.

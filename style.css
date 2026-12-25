@@ -338,141 +338,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
 .learned-hard-btn:active { transform: scale(0.96); }
 .learned-hard-btn-inline { width: auto; margin-top: 0; }
 
-/* ============================================================================
-   KELİME KARTLARI 3D — kalın kart, deste, eğilme/parlama, kaydırarak cevap
-   ============================================================================ */
-.fc3d-scene {
-  --lift: 0;
-  position: relative;
-  width: min(100%, 380px);
-  height: 300px;
-  perspective: 1100px;
-  perspective-origin: 50% 40%;
-}
-@media (min-width: 640px) { .fc3d-scene { height: 360px; } }
-.fc3d-scene::after {
-  content: ''; position: absolute; left: 10%; right: 10%; bottom: -26px; height: 30px;
-  background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), transparent 70%);
-  filter: blur(4px); z-index: 0;
-}
-.fc3d-ghost {
-  position: absolute; inset: 0; border-radius: 26px;
-  background: linear-gradient(160deg, #312e81, #1e1b4b);
-  border: 1px solid rgba(255,255,255,0.08);
-  transform: translate3d(0, calc(var(--d) * 22px - var(--lift) * 12px), calc(var(--d) * -26px + var(--lift) * 18px)) scale(calc(1 - var(--d) * 0.04));
-  opacity: calc(0.9 - var(--d) * 0.25);
-  transition: transform .35s ease;
-  box-shadow: 0 20px 40px -20px rgba(0,0,0,0.7);
-}
-.fc3d-card {
-  --dx: 0px; --dy: 0px; --rz: 0deg; --rx: 0deg; --ry: 0deg;
-  position: absolute; inset: 0; z-index: 2;
-  transform-style: preserve-3d;
-  transform: translate3d(var(--dx), var(--dy), 0) rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform .5s cubic-bezier(.2,.9,.3,1.25), opacity .3s ease;
-  cursor: grab; touch-action: pan-y; outline: none;
-}
-.fc3d-card.dragging { transition: none; cursor: grabbing; }
-.fc3d-card.fc3d-enter { animation: fc3d-in .5s cubic-bezier(.2,.9,.3,1.2); }
-@keyframes fc3d-in {
-  from { transform: translate3d(0, 28px, -110px) scale(.93); opacity: .5; }
-}
-.fc3d-card.fc3d-fly-right, .fc3d-card.fc3d-fly-left {
-  transition: transform .38s cubic-bezier(.5,0,.9,.6), opacity .38s ease-in;
-  opacity: 0;
-}
-.fc3d-card.fc3d-fly-right { transform: translate3d(150%, -40px, 60px) rotateZ(24deg) rotateY(30deg); }
-.fc3d-card.fc3d-fly-left { transform: translate3d(-150%, -40px, 60px) rotateZ(-24deg) rotateY(-30deg); }
-
-.fc3d-flip {
-  position: absolute; inset: 0;
-  transform-style: preserve-3d;
-  transition: transform .75s cubic-bezier(.3,1.35,.5,1);
-}
-.fc3d-flip.flipped { transform: rotateY(180deg); }
-.fc3d-layer {
-  position: absolute; inset: 0; border-radius: 26px;
-  background: #4338ca;
-  transform: translateZ(var(--z));
-}
-.fc3d-face {
-  position: absolute; inset: 0; border-radius: 26px; overflow: hidden;
-  display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-  padding: 18px 18px 16px;
-  -webkit-backface-visibility: hidden; backface-visibility: hidden;
-  border: 1px solid rgba(255,255,255,0.16);
-  box-shadow: 0 30px 60px -24px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.18);
-}
-@media (min-width: 640px) { .fc3d-face { padding: 24px 24px 20px; } }
-.fc3d-front {
-  transform: translateZ(3px);
-  background:
-    radial-gradient(circle at 1px 1px, rgba(255,255,255,0.07) 1px, transparent 0) 0 0 / 18px 18px,
-    linear-gradient(155deg, #4c1d95 0%, #312e81 45%, #0f172a 100%);
-}
-.fc3d-back {
-  transform: rotateY(180deg) translateZ(3px);
-  background:
-    radial-gradient(circle at 1px 1px, rgba(255,255,255,0.07) 1px, transparent 0) 0 0 / 18px 18px,
-    linear-gradient(155deg, #0e7490 0%, #1d4ed8 50%, #1e1b4b 100%);
-}
-.fc3d-glow {
-  position: absolute; width: 220px; height: 220px; border-radius: 50%;
-  top: -80px; right: -70px; filter: blur(40px); opacity: .55; pointer-events: none;
-  background: #d946ef;
-}
-.fc3d-back .fc3d-glow { background: #22d3ee; left: -70px; right: auto; top: auto; bottom: -90px; }
-.fc3d-word {
-  /* En uzun sözcük tek satıra sığsın diye boyut uzunluğa göre küçülür (heceden bölünmez) */
-  font-size: min(3.3rem, calc((min(100vw, 380px) - 72px) / (var(--len, 8) * 0.6)));
-  font-weight: 800; line-height: 1.08; color: #fff;
-  letter-spacing: -0.02em; overflow-wrap: break-word;
-  text-shadow: 0 4px 24px rgba(217,70,239,0.45);
-}
-.fc3d-chip {
-  font-size: 11px; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
-  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0;
-}
-.fc3d-icon-btn {
-  padding: 6px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.16);
-  background: rgba(255,255,255,0.06); transition: background .2s;
-}
-.fc3d-icon-btn:hover { background: rgba(255,255,255,0.14); }
-.fc3d-listen {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
-  padding: 6px 12px; border-radius: 10px; color: #fff;
-  background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); transition: background .2s;
-}
-.fc3d-listen:hover { background: rgba(255,255,255,0.22); }
-.fc3d-stamp {
-  position: absolute; top: 26px; padding: 4px 12px; border-radius: 10px; border: 4px solid;
-  font-weight: 900; font-size: 22px; letter-spacing: .08em; opacity: 0; pointer-events: none;
-  transform: translateZ(12px); background: rgba(15,23,42,0.35);
-}
-.fc3d-stamp-know { left: 18px; color: #34d399; border-color: #34d399; transform: translateZ(12px) rotate(-14deg); }
-.fc3d-stamp-hard { right: 18px; color: #fb7185; border-color: #fb7185; transform: translateZ(12px) rotate(14deg); }
-.fc3d-sheen {
-  --sx: 50%; --sy: 50%;
-  position: absolute; inset: 0; border-radius: 26px; pointer-events: none; opacity: 0;
-  transform: translateZ(8px); transition: opacity .3s ease;
-  background: radial-gradient(circle at var(--sx) var(--sy), rgba(255,255,255,0.22), transparent 45%);
-  mix-blend-mode: screen;
-}
-.fc3d-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  padding: 9px 4px; border-radius: 14px; font-size: 12px; font-weight: 600;
-  background: rgba(30,41,59,0.85); border: 1px solid #334155; transition: transform .15s, background .2s;
-}
-@media (min-width: 640px) { .fc3d-btn { flex-direction: row; gap: 6px; font-size: 14px; } }
-.fc3d-btn:hover:not(:disabled) { background: #334155; transform: translateY(-1px); }
-.fc3d-btn:active:not(:disabled) { transform: scale(.96); }
-.fc3d-btn:disabled { opacity: .4; cursor: not-allowed; }
-.fc3d-btn-know { color: #34d399; border-color: rgba(52,211,153,0.4); background: rgba(16,185,129,0.12); }
-.fc3d-btn-hard { color: #fb7185; border-color: rgba(251,113,133,0.4); background: rgba(225,29,72,0.1); }
-@media (prefers-reduced-motion: reduce) {
-  .fc3d-card, .fc3d-flip, .fc3d-ghost { transition: none !important; animation: none !important; }
-}
-
 /* ===================== Yönetim Paneli ===================== */
 .admin-backdrop { align-items: stretch; padding: 1rem; }
 .admin-dialog-backdrop { z-index: 70; }
@@ -836,6 +701,58 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 @media (prefers-reduced-motion: reduce) { .ta-water { transition: none; } }
 
 /* ============================================================================
+   KOLAYDAN ZORA (.ls) — .mq çerçevesi; seviye listesi, .wk kartı, .mq soru ve açıklama, sade sonuç
+   ============================================================================ */
+.ls-state { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 0 24px; text-align: center; font-size: 17px; line-height: 1.45; }
+.ls-state h2 { font-size: 22px; font-weight: 700; }
+.ls-note { padding-bottom: 10px; }
+.mq-page .ls-note { padding-top: 0; }
+.ls-levels { display: grid; gap: 4px; padding: 4px; border-radius: 16px; background: var(--hs-yuzey); }
+.ls-level { width: 100%; min-height: 58px; padding: 9px 14px; border-radius: 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; text-align: left; color: inherit; }
+.ls-name { font-size: 17px; font-weight: 700; }
+.ls-count { font-size: 15px; font-variant-numeric: tabular-nums; }
+.ls-line { grid-column: 1 / 3; height: 4px; border-radius: 2px; background: var(--hs-cizgi); overflow: hidden; }
+.ls-line i { display: block; height: 100%; background: #fff; }
+.ls-level.on { background: #fff; color: var(--hs-zemin); }
+.ls-level.on .ls-line { background: #c9d6e3; }
+.ls-level.on .ls-line i { background: var(--hs-zemin); }
+.ls-level:disabled { opacity: .4; }
+.ls-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 6px 20px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.ls-foot .wk-main, .ls-foot .wk-dark { width: 100%; min-height: 58px; border-radius: 14px; font-size: 19px; font-weight: 800; }
+.ls-foot .wk-dark { min-height: 50px; font-size: 17px; }
+.ls-foot .wk-link { min-height: 44px; }
+.ls-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; }
+.ls-hint { text-align: center; font-size: 15px; line-height: 1.35; }
+.ls .wk-foot { padding-bottom: 2px; }
+.ls-skip { flex: none; display: flex; justify-content: center; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+.ls-skip .wk-link { min-height: 44px; }
+.ls-need { flex: none; font-size: 15px; font-weight: 600; color: var(--hs-soluk); padding-bottom: 8px; }
+.mq-word h1.ls-sent { font-size: 30px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.ls-sent b { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.ls-gap { display: inline-block; width: 3.4em; height: 1em; border-bottom: 3px solid currentColor; vertical-align: baseline; margin: 0 .1em; }
+.ls-tr { flex: none; padding-top: 10px; font-size: 17px; line-height: 1.45; display: grid; gap: 6px; }
+.ls-hard { flex: none; padding: 0 20px; }
+.ls-hard:empty { display: none; }
+.ls-hard .learned-hard-btn { margin: 0 0 14px; }
+.ls-back { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ls-warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 12px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-size: 15px; line-height: 1.35; }
+.ls-warn button { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; background: #fff; color: var(--hs-zemin); font-weight: 700; }
+.ls .mq-miss small { padding-top: 3px; font-size: 15px; font-weight: 700; }
+@media (max-width: 350px) {
+  .ls .wk-foot { gap: 8px; padding-left: 16px; padding-right: 16px; }
+  .ls .wk-foot button { font-size: 15px; }
+  .ls .wk-foot #lesson-again-btn { flex-grow: 1.3; }
+  .ls .wk-foot .wk-undo { flex-basis: 48px; }
+}
+@media (max-height: 640px) {
+  .ls-level { min-height: 48px; padding: 6px 12px; gap: 4px 10px; }
+  .ls-foot { gap: 4px; padding-bottom: 8px; }
+  .ls-foot .wk-main { min-height: 50px; }
+  .ls-foot .wk-dark { min-height: 46px; }
+  .ls-skip { padding-bottom: 4px; }
+}
+
+/* ============================================================================
    KELİME KULESİ (.mt) — .mq çerçevesi; iki sütunun ortasında yükselen düz kule
    ============================================================================ */
 .mt-tower { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; }
@@ -965,16 +882,9 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .syn-note.bad { color: #fcd34d; }
 
 /* === Çoktan Seçmeli 3D === (yazılar net kalsın diye CSS 3D; WebGL yok) */
-.mc3d-chipbtn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; background: #1e293b; border: 1px solid #334155; color: #e2e8f0; transition: background .2s; }
-.mc3d-chipbtn:hover { background: #334155; }
 .mc3d-streak { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #94a3b8; }
 .mc3d-streak em { font-style: normal; padding: 1px 6px; border-radius: 6px; background: rgba(245,158,11,.2); }
 .mc3d-streak.hot { color: #fbbf24; }
-.mc3d-rail { width: 100%; display: flex; gap: 4px; margin-bottom: 16px; }
-.mc3d-rail span { flex: 1; height: 6px; border-radius: 4px; background: #334155; }
-.mc3d-rail .now { background: #3b82f6; }
-.mc3d-rail .ok { background: #10b981; }
-.mc3d-rail .bad { background: #f43f5e; }
 .mc3d-panel { width: 100%; margin-bottom: 16px; padding: 16px; text-align: left; border-radius: 16px; background: rgba(15,23,42,.95); border: 1px solid #334155; }
 .mc3d-panel.hidden { display: none; }
 
@@ -1056,11 +966,9 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .mc3d-enter { animation: mc3d-in .4s cubic-bezier(.2,.9,.3,1.15); }
 .mc3d-out { animation: mc3d-out .26s ease-in forwards; }
 .mc3d-shake { animation: mc3d-shake .4s ease; }
-.mc3d-pop { animation: mc3d-pop .4s ease; }
 @keyframes mc3d-in { from { transform: translate3d(0, 22px, -90px); opacity: .4; } }
 @keyframes mc3d-out { to { transform: translate3d(70%, -20px, 40px) rotateZ(9deg) rotateY(24deg); opacity: 0; } }
 @keyframes mc3d-shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
-@keyframes mc3d-pop { 45% { transform: translateZ(50px); } }
 .mc3d-float { position: absolute; z-index: 5; top: 40%; left: 50%; font-size: 2rem; font-weight: 800; color: #6ee7b7; opacity: 0; pointer-events: none; }
 .mc3d-float.show { animation: mc3d-float .9s ease-out; }
 @keyframes mc3d-float { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110px) scale(1.15); } }
@@ -1079,7 +987,6 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .mc3d-still *, .mc3d-still { animation: none !important; transition: none !important; }
 /* Telefon: kart + 4 şık kaydırmadan sığsın */
 @media (max-width: 639px) {
-  .mc3d-rail { margin-bottom: 10px; }
   .mc3d-scene { margin-bottom: 30px; }
   .mc3d-ghost { transform: translate3d(0, calc(var(--d) * 8px), calc(var(--d) * -26px)); }
   .mc3d-face { min-height: 158px; padding: 10px 12px; gap: 6px; }
@@ -1265,32 +1172,12 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .ls3d-canvas { width: 100%; height: 100%; display: block; }
 .ls3d-view { position: relative; width: 100%; overflow: hidden; border-radius: 20px; border: 1px solid rgba(148,163,184,.25); background: linear-gradient(180deg, #1e3a8a 0%, #6366f1 45%, #f0abfc 78%, #fed7aa 100%); }
 .ls3d-view.hidden { display: none; }
-.ls3d-map { width: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: center; }
-.ls3d-map .ls3d-view { height: 470px; }
-.ls3d-map:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 480px); justify-content: center; }
-.ls3d-side { min-width: 0; }
-.ls3d-note { margin-bottom: 10px; font-size: 12px; color: #fcd34d; }
-.ls3d-levels { display: grid; gap: 10px; }
-.ls3d-level { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; color: #e2e8f0; border-radius: 14px; border: 1px solid #475569; background: linear-gradient(180deg, #334155, #1e293b); box-shadow: 0 5px 0 #0b1220; transition: transform .12s, box-shadow .12s, border-color .2s; }
-.ls3d-level.on { border-color: var(--c); transform: translateY(3px); box-shadow: 0 2px 0 #0b1220, 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
-.ls3d-level:disabled { opacity: .45; cursor: not-allowed; }
-.ls3d-level:focus-visible, .ls3d-go:focus-visible, .ls3d-sub:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.ls3d-go:focus-visible, .ls3d-sub:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 .ls3d-num { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; font-weight: 800; color: #0f172a; background: var(--c); }
-.ls3d-body { flex: 1; min-width: 0; }
-.ls3d-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.ls3d-name small { font-size: 12px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
 .ls3d-bar { display: block; height: 6px; margin-top: 6px; border-radius: 4px; overflow: hidden; background: #0f172a; }
 .ls3d-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); }
 .ls3d-go { width: 100%; margin-top: 16px; padding: 13px 20px; border-radius: 14px; font-weight: 800; color: #052e1c; background: linear-gradient(180deg, #6ee7b7, #10b981); box-shadow: 0 6px 0 #065f46; }
 .ls3d-go:active, .ls3d-sub:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1220; }
-.ls3d-hint { margin-top: 14px; text-align: center; font-size: 12px; color: #94a3b8; }
-.ls3d-link { display: block; margin: 8px auto 0; font-size: 13px; color: #fcd34d; text-decoration: underline; }
-.lt3d-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; margin: -5px 0; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fde68a; border: 1px solid rgba(251,191,36,.45); background: rgba(251,191,36,.1); }
-.lt3d-chip:hover { background: rgba(251,191,36,.22); }
-.lt3d-open { display: block; width: 100%; margin-top: 10px; padding: 7px 12px; font-size: 13px; line-height: 1.35; text-align: center; color: #cbd5e1; border-radius: 12px; border: 1px solid #475569; background: rgba(15,23,42,.5); }
-.lt3d-open b { color: #fcd34d; }
-.lt3d-open.new { color: #fef3c7; border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.12); }
-.lt3d-chip:focus-visible, .lt3d-open:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 .lt3d-intro { align-self: center; font-size: 15px; line-height: 1.55; color: #cbd5e1; }
 .lt3d-intro ul { margin: 12px 0; display: grid; gap: 8px; list-style: disc; padding-left: 1.2em; }
 .lt3d-intro b { color: #fff; }
@@ -1307,24 +1194,11 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
 .ls3d-quiz.lt3d .ls3d-view { height: 480px; }
 /* Kart arkası: anlamların tamamı + örnek cümle; uzunsa içeride kayar, kesilmez */
-.ls3d-cardscene { height: 330px; }
-.ls3d-backbody { width: 100%; flex: 1; min-height: 0; margin: 8px 0; overflow-y: auto; display: flex; flex-direction: column; text-align: center; }
-.ls3d-backbody > :first-child { margin-top: auto; }
-.ls3d-backbody > :last-child { margin-bottom: auto; }
-.ls3d-mean { font-size: clamp(1.15rem, 5vw, 1.6rem); font-weight: 800; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
-.ls3d-ex { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.2); font-size: .95rem; line-height: 1.45; color: #f0f9ff; }
-.ls3d-ex .tr { margin-top: 4px; font-size: .85rem; color: #bae6fd; }
 /* Test */
 .ls3d-quiz { width: 100%; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; align-items: start; }
 .ls3d-quiz .ls3d-view { height: 500px; }
 .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 576px); justify-content: center; }
 .ls3d-main { min-width: 0; }
-.ls3d-goal { position: absolute; z-index: 2; left: 10px; top: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(15,23,42,.7); }
-.ls3d-sent { font-size: 1.2rem; font-weight: 600; line-height: 1.6; color: #fff; overflow-wrap: anywhere; }
-.ls3d-sent.small { font-size: 1.05rem; line-height: 1.45; }
-.ls3d-senttr { margin-top: 3px; font-size: .9rem; line-height: 1.4; color: #d1fae5; }
-.mc3d-back.bad .ls3d-senttr { color: #ffe4e6; }
-.ls3d-gap { display: inline-block; width: 86px; height: 1.15em; vertical-align: -0.2em; border-radius: 7px; border: 2px dashed #93c5fd; background: rgba(15,23,42,.45); }
 .ls3d-options { grid-template-columns: 1fr 1fr; }
 /* Sonuç */
 .ls3d-view.end { height: 240px; }
@@ -1336,21 +1210,13 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .ls3d-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 0 12px; }
 .ls3d-sub { flex: 1 1 40%; margin-top: 14px; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; color: #e2e8f0; background: #334155; box-shadow: 0 5px 0 #0b1220; }
 @media (max-width: 767px) {
-  .ls3d-map, .ls3d-quiz, .ls3d-map:has(.ls3d-view.hidden), .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .ls3d-levels { gap: 8px; }
-  .ls3d-level { padding: 3px 10px; }
+  .ls3d-quiz, .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ls3d-go { margin-top: 13px; }
-  .ls3d-hint { margin-top: 11px; }
-  .ls3d-cardscene { height: 310px; }
   .ls3d-quiz .ls3d-view { height: 118px; }
-  .ls3d-sent { font-size: 1.05rem; line-height: 1.5; }
-  .ls3d-sent.small { font-size: .95rem; }
   .ls3d-options .mc3d-letter { display: none; }
   .ls3d-options .mc3d-cap { padding: 8px 10px; justify-content: center; text-align: center; }
   .ls3d-options .mc3d-text { font-size: 14px; }
   .ls3d-view.end { height: 170px; }
-  .ls3d-map .ls3d-view { height: 104px; }
-  .lt3d-open { margin-top: 7px; padding: 5px 8px; font-size: 12px; }
   .ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 1fr); }
   .ls3d-quiz.lt3d { gap: 8px; }
   .ls3d-quiz.lt3d .ls3d-view { height: 88px; }

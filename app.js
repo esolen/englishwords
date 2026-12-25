@@ -1587,7 +1587,8 @@ function updateHeaderBadges() { HomeScreen.render(); }
 function toggleStudyListHandler(wordEn) {
   const isAdded = WordStore.toggleStudyList(wordEn);
   AudioService.playSfx('pop');
-  showToast(isAdded ? `"${wordEn}" özel çalışma listenize eklendi! ⭐` : `"${wordEn}" özel listenizden çıkarıldı.`, 'info');
+  // Kelimenin adı yazılmaz: Türkçeden sorulan soruda ve kartın ön yüzünde cevabı verirdi
+  showToast(isAdded ? 'Kelime özel listenize eklendi.' : 'Kelime özel listenizden çıkarıldı.', 'info');
   updateHeaderBadges();
 }
 
@@ -2222,6 +2223,141 @@ const FlashcardSettings = {
   }
 };
 
+// Kelime kartının (.wk-card) ortak parçaları: Kelime Kartları ve Kolaydan Zora'nın öğrenme kartı kullanır.
+const WkCard = {
+  MIN_H: 250,             // kartın en kısa boyu (px)
+
+  // Uzun metin küçülür ama kesilmez
+  fit(text, sizes) {
+    const n = String(text || '').length;
+    return sizes[n > 150 ? 4 : n > 80 ? 3 : n > 44 ? 2 : n > 24 ? 1 : 0];
+  },
+
+  // Kart rengi: seviyesi bilinmeyen kelime 2. seviyenin rengini alır
+  color(word) { return Number(word.ydsLevel) ? Math.min(5, Math.max(1, Number(word.ydsLevel))) : 2; },
+
+  // Kart + arkada bekleyen en çok iki kartın alt kenarı. next: [sıradaki, ondan sonraki] kelime
+  html({ word, next, front, back, know, hard }) {
+    const behind = [2, 1].map(d => next[d - 1] ? `<div class="wk-next" style="--d:${d}" data-level="${this.color(next[d - 1])}"></div>` : '').join('');
+    return `<div class="wk-scene" id="wk-scene">
+        ${behind}
+        <div class="wk-card" id="wk-card" data-level="${this.color(word)}">
+          <div class="wk-flip" id="wk-flip">
+            <div class="wk-face wk-front">${front}</div>
+            <div class="wk-face wk-back" inert>${back}</div>
+          </div>
+          <div class="wk-label wk-label-know">${know}</div>
+          <div class="wk-label wk-label-hard">${hard}</div>
+        </div>
+      </div>`;
+  },
+
+  // İngilizce ön yüz: kelime, okunuş, dinle
+  wordFront(word, listen) {
+    const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
+    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<div class="wk-ipa">[${escapeHtml(word.ipa)}]</div>` : ''}</div>${listen}`;
+  },
+
+  // Arka yüz: kelime + anlamların TAMAMI + örnek cümle yeri (#wk-sent) + ek içerik
+  back(word, listen, extra) {
+    return `<div class="wk-strip"><b lang="en">${escapeHtml(word.en)}</b>${listen}</div>
+              <div class="wk-body">
+                <div class="wk-mean" style="font-size:${this.fit(word.tr, [32, 28, 24, 21, 19])}px">${trHtml(word.tr)}</div>
+                <div id="wk-sent"></div>
+                ${extra}
+              </div>`;
+  },
+
+  sentence(s) {
+    const box = document.getElementById('wk-sent');
+    if (box && s) box.innerHTML = `<p class="wk-en" lang="en">${SentenceBank.filled(s)}</p><p class="wk-tr">${escapeHtml(s.tr)}</p>`;
+  },
+
+  // Kartın boyu içeriği kadar: kapalıyken kelimeye, açıkken anlam + cümleye göre. Sığmayan kart içinde kayar.
+  size(flipped) {
+    const scene = document.getElementById('wk-scene'), card = document.getElementById('wk-card');
+    if (!scene || !card) return;
+    const need = (face, grow) => {
+      const box = card.querySelector(face), part = box.querySelector(grow);
+      part.style.flex = 'none';
+      const edge = getComputedStyle(box), h = [...box.children].reduce((n, el) => n + el.offsetHeight, 0) + parseFloat(edge.paddingTop) + parseFloat(edge.paddingBottom) + 4;
+      part.style.flex = '';
+      return h;
+    };
+    const max = scene.clientHeight, fit = (h) => `${Math.min(max, Math.max(this.MIN_H, Math.ceil(h)))}px`;
+    scene.style.setProperty('--h0', fit(need('.wk-front', '.wk-ask')));
+    if (flipped) card.style.setProperty('--h', fit(need('.wk-back', '.wk-body')));
+    else card.style.removeProperty('--h');
+  },
+
+  // Cevap dönerek değil, yerinde açılır; gizli yüz inert
+  turn(flipped) {
+    const card = document.getElementById('wk-card');
+    document.getElementById('wk-flip').classList.toggle('flipped', flipped);
+    card.querySelector('.wk-front').inert = flipped;
+    card.querySelector('.wk-back').inert = !flipped;
+  },
+
+  setVars(vars) {
+    const card = document.getElementById('wk-card');
+    if (card) Object.keys(vars).forEach(k => card.style.setProperty(k, vars[k]));
+  },
+
+  pull(dx, dy) {
+    const k = Math.min(1, Math.abs(dx) / 110);
+    this.setVars({ '--x': `${dx}px`, '--y': `${dy * 0.2}px`, '--rz': `${dx * 0.03}deg`,
+      '--know': dx > 0 ? k : 0, '--hard': dx < 0 ? k : 0 });
+  },
+
+  // Kaydırma ve dokunma. Cevap görülmeden kart kaydırılmaz; iptal (sayfa kaydırma, bildirim) cevap sayılmaz.
+  bind(card, { busy, flipped, swipe, tap }) {
+    let drag = null;
+    card.addEventListener('pointerdown', (e) => {
+      if (busy() || drag || e.button > 0 || e.target.closest('button')) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, far: 0, t: performance.now() };
+      card.classList.add('dragging');
+      try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+    });
+    card.addEventListener('pointermove', (e) => {
+      const d = drag;
+      if (!d || d.id !== e.pointerId) return;
+      d.dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      d.far = Math.max(d.far, Math.hypot(d.dx, dy));
+      if (flipped()) this.pull(d.dx, dy);
+    });
+    const end = (e) => {
+      const d = drag;
+      if (!d || d.id !== e.pointerId) return;
+      drag = null;
+      card.classList.remove('dragging');
+      const up = e.type === 'pointerup';
+      const fast = Math.abs(d.dx) > 50 && performance.now() - d.t < 250;
+      if (up && flipped() && (Math.abs(d.dx) > Math.min(110, card.offsetWidth * 0.3) || fast)) {
+        swipe(d.dx > 0);
+        return;
+      }
+      this.pull(0, 0);
+      if (up && d.far < 8 && !TapGuard.blocks(e)) tap();
+    };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  },
+
+  // Karar: etiket kısa bir an görünür, sonra kart uçarken arkadakiler öne gelir. wait: (fn, ms) zamanlayıcıyı sahibinde tutar
+  fly(right, wait, done) {
+    const card = document.getElementById('wk-card');
+    card.classList.remove('dragging');
+    this.setVars(right ? { '--know': 1, '--hard': 0 } : { '--hard': 1, '--know': 0 });
+    wait(() => {
+      const s = right ? 1 : -1;
+      this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 12}deg` });
+      document.querySelectorAll('.wk-next').forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
+      wait(done, 340);
+    }, 140);
+  }
+};
+
 class FlashcardsGame {
   // Kelime Kartları: tam ekran, düz (2D) tek kart. Önce "Cevabı gör", sonra Zorlandım / Biliyorum
   // (düğme, kaydırma ya da ← →). "Zorlandım" denen kart aynı destede birkaç kart sonra tekrar gelir
@@ -2239,14 +2375,12 @@ class FlashcardsGame {
     this.learned = new Set();      // ilk seferde zorlanıp tekrarda bilinenler
     this.stageBefore = new Map();  // id → destenin başındaki hafıza aşaması
     this.busy = false;
-    this.drag = null;
     this.keyHandler = (e) => this.onKey(e);
     this.reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   }
 
   static MAX_REPEAT = 3;
   static REPEAT_GAP = 4;
-  static CARD_H = 250;             // kartın en kısa boyu (px)
   static ICONS = {
     back: '<path d="M15 5l-7 7 7 7"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z"/>',
@@ -2400,9 +2534,7 @@ class FlashcardsGame {
 
   // -------------------------------------------------------------- Kart çizimi
   levelOf(word) { return Math.min(5, Math.max(1, Number(word.ydsLevel) || 1)); }
-  // Kart rengi: seviyesi bilinmeyen kelime 2. seviyenin rengini alır
-  colorLevel(word) { return Number(word.ydsLevel) ? this.levelOf(word) : 2; }
-
+  colorLevel(word) { return WkCard.color(word); }
   // Yer kaplamasın diye çipte yalnızca İngilizce yazılır; havuzda Türkçesi olan çipe dokununca
   // anlamlarının TAMAMI altında gösterilir (kesme yok).
   synonymsHtml(word) {
@@ -2422,12 +2554,6 @@ class FlashcardsGame {
     return html ? `<div class="wk-syn">${html}<p id="wk-syn-tr" aria-live="polite"></p></div>` : '';
   }
 
-  // Uzun metin küçülür ama kesilmez
-  fit(text, sizes) {
-    const n = String(text || '').length;
-    return sizes[n > 150 ? 4 : n > 80 ? 3 : n > 44 ? 2 : n > 24 ? 1 : 0];
-  }
-
   barHtml() {
     const n = this.queue.length, i = this.currentIndex;
     return `<div class="wk-mid wk-bar" role="img" aria-label="Kart ${i + 1} / ${n}"><i><b style="width:${(i / n) * 100}%"></b></i><span>${i + 1}/${n}</span></div>`;
@@ -2442,39 +2568,16 @@ class FlashcardsGame {
     const entry = this.entry, word = entry.word;
     const enFront = entry.dir === 'en-tr';
     this.isFlipped = false;
-    this.drag = null;
     updateGameScore(this.knownCount);
 
-    const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
-    const next = [2, 1].map(d => this.queue[this.currentIndex + d]
-      ? `<div class="wk-next" style="--d:${d}" data-level="${this.colorLevel(this.queue[this.currentIndex + d].word)}"></div>` : '').join('');
+    const front = `<div class="wk-info"><span>Seviye ${this.levelOf(word)}${entry.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(word)]}</span></div>
+              ${enFront ? WkCard.wordFront(word, listen)
+                : `<div class="wk-ask"><div class="wk-mean" style="font-size:${WkCard.fit(askTr(word), [40, 34, 28, 22, 18])}px">${trHtml(askTr(word))}</div></div>`}`;
+    const next = [1, 2].map(d => this.queue[this.currentIndex + d] && this.queue[this.currentIndex + d].word);
     const ok = this.frame(this.barHtml(),
-      `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`, `
-      <div class="wk-scene" id="wk-scene">
-        ${next}
-        <div class="wk-card" id="wk-card" data-level="${this.colorLevel(word)}">
-          <div class="wk-flip" id="wk-flip">
-            <div class="wk-face wk-front">
-              <div class="wk-info"><span>Seviye ${this.levelOf(word)}${entry.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(word)]}</span></div>
-              ${enFront
-                ? `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<div class="wk-ipa">[${escapeHtml(word.ipa)}]</div>` : ''}</div>${listen}`
-                : `<div class="wk-ask"><div class="wk-mean" style="font-size:${this.fit(askTr(word), [40, 34, 28, 22, 18])}px">${trHtml(askTr(word))}</div></div>`}
-            </div>
-            <div class="wk-face wk-back" inert>
-              <div class="wk-strip"><b lang="en">${escapeHtml(word.en)}</b>${listen}</div>
-              <div class="wk-body">
-                <div class="wk-mean" style="font-size:${this.fit(word.tr, [32, 28, 24, 21, 19])}px">${trHtml(word.tr)}</div>
-                <div id="wk-sent"></div>
-                ${this.synonymsHtml(word)}
-                ${hardWordLearnButtonHtml(word)}
-              </div>
-            </div>
-          </div>
-          <div class="wk-label wk-label-know">Biliyorum</div>
-          <div class="wk-label wk-label-hard">Zorlandım</div>
-        </div>
-      </div>`, '');
+      `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`,
+      WkCard.html({ word, next, front, back: WkCard.back(word, listen, this.synonymsHtml(word) + hardWordLearnButtonHtml(word)), know: 'Biliyorum', hard: 'Zorlandım' }), '');
     if (!ok) return;
     if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     this.fillSentence();
@@ -2486,31 +2589,15 @@ class FlashcardsGame {
   }
 
   fillSentence() {
-    const box = document.getElementById('wk-sent'), entry = this.entry;
-    if (!box || !entry) return;
+    const entry = this.entry;
+    if (!document.getElementById('wk-sent') || !entry) return;
     if (!entry.sentence) entry.sentence = SentenceBank.get(entry.word);
-    const s = entry.sentence;
-    if (!s) return;
-    box.innerHTML = `<p class="wk-en" lang="en">${SentenceBank.filled(s)}</p><p class="wk-tr">${escapeHtml(s.tr)}</p>`;
+    if (!entry.sentence) return;
+    WkCard.sentence(entry.sentence);
     this.size();
   }
 
-  // Kartın boyu içeriği kadar: kapalıyken kelimeye, açıkken anlam + cümleye göre. Sığmayan kart içinde kayar.
-  size() {
-    const scene = document.getElementById('wk-scene'), card = this.card;
-    if (!scene || !card) return;
-    const need = (face, grow) => {
-      const box = card.querySelector(face), part = box.querySelector(grow);
-      part.style.flex = 'none';
-      const edge = getComputedStyle(box), h = [...box.children].reduce((n, el) => n + el.offsetHeight, 0) + parseFloat(edge.paddingTop) + parseFloat(edge.paddingBottom) + 4;
-      part.style.flex = '';
-      return h;
-    };
-    const max = scene.clientHeight, fit = (h) => `${Math.min(max, Math.max(FlashcardsGame.CARD_H, Math.ceil(h)))}px`;
-    scene.style.setProperty('--h0', fit(need('.wk-front', '.wk-ask')));
-    if (this.isFlipped) card.style.setProperty('--h', fit(need('.wk-back', '.wk-body')));
-    else card.style.removeProperty('--h');
-  }
+  size() { WkCard.size(this.isFlipped); }
 
   renderStar() {
     const b = document.getElementById('fc-star-btn');
@@ -2551,55 +2638,14 @@ class FlashcardsGame {
       this.reveal(out);
     }));
 
-    card.addEventListener('pointerdown', (e) => {
-      if (this.busy || this.drag || e.button > 0 || e.target.closest('button')) return;
-      this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, far: 0, t: performance.now() };
-      card.classList.add('dragging');
-      try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
-    });
-    card.addEventListener('pointermove', (e) => {
-      const d = this.drag;
-      if (!d || d.id !== e.pointerId) return;
-      d.dx = e.clientX - d.x;
-      const dy = e.clientY - d.y;
-      d.far = Math.max(d.far, Math.hypot(d.dx, dy));
-      if (this.isFlipped) this.pull(d.dx, dy);   // cevap görülmeden kart kaydırılmaz
-    });
-    const end = (e) => {
-      const d = this.drag;
-      if (!d || d.id !== e.pointerId) return;
-      this.drag = null;
-      card.classList.remove('dragging');
-      const up = e.type === 'pointerup';   // iptal (sayfa kaydırma, bildirim) cevap sayılmaz
-      const fast = Math.abs(d.dx) > 50 && performance.now() - d.t < 250;
-      if (up && this.isFlipped && (Math.abs(d.dx) > Math.min(110, card.offsetWidth * 0.3) || fast)) {
-        this.answer(d.dx > 0 ? 'known' : 'hard');
-        return;
-      }
-      this.pull(0, 0);
-      if (up && d.far < 8 && !TapGuard.blocks(e)) this.flip();
-    };
-    card.addEventListener('pointerup', end);
-    card.addEventListener('pointercancel', end);
-  }
-
-  setVars(vars) {
-    const card = this.card;
-    if (card) Object.keys(vars).forEach(k => card.style.setProperty(k, vars[k]));
-  }
-
-  pull(dx, dy) {
-    const k = Math.min(1, Math.abs(dx) / 110);
-    this.setVars({ '--x': `${dx}px`, '--y': `${dy * 0.2}px`, '--rz': `${dx * 0.03}deg`,
-      '--know': dx > 0 ? k : 0, '--hard': dx < 0 ? k : 0 });
+    WkCard.bind(card, { busy: () => this.busy, flipped: () => this.isFlipped,
+      swipe: (right) => this.answer(right ? 'known' : 'hard'), tap: () => this.flip() });
   }
 
   flip() {
     if (this.busy || !this.card) return;
     this.isFlipped = !this.isFlipped;
-    document.getElementById('wk-flip').classList.toggle('flipped', this.isFlipped);
-    this.card.querySelector('.wk-front').inert = this.isFlipped;
-    this.card.querySelector('.wk-back').inert = !this.isFlipped;
+    WkCard.turn(this.isFlipped);
     this.size();
     this.renderFoot();
     TapGuard.arm(this.card);                               // arka yüzdeki düğmeler
@@ -2660,19 +2706,11 @@ class FlashcardsGame {
     const card = this.card;
     const go = () => { this.busy = false; this.advance(); };
     if (!card || this.reduced) { this.flyTimer = setTimeout(go, 120); return; }
-    card.classList.remove('dragging');
-    this.setVars(known ? { '--know': 1, '--hard': 0 } : { '--hard': 1, '--know': 0 });
-    // Kısa bir an kararı göster, sonra kart uçarken arkadakiler öne gelsin
-    this.flyTimer = setTimeout(() => {
-      const s = known ? 1 : -1;
-      this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 12}deg` });
-      document.querySelectorAll('.wk-next').forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
-      this.flyTimer = setTimeout(() => {
-        go();
-        // Kart uçarken 0,48 sn geçti: yeni karta basan bilerek basmıştır, ayrıca bekletilmez (sonuç ekranı korunur)
-        if (this.card) TapGuard.release(this.root);
-      }, 340);
-    }, 140);
+    WkCard.fly(known, (fn, ms) => { this.flyTimer = setTimeout(fn, ms); }, () => {
+      go();
+      // Kart uçarken 0,48 sn geçti: yeni karta basan bilerek basmıştır, ayrıca bekletilmez (sonuç ekranı korunur)
+      if (this.card) TapGuard.release(this.root);
+    });
   }
 
   back() {
@@ -3404,7 +3442,7 @@ class MultipleChoiceGame extends MqScreen {
     paint();
     this.on('quiz-star-btn', () => {
       const added = WordStore.toggleStudyList(w.en);
-      showToast(added ? `"${w.en}" özel listenize eklendi! ⭐` : `"${w.en}" özel listenizden çıkarıldı.`, 'info');
+      showToast(added ? 'Kelime özel listenize eklendi.' : 'Kelime özel listenizden çıkarıldı.', 'info');
       paint();   // yalnızca yıldız güncellenir: soru ve şıklar AYNI kalır
     });
     this.on('quiz-listen-btn', () => this.speakCurrent());
@@ -7376,7 +7414,7 @@ class TimeAttackGame extends MqScreen {
 GAMES['time-attack'] = TimeAttackGame;
 
 // ============================================================================
-// MODÜL: KOLAYDAN ZORA · ZİRVE TIRMANIŞI (3D dağ + öğrenme kartları + test)
+// MODÜL: SEVİYEMİ BUL'un 3D dağı (Kolaydan Zora artık 2D; aşağıda)
 // ============================================================================
 // Sahne yalnızca çizer: setLevels / map(seviye) / camp(seviye) / climb() / slip() / celebrate() / attach(wrap) / detach().
 // Dağı saran yol 50 basamaktır (5 seviye x 10); her testte tırmanıcı o seviyenin 10 basamağını çıkar.
@@ -7695,11 +7733,16 @@ class MountainScene3D {
 //    kelime testin sonunda bir kez daha sorulur ('practice', puana girmez).
 //  * %80 ilk seferde doğru = geçti; yalnızca ilk seferde bilinen kelimeler tamamlanmış sayılır, kaçırılanlar yeni derste gelir.
 //  * Seviye yalnızca sunucu leveled_up döndürünce yükselir. Sonuç kaydedilemezse cihazda bekletilir ve sonra gönderilir.
-class StepByStepLessonsGame {
+// Kolaydan Zora: seviyeler → öğrenme kartları → test → sonuç. Tam ekran 2D, Kelime Kartları / Çoktan Seçmeli ile aynı çerçeve (.ls).
+class StepByStepLessonsGame extends MqScreen {
   static LEVELS = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Zirve'];
   static PASS = 0.8;
+  static CORRECT_DELAY = 1300;   // anlam sorusunda doğru bu kadar görünür
+  static WRONG_DELAY = 650;      // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
 
   constructor() {
+    super();
+    this.cls = 'ls';
     this.phase = 'loading';       // loading | map | cards | quiz | result | destroyed
     this.run = 0;                 // geç dönen isteklerin eski ekranı çizmesini önler
     this.levels = [];
@@ -7737,10 +7780,10 @@ class StepByStepLessonsGame {
   }
 
   async init(opts = {}) {
-    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin, zirveye tırmanın');
+    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin');
     FlashcardSettings.load();
     updateGameScore(0);
-    this._load3d();
+    if (opts.level) { this.level = opts.level; await this.startLesson(opts.level); return; }   // Seviyemi Bul sonucundan
     if (opts.resume && await this._resume()) return;
     await (opts.lesson || opts.resume ? this._direct() : this.openMap(true));
   }
@@ -7789,7 +7832,7 @@ class StepByStepLessonsGame {
     if (o.phase === 'quiz' || !this.deck.length) { this.startQuiz(); return true; }
     this.phase = 'cards';
     this.cardIndex = Math.min(this.deck.length - 1, Math.max(0, o.card));
-    this._renderCard(true);
+    this._renderCard();
     return true;
   }
 
@@ -7813,57 +7856,24 @@ class StepByStepLessonsGame {
     await this.startLesson(this.level);
   }
 
-  _load3d() {
-    loadThree().then(T => {
-      if (!T || this.phase === 'destroyed') return;
-      try { this.scene3d = new MountainScene3D(T, this.reducedMotion); } catch (e) { console.warn('3D dağ açılamadı:', e); return; }
-      this.scene3d.setLevels(this.levels);
-      this._place();
-      this._mount();
-    });
-  }
+  _on(id, fn) { this.on(id, fn); }
 
-  // Geç yüklenen sahneyi o anki ekrana göre konumlandırır
-  _place() {
-    if (this.phase === 'map') this.scene3d.map(this.level);
-    else if (this.phase === 'quiz') { this.scene3d.camp(this.level); this.scene3d.step = this.score; this.scene3d._jumpTo((this.level - 1) / 5 + this.score / 50, true); this.scene3d._paint(); }
-  }
-
-  // Tuvali o anki ekranın #ls3d-view kutusuna taşır (yoksa çizimi durdurur)
-  _mount() {
-    const v = document.getElementById('ls3d-view');
-    if (!this.scene3d) return;
-    if (v) { v.classList.remove('hidden'); this.scene3d.attach(v); } else this.scene3d.detach();
-  }
-
-  _html(html) {
-    const stage = this.stage;
-    if (!stage) return;
-    if (this.scene3d) this.scene3d.detach();
-    stage.innerHTML = html;
-    if (window.lucide) window.lucide.createIcons();
-    this._mount();
-  }
-
-  _on(id, fn) { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
-
-  _wrap(inner, cls = '') { return `<div class="mc3d ls3d w-full ${cls} flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">${inner}</div>`; }
+  _exitTitle(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
 
   _loading(text) {
     this.phase = 'loading';
     this._clearTimers();
-    this._html(`<div class="flex flex-col items-center p-8 gap-3 text-center"><div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div><span class="text-white font-bold text-sm">${text}</span></div>`);
+    this.frame(2, `${this._exitTitle('Kolaydan Zora')}<div class="ls-state"><p role="status">${text}</p></div>`);
   }
 
   _error(title, message, retry) {
     this.phase = 'error';
-    this._html(`<div class="text-center p-8 max-w-md">
-        <h3 class="text-xl font-bold font-display text-white mb-2">${escapeHtml(title)}</h3>
-        <p class="text-slate-400 text-sm mb-6">${escapeHtml(message)}</p>
-        <div class="flex flex-wrap justify-center gap-3">
-          ${retry ? '<button id="lesson-error-retry" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition">Tekrar Dene</button>' : ''}
-          <button id="lesson-exit" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
-        </div></div>`);
+    this.frame(2, `${this._exitTitle('Kolaydan Zora')}
+      <div class="ls-state"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p></div>
+      <div class="ls-foot">
+        ${retry ? '<button type="button" id="lesson-error-retry" class="wk-main">Tekrar dene</button>' : ''}
+        <button type="button" id="lesson-exit" class="wk-link">Ana ekrana dön</button>
+      </div>`);
     this._on('lesson-error-retry', retry);
     this._on('lesson-exit', () => closeGame());
   }
@@ -7871,7 +7881,7 @@ class StepByStepLessonsGame {
   // ---------------------------------------------------------------- HARİTA
   async openMap(first = false) {
     const run = ++this.run;
-    this._loading('Harita hazırlanıyor...');
+    this._loading('Seviyeler hazırlanıyor...');
     let data;
     try {
       await this._sync();
@@ -7891,7 +7901,6 @@ class StepByStepLessonsGame {
   _setLevels(levels, userLevel, ready) {
     if (Array.isArray(levels)) this.levels = levels;
     if (userLevel) { this.userLevel = userLevel; StepByStepLessonsGame.badge(userLevel); LevelFocus.update(userLevel, ready); }
-    if (this.scene3d) this.scene3d.setLevels(this.levels);
   }
 
   _open(n) { const l = this.levels[n - 1]; return !!l && l.total > 0; }
@@ -7912,47 +7921,46 @@ class StepByStepLessonsGame {
 
   _renderMap() {
     this.phase = 'map';
-    updateGameScore(0);
+    this._clearTimers();
     const allDone = this.levels.every(l => l.done >= l.total);
     const fresh = !LevelTestGame.last(this._uid) && this.levels.every(l => !l.done);     // hiç başlamamış: test öne çıkar
     const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
-    this._html(this._wrap(`
-      <div class="ls3d-map">
-        <div class="ls3d-view hidden" id="ls3d-view"></div>
-        <div class="ls3d-side">
-          ${filtered ? '<p class="ls3d-note">Yalnızca seçtiğiniz (özel / zorlu) kelimelerle çalışıyorsunuz.</p>' : ''}
-          <div class="ls3d-levels" role="radiogroup" aria-label="Seviye">
-            ${this.levels.map((l, i) => {
-              const pct = l.total ? (l.done / l.total) * 100 : 0;
-              return `<button class="ls3d-level" data-level="${l.level}" role="radio" ${l.total ? '' : 'disabled'} style="--c:${MountainScene3D.COLORS[i]}">
-                <span class="ls3d-num">${l.total && l.done >= l.total ? '✓' : l.level}</span>
-                <span class="ls3d-body"><span class="ls3d-name"><b>${StepByStepLessonsGame.LEVELS[i]}</b><small>${l.total ? `${l.done} / ${l.total}` : 'kelime yok'}</small></span>
-                <span class="ls3d-bar"><i style="width:${l.done ? Math.max(2, pct) : 0}%"></i></span></span>
-              </button>`;
-            }).join('')}
-          </div>
-          <button id="lesson-start-btn" class="ls3d-go"></button>
-          <p class="ls3d-hint" id="lesson-hint"></p>
-          <button id="lesson-test-btn" class="lt3d-open ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağınızı bilmiyor musunuz? <b>Seviyemi bul</b>' : '<b>Seviyemi bul</b> testi'}</button>
-          ${allDone ? '<button id="lesson-reset-btn" class="ls3d-link">Bütün seviyeler bitti! Baştan başla</button>' : ''}
+    this.frame(2, `${this._exitTitle('Kolaydan Zora')}
+      <div class="mq-page">
+        ${filtered ? '<p class="mq-note ls-note">Yalnızca seçtiğiniz (özel / zorlu) kelimelerle çalışıyorsunuz.</p>' : ''}
+        <div class="ls-levels" role="radiogroup" aria-label="Seviye">
+          ${this.levels.map((l, i) => `<button type="button" class="ls-level" data-level="${l.level}" role="radio" ${l.total ? '' : 'disabled'}>
+              <span class="ls-name">Seviye ${l.level} · ${StepByStepLessonsGame.LEVELS[i]}</span>
+              <span class="ls-count">${l.total ? `${l.done} / ${l.total}` : 'kelime yok'}</span>
+              <span class="ls-line" aria-hidden="true"><i style="width:${l.done ? Math.max(2, (l.done / l.total) * 100) : 0}%"></i></span>
+            </button>`).join('')}
         </div>
-      </div>`, 'max-w-4xl'));
-    document.querySelectorAll('.ls3d-level').forEach(b => b.addEventListener('click', () => { AudioService.playSfx('click'); this._select(Number(b.dataset.level)); }));
-    this._on('lesson-start-btn', () => { AudioService.playSfx('click'); this.startLesson(this.level); });
+      </div>
+      <div class="ls-foot">
+        <button type="button" id="lesson-start-btn" class="wk-main"></button>
+        <p class="ls-hint" id="lesson-hint"></p>
+        <button type="button" id="lesson-test-btn" class="wk-link ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağınızı bilmiyor musunuz? Seviyemi bul' : 'Seviyemi bul'}</button>
+        ${allDone ? '<button type="button" id="lesson-reset-btn" class="wk-link">Bütün seviyeler bitti. Baştan başla</button>' : ''}
+      </div>`);
+    this.root.querySelectorAll('.ls-level').forEach(b => b.addEventListener('click', () => { AudioService.playSfx('click'); this._select(Number(b.dataset.level)); }));
+    this._on('lesson-start-btn', () => { AudioService.playSfx('click'); this._startFromMap(); });
     this._on('lesson-reset-btn', () => this.reset());
     this._on('lesson-test-btn', () => { AudioService.playSfx('click'); launchGame('level-test'); });
     this._select(this.level);
   }
 
+  // Seçili seviyede yarım ders varsa ondan sürer
+  _openHere() { const o = StepByStepLessonsGame.openLesson(); return !!o && o.level === this.level; }
+  async _startFromMap() { if (!(this._openHere() && await this._resume())) await this.startLesson(this.level); }
+
   _select(n) {
     if (this.phase !== 'map' || !this._open(n)) return;
     this.level = n;
-    document.querySelectorAll('.ls3d-level').forEach(b => { const on = Number(b.dataset.level) === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn');
-    if (go) go.textContent = l.done >= l.total ? `Seviye ${n} · Tekrar Dersi` : `Seviye ${n} · Derse Başla`;
-    const hint = document.getElementById('lesson-hint'), left = l.total - l.done;
-    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime · yaklaşık ${Math.ceil(left / 10)} ders · kolaydan zora sırayla` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
-    if (this.scene3d) this.scene3d.map(n);
+    this.root.querySelectorAll('.ls-level').forEach(b => { const on = Number(b.dataset.level) === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn'), left = l.total - l.done;
+    if (go) go.textContent = this._openHere() ? 'Derse devam et' : left > 0 ? 'Derse başla' : 'Tekrar dersine başla';
+    const hint = document.getElementById('lesson-hint');
+    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime, yaklaşık ${Math.ceil(left / 10)} ders` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
   }
 
   async reset() {
@@ -7965,7 +7973,7 @@ class StepByStepLessonsGame {
       ok = resp.ok && (await resp.json()).success === true;
     } catch (e) { /* aşağıda bildirilir */ }
     if (run !== this.run || this.phase === 'destroyed') return;
-    showToast(ok ? 'Yeni tur başladı. İyi tırmanışlar!' : 'Sıfırlanamadı, bağlantınızı kontrol edip tekrar deneyin.', ok ? 'success' : 'warning');
+    showToast(ok ? 'Yeni tur başladı.' : 'Sıfırlanamadı, bağlantınızı kontrol edip tekrar deneyin.', ok ? 'success' : 'warning');
     this.openMap(true);
   }
 
@@ -8008,174 +8016,95 @@ class StepByStepLessonsGame {
     this.phase = 'cards';
     this.deck = words.map(word => ({ word, repeat: 0 }));
     this.cardIndex = 0;
-    this._renderCard(true);
+    this._renderCard();
   }
 
-  _renderCard(enter) {
+  _renderCard() {
     this._clearTimers();
     this.busy = false;
     this.flipped = false;
     this._saveOpen();
-    const { word: w, repeat } = this.deck[this.cardIndex], total = this.deck.length, left = total - this.cardIndex - 1;
-    const longest = String(w.en).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
-    const s = SentenceBank.get(w), st = WordProgress.stageOf(w);
-    updateGameScore(this.cardIndex);
-    this._html(this._wrap(`
-      <div class="w-full max-w-lg flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-        <span class="font-semibold">Seviye ${this.level} · Öğren <b class="text-slate-200">${this.cardIndex + 1}</b> / ${total}</span>
-        <button id="lesson-skip-btn" class="mc3d-chipbtn">Teste geç →</button>
+    const d = this.deck[this.cardIndex], w = d.word, total = this.deck.length;
+    const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
+    const front = `<div class="wk-info"><span>Seviye ${this.levelOf(w)}${d.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(w)]}</span></div>
+              ${WkCard.wordFront(w, listen)}`;
+    const next = [1, 2].map(k => this.deck[this.cardIndex + k] && this.deck[this.cardIndex + k].word);
+    this.frame(this.levelOf(w), `
+      <div class="mq-up mq-head">
+        <div class="mq-top">${this.exitHtml()}
+          <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.cardIndex / total})"></i></div>
+          <span class="mq-no" aria-label="Kart ${this.cardIndex + 1} / ${total}">${this.cardIndex + 1}/${total}</span>
+          <button type="button" class="mq-round" id="lesson-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button></div>
       </div>
-      <div class="mc3d-rail max-w-lg" aria-hidden="true">${this.deck.map((_, i) => `<span class="${i < this.cardIndex ? 'ok' : i === this.cardIndex ? 'now' : ''}"></span>`).join('')}</div>
-      <div class="fc3d-scene ls3d-cardscene" id="fc3d-scene">
-        ${left >= 2 ? '<div class="fc3d-ghost" style="--d:2"></div>' : ''}${left >= 1 ? '<div class="fc3d-ghost" style="--d:1"></div>' : ''}
-        <div class="fc3d-card ${enter && !this.reducedMotion ? 'fc3d-enter' : ''}" id="fc3d-card" tabindex="0" aria-label="Öğrenme kartı">
-          <div class="fc3d-flip" id="fc3d-flip">
-            ${[-2, -1, 0, 1, 2].map(z => `<div class="fc3d-layer" style="--z:${z}px"></div>`).join('')}
-            <div class="fc3d-face fc3d-front">
-              <div class="fc3d-glow"></div>
-              <div class="w-full flex items-center justify-between relative">
-                <div class="flex flex-wrap gap-1.5"><span class="fc3d-chip">Seviye ${Number(w.ydsLevel) || this.level}</span><span class="fc3d-chip">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>${repeat ? '<span class="fc3d-chip fc3d-chip-repeat">Tekrar</span>' : ''}</div>
-                <button id="lesson-star-btn" class="fc3d-icon-btn ${WordStore.isInStudyList(w.en) ? 'text-amber-400' : 'text-slate-300'}" title="Özel listeye ekle / çıkar"><i data-lucide="star" class="w-4 h-4 ${WordStore.isInStudyList(w.en) ? 'fill-amber-400' : ''}"></i></button>
-              </div>
-              <div class="relative text-center px-1">
-                <h2 class="fc3d-word font-display" style="--len:${Math.min(22, longest)}">${escapeHtml(w.en)}</h2>
-                ${w.ipa ? `<p class="text-sm font-mono text-violet-200/90 mt-2">[${escapeHtml(w.ipa)}]</p>` : ''}
-              </div>
-              <div class="w-full flex items-center justify-between text-[11px] text-violet-100/80 relative">
-                <button class="fc3d-listen" data-listen><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button><span>Anlamı için dokunun</span>
-              </div>
-            </div>
-            <div class="fc3d-face fc3d-back">
-              <div class="fc3d-glow"></div>
-              <div class="w-full flex items-center justify-between relative"><b class="text-sm text-sky-100">${escapeHtml(w.en)}</b><button class="fc3d-listen" data-listen><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button></div>
-              <div class="ls3d-backbody relative">
-                <div class="ls3d-mean">${trHtml(w.tr)}</div>
-                ${s ? `<div class="ls3d-ex"><p>${this._filled(s)}</p><p class="tr">${escapeHtml(s.tr)}</p></div>` : ''}
-              </div>
-              <div class="w-full text-right text-[11px] text-sky-100/80 relative">Öğrendiyseniz kaydırın →</div>
-            </div>
-          </div>
-          <div class="fc3d-stamp fc3d-stamp-know" id="fc3d-stamp-know">ÖĞRENDİM</div>
-          <div class="fc3d-stamp fc3d-stamp-hard" id="fc3d-stamp-hard">TEKRAR</div>
-          <div class="fc3d-sheen" id="fc3d-sheen"></div>
-        </div>
-      </div>
-      <div class="w-full max-w-lg grid grid-cols-4 gap-2 mt-7">
-        <button id="lesson-prev-btn" class="fc3d-btn text-slate-300" ${this.cardIndex ? '' : 'disabled'} title="Önceki kart (B)"><i data-lucide="undo-2" class="w-4 h-4"></i><span>Geri</span></button>
-        <button id="lesson-again-btn" class="fc3d-btn fc3d-btn-hard" title="Tekrar göster (←)"><i data-lucide="rotate-ccw" class="w-4 h-4"></i><span>Tekrar</span></button>
-        <button id="lesson-flip-btn" class="fc3d-btn text-brand-200" title="Çevir (Boşluk)"><i data-lucide="repeat" class="w-4 h-4"></i><span>Çevir</span></button>
-        <button id="lesson-known-btn" class="fc3d-btn fc3d-btn-know" title="Öğrendim (→)"><i data-lucide="check" class="w-4 h-4"></i><span>Öğrendim</span></button>
-      </div>
-      <p class="hidden sm:block mt-2 text-[11px] text-slate-500">Klavye: Boşluk çevir · → Öğrendim · ← Tekrar göster · S dinle · B geri</p>`));
+      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, hardWordLearnButtonHtml(w)), know: 'Öğrendim', hard: 'Tekrar' })}
+      <div class="wk-foot" id="wk-foot"></div>
+      <div class="ls-skip"><button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
+    if (window.lucide) window.lucide.createIcons();
+    d.sentence = d.sentence || SentenceBank.get(w);
+    WkCard.sentence(d.sentence);
+    WkCard.size(false);
+    this._renderStar(w);
+    this._renderFoot();
     this._bindCard(w);
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'cards') WkCard.size(this.flipped); });
     if (FlashcardSettings.autoSpeak) this._later(() => AudioService.speak(w.en), 350);
   }
 
-  // Cümle, boşluğu doldurulmuş ve kelime işaretli hâlde (cümle başındaysa büyük harfle)
-  _filled(s) {
-    const i = s.text.indexOf('_'), a = s.text.slice(0, i), b = s.text.slice(i + 1);
-    return `${escapeHtml(a)}<b class="fb3d-mark">${escapeHtml(this._cased(s.answer, a))}</b>${escapeHtml(b)}`;
+  _renderStar(w) {
+    const b = document.getElementById('lesson-star-btn') || document.getElementById('quiz-star');
+    if (!b) return;
+    const on = WordStore.isInStudyList(w.en);
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
   }
 
-  _cased(word, before) { return /(^|[.!?]["”']?\s+)["“']?$/.test(before) ? word.charAt(0).toUpperCase() + word.slice(1) : word; }
-
-  _bindCard(w) {
-    this._on('lesson-skip-btn', () => { AudioService.playSfx('click'); this.startQuiz(); });
-    this._on('lesson-prev-btn', () => this._prevCard());
+  // Anlam görülmeden "Öğrendim" denemez
+  _renderFoot() {
+    const foot = document.getElementById('wk-foot');
+    if (!foot) return;
+    foot.innerHTML = this.flipped ? `
+      <button type="button" id="lesson-again-btn" class="wk-dark" aria-label="Tekrar göster" title="Tekrar göster (←)">Tekrar</button>
+      <button type="button" id="lesson-prev-btn" class="wk-dark wk-undo" aria-label="Önceki kart" title="Önceki kart (B)" ${this.cardIndex ? '' : 'disabled'}>${this.icon('undo')}</button>
+      <button type="button" id="lesson-known-btn" class="wk-main" title="Öğrendim (→)">Öğrendim</button>`
+      : '<button type="button" id="lesson-flip-btn" class="wk-main" title="Anlamını gör (Boşluk)">Anlamını gör</button>';
     this._on('lesson-flip-btn', () => this._flip());
     this._on('lesson-again-btn', () => this._card(false));
     this._on('lesson-known-btn', () => this._card(true));
-    const star = document.getElementById('lesson-star-btn');
-    if (star) star.addEventListener('click', () => {
-      const on = WordStore.toggleStudyList(w.en);
-      showToast(on ? `"${w.en}" özel listenize eklendi! ⭐` : `"${w.en}" özel listenizden çıkarıldı.`, 'info');
-      star.classList.toggle('text-amber-400', on); star.classList.toggle('text-slate-300', !on);
-      const ic = star.querySelector('svg, i'); if (ic) ic.classList.toggle('fill-amber-400', on);
-    });
-    document.querySelectorAll('[data-listen]').forEach(b => b.addEventListener('click', () => AudioService.speak(w.en)));
-    const card = document.getElementById('fc3d-card');
-    if (!card) return;
-    let drag = null;
-    card.addEventListener('pointerdown', (e) => {
-      if (this.busy || e.button > 0 || e.target.closest('button')) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      card.classList.add('dragging');
-      try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
-    });
-    card.addEventListener('pointermove', (e) => {
-      if (drag && drag.id === e.pointerId) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; this._applyDrag(drag.dx, drag.dy); return; }
-      if (drag || this.busy || this.reducedMotion || e.pointerType !== 'mouse') return;
-      const r = card.getBoundingClientRect();
-      this._setTilt((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
-    });
-    card.addEventListener('pointerleave', () => { if (!drag) this._setTilt(0, 0); });
-    const end = (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      const d = drag;
-      drag = null;
-      card.classList.remove('dragging');
-      if (e.type === 'pointerup' && Math.abs(d.dx) > Math.min(110, card.offsetWidth * 0.3)) { this._card(d.dx > 0); return; }
-      this._applyDrag(0, 0);
-      this._setTilt(0, 0);
-      if (e.type === 'pointerup' && Math.hypot(d.dx, d.dy) < 8) this._flip();
-    };
-    card.addEventListener('pointerup', end);
-    card.addEventListener('pointercancel', end);
+    this._on('lesson-prev-btn', () => this._prevCard());
   }
 
-  _setTilt(px, py) {
-    const card = document.getElementById('fc3d-card');
-    const sheen = document.getElementById('fc3d-sheen');
-    if (!card) return;
-    card.style.setProperty('--rx', `${(-py * 14).toFixed(2)}deg`);
-    card.style.setProperty('--ry', `${(px * 18).toFixed(2)}deg`);
-    if (sheen) {
-      sheen.style.setProperty('--sx', `${(px + 0.5) * 100}%`);
-      sheen.style.setProperty('--sy', `${(py + 0.5) * 100}%`);
-      sheen.style.opacity = px || py ? '1' : '0';
-    }
-  }
-
-  _applyDrag(dx, dy) {
-    const card = document.getElementById('fc3d-card');
-    if (!card) return;
-    card.style.setProperty('--dx', `${dx}px`);
-    card.style.setProperty('--dy', `${dy * 0.25}px`);
-    card.style.setProperty('--rz', `${dx * 0.05}deg`);
-    card.style.setProperty('--ry', `${dx * 0.06}deg`);
-    const k = Math.min(1, Math.abs(dx) / 110);
-    const know = document.getElementById('fc3d-stamp-know');
-    const hard = document.getElementById('fc3d-stamp-hard');
-    if (know) know.style.opacity = dx > 0 ? k : 0;
-    if (hard) hard.style.opacity = dx < 0 ? k : 0;
-    const scene = document.getElementById('fc3d-scene');
-    if (scene) scene.style.setProperty('--lift', Math.min(1, Math.abs(dx) / 160).toFixed(2));
+  _bindCard(w) {
+    const card = document.getElementById('wk-card');
+    this._on('lesson-skip-btn', () => { AudioService.playSfx('click'); this.startQuiz(); });
+    this._on('lesson-star-btn', () => { toggleStudyListHandler(w.en); this._renderStar(w); });
+    card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(w.en); }));
+    WkCard.bind(card, { busy: () => this.busy, flipped: () => this.flipped, swipe: (right) => this._card(right), tap: () => this._flip() });
   }
 
   _flip() {
-    if (this.busy) return;
+    if (this.busy || this.phase !== 'cards') return;
     this.flipped = !this.flipped;
-    const f = document.getElementById('fc3d-flip');
-    if (f) f.classList.toggle('flipped', this.flipped);
+    WkCard.turn(this.flipped);
+    WkCard.size(this.flipped);
+    this._renderFoot();
+    TapGuard.arm(document.getElementById('wk-card'));     // arka yüzdeki düğmeler
+    TapGuard.arm(document.getElementById('wk-foot'));     // karar düğmeleri
     AudioService.playSfx('click');
   }
 
-  _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; AudioService.playSfx('click'); this._renderCard(true); }
+  _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; AudioService.playSfx('click'); this._renderCard(); }
 
   // known=false: kart destenin sonunda bir kez daha gösterilir (kelime başına en çok 2 tekrar)
   _card(known) {
-    if (this.busy) return;
+    if (this.busy || !this.flipped) return;
     this.busy = true;
     const cur = this.deck[this.cardIndex];
     if (!known && cur.repeat < 2 && !this.deck.slice(this.cardIndex + 1).some(d => d.word === cur.word)) this.deck.push({ word: cur.word, repeat: cur.repeat + 1 });
     AudioService.playSfx('click');
-    const go = () => { if (this.cardIndex >= this.deck.length - 1) this.startQuiz(); else { this.cardIndex++; this._renderCard(true); } };
-    const card = document.getElementById('fc3d-card'), stamp = document.getElementById(known ? 'fc3d-stamp-know' : 'fc3d-stamp-hard');
-    if (stamp) stamp.style.opacity = 1;
-    if (!card || this.reducedMotion) { this._later(go, 80); return; }
-    card.classList.remove('dragging', 'fc3d-enter');
-    card.classList.add(known ? 'fc3d-fly-right' : 'fc3d-fly-left');
-    this._later(go, 300);
+    const go = () => { if (this.cardIndex >= this.deck.length - 1) this.startQuiz(); else { this.cardIndex++; this._renderCard(); } };
+    if (this.reducedMotion) { this._later(go, 80); return; }
+    // Kart uçarken yeterince süre geçti: yeni karta basan bilerek basmıştır
+    WkCard.fly(known, (fn, ms) => this._later(fn, ms), () => { go(); if (this.phase === 'cards') TapGuard.release(this.root); });
   }
 
   // ---------------------------------------------------------------- TEST
@@ -8193,9 +8122,7 @@ class StepByStepLessonsGame {
     this.total = this.queue.length;
     this.index = 0;
     this._saveOpen();
-    if (this.scene3d) { this.scene3d.setLevels(this.levels); this.scene3d.camp(this.level); }
     this._ask();
-    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   _makeQuestion(item) {
@@ -8210,51 +8137,57 @@ class StepByStepLessonsGame {
     return Object.assign(item, { options: shuffleArray([{ text: text(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, tr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false, word: d }))]) });
   }
 
+  // Üst çubuk: 3/10; tekrar sorularında yalnızca kaçırılanlar sayılır
+  _quizTop(q) {
+    const [n, total] = q.repeat ? [this.index - this.total + 1, this.queue.length - this.total] : [this.index + 1, this.total];
+    return `<div class="mq-top">${this.exitHtml()}
+      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${n / total})"></i></div>
+      <span class="mq-no" aria-label="Soru ${n} / ${total}">${n}/${total}</span>
+      <button type="button" class="mq-round" id="quiz-star" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button></div>`;
+  }
+
+  _bindStar(q) {
+    this._renderStar(q.word);
+    this._on('quiz-star', () => {
+      const added = WordStore.toggleStudyList(q.word.en);
+      // Kelimenin adı yazılmaz: Türkçeden sorulan ve cümleli soruda cevabı verirdi
+      showToast(added ? 'Kelime özel listenize eklendi.' : 'Kelime özel listenizden çıkarıldı.', 'info');
+      this._renderStar(q.word);
+    });
+  }
+
+  _listenHtml(id) { return `<button type="button" class="mq-round" id="${id}" aria-label="Dinle" title="Dinle (R)">${this.icon('sound')}</button>`; }
+
   _ask() {
     const q = this.q = this._makeQuestion(this.queue[this.index]);
-    const w = q.word, st = WordProgress.stageOf(w);
+    const w = q.word;
     this.locked = false;
     this.waiting = false;
-    updateGameScore(this.score);
+    this.explained = false;
     const asked = q.kind === 'en-tr' ? w.en : q.kind === 'tr-en' ? askTr(w) : '';
-    const longest = String(asked).split(/\s+/).reduce((m, x) => Math.max(m, x.length), 1);
-    const label = q.kind === 'sentence' ? 'Boşluğa hangisi gelir?' : q.kind === 'en-tr' ? 'Türkçe karşılığı hangisi?' : 'İngilizcesi hangisi?';
-    const need = Math.ceil(this.total * StepByStepLessonsGame.PASS);
-    this._html(this._wrap(`
-      <div class="ls3d-quiz">
-        <div class="ls3d-view hidden" id="ls3d-view"><span class="ls3d-goal"><b id="ls3d-score">${this.score}</b> / ${need} basamak</span></div>
-        <div class="ls3d-main">
-          <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-            <span class="font-semibold">${q.repeat ? '<span class="text-amber-300">Kaçırdıklarını tekrar</span>' : `Seviye ${this.level} · Soru <b class="text-slate-200">${this.index + 1}</b> / ${this.total}`}</span>
-            <span>Geçmek için en az <b class="text-emerald-300">${need}</b> doğru</span>
-          </div>
-          <div class="mc3d-rail" aria-hidden="true">${this.queue.map((_, i) => `<span class="${i < this.index ? (this.answers[i] ? 'ok' : 'bad') : i === this.index ? 'now' : ''}"></span>`).join('')}</div>
-          <div class="mc3d-scene" id="mc3d-scene">
-            <div class="mc3d-card ${this.reducedMotion ? '' : 'mc3d-enter'}" id="mc3d-card"><div class="mc3d-flip" id="mc3d-flip">
-              <div class="mc3d-layer" style="--z:-2px"></div><div class="mc3d-layer" style="--z:-5px"></div><div class="mc3d-layer" style="--z:-8px"></div>
-              <div class="mc3d-face mc3d-front">
-                <div class="mc3d-glow"></div>
-                <div class="w-full flex flex-wrap gap-1.5 relative"><span class="mc3d-tag">Seviye ${Number(w.ydsLevel) || this.level}</span><span class="mc3d-tag">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span></div>
-                <div class="relative text-center px-1">
-                  <span class="mc3d-label">${label}</span>
-                  ${q.kind === 'sentence'
-                    ? `<p class="ls3d-sent">${escapeHtml(q.s.text).replace('_', '<span class="ls3d-gap" aria-label="boşluk"></span>')}</p>`
-                    : `<h2 class="mc3d-word ${q.kind === 'en-tr' ? '' : 'tr'}" style="--len:${Math.min(22, longest)}">${escapeHtml(asked)}</h2>`}
-                </div>
-                <div class="relative">${q.kind === 'en-tr' ? '<button id="lesson-listen-btn" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>' : ''}</div>
-              </div>
-              <div class="mc3d-face mc3d-back" id="mc3d-back"></div>
-            </div></div>
-          </div>
-          <div class="mc3d-options ls3d-options">
-            ${q.options.map((o, i) => `<button class="mc3d-key" data-i="${i}"><span class="mc3d-cap"><span class="mc3d-letter">${'ABCD'[i]}</span><span class="mc3d-text">${trHtml(o.text)}</span></span></button>`).join('')}
-          </div>
-          <div id="ls3d-hard" class="w-full"></div>
+    const label = q.kind === 'sentence' ? 'Boşluğa hangisi gelir?' : q.kind === 'en-tr' ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
+    const h1 = q.kind === 'sentence'
+      ? `<h1 class="ls-sent"><span lang="en">${escapeHtml(q.s.text).replace('_', '<span class="ls-gap" role="img" aria-label="boşluk"></span>')}</span></h1>`
+      : `<h1 ${q.kind === 'en-tr' ? 'lang="en"' : ''}>${trHtml(asked)}</h1>`;
+    const optLang = q.kind === 'en-tr' ? '' : 'lang="en"';
+    this.frame(this.levelOf(w), `
+      <div class="mq-up">${this._quizTop(q)}
+        <div class="mq-word">
+          ${this.index === 0 ? `<p class="ls-need">Geçmek için ${Math.ceil(this.total * StepByStepLessonsGame.PASS)} doğru</p>` : ''}
+          ${h1}
+          <div class="mq-ask" id="ls-ask"><span>Seviye ${this.levelOf(w)} · ${q.repeat ? 'Tekrar · ' : ''}${label}</span>${q.kind === 'en-tr' ? this._listenHtml('lesson-listen-btn') : ''}</div>
         </div>
-      </div>`, 'max-w-4xl'));
-    document.querySelectorAll('.ls3d-options .mc3d-key').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
+      </div>
+      <div class="mq-opts" id="ls-opts">
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${optLang}>${trHtml(o.text)}</span></button>`).join('')}
+      </div>
+      <div id="ls-hard" class="ls-hard"></div>`);
+    this._bindStar(q);
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
     this._on('lesson-listen-btn', () => AudioService.speak(w.en));
-    attachCardTilt(document.getElementById('mc3d-scene'), document.getElementById('mc3d-card'), this.reducedMotion);
+    this.fit();
+    document.getElementById('ls-opts').classList.add('mq-enter');
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'quiz' && this.q === q && !this.explained) this.fit(); });
   }
 
   answer(i) {
@@ -8268,7 +8201,7 @@ class StepByStepLessonsGame {
     this.asked.add(key);
     if (ok) {
       WordStore.recordSuccess(w.id, 'lessons', !fresh || q.repeat ? 'practice' : q.kind === 'en-tr' ? 'recognition' : 'recall');
-      if (!q.repeat) { this.score++; this.known.push(w.en); if (this.scene3d) this.scene3d.climb(); }
+      if (!q.repeat) { this.score++; this.known.push(w.en); }
       AudioService.playSfx('correct');
     } else {
       if (!this.missed.has(key)) {
@@ -8277,51 +8210,85 @@ class StepByStepLessonsGame {
         if (q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
       }
       if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });
-      if (this.scene3d) this.scene3d.slip();
       AudioService.playSfx('wrong');
     }
     this._saveOpen();
-    updateGameScore(this.score);
-    const sc = document.getElementById('ls3d-score');
-    if (sc) sc.textContent = this.score;
-    document.querySelectorAll('.ls3d-options .mc3d-key').forEach((b, k) => { b.disabled = true; b.classList.add(q.options[k].ok ? 'correct' : k === i ? 'wrong' : 'dim'); });
-    const wait = !ok || q.kind === 'sentence';       // cümlede çeviri okunabilsin diye doğruda da beklenir
-    const cw = ok ? null : o.word, back = document.getElementById('mc3d-back');
-    if (back) {
-      back.classList.toggle('bad', !ok);
-      back.innerHTML = `
-        <div class="mc3d-glow"></div>
-        <div class="mc3d-verdict ${ok ? 'ok' : 'bad'}">${ok ? '✓ Doğru' : '✗ Yanlış'}</div>
-        <div class="relative text-center w-full">
-          ${q.kind === 'sentence' ? `<p class="ls3d-sent small">${this._filled(q.s)}</p><p class="ls3d-senttr">${escapeHtml(q.s.tr)}</p>` : `<div class="mc3d-back-en">${escapeHtml(w.en)}</div>`}
-          <div class="mc3d-back-tr">${q.kind === 'sentence' ? `<b>${escapeHtml(w.en)}</b> = ` : ''}${trHtml(w.tr)}</div>
-          ${ok ? '' : `<p class="mc3d-back-hint">Seçtiğiniz: <b>${escapeHtml(cw ? cw.en : o.text)}</b>${cw ? ` = ${trHtml(cw.tr)}` : ''}</p>`}
-        </div>
-        <div class="relative flex items-center gap-2">
-          <button id="lesson-back-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
-          ${wait ? `<button id="lesson-continue" class="mc3d-continue ${ok ? 'ok' : ''}">Devam <span>Enter ↵</span></button>` : ''}
-        </div>`;
-      if (window.lucide) window.lucide.createIcons();
-      this._on('lesson-continue', (e) => { e.stopPropagation(); this.next(); });
-      this._on('lesson-back-listen', (e) => { e.stopPropagation(); AudioService.speak(w.en); });
+    const list = document.getElementById('ls-opts');
+    if (list) {
+      list.classList.remove('mq-enter');
+      list.querySelectorAll('.mq-opt').forEach((b, k) => {
+        const right = q.options[k].ok;
+        b.disabled = true;
+        b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
+        if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+      });
     }
-    const flip = document.getElementById('mc3d-flip'), card = document.getElementById('mc3d-card');
-    if (flip) flip.classList.add('flipped');
-    if (card) card.classList.add(ok ? 'mc3d-pop' : 'mc3d-shake');
-    const hard = document.getElementById('ls3d-hard');
-    if (hard && ok) hard.innerHTML = hardWordLearnButtonHtml(w);
-    if (wait) {
-      this.waiting = true;
-      const c = document.getElementById('lesson-continue');
-      if (c) c.focus({ preventScroll: true });
-      if (card) card.addEventListener('click', (e) => { if (!e.target.closest('button')) this.next(); });
-      keepSceneVisible(document.getElementById('mc3d-scene'), this.reducedMotion);
-    } else this._later(() => this.next(true), 1300);
+    const live = document.getElementById('mq-live');
+    if (live) live.textContent = ok ? 'Doğru' : 'Yanlış';
+    this.waiting = !ok || q.kind === 'sentence';       // cümlede çeviri okunabilsin diye doğruda da beklenir
+    const hard = document.getElementById('ls-hard');
+    if (hard && ok) { hard.innerHTML = hardWordLearnButtonHtml(w); if (window.lucide) window.lucide.createIcons(); }
+    if (!ok) this._later(() => this._explain(i), StepByStepLessonsGame.WRONG_DELAY);
+    else if (q.kind === 'sentence') this._sentenceDone();
+    else { this.fit(); this._later(() => this.next(true), StepByStepLessonsGame.CORRECT_DELAY); }
+  }
+
+  // Doğru cümle sorusu: cümle tamamlanır, çevirisi yazar, yalnızca doğru şık kalır
+  _sentenceDone() {
+    const q = this.q, w = q.word, h = this.root && this.root.querySelector('.mq-word h1'), ask = document.getElementById('ls-ask');
+    if (!h || !ask) return;
+    this.explained = true;
+    this.root.querySelectorAll('.mq-opt.dim, .ls-need').forEach(b => b.remove());
+    h.innerHTML = `<span lang="en">${SentenceBank.filled(q.s)}</span>`;
+    ask.innerHTML = `<span>Doğru</span>${this._listenHtml('lesson-back-listen')}`;
+    ask.insertAdjacentHTML('beforebegin', `<div class="ls-tr"><p>${escapeHtml(q.s.tr)}</p><p><b lang="en">${escapeHtml(w.en)}</b> = ${trHtml(w.tr)}</p></div>`);
+    this.root.insertAdjacentHTML('beforeend', '<button type="button" class="mq-main" id="lesson-continue">Devam</button>');
+    this._bindExplain(w);
+    // Uzun cümle küçük ekrana sığmazsa şık kalkar (cevap zaten cümlede altı çizili); yazı kesilmez
+    const opts = document.getElementById('ls-opts'), word = this.root.querySelector('.mq-word');
+    opts.style.flexShrink = 0;
+    this.fit();
+    if (word.scrollHeight > word.clientHeight + 1) { opts.remove(); this.fit(); }
+  }
+
+  // Yanlıştan sonra: doğrusu (anlamların TAMAMI), varsa cümle, seçilenin anlamı. "Devam" beklenir.
+  _explain(i) {
+    if (this.phase !== 'quiz' || !this.locked || this.explained) return;
+    const q = this.q, w = q.word, o = q.options[i], cw = o.word, tr = q.kind !== 'en-tr';
+    this.explained = true;
+    this.frame(this.levelOf(w), `
+      <div class="ls-back" id="mc3d-back">
+        <div class="mq-up">${this._quizTop(q)}
+          <div class="mq-word">
+            ${tr ? '<p class="mq-over">Doğrusu</p>' : ''}
+            <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('lesson-back-listen')}</div>
+            <div class="mq-right">${tr ? '' : '<small>Doğrusu</small>'}${trHtml(w.tr)}</div>
+          </div>
+        </div>
+        <div class="mq-why">
+          <div>${q.kind === 'sentence' ? `<p lang="en">${SentenceBank.filled(q.s)}</p><p>${escapeHtml(q.s.tr)}</p>` : ''}</div>
+          <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : o.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>
+        </div>
+      </div>
+      <button type="button" class="mq-main" id="lesson-continue">Devam</button>`);
+    this._bindStar(q);
+    this._bindExplain(w);
+    this.fit();
+    this.root.querySelector('.mq-why').classList.add('mq-enter');
+  }
+
+  _bindExplain(w) {
+    this._on('lesson-continue', () => this.next());
+    this._on('lesson-back-listen', () => AudioService.speak(w.en));
+    this.fit();
+    const c = document.getElementById('lesson-continue');
+    if (c) c.focus({ preventScroll: true });
   }
 
   next(auto) {
     if (this.phase !== 'quiz' || !this.locked || (!auto && !this.waiting)) return;
     this.waiting = false;
+    this._clearTimers();          // bekleyen açıklama sonraki sorunun üstüne yazmasın
     if (this.index >= this.queue.length - 1) { this.finish(); return; }
     this.index++;
     this._ask();
@@ -8349,32 +8316,36 @@ class StepByStepLessonsGame {
   _renderResult(passed, res) {
     this.phase = 'result';
     this._clearTimers();
-    updateGameScore(this.score);
     const missed = Array.from(this.missed.values()), up = !!(res && res.leveled_up);
-    const adv = this.lessonWords.filter(w => WordProgress.stageOf(w) > this.stageBefore.get(WordProgress.key(w)));
     const lv = this.levels[this.level - 1] || { done: 0, total: 0 };
     const need = Math.ceil(this.total * StepByStepLessonsGame.PASS);
-    const title = up ? `Seviye ${res.new_level} açıldı!` : passed ? (this.score === this.total ? 'Kusursuz tırmanış!' : 'Kampa ulaştınız!') : 'Biraz daha çalışalım';
-    this._html(this._wrap(`
-        <div class="ls3d-view end hidden" id="ls3d-view"></div>
-        <h3 class="text-2xl font-bold font-display text-white mt-3 mb-1">${title}</h3>
-        <p class="text-slate-300 text-sm mb-3 text-center">${this.total} sorudan <b class="${passed ? 'text-emerald-400' : 'text-rose-300'}">${this.score} doğru</b>. ${passed
-          ? (res ? `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.` : '')
-          : `Geçmek için ${need} doğru gerekiyor.`}</p>
-        ${res ? '' : `<div class="ls3d-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button id="lesson-resend">Şimdi dene</button></div>`}
-        ${adv.length ? `<p class="text-xs text-sky-200 mb-3 text-center">Aşama atlayan ${adv.length} kelime: ${adv.map(w => `${WordProgress.STAGE_ICONS[WordProgress.stageOf(w)]} ${escapeHtml(w.en)}`).join(', ')}</p>` : ''}
-        ${missed.length ? `<div class="ls3d-missed"><h4>Kaçırdıklarınız (Zorlu listesine eklendi)</h4>${missed.map(w => `<p><b>${escapeHtml(w.en)}</b> ${trHtml(w.tr)}</p>`).join('')}</div>` : ''}
-        <div class="ls3d-actions">
-          ${passed ? '<button id="lesson-next-btn" class="ls3d-go">Sonraki Ders</button>' : `<button id="lesson-retry-btn" class="ls3d-go">Kaçırdıklarımı Çalış ve Tekrar Dene</button>`}
-          ${passed && missed.length ? '<button id="lesson-study-btn" class="ls3d-sub">Kaçırdıklarımı Çalış</button>' : ''}
-          <button id="lesson-map-btn" class="ls3d-sub">Haritaya Dön</button>
-        </div>`, 'max-w-lg'));
-    if (this.scene3d && passed) this.scene3d.celebrate();
+    const isMissed = (w) => this.missed.has(WordProgress.key(w));
+    const words = [...this.lessonWords.filter(isMissed), ...this.lessonWords.filter(w => !isMissed(w))];
+    const row = (w) => `<div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>${isMissed(w) ? '<small>Tekrar edilecek</small>' : ''}</div></div>`;
+    this.frame(2, `${this._exitTitle(passed ? 'Ders tamam' : 'Bir tur daha iyi gelir')}
+      <div class="mq-page">
+        <p class="mq-big" id="ls-score">${this.score}/${this.total}</p>
+        <p class="mq-sum">${passed
+          ? `${res ? `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.` : ''}${up ? ` Seviye ${res.new_level} açıldı.` : ''}`
+          : `Geçmek için ${need} doğru gerekiyor. Aynı kelimeler bir kez daha sorulacak.`}</p>
+        ${res ? '' : '<div class="ls-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lesson-resend">Şimdi dene</button></div>'}
+        <h2>Bu dersin kelimeleri</h2>
+        ${words.map(row).join('')}
+      </div>
+      <div class="ls-foot">
+        ${passed ? '<button type="button" id="lesson-next-btn" class="wk-main">Sonraki ders</button>' : '<button type="button" id="lesson-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button>'}
+        <button type="button" id="lesson-home-btn" class="wk-dark">Ana ekrana dön</button>
+        <div class="ls-links">
+          <button type="button" id="lesson-map-btn" class="wk-link">Seviyeler</button>
+          ${passed && missed.length ? '<button type="button" id="lesson-study-btn" class="wk-link">Kaçırdıklarımı çalış</button>' : ''}
+        </div>
+      </div>`);
     if (passed) AudioService.playSfx('win');
     this._on('lesson-next-btn', () => { if (up || (lv.total && lv.done >= lv.total)) this.level = this._suggest(); this.startLesson(this.level); });
     // Aynı dersin kelimeleri: önce kaçırılanların kartları, sonra 10 kelimenin testi
     this._on('lesson-retry-btn', () => this.startCards(missed.length ? missed : this.lessonWords));
     this._on('lesson-study-btn', () => { this.destroy(); currentGameInstance = new ReviewCenterGame(missed); currentGameInstance.init(); });
+    this._on('lesson-home-btn', () => closeGame());
     this._on('lesson-map-btn', () => this.openMap());
     this._on('lesson-resend', async (e) => {
       const b = e.currentTarget;
@@ -8392,7 +8363,7 @@ class StepByStepLessonsGame {
     const k = e.key.toLowerCase(), onButton = !!(e.target && e.target.closest && e.target.closest('button')), hit = (fn) => { e.preventDefault(); fn(); };
     if (this.phase === 'map') {
       if (/^[1-5]$/.test(k)) hit(() => this._select(Number(k)));
-      else if (k === 'enter' && !onButton) hit(() => this.startLesson(this.level));
+      else if (k === 'enter' && !onButton) hit(() => this._startFromMap());
     } else if (this.phase === 'cards') {
       if (k === ' ' || (k === 'enter' && !onButton)) hit(() => this._flip());
       else if (k === 'arrowright') hit(() => this._card(true));
@@ -8401,7 +8372,7 @@ class StepByStepLessonsGame {
       else if (k === 's') hit(() => AudioService.speak(this.deck[this.cardIndex].word.en));
     } else if (this.phase === 'quiz') {
       const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
-      if (this.waiting && (k === 'enter' || k === ' ')) hit(() => this.next());
+      if (this.waiting && this.explained && (k === 'enter' || k === ' ')) hit(() => this.next());
       else if (!this.locked && k.length === 1 && i >= 0) hit(() => this.answer(i));
       else if (k === 'r' && (this.locked || this.q.kind === 'en-tr')) hit(() => AudioService.speak(this.q.word.en));
     }
@@ -8412,7 +8383,6 @@ class StepByStepLessonsGame {
     this.run++;
     this._clearTimers();
     window.removeEventListener('keydown', this.keyHandler);
-    if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; }
   }
 }
 
@@ -8538,6 +8508,64 @@ class LevelTestGame extends StepByStepLessonsGame {
     return shuffleArray([{ text: askTr(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, 'tr').map(d => ({ text: askTr(d), ok: false, word: d }))]);
   }
 
+  // --- Eski 3D görünüm yardımcıları (yalnızca seviye testi) ---
+  _load3d() {
+    loadThree().then(T => {
+      if (!T || this.phase === 'destroyed') return;
+      try { this.scene3d = new MountainScene3D(T, this.reducedMotion); } catch (e) { console.warn('3D dağ açılamadı:', e); return; }
+      this.scene3d.setLevels(this.levels);
+      this._place();
+      this._mount();
+    });
+  }
+
+  // Tuvali o anki ekranın #ls3d-view kutusuna taşır (yoksa çizimi durdurur)
+  _mount() {
+    const v = document.getElementById('ls3d-view');
+    if (!this.scene3d) return;
+    if (v) { v.classList.remove('hidden'); this.scene3d.attach(v); } else this.scene3d.detach();
+  }
+
+  _html(html) {
+    const stage = this.stage;
+    if (!stage) return;
+    if (this.scene3d) this.scene3d.detach();
+    stage.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+    this._mount();
+  }
+
+  _wrap(inner, cls = '') { return `<div class="mc3d ls3d w-full ${cls} flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">${inner}</div>`; }
+
+  _loading(text) {
+    this.phase = 'loading';
+    this._clearTimers();
+    this._html(`<div class="flex flex-col items-center p-8 gap-3 text-center"><div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div><span class="text-white font-bold text-sm">${text}</span></div>`);
+  }
+
+  _error(title, message, retry) {
+    this.phase = 'error';
+    this._html(`<div class="text-center p-8 max-w-md">
+        <h3 class="text-xl font-bold font-display text-white mb-2">${escapeHtml(title)}</h3>
+        <p class="text-slate-400 text-sm mb-6">${escapeHtml(message)}</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          ${retry ? '<button id="lesson-error-retry" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition">Tekrar Dene</button>' : ''}
+          <button id="lesson-exit" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
+        </div></div>`);
+    this._on('lesson-error-retry', retry);
+    this._on('lesson-exit', () => closeGame());
+  }
+
+  _setLevels(levels, userLevel, ready) {
+    super._setLevels(levels, userLevel, ready);
+    if (this.scene3d) this.scene3d.setLevels(this.levels);
+  }
+
+  destroy() {
+    super.destroy();
+    if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; }
+  }
+
   async init() {
     setGameHeader('Seviyemi Bul', 'Birkaç dakikada size uygun başlangıç seviyesi');
     updateGameScore(0);
@@ -8549,7 +8577,6 @@ class LevelTestGame extends StepByStepLessonsGame {
     if (this.phase === 'intro') this.scene3d.roam(1, 0);
     else if (this.phase === 'test') this._climbTo(LevelEstimator.estimate(this.log), true);
     else if (this.phase === 'verdict') this.scene3d.roam(this.found.level, (this.found.level - 1) / 5);
-    else super._place();
   }
 
   _climbTo(est, instant) { if (this.scene3d) this.scene3d.roam(est.level, this.log.length ? Math.min(0.98, est.height) : 0, instant); }
@@ -8582,11 +8609,11 @@ class LevelTestGame extends StepByStepLessonsGame {
     this._on('lt-map', () => this._lessons());
   }
 
-  // Bu ekrandan sonrası Kolaydan Zora: harita (level verilmezse) ya da doğrudan o seviyenin dersi
+  // Bu ekrandan sonrası Kolaydan Zora (kendi ekranlarıyla): harita (level verilmezse) ya da doğrudan o seviyenin dersi
   _lessons(level) {
-    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin, zirveye tırmanın');
-    updateGameScore(0);
-    if (level) { this.level = level; this.startLesson(level); } else this.openMap(true);
+    this.destroy();
+    currentGameInstance = new StepByStepLessonsGame();
+    currentGameInstance.init(level ? { level } : {});
   }
 
   startTest() {

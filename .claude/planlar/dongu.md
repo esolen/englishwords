@@ -21,7 +21,7 @@ Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi
 - [x] 1.1 Çift dokunuş koruması (400 ms; Kartlar + ortak `MqScreen`)
 - [x] 1.2 Kelime Kartları B taslağı (`turlar/kart-b.css.md`)
 - [x] 1.3 Hesabım `<dialog>`, "sen" dili (e-postalar dahil), yanlış metinler, bildirimler (üst üste binmez, cevap düğmesini örtmez)
-- [ ] 1.4 Kolaydan Zora 2D
+- [x] 1.4 Kolaydan Zora 2D
 - [ ] 1.5 Seviyemi Bul 2D
 - [ ] 1.6 Günlük Tekrar + İnatçı 2D, sade giriş, yanlışta cümle, cümle sorusu, hedef dolunca kısa tur
 - [ ] 1.7 Boşluk Doldurma + Mini Deneme 2D (yanlışta "Yanlış" yazar)
