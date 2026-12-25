@@ -2,12 +2,17 @@ import bpy,math,sys,time,random
 from mathutils import Vector as V, Matrix
 from mathutils.bvhtree import BVHTree
 A=dict(a.split('=') for a in sys.argv[1:]); RES=int(A.get('res',420)); SMP=int(A.get('smp',24)); FUR=float(A.get('tuy',0)); OUT=A.get('out','su.png'); KAM=A.get('kam','on')
-TIP={
+ORT=dict(sapka=0,sac=1,gozluk='#e6b04a',arac='cubuk',boyun='kravat',palto='#6b2f40',kravat='#e0a52e',yelek='#8a6f55',iris=('#3a2208','#8a4d18','#c98a3a'),kapak=(38,32),kas=(0,.018),agiz='genis',bas=(3,5,9))
+TIP=dict(ORT,**{
 '1':dict(),
-'2':dict(sapka=0,sac=1,gozluk='#e6b04a',arac='cubuk',boyun='kravat',palto='#5b2f3a',kravat='#e0a52e',iris=('#3a2208','#8a4d18','#c98a3a'),kapak=(30,24),kas=(0,.012),agiz='genis',bas=(3,4,8)),
-'3':dict(sapka=0,sac=2,arac='kitap',boyun='atki',palto='#d9c4a0',atk='#1f7f86',iris=('#0f2b1c','#2f6b45','#86b86a'),kapak=(44,30),kas=(-.012,.038),agiz='yan',bas=(5,12,12),kurk=('#7d4a2a','#96603a','#553019','#fff1da')),
-'4':dict(sapka=1,sap='#2b2a2e',kur='#e0a52e',arac='cubuk',boyun='atki',palto='#4d6a57',atk='#c9402c',iris=('#0e2238','#2d6390','#86bfe0'),kapak=(46,40),kas=(-.004,.02),agiz='yan',bas=(4,10,-8)),
-}[A.get('tip','1')]
+'2':dict(palto='#1f7a80',kravat='#c23a2a',yelek='#d8c39c',arac='kitap',agiz='yan',kas=(-.004,.03),bas=(4,9,10)),
+'3':dict(palto='#b98545',boyun='papyon',kravat='#b3261a',yelek='#4d6a4a',agiz='yan',bas=(4,8,6)),
+'4':dict(palto=0,kravat='#b3261a',yelek='#7a4a2c',kas=(0,.026),agiz='yan',bas=(4,8,10)),
+'5':dict(palto='#7f8b9a',kravat='#1f7a80',yelek='#3b4350',gozluk='#17120f',kose=1,arac='kitap',kurk=('#7d4a2a','#96603a','#553019','#fff1da'),bas=(3,-6,4)),
+'6':dict(palto='#4d7a57',boyun='atki',atk='#e0a52e',arac='buyutec',agiz='yan',kas=(0,.03),bas=(4,9,10)),
+'7':dict(palto='#e3d2b0',kravat='#2d5f9a',yelek='#8a3040',iris=('#0f2b1c','#2f6b45','#86b86a'),arac='kitap',bas=(3,6,8)),
+'8':dict(sapka=1,sac=0,sap='#5a2a36',kur='#e0a52e',agiz='yan',kas=(0,.024),bas=(4,9,10)),
+}[A.get('tip','1')])
 TT=lambda k,v:TIP.get(k,v)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; col=sc.collection
 def link(o): col.objects.link(o); return o
@@ -40,7 +45,7 @@ def govde(ad,L,vox=.03,smo=12,m=None):
     for p in me2.polygons: p.use_smooth=True
     if m: me2.materials.clear(); me2.materials.append(m)
     return o
-IM=256
+IM=256; FY=None
 def boya(o,fn,ro=.7):  # renk: önden ve arkadan (x,z) izdüşümü iki resim; tüy de aynı rengi UV'den alır
     import numpy as np
     xs=[v.co.x for v in o.data.vertices]; zs=[v.co.z for v in o.data.vertices]; x0,x1,z0,z1=min(xs),max(xs),min(zs),max(zs); r=[]
@@ -70,7 +75,7 @@ def tuy(o,uz,n,ch=24,yogun=None):
     if yogun:
         g=o.vertex_groups.new(name='y')
         for v in o.data.vertices: g.add([v.index],yogun(v.co),'REPLACE')
-    bpy.context.view_layer.objects.active=o; ps=o.modifiers.new('tuy','PARTICLE_SYSTEM').particle_system; s=ps.settings; s.type='HAIR'; s.count=int(n*FUR); s.hair_length=uz; s.child_type='INTERPOLATED'; s.child_percent=ch; s.rendered_child_count=ch; s.root_radius=.35; s.tip_radius=.05; s.radius_scale=.0075; s.roughness_1=.02; s.roughness_endpoint=.03; s.clump_factor=.25; s.display_step=3; s.render_step=3; s.tangent_factor=0; s.normal_factor=.012; s.object_align_factor=(0,.002,-.009)
+    bpy.context.view_layer.objects.active=o; ps=o.modifiers.new('tuy','PARTICLE_SYSTEM').particle_system; s=ps.settings; s.type='HAIR'; s.count=int(n*FUR); s.hair_length=uz; s.child_type='INTERPOLATED'; s.child_percent=ch; s.rendered_child_count=ch; s.root_radius=.35; s.tip_radius=.05; s.radius_scale=.0075; s.roughness_1=.02; s.roughness_endpoint=.03; s.clump_factor=.25; s.display_step=3; s.render_step=3; s.tangent_factor=0; s.normal_factor=.012; s.object_align_factor=FY or (0,.002,-.009)
     if yogun: ps.vertex_group_density='y'; ps.vertex_group_length='y'
 # ---- renkler
 KO,KA,KD,KR=[srgb(c) for c in TT('kurk',('#94582f','#ad6c3c','#6b3d20','#fff1da'))]
@@ -81,7 +86,7 @@ for s in(-1,1): B+=ara([((s*.18-.03,.0,.6),.21),((s*.2-.02,-.01,.35),.155),((s*.
 B+=ara([((0,.28,.62),.2),((.28,.62,.34),.17),((.74,.66,.2),.14),((1.08,.6,.42),.105),((1.2,.55,.74),.06)],8)
 gv=govde('govde',B,.032,8,kurk)
 def kr(co,n):
-    on=max(0,-n.y); g=(1-abs(co.x-.02)/.24)*3 if co.y<0 and .55<co.z<2.2 else -1
+    on=max(0,-n.y); g=(1-abs(co.x-.02)/.24)*3 if co.y<0 and (.55 if TT('boyun','')=='atki' else 1.4)<co.z<2.2 else -1
     return kar(kar(KA,KO,(1.6-co.z)/1.6),KR,g*on)
 boya(gv,kr)
 # ---- kafa
@@ -120,7 +125,7 @@ for s in(-1,1):
     me=bpy.data.meshes.new('kapak'); me.from_pydata(vs,[],fs); [setattr(q,'use_smooth',True) for q in me.polygons]; me.materials.append(mat('kapak','#6d4127',.6)); o=par(link(bpy.data.objects.new('kapak',me))); o.location=c; o.rotation_euler=(0,math.radians(s*4),math.radians(s*8)); so=o.modifiers.new('k','SOLIDIFY'); so.thickness=.008
     par(boru('kirpik',[c+V((R*1.12*math.sin(t),-R*1.12*math.cos(t)*math.cos(ust)-.003,R*1.12*math.cos(t)*math.sin(ust)+s*.0)) for t in[math.radians(a) for a in range(-80,81,20)]],.0085,koyu,[.3,.8,1,1,1,1,1,.8,.3]))
     # kaş: sağdaki kalkık
-    k=TT('kas',(0,.026))[0 if s<0 else 1]; P=[yuzey(s*a,zz+k,.03) for a,zz in((.08,.243),(.135,.262),(.2,.258),(.262,.222))]
+    k=TT('kas',(0,.026))[0 if s<0 else 1]; P=[yuzey(s*a,zz+k,.036) for a,zz in((.08,.243),(.135,.262),(.2,.258),(.262,.222))]
     par(boru('kas',P,.025,koyu,[1,1.1,.85,.25]))
 par(kure('burun',yuzey(0,-.005,.0)+V((0,.012,.0)),(.072,.05,.048),deri))
 # ağız: yandan gülüş
@@ -163,16 +168,22 @@ kumas=lambda ad,c:mat(ad,c,.85,Sheen_Weight=.4)
 if TT('sapka',1): sapka(kumas('fotr',TT('sap','#6a4128')),kumas('kurdele',TT('kur','#b3261a')))
 if TT('sac',0):
     sm=mat('sac',TT('kurk',(0,0,'#6b3d20'))[2],.7); y=-1 if TIP['sac']==1 else 1
-    KB=lambda x,yy:(lambda h:h[0] if h[0] else V((x,yy,.33)))(bv.ray_cast(V((x,yy,2)),V((0,0,-1))))   # kafa üstü
-    for i in range(19):   # alından geriye taranmış, hacimli tutamlar
-        u=(i-9)/9; x=u*.20; H=.085*(1-.55*abs(u-.2*y)); pts=[]
-        for yy,h,k in((-.235,-.005,0),(-.21,H*.75,.02),(-.10,H,.05),(.06,H*.65,.08),(.2,H*.2,.09)):
-            q=KB(x+k*y*.6,yy); pts.append(V((q.x,q.y,q.z+h-.012)))
-        par(boru('tutam',pts,.029,sm,[.35,.95,1.1,.95,.2]))
+    KB=lambda x,yy:(lambda h:h[0] if h[0] else V((x,yy,.33)))(bv.ray_cast(V((x,yy,2)),V((0,0,-1))))
+    L=[]
+    for i in range(7):
+        u=(i-3)/3; x=u*.165-.01; H=(.10 if i%2 else .082)*(1-.55*abs(u-.25)); P2=[]
+        for yy,h,k,rr in((-.235,.005,0,.016),(-.205,H*.85,.02,.034),(-.09,H,.05,.042),(.07,H*.6,.08,.04),(.23,H*.1,.09,.018)):
+            q=KB(x+k,yy); P2.append(((q.x,q.y,q.z+h-.02),rr))
+        L+=ara(P2,5)
+    sb=par(govde('sacb',L,.010,2)); boya(sb,lambda c,n:tuple(q*.8 for q in KD[:3])+(1,),.5); FY=(.006,.022,.004); tuy(sb,.03,9000,24); FY=None
 if TT('gozluk',0):
     gz=mat('cerceve',TIP['gozluk'],.2,Metallic=.9)
     for s in(-1,1):
-        c=GOZ[0 if s<0 else 1]+V((0,-.125,-.012)); bpy.ops.mesh.primitive_torus_add(location=c,major_radius=.142,minor_radius=.0105,major_segments=64,rotation=(math.radians(90),0,math.radians(s*6))); t=bpy.context.object; t.data.materials.append(gz); [setattr(q,'use_smooth',True) for q in t.data.polygons]; par(t)
+        c=GOZ[0 if s<0 else 1]+V((0,-.125,-.012)); 
+        if TT('kose',0):
+            pw=lambda q:math.copysign(abs(q)**.55,q); par(boru('kc',[c+V((.148*pw(math.cos(t)),0,.118*pw(math.sin(t)))) for t in[math.radians(d) for d in range(0,361,12)]],.016,gz))
+        else:
+            bpy.ops.mesh.primitive_torus_add(location=c,major_radius=.142,minor_radius=.0105,major_segments=64,rotation=(math.radians(90),0,math.radians(s*6))); t=bpy.context.object; t.data.materials.append(gz); [setattr(q,'use_smooth',True) for q in t.data.polygons]; par(t)
         par(boru('sapi',[c+V((s*.14,.01,.03)),c+V((s*.2,.12,.05)),V((s*.36,.05,.14))],.010,gz))
     a,b=GOZ; par(boru('kopru',[a+V((.135,-.125,.02)),(a+b)/2+V((0,-.14,.045)),b+V((-.135,-.125,.02))],.0105,gz))
 # ---- kollar
@@ -187,6 +198,7 @@ for ad,L in(('kol1',E),('kol2',F)):
     o=govde(ad,L,.02,5,kurk); boya(o,lambda co,n:kar(KA,KD,.35)); EL=V((.61,-.58,1.87)) if ad=='kol1' else V((-.31,-.29,1.02)); tuy(o,.0065,9000,20,lambda c,EL=EL:1 if (c-EL).length<.2 else 0)
 # ---- palto: vücudun dışına oturan ince, belden oturan kabuk
 def palto(m,ast):
+  if TT('palto',0):
     N=72; Z=[(.52,.50),(.62,.485),(.8,.455),(1.0,.425),(1.12,.405),(1.3,.41),(1.5,.405),(1.66,.375),(1.78,.32),(1.86,.27)]
     cx=lambda z:-.05+.09*min(1,max(0,(z-.6)/.9)); vs=[];fs=[]
     for z,r in Z:
@@ -203,9 +215,10 @@ def palto(m,ast):
     for j in range(len(K)-1):
         for i in range(N): fs.append((j*(N+1)+i,j*(N+1)+i+1,(j+1)*(N+1)+i+1,(j+1)*(N+1)+i))
     me=bpy.data.meshes.new('yaka'); me.from_pydata(vs,[],fs); [setattr(q,'use_smooth',True) for q in me.polygons]; me.materials.append(m); o=link(bpy.data.objects.new('yaka',me)); s=o.modifiers.new('s','SOLIDIFY'); s.thickness=.025; s=o.modifiers.new('d','SUBSURF'); s.levels=s.render_levels=1
+  if 1:
     for ad,L in(('yen1',sag),('yen2',sol)):
         q=ara(L,8); q=[(p,r+.035) for p,r in q[:21]]; govde(ad,q,.022,5,m)
-PL=kumas('palto',TT('palto','#b98545')); palto(PL,kumas('kemer','#7d4a2a'))
+PL=kumas('palto',TT('palto',0) or '#fbf7ee'); palto(PL,kumas('kemer','#7d4a2a'))
 # ---- atkı
 at=kumas('atki',TT('atk','#b3261a')); ac=kumas('atki2','#fff0d8')
 if TT('boyun','atki')=='atki':
@@ -225,12 +238,29 @@ def serit(x0,x1,z1,y1,seritler):
     o=link(bpy.data.objects.new('ser',me)); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.035; m=o.modifiers.new('d','SUBSURF'); m.levels=m.render_levels=2
 if TT('boyun','atki')=='atki': serit(-.02,.05,1.20,.07,(17,18,21,22)); serit(-.07,-.12,1.36,.05,(16,17,20,21))
 else:
+    pass
+if TT('boyun','')!='atki':
     beyaz=kumas('gomlek','#fbf7ee'); kr2=kumas('kravat',TIP['kravat'])
-    govde('gomlek',ara([((.0,-.03,1.0),.36),((.02,-.045,1.3),.348),((.04,-.035,1.62),.315),((.03,-.01,1.86),.25)],6),.03,6,beyaz)
+    gm2=govde('gomlek',ara([((-.03,.0,.70),.405),((-.03,-.005,.95),.405),((.02,-.03,1.3),.372),((.04,-.02,1.62),.325),((.03,-.0,1.86),.255)],6),.025,6)
+    yk,bz,cz=srgb(TIP['yelek']),srgb('#fbf7ee'),tuple(c*.55 for c in srgb(TIP['yelek'])[:3])+(1,)
+    def gr(co,n):
+        if co.z>1.80: return bz
+        if n.y>0: return yk
+        a=abs(co.x-.03); v=(co.z-1.22)*.42
+        if co.z>1.22 and a<v: return bz
+        if co.z>1.22 and a<v+.022: return cz
+        if co.z<=1.22 and a<.007: return cz
+        return yk
+    IM=512; boya(gm2,gr,.85); IM=256
+    for z in(1.12,.98,.84): kure('dg',(.055,-.415,z),(.024,.014,.024),sari)
     for s in(-1,1):   # gömlek yakası
         vs=[(.03+s*.01,-.315,1.86),(.03+s*.2,-.2,1.99),(.03+s*.25,-.2,1.88),(.03+s*.13,-.335,1.70)]; me=bpy.data.meshes.new('gy'); me.from_pydata(vs,[],[(0,1,2,3)]); me.materials.append(beyaz); o=link(bpy.data.objects.new('gy',me)); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.025; m=o.modifiers.new('b','BEVEL'); m.width=.01; m.segments=3
-    vs=[(-.045,-.36,1.82),(.045,-.36,1.82),(.03,-.375,1.73),(-.03,-.375,1.73),(.03,-.38,1.71),(-.03,-.38,1.71),(.075,-.435,1.16),(-.075,-.435,1.16),(0,-.435,1.05)]; vs=[(x+.03,y,z) for x,y,z in vs]
-    me=bpy.data.meshes.new('kv'); me.from_pydata(vs,[],[(0,1,2,3),(3,2,4,5),(5,4,6,7),(7,6,8)]); me.materials.append(kr2); o=link(bpy.data.objects.new('kv',me)); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.04; m.offset=0; m=o.modifiers.new('b','BEVEL'); m.width=.012; m.segments=3
+    if TIP['boyun']=='kravat':
+        vs=[(-.045,-.36,1.82),(.045,-.36,1.82),(.03,-.375,1.73),(-.03,-.375,1.73),(.03,-.38,1.71),(-.03,-.38,1.71),(.075,-.435,1.16),(-.075,-.435,1.16),(0,-.435,1.05)]; vs=[(x+.03,y,z) for x,y,z in vs]
+        me=bpy.data.meshes.new('kv'); me.from_pydata(vs,[],[(0,1,2,3),(3,2,4,5),(5,4,6,7),(7,6,8)]); me.materials.append(kr2); o=link(bpy.data.objects.new('kv',me)); m=o.modifiers.new('s','SOLIDIFY'); m.thickness=.04; m.offset=0; m=o.modifiers.new('b','BEVEL'); m.width=.012; m.segments=3
+    else:
+        for q in(-1,1): govde('pap',ara([((.03,-.40,1.79),.035),((.03+q*.09,-.405,1.795),.06),((.03+q*.16,-.39,1.80),.078)],5),.012,4,kr2)
+        kure('papo',(.03,-.425,1.79),(.042,.035,.045),kr2)
 # ---- büyüteç
 def buyutec(o,yon):
     boru('sap',[o-yon*.16,o+yon*.2],.03,tahta); boru('bil',[o+yon*.19,o+yon*.26],.036,sari); c=o+yon*.5
@@ -246,12 +276,13 @@ else:
     bpy.ops.mesh.primitive_cube_add(size=1,location=EL0+V((.045,.03,.172)),rotation=(math.radians(-6),math.radians(10),math.radians(-14))); k=bpy.context.object; k.scale=(.355,.062,.475); k.data.materials.append(mat('sayfa','#fff6e2',.8))
     bpy.ops.object.text_add(location=EL0+V((.05,-.022,.12)),rotation=(math.radians(84),math.radians(0),math.radians(-14))); tx=bpy.context.object; tx.data.body='A'; tx.data.size=.26; tx.data.align_x='CENTER'; tx.data.extrude=.006; tx.data.materials.append(sari)
 for z in(1.18,1.02):
-    kure('dugme',(-.265,-.365,z),(.026,.014,.026),sari)
+    kure('dugme',(-.265 if TT('palto',0) else -9,-.365,z),(.026,.014,.026),sari)
 # ---- botlar
 bt=mat('bot','#4a2716',.35,Coat_Weight=.4); tb=mat('taban','#23130b',.6)
 for s in(-1,1):
     x=s*.2-.02; k=s*.05; govde('bot',ara([((x,.0,.40),.165),((x,.0,.2),.15),((x,-.0,.12),.14),((x+k,-.16,.10),.125),((x+k*1.7,-.29,.095),.115)],6),.02,5,bt); kure('taban',(x+k*.7,-.13,.03),(.142,.30,.03),tb,(0,0,math.radians(s*14))); boru('kon',[(x+math.sin(a)*.172,-math.cos(a)*.172,.42) for a in[math.radians(d) for d in range(0,361,30)]],.022,mat('kn','#7d4a2a',.5))
-tuy(gv,.022,20000,24,lambda c:0 if (c.z<.46 and c.x<.42) or (.55<c.z<1.9 and c.x<.6 and (c.y>-.12 or abs(c.x-.02)>.27)) else 1); AG=[yuzey(ag[i][0]+(ag[i+1][0]-ag[i][0])*k/6,ag[i][1]+(ag[i+1][1]-ag[i][1])*k/6) for i in range(len(ag)-1) for k in range(7)]+[yuzey(0,z) for z in(-.05,-.07,-.09,-.11)]; tuy(kf,.013,20000,24,lambda c: 0 if min((c-g).length for g in GOZ)<.135 or (c-yuzey(0,-.005)).length<.07 or min((c-g).length for g in AG)<.04 else (.42 if c.y<-.3 else 1))
+tuy(gv,.022,20000,24,lambda c:0 if (c.z<.46 and c.x<.42) or (.62<c.z<1.9 and c.x<.6 and (TT('boyun','')!='atki' or c.y>-.12 or abs(c.x-.02)>.27)) else 1); AG=[yuzey(ag[i][0]+(ag[i+1][0]-ag[i][0])*k/6,ag[i][1]+(ag[i+1][1]-ag[i][1])*k/6) for i in range(len(ag)-1) for k in range(7)]+[yuzey(0,z) for z in(-.05,-.07,-.09,-.11)]; KG2=[yuzey(q*(.08+.03*i),.25) for q in(-1,1) for i in range(7)]
+tuy(kf,.013,20000,24,lambda c: 0 if min((c-g).length for g in KG2)<.045 or min((c-g).length for g in GOZ)<.135 or (c-yuzey(0,-.005)).length<.07 or min((c-g).length for g in AG)<.04 else (.42 if c.y<-.3 else 1))
 # ---- ışık, kamera
 def isik(p,g,b,c,h=(0,0,1.5)):
     l=bpy.data.lights.new('l','AREA'); l.energy=g; l.size=b; l.color=srgb(c)[:3]; o=link(bpy.data.objects.new('l',l)); o.location=p; o.rotation_euler=(V(h)-V(p)).to_track_quat('-Z','Y').to_euler()
