@@ -33,3 +33,5 @@ Yeni seçenekler: `arayuz-5-taslak.html` (`?t=1..5&p=1|2`): süreni seç, günü
 23 Limon `fcf7d9 ffffff 1b2544 545a70 27408f ebe3b4 858568 27408f`
 24 Bulut grisi `e5e9ee f7f9fb 1c222b 4a5462 a5321f cbd2db 737e8d a5321f`
 Seçilince: `.hs-go:active` rengi, `theme-color`, `manifest.json`, `?v=` ve `CACHE_VERSION` de güncellenir.
+
+**Karar:** 2 Deniz mavisi uygulandı.

@@ -1648,8 +1648,8 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .ww-list .tb-side { padding: 9px 12px; }
 .ww-list .tb-tr { font-size: .95rem; }
 
-/* === Ana ekran ve menü (HomeScreen, .hs-*) === koyu, düz; vurgu rengi yalnızca ana düğme, günün sayısı ve seçili menüde. Tailwind'e bağlı değildir. */
-:root { --hs-zemin: #17202e; --hs-yuzey: #212c3d; --hs-yazi: #f4f6fa; --hs-soluk: #b7c2d4; --hs-vurgu: #ffc453; --hs-cizgi: #313d52; --hs-kenar: #7383a0; --hs-odak: #9ec5ff; --hs-nav: 68px; }
+/* === Ana ekran ve menü (HomeScreen, .hs-*) === deniz mavisi, düz; vurgu rengi yalnızca ana düğme, günün sayısı ve seçili menüde. Tailwind'e bağlı değildir. */
+:root { --hs-zemin: #1f4468; --hs-yuzey: #2a547c; --hs-yazi: #ffffff; --hs-soluk: #cfdeee; --hs-vurgu: #ffd062; --hs-cizgi: #3b6690; --hs-kenar: #8fb2d4; --hs-odak: #a9d3ff; --hs-nav: 68px; }
 body:not(.in-game) #app-authenticated-container { background: var(--hs-zemin); }
 body:not(.in-game) #app-authenticated-container main { max-width: none; padding: 0; }
 .in-game #app-nav { display: none; }
@@ -1685,7 +1685,7 @@ body { margin: 0; }
 .hs-sub { padding: 7px 0 0; color: var(--hs-soluk); }
 .hs-go { display: block; width: 100%; min-height: 64px; padding: 10px 18px; border-radius: 14px; background: var(--hs-vurgu); color: var(--hs-zemin); text-align: center; font-size: 1.19rem; font-weight: 800; }
 .hs button.hs-go, .hs-sheet button.hs-go { background: var(--hs-vurgu); color: var(--hs-zemin); }
-.hs button.hs-go:active, .hs-sheet button.hs-go:active { background: #f0b23c; }
+.hs button.hs-go:active, .hs-sheet button.hs-go:active { background: #f0bf4a; }
 .hs-empty .hs-go { min-height: 54px; }
 .hs-link { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px 0; font-size: 1rem; font-weight: 700; text-align: left; }
 .hs-link svg { width: 20px; height: 20px; }
