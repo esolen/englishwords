@@ -1,0 +1,44 @@
+// "Hesabımı sil": şifreyle onay, bütün verinin gitmesi, başka hesaplara dokunulmaması, cihazda iz kalmaması; gizlilik sayfası
+const {chromium,devices}=require('playwright'); const {Client}=require('pg'); const path=require('path'); const ROOT='http://localhost:'+process.env.PORT, OUT=path.join(__dirname,'../.cikti/');
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,400)));if(!c)fails++;};
+const post=async(p,b,t)=>{const r=await fetch(ROOT+'/api/'+p,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(t||'')},body:JSON.stringify(b)});return [r.status,await r.json()];};
+const login=(b,t)=>post('auth/login',b,t);
+(async()=>{
+  const c=new Client({connectionString:process.env.DATABASE_URL}); await c.connect(); const q=async(s,a)=>(await c.query(s,a)).rows;
+  const kayit=async u=>{await post('auth/register',{username:u,password:'Sifre2026',email:u+'@x.com'}); return (await login({username:u,password:'Sifre2026'}))[1];};
+  const y=await kayit('yonetici'), a=await kayit('ayse'), v=await kayit('veli'), A=a.user.id, V=v.user.id;
+  for(const t of [a,v]){ await post('words',{action:'progress',items:[{word:'abundant',stage:2,interval:3,due:Date.now()+1e8,streak:1,lapses:0,correct:2,wrong:0,seen:2}],days:[{day:new Date().toISOString().slice(0,10),device:'cihaz1234567',answers:3,fresh:1,moved:0}]},t.token); await post('study-list/add',{word:'abundant',english:'abundant'},t.token); await post('words/wrong',{word:'brief',english:'brief'},t.token); await post('words/add',{words:[{english:'kendi kelimem',turkish:'deneme'}]},t.token); await post('lessons',{action:'set_level',level_number:2},t.token); }
+  await post('admin',{action:'user_detail',user_id:A},y.token); await post('admin',{action:'logout_user',user_id:A},y.token); await login({username:'ayse',password:'Yanlis111'}); await login({action:'request_reset',identifier:'ayse@x.com'});
+  await q("INSERT INTO admin_log (admin_username,action,target,detail) VALUES ('yonetici','send_reset','ayse','ayse@x.com'),('yonetici','library_update','ayse','ayse = x')");
+  const a2=(await login({username:'ayse',password:'Sifre2026'}))[1];
+  const bagli=(await q("SELECT DISTINCT table_name AS t FROM information_schema.columns WHERE table_schema='public' AND column_name='user_id'")).map(r=>r.t);
+  const say=async id=>{const o={}; for(const t of bagli) o[t]=(await q(`SELECT COUNT(*)::int AS n FROM ${t} WHERE user_id=$1`,[id]))[0].n; return o;};
+  const once=await say(A), veli0=await say(V), kutup=(await q('SELECT COUNT(*)::int AS n FROM user_words WHERE user_id=1'))[0].n; ok(bagli.length>=8&&['word_progress','study_days','user_study_list','user_words','user_statistics','lesson_progress','email_tokens'].every(t=>once[t]>0),'silinecek her türden kayıt var',once);
+  // yetki
+  let r=await login({action:'delete_account',password:'Sifre2026'}); ok(r[0]===401,'oturumsuz silinemez',r); r=await login({action:'delete_account',password:'Sifre2026'},y.token); ok(r[0]===400&&/yönetim/.test(r[1].error),'yönetici hesabı silinemez',r);
+  const sahip=(await login({username:'owner',password:'1234'}))[1]; r=await login({action:'delete_account',password:'1234'},sahip.token); ok(r[0]===400&&(await q('SELECT 1 FROM users WHERE id=1')).length===1,'kütüphane sahibi silinemez',r);
+  r=await login({action:'delete_account',password:'Yanlis111',user_id:V},a2.token); ok(r[0]===403&&(await say(A)).word_progress>0,'yanlış şifre silmez',r);
+  for(let i=0;i<7;i++) await login({action:'delete_account',password:'Yanlis111'},a2.token); r=await login({action:'delete_account',password:'Sifre2026'},a2.token); ok(r[0]===429,'8 yanlıştan sonra durur',r); await q("DELETE FROM auth_attempts WHERE kind='delete_account'");
+  // ekran
+  const b=await chromium.launch(); const p=await (await b.newContext({...devices['Pixel 5'],viewport:{width:320,height:640},serviceWorkers:'block'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.setDefaultTimeout(8000);
+  await p.goto(ROOT+'/'); const G=(f,x)=>p.evaluate(f,x), dar=()=>G(()=>document.documentElement.scrollWidth<=innerWidth);
+  await p.fill('#gate-username','ayse'); await p.fill('#gate-password','Sifre2026'); await p.click('#gate-auth-submit-btn'); await p.waitForFunction(()=>WordStore.words.length>5);
+  await G(()=>{const w=WordStore.getAllWords(); WordStore.recordMistake(w[2].id,'multiple-choice'); WordStore.recordSuccess(w[3].id,'multiple-choice'); localStorage.setItem('welcome_v1_999'+AuthStore.user.id+'0','{}');}); const izler=()=>G(id=>Object.keys(localStorage).filter(k=>k.endsWith('_'+id)),A); ok((await izler()).length>0,'cihazda kişiye özel kayıt var');
+  await p.click('#app-nav [data-page="ben"]'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'hesap-ben.png'}); await p.click('#delete-account-btn'); await p.waitForTimeout(500);
+  const e=await G(()=>{const d=document.getElementById('delete-account-modal');return {t:d.textContent,kucuk:[...d.querySelectorAll('button,input')].filter(x=>x.offsetHeight<44).length,ana:d.querySelector('.hs-go').textContent};}); ok(/ayse/.test(e.t)&&/geri alınamaz/.test(e.t)&&!e.kucuk&&e.ana==='Vazgeç'&&await dar(),'pencere ne silineceğini söyler, ana düğme Vazgeç',e); await p.screenshot({path:OUT+'hesap-sil.png'});
+  await p.click('#da-cancel'); await p.waitForTimeout(450); ok(await G(()=>!document.getElementById('delete-account-modal')&&!!AuthStore.user)&&(await say(A)).word_progress>0,'Vazgeç hiçbir şey silmez');
+  await p.click('#delete-account-btn'); await p.waitForTimeout(450); await p.click('#da-submit'); ok(/yazın/.test(await p.textContent('#da-error')),'boş şifrede uyarı');
+  await p.fill('#da-pass','Yanlis111'); await p.click('#da-submit'); await p.waitForFunction(()=>/hatalı/.test(document.getElementById('da-error').textContent)); ok(await G(()=>!!AuthStore.user),'yanlış şifrede oturum açık kalır');
+  await fetch(ROOT+'/__down?v=1'); await p.click('#da-submit'); await p.waitForFunction(()=>/silinemedi/.test(document.getElementById('da-error').textContent)); await fetch(ROOT+'/__down?v=0'); ok(await G(()=>!!AuthStore.user),'sunucu hatasında silindi denmez');
+  await p.fill('#da-pass','Sifre2026'); await p.click('#da-submit'); await p.waitForFunction(()=>!AuthStore.user); await p.waitForTimeout(3200);
+  ok(await p.isVisible('#gate-username')&&/silindi/.test(await p.textContent('#toast-container'))&&await G(()=>!document.getElementById('gate-password').value&&!WordStore.words.length),'giriş ekranına döner, silindiği söylenir');
+  ok(!(await izler()).length&&await G(id=>!localStorage.getItem(AuthStore.USER_STORAGE_KEY)&&localStorage.getItem('welcome_v1_999'+id+'0')==='{}',A),'cihazda bu hesabın izi kalmaz, başka hesabınki durur',await izler());
+  const kopya=await G(async id=>{const d=await new Promise(r=>{const o=indexedDB.open('wordplay_offline_v1');o.onsuccess=()=>r(o.result);}); let n=0; for(const s of d.objectStoreNames) n+=(await new Promise(r=>{const k=d.transaction(s).objectStore(s).getAllKeys();k.onsuccess=()=>r(k.result);})).filter(k=>[].concat(k)[0]==id).length; return n;},A); ok(kopya===0,'internetsiz kopya da silinir',kopya);
+  const son=await say(A), log=await q("SELECT action,target,detail FROM admin_log WHERE target='ayse' OR detail LIKE '%ayse@x.com%'"), den=await q("SELECT kind,key FROM auth_attempts WHERE key IN ('ayse','ayse@x.com',$1) AND kind<>'reset_ip'",[String(A)]);
+  ok(Object.values(son).every(n=>n===0)&&!(await q("SELECT 1 FROM users WHERE username='ayse'")).length,'sunucuda hiçbir kayıt kalmaz',son); ok(log.length===1&&log[0].action==='library_update'&&!den.length,'yönetici kaydında ad ve e-posta kalmaz, kelime kaydına dokunulmaz',[log,den]);
+  ok(JSON.stringify(await say(V))===JSON.stringify(veli0)&&(await q('SELECT COUNT(*)::int AS n FROM user_words WHERE user_id=1'))[0].n===kutup,'başka kullanıcıya ve kütüphaneye dokunulmaz',await say(V));
+  r=await login({action:'account'},a2.token); ok(r[0]===401,'öbür cihazdaki oturum da kapanır',r); r=await login({username:'ayse',password:'Sifre2026'}); ok(r[0]===401,'silinen hesapla girilmez',r); r=await kayit('ayse'); ok(r.success&&(await say(r.user.id)).word_progress===0,'aynı adla yeni hesap boş başlar');
+  // gizlilik sayfası
+  await p.click('.gate a[href="/gizlilik.html"]'); await p.waitForSelector('#hesap-silme'); ok(/Hesabımı sil/.test(await p.textContent('main'))&&await dar(),'gizlilik sayfası girişsiz açılır, 320 px sığar'); await p.screenshot({path:OUT+'gizlilik.png',fullPage:true}); await p.click('.geri'); ok(await p.isVisible('#gate-username'),'uygulamaya döner');
+  ok(!errs.length,'sayfa hatası yok',errs); console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await c.end(); await b.close(); process.exit(fails?1:0);
+})().catch(e=>{console.log('Error',e.message.slice(0,900));process.exit(1)});

@@ -8,9 +8,10 @@
 //   { action: 'verify_email', token }                         → e-postayı hesaba bağlar
 //   { action: 'request_reset', identifier }                   → e-posta veya kullanıcı adı; yenileme bağlantısı
 //   { action: 'reset_password', token, new_password }         → yeni şifre, oturum açar
+//   { action: 'delete_account', password }                    → (oturumlu) hesabı ve bütün verisini kalıcı siler
 // Not: Vercel Hobby planında en fazla 12 sunucu fonksiyonu olabildiği için
 // çıkış ve şifre değiştirme ayrı dosya yerine bu uçta işlenir.
-const { getPool, ensureTables, parseBody } = require('../_db');
+const { getPool, ensureTables, parseBody, getLibraryOwnerId } = require('../_db');
 const auth = require('../_auth');
 const mail = require('../_mail');
 
@@ -57,6 +58,34 @@ module.exports = async function handler(req, res) {
       await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [user.id]);
       const token = await auth.createSession(pool, user.id);
       return res.status(200).json({ success: true, token, user: { id: user.id, username: user.username } });
+    }
+
+    // Kullanıcı kendi hesabını siler. Hangi hesap: yalnızca oturumdan; onay: şifre.
+    if (action === 'delete_account') {
+      const user = await auth.requireUser(req, res, pool);
+      if (!user) return;
+      if (auth.isAdminUsername(user.username) || user.id === await getLibraryOwnerId(pool)) {
+        return res.status(400).json({ success: false, error: 'Bu hesap uygulamanın yönetimine ait olduğu için buradan silinemez.' });
+      }
+      if (await auth.isRateLimited(pool, 'delete_account', String(user.id), 8, 15)) {
+        return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
+      }
+      const row = (await pool.query('SELECT password_hash, email, pending_email FROM users WHERE id = $1', [user.id])).rows[0];
+      const check = row ? await auth.verifyPassword(String(body.password || ''), row.password_hash) : { ok: false };
+      if (!check.ok) {
+        await auth.recordAttempt(pool, 'delete_account', String(user.id));
+        return res.status(403).json({ success: false, error: 'Şifre hatalı.' });
+      }
+      const names = [user.username, row.email, row.pending_email].filter(Boolean).map(x => String(x).toLowerCase());
+      // Tek işlem: yarıda kalırsa hiçbiri silinmez. users silinince bağlı tablolar (ilerleme, seçimler, oturumlar…) CASCADE ile gider;
+      // giriş denemeleri ve yönetici kaydı hesaba bağlı olmadığı için ayrıca temizlenir.
+      await pool.query(
+        `WITH u AS (DELETE FROM users WHERE id = $1),
+              a AS (DELETE FROM auth_attempts WHERE (kind IN ('login_user', 'reset_id') AND key = ANY($2)) OR (kind IN ('verify_mail', 'delete_account') AND key = $1::text))
+         UPDATE admin_log SET target = '(silinen hesap)', detail = ''
+          WHERE target = $3 AND action IN ('view_user', 'set_password', 'send_reset', 'logout_user', 'disable_user', 'enable_user')`,
+        [user.id, names, user.username]);
+      return res.status(200).json({ success: true });
     }
 
     if (action === 'account') {

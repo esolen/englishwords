@@ -21,11 +21,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
-  <script src="vendor/ikonlar.js?v=10.8"></script>
+  <script src="vendor/ikonlar.js?v=10.9"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=10.8">
+  <link rel="stylesheet" href="style.css?v=10.9">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
-  <link rel="stylesheet" href="vendor/tailwind.css?v=10.8">
+  <link rel="stylesheet" href="vendor/tailwind.css?v=10.9">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
@@ -63,6 +63,7 @@
         <button type="submit" id="gate-auth-submit-btn" class="gate-go"><span id="gate-auth-btn-text">Giriş yap</span></button>
       </form>
       <button type="button" id="gate-toggle-mode-btn" class="gate-link gate-switch">Hesabınız yok mu? Ücretsiz kayıt olun</button>
+      <a href="/gizlilik.html" class="gate-link gate-switch">Gizlilik</a>
     </div>
   </section>
 
@@ -183,6 +184,8 @@
           <button type="button" class="hs-row admin-panel-btn hidden">Yönetim paneli</button>
           <button type="button" class="hs-row change-password-btn">Şifre ve e-posta</button>
           <button type="button" class="hs-row" id="app-logout-btn">Çıkış yap</button>
+          <a class="hs-row" href="/gizlilik.html">Gizlilik</a>
+          <button type="button" class="hs-row" id="delete-account-btn">Hesabımı sil</button>
         </div>
       </section>
 
@@ -261,6 +264,6 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=10.8"></script>
+  <script src="app.js?v=10.9"></script>
 </body>
 </html>

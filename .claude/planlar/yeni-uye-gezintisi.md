@@ -11,6 +11,6 @@ Kayıt (hatalı ve doğru), karşılama, ilk ders, 7 oyun, ertesi gün tekrarı,
 
 ## Kullanıcı kararı bekliyor
 1. YAPILDI (dalda) **Onaylanmamış e-posta ile şifre yenileme:** doğrulama iletisini onaylamayan kişi şifresini unutursa hesabına dönemez. Öneri: kayıttaki adrese yenileme bağlantısı yine gitsin (bağlantıya dokunmak adresi de doğrular). Güvenlik kuralını değiştirir.
-2. **"Hesabımı sil" ve gizlilik sayfası:** Play Store ister; uygulamada yok.
+2. YAPILDI (dalda; gizlilik sayfasına iletişim adresi eklenecek) **"Hesabımı sil" ve gizlilik sayfası:** Play Store ister; uygulamada yok.
 3. **Karşılamayı atlayan ve ilk cevabını veren kişiye "Seviyemi bul" önerisi Bugün'den kayboluyor** (yalnızca Ben'de kalıyor). Öneri: seviye ölçülene ya da ilk ders bitene kadar kalsın.
 4. **Aşama adları** (Tanıdık, Biliyor, Bağlamda, Usta) hiçbir yerde açıklanmıyor. Öneri: İstatistik'te tek satır açıklama.

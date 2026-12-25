@@ -8503,6 +8503,56 @@ const AuthStore = {
     this.loadEmailSection(modal);
   },
 
+  // Geri alınamaz: şifre sorulur, sarı ana düğme "Vazgeç"tir
+  openDeleteModal() {
+    const { modal, close } = this.simpleModal('delete-account-modal', 'Hesabımı sil', `
+      <p class="sh-text"><b>${escapeHtml(this.user && this.user.username)}</b> hesabı kalıcı olarak silinir: kelime ilerlemeniz, seçtiğiniz ve zorlu kelimeler, istatistikleriniz, seviyeniz ve e-posta adresiniz. Bu işlem geri alınamaz.</p>
+      <form id="da-form" novalidate>
+        <label for="da-pass">Onaylamak için şifreniz</label>
+        <input type="password" id="da-pass" autocomplete="current-password" aria-describedby="da-rule da-error">
+        <p class="sh-rule" id="da-rule">Hatırlamıyorsanız çıkış yapıp "Şifremi unuttum"a dokunun.</p>
+        <p id="da-error" class="sh-msg hata" role="alert" hidden></p>
+        <button type="button" id="da-cancel" class="hs-go">Vazgeç</button>
+        <button type="submit" id="da-submit" class="sh-second sh-wide">Hesabımı kalıcı olarak sil</button>
+      </form>`);
+    const err = modal.querySelector('#da-error'), btn = modal.querySelector('#da-submit'), pass = modal.querySelector('#da-pass');
+    const show = (m) => { err.textContent = m; err.hidden = false; };
+    modal.querySelector('#da-cancel').addEventListener('click', close);
+    modal.querySelector('#da-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.hidden = true;
+      if (!pass.value) { show('Şifrenizi yazın.'); pass.focus(); return; }
+      const uid = this.user && this.user.id;
+      btn.disabled = true;
+      try {
+        const resp = await apiFetch('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete_account', password: pass.value })
+        });
+        const data = await resp.json().catch(() => null);
+        if (data && data.success) this._deleted(uid);
+        else show((data && data.error) || 'Hesap silinemedi. Lütfen tekrar deneyin.');
+      } catch (e2) {
+        show('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+      } finally { btn.disabled = false; }
+    });
+  },
+
+  // Hesap sunucuda silindi: bu cihazdaki izleri de (bekleyen kuyruklar dahil) kalmasın
+  _deleted(uid) {
+    if (!this.user || this.user.id !== uid) return;
+    WordProgress.reset();
+    this.user = null;
+    localStorage.removeItem(this.USER_STORAGE_KEY);
+    this._forget(uid);
+    delete ListSync.mem[uid];
+    Object.keys(localStorage).filter(k => k.endsWith('_' + uid)).forEach(k => localStorage.removeItem(k));
+    WordStore.setWords([]);
+    ['gate-username', 'gate-email', 'gate-password'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    this.showGate();
+    showToast('Hesabınız ve çalışmalarınız silindi.', 'info');
+  },
+
   // Sunucudaki kuralla aynı: en az 8 karakter, en az bir harf ve bir rakam
   passwordPolicyError(password) {
     const p = String(password || '');
@@ -8704,6 +8754,8 @@ const AuthStore = {
     document.querySelectorAll('.change-password-btn').forEach(btn => {
       btn.addEventListener('click', () => this.openChangePasswordModal());
     });
+    const deleteBtn = document.getElementById('delete-account-btn');
+    if (deleteBtn) deleteBtn.addEventListener('click', () => this.openDeleteModal());
     document.querySelectorAll('.admin-panel-btn').forEach(btn => {
       btn.addEventListener('click', () => AdminPanel.open());
     });

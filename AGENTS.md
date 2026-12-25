@@ -370,6 +370,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   yeni dosya EKLEMEYİN; mevcut bir uca `action` ekleyin (yönetim işlemleri `api/admin.js` içinde).
 - Kullanıcı içeriği (`w.en`, `w.tr`) HTML'e basılırken `escapeHtml()` kullanın.
 
+## Hesap silme ve gizlilik (Play Store şartı)
+
+- Ben → "Hesabımı sil" (`openDeleteModal`): şifre sorulur, ana düğme "Vazgeç"tir. `POST /api/auth/login {action:'delete_account'}`: hesap yalnızca oturumdan bulunur, yanlış şifre 403, 15 dk'da 8 deneme; yönetici ve kütüphane sahibi silinemez.
+  `users` satırı silinince `user_id REFERENCES users ON DELETE CASCADE` tabloları boşalır; **kullanıcıya ait yeni tablo bu bağla kurulmalı** (test `user_id` sütunlu bütün tabloları sayar). `auth_attempts` ve `admin_log` ayrıca temizlenir.
+- Cihazda `_<uid>` ile biten bütün anahtarlar ve internetsiz kopya silinir (`_deleted`); kişiye özel yeni anahtar bu biçimde adlandırılmalı.
+- `gizlilik.html` tek başına durur (girişsiz açılır, `#hesap-silme` bölümü Play Store'a verilen silme adresidir). Yeni bir bilgi saklanır ya da dış hizmet eklenirse bu sayfa da güncellenir. Test: `tests/oyunlar/hesap-silme.js`.
+
 ## Ortak Kelime Kütüphanesi
 
 - Vercel ortam değişkeni `LIBRARY_OWNER_USERNAME` = kütüphane sahibinin kullanıcı adı. Tanımlıysa o hesabın

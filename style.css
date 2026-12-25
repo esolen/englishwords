@@ -1081,6 +1081,7 @@ body { margin: 0; }
 .hs-week .now i { width: 14px; background: var(--hs-yazi); }
 
 .hs-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 60px; text-align: left; border-bottom: 1px solid var(--hs-cizgi); }
+.hs a.hs-row { color: inherit; text-decoration: none; }
 .hs button.hs-row { padding: 6px 0; border-bottom: 1px solid var(--hs-cizgi); }
 .hs-row b { display: block; font-weight: 700; }
 .hs-row label { flex: 1; min-height: 44px; display: flex; flex-direction: column; justify-content: center; padding: 6px 0; cursor: pointer; }
@@ -1119,6 +1120,7 @@ body { margin: 0; }
 .sh-inline { display: flex; flex-wrap: wrap; gap: 8px; }
 .sh-inline input { flex: 1 1 11rem; width: auto; }
 .hs-sheet button.sh-second { min-height: 50px; padding: 8px 16px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-weight: 700; }
+.hs-sheet button.sh-wide { width: 100%; margin-top: 10px; }
 .sh-inline .sh-second { flex: 1 0 auto; }
 .sh-pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .sh-pair > button { flex: 1 1 8rem; }
@@ -1186,6 +1188,7 @@ body:not(.in-game):has(#auth-gate-view.hidden) #bg-glow { display: none; }
 .gate button { cursor: pointer; }
 .gate-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .gate-switch { display: flex; justify-content: center; width: 100%; margin-top: 10px; }
+a.gate-switch { margin-top: 0; font-weight: 400; color: var(--hs-soluk); }
 .gate-error { margin-top: 12px; padding: 12px 14px; border: 2px solid var(--hs-yazi); border-radius: 14px; font-weight: 600; }
 .gate-go { width: 100%; min-height: 58px; margin-top: 18px; border-radius: 14px; background: var(--hs-vurgu); color: var(--hs-zemin); font-size: 1.125rem; font-weight: 800; }
 .gate button.gate-go { background: var(--hs-vurgu); color: var(--hs-zemin); }
