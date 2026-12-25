@@ -33,9 +33,14 @@ def goz(x,y,tur,f,bak=(0,0)):
     if tur=='gulen': return ln(f'M{x-22} {y+8}q22-32 44 0','#2a1710',8)
     if tur=='kirp': return ln(f'M{x-22} {y-2}q22 22 44 0','#2a1710',8)+ln(f'M{x+20} {y+2}l8 7M{x+12} {y+8}l5 9','#2a1710',4)
     a,b=bak
+    if tur.startswith('kar'):   # yetişkin bakış: daha küçük göz, üst kapak; sondaki sayı kapağın inişi
+        kp=int(tur[3:] or 8); sg=1 if x>200 else -1; n=f'{x}{kp}'; ic=f'<ellipse cx="{x+a}" cy="{y+3+b}" rx="18" ry="21" fill="#1f110b"/><path d="M{x+a-13} {y+8+b}a13.500 13.500 0 0 0 26 0q-13 8-26 0z" fill="#b56f38"/><circle cx="{x+a+6}" cy="{y-2+b}" r="6.500" fill="#fff"/><circle cx="{x+a-6}" cy="{y+10+b}" r="2.500" fill="#fff"/>'
+        ky=y-24+kp; L=f'M{x-26} {ky-sg*-3}Q{x} {ky-5} {x+26} {ky-sg*3}'
+        L=f'M{x-28} {ky+(1 if sg>0 else 5)}Q{x} {ky-7} {x+28} {ky+(5 if sg>0 else 1)}'
+        return f'<clipPath id="g{n}"><ellipse cx="{x}" cy="{y}" rx="23" ry="24"/></clipPath><ellipse cx="{x}" cy="{y}" rx="23" ry="24" fill="#fff"/><g clip-path="url(#g{n})">{ic}<path d="{L}V{y-40}H{x-26}z" fill="{f[2]}"/></g>'+ln(L,'#2a1710',6)+f'<path d="M{x-23} {y}a23 24 0 0 0 46 0" fill="none" stroke="{f[2]}" stroke-width="2.500"/>'
     s=f'<ellipse cx="{x}" cy="{y}" rx="25" ry="29" fill="#fff"/><g transform="translate({a} {b})"><ellipse cx="{x}" cy="{y+1}" rx="22" ry="26" fill="#1f110b"/><path d="M{x-17} {y+8}a18 18 0 0 0 34 0q-17 10-34 0z" fill="#b56f38"/><path d="M{x-11} {y+16}a13 11 0 0 0 22 0q-11 5-22 0z" fill="#f0b46a"/><circle cx="{x+8}" cy="{y-10}" r="9" fill="#fff"/><circle cx="{x-9}" cy="{y+8}" r="4" fill="#fff"/><circle cx="{x-10}" cy="{y-8}" r="2.500" fill="#fff" opacity=".8"/></g>'
     return s+ln(f'M{x-26} {y-6}C{x-22} {y-36} {x+22} {y-36} {x+26} {y-6}','#2a1710',6)
-def ciz(i,kurk='kahve',sol='bel',sag='yukari',arac='',arac_sol='',avuc=False,kol_c=None,man=None,eld=None,goz_=('ac','ac'),bak=(0,0),agiz='gul',kas=0,sapka='',arka='',giysi='',yaka='',ayak=None,yuz='',on='',egik=-3,kulak=True,uste=''):
+def ciz(i,kurk='kahve',sol='bel',sag='yukari',arac='',arac_sol='',avuc=False,kol_c=None,man=None,eld=None,goz_=('ac','ac'),bak=(0,0),agiz='gul',kas=0,sapka='',arka='',giysi='',yaka='',ayak=None,yuz='',on='',egik=-3,kafa=1,kasli=True,pembe=.5,kulak=True,uste=''):
     f=FUR[kurk]; k,a,m,d,t,t2=f; o=[]
     o.append(f'<defs><radialGradient id="h{i}" cx=".38" cy=".25" r=".85"><stop offset="0" stop-color="{a}"/><stop offset=".6" stop-color="{k}"/><stop offset="1" stop-color="{m}"/></radialGradient><linearGradient id="b{i}" x1="0" x2="1"><stop offset="0" stop-color="{a}"/><stop offset=".45" stop-color="{k}"/><stop offset="1" stop-color="{m}"/></linearGradient><radialGradient id="c{i}" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf8"/><stop offset=".6" stop-color="{t}"/><stop offset="1" stop-color="{t2}"/></radialGradient><clipPath id="p{i}"><path d="{HEAD}"/></clipPath><clipPath id="q{i}"><path d="{BODY}"/></clipPath></defs>')
     o.append('<ellipse cx="206" cy="456" rx="118" ry="13" fill="#0b2137" opacity=".5"/>'+arka)
@@ -47,17 +52,17 @@ def ciz(i,kurk='kahve',sol='bel',sag='yukari',arac='',arac_sol='',avuc=False,kol
     h.append(pth(HEAD,f'url(#h{i})',d)+f'<g clip-path="url(#p{i})">')
     h.append(f'<path d="M200 202c10-26 44-34 74-18 26 4 40 14 62 18-8 58-66 92-136 92S72 260 64 202c22-4 36-14 62-18 30-16 64-8 74 18z" fill="url(#c{i})"/>'+f'<path d="M80 236c26 34 76 44 120 44s94-10 120-44v60H80z" fill="{t2}" opacity=".6"/>')
     h.append(ln('M150 116l5 12M168 108l3 12M246 112l-4 12M118 150l9 7M282 150l-9 7',m,3.5,.45)+ln('M122 140c14-20 36-30 62-32',a,9,.6))
-    h.append('<ellipse cx="116" cy="236" rx="20" ry="12" fill="#ff8f7c" opacity=".5"/><ellipse cx="284" cy="236" rx="20" ry="12" fill="#ff8f7c" opacity=".5"/>'+ln('M108 238l5-6M118 239l5-6M276 238l5-6M286 239l5-6','#e8705e',2.5,.6))
+    if pembe: h.append('<ellipse cx="116" cy="236" rx="20" ry="12" fill="#ff8f7c" opacity=".5"/><ellipse cx="284" cy="236" rx="20" ry="12" fill="#ff8f7c" opacity=".5"/>'+ln('M108 238l5-6M118 239l5-6M276 238l5-6M286 239l5-6','#e8705e',2.5,.6))
     if sapka: h.append(f'<path d="M70 90h260v62q-130 30-260 0z" fill="#1a0d06" opacity=".22"/>')
     h.append('</g>')
-    h.append(goz(148,194,goz_[0],f,bak)+goz(252,194,goz_[1],f,bak)+ln(f'M{130} {158+kas}q16-12 34-3',d,6)+ln(f'M{270} {158-kas}q-16-12-34-3',d,6))
+    h.append(goz(148,194,goz_[0],f,bak)+goz(252,194,goz_[1],f,bak)+(ln(f'M{130} {158+kas}q16-12 34-3',d,6)+ln(f'M{270} {158-kas}q-16-12-34-3',d,6) if kasli else ''))
     h.append(f'<ellipse cx="180" cy="240" rx="24" ry="18" fill="#fffdf8"/><ellipse cx="220" cy="240" rx="24" ry="18" fill="#fffdf8"/>')
     M={'gul':'<path d="M180 249q20 9 40 0-1 26-20 26t-20-26z" fill="#8c2f2b" stroke="#4a2418" stroke-width="3" stroke-linejoin="round"/><path d="M187 266q13-10 26 0-4 9-13 9t-13-9z" fill="#ff9d97"/><path d="M193 251.500h14v4.500q-7 3-14 0z" fill="#fff"/>','kahkaha':'<path d="M173 246q27 11 54 0-1 36-27 36t-27-36z" fill="#8c2f2b" stroke="#4a2418" stroke-width="3" stroke-linejoin="round"/><path d="M183 269q17-13 34 0-5 12-17 12t-17-12z" fill="#ff9d97"/><path d="M190 250.500h20v5q-10 3-20 0z" fill="#fff"/>','yan':'','o':'<ellipse cx="200" cy="262" rx="8" ry="9" fill="#8c2f2b" stroke="#4a2418" stroke-width="3"/>'}[agiz]
     h.append(M+ln('M200 236v9M200 245q-12 13-26 1M200 245q12 13 26 1' if agiz!='yan' else 'M200 236v9M200 245q-10 11-22 3M200 245q16 16 36-3q3-2 2-6','#4a2418',4.5))
     h.append('<path d="M178 222q22-13 44 0-4 20-22 20t-22-20z" fill="#33201a" stroke="#1d100b" stroke-width="2"/>'+ln('M189 222q9-5 18-1','#b48d7c',4)+''.join(f'<circle cx="{x}" cy="{y}" r="2.300" fill="#c9a27e"/>' for x,y in((170,240),(163,247),(230,240),(237,247)))+ln('M104 246l-42-8M106 256l-40 4M296 246l42-8M294 256l40 4','#fff6e6',3,.95))
     h.append(yuz+sapka)
     if not sapka: pass
-    o.append(f'<g transform="rotate({egik} 200 280)">{"".join(h)}</g>'+uste)
+    o.append(f'<g transform="translate(200 284) scale({kafa}) rotate({egik}) translate(-200 -284)">{"".join(h)}</g>'+uste)
     o.append(kol(f,sol,True,kol_c,man,eld,arac_sol)+kol(f,sag,False,kol_c,man,eld,arac,avuc)+on)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -44 420 516">{"".join(o)}</svg>'
 # ---- şapkalar (kafa üstü ≈ y 98; kenar ≈ y 122)
