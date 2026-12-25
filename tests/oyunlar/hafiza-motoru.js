@@ -4,8 +4,6 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 (async()=>{
   const b=await chromium.launch(); const page=await (await b.newContext({viewport:{width:1000,height:850}})).newPage();
   const errs=[]; page.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
-  await page.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
-  await page.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
   await page.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
   const H='http://localhost:'+process.env.PORT+'/';
   // eski kart düzeni kaldırılan oyunları içeriyor

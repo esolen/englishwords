@@ -7,8 +7,6 @@ const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.
 const down=v=>fetch(ROOT+'/__down?v='+v);
 const G=(p,f,a)=>p.evaluate(f,a);
 const stubs=async t=>{
-  await t.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
-  await t.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
   await t.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:'',contentType:'text/css'}));
 };
 // net.on=false: /api istekleri ağ hatası verir (internet yok); sayfa dosyaları gelmeye devam eder
@@ -178,18 +176,18 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   // 12. Service worker: ilk ziyaretten sonra gerçekten internetsiz açılış (telefon)
   const s=await b.newContext({...devices['iPhone 13'],defaultBrowserType:undefined}); await stubs(s); const q=await s.newPage(); q.errs=[]; q.on('pageerror',e=>q.errs.push(e.message));
   await q.goto(ROOT+'/'); await login(q,'ayse'); await ready(q); await G(q,()=>navigator.serviceWorker.ready);
-  await q.waitForFunction(async()=>(await caches.match('/icon-512.png'))&&(await caches.match('https://unpkg.com/lucide@latest')),null,{timeout:8000});
+  await q.waitForFunction(async()=>(await caches.match('/icon-512.png'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')),null,{timeout:8000});
   const list=()=>G(q,async()=>{const o={};for(const n of await caches.keys())o[n]=(await (await caches.open(n)).keys()).map(r=>r.url);return o});
   let cs=await list(); const local=Object.entries(cs).find(([n])=>n.startsWith('kelime-ezber-cache-'))[1], cdn=cs['kelime-ezber-cdn']||[];
-  ok(['/','/index.html','/manifest.json?v=2.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&local.some(x=>/\/style\.css\?v=/.test(x)),'yerel dosyalar ilk kurulumda saklanır',local);
-  ok(['cdn.tailwindcss.com','unpkg.com/lucide@latest','fonts.googleapis.com/css2'].every(x=>cdn.some(u=>u.includes(x))),'CDN ve yazı tipi ayrı depoda',cdn);
+  ok(['/','/index.html','/manifest.json?v=2.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&['style.css','vendor/tailwind.css','vendor/ikonlar.js'].every(f=>local.some(x=>x.includes('/'+f+'?v='))),'yerel dosyalar ilk kurulumda saklanır',local);
+  ok(cdn.length>0&&cdn.every(u=>/fonts\.|jsdelivr/.test(u)),'dışarıdan yalnızca yazı tipi gelir, ayrı depoda',cdn);
   await reload(q); await ready(q);
   // sorgulu sayfa açılışı saklanmaz
   const l=await s.newPage(); await l.goto(ROOT+'/?reset=gizli123'); await l.goto(ROOT+'/?verify_email=gizli456'); await l.waitForTimeout(800);
   ok(!Object.values(await list()).flat().some(u=>/gizli/.test(u)),'?reset / ?verify_email adresleri önbellekte yok',await list());
   await l.close();
   await s.unrouteAll(); await s.setOffline(true); await q.reload(); await ready(q); v=await view(q);
-  ok(v.n>20&&/İnternet yok/.test(v.strip)&&await G(q,()=>!!window.lucide&&getComputedStyle(document.getElementById('auth-gate-view')).display==='none'),'internetsiz yenileme: sayfa, stiller ve kelimeler',v);
+  ok(v.n>20&&/İnternet yok/.test(v.strip)&&await G(q,()=>!!window.lucide&&getComputedStyle(document.body).display==='flex'&&getComputedStyle(document.getElementById('auth-gate-view')).display==='none'),'internetsiz yenileme: sayfa, stiller ve kelimeler',v);
   ok(await G(q,()=>fetch('/manifest.json?yok=1').then(()=>false,()=>true)),'deneme gerçekten internetsiz');
   await css(q); await q.waitForTimeout(3500); await G(q,()=>window.scrollTo(0,0)); await q.screenshot({path:OUT+'internetsiz_tel.png'});
   const o=await s.newPage(); await o.goto(ROOT+'/?reset=gizli789'); ok(await G(o,()=>!!document.getElementById('game-modules-grid')),'internetsiz sorgulu adres index.html açar'); await o.close();
@@ -204,7 +202,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   // Service worker'lı temiz context (her deneme kendi kaydıyla)
   const fresh=async()=>{const x=await b.newContext(); await stubs(x); const pg=await x.newPage(); return {x,pg};};
   const has=(pg,n,u)=>G(pg,async([n,u])=>(await caches.keys()).includes(n)&&!!(await (await caches.open(n)).match(u)),[n,u]);
-  const stored=pg=>pg.waitForFunction(async()=>!!(await caches.match('/index.html'))&&!!(await caches.match('https://unpkg.com/lucide@latest'))&&!!(await caches.match('https://cdn.tailwindcss.com/')),null,{timeout:8000});
+  const stored=pg=>pg.waitForFunction(async()=>!!(await caches.match('/index.html'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')),null,{timeout:8000});
 
   // 15. Yeni sürüm etkinleşince eski sürüm deposu silinir, CDN deposu kalır
   const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg);

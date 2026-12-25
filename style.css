@@ -990,6 +990,8 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .mc3d-front { transform: translateZ(2px); background: linear-gradient(155deg, #1d4ed8 0%, #1e3a8a 48%, #0f172a 100%); }
 .mc3d-back { transform: rotateX(180deg) translateZ(10px); background: linear-gradient(155deg, #047857 0%, #064e3b 50%, #0f172a 100%); }
 .mc3d-back.bad { background: linear-gradient(155deg, #9f1239 0%, #4c0519 50%, #0f172a 100%); }
+.mc3d-back.yeni { background: #2a547c; }
+.mc3d-back.yeni .mc3d-glow { display: none; }
 /* Görünmeyen yüzün butonları tıklanmasın */
 .mc3d-back, .mc3d-flip.flipped .mc3d-front { pointer-events: none; }
 .mc3d-flip.flipped .mc3d-back { pointer-events: auto; }

@@ -1,6 +1,6 @@
 # AGENTS.md — englishwords
 
-Türkçe-İngilizce kelime öğrenme PWA'sı. Vanilla JS (tek `app.js`) + Tailwind (CDN) frontend,
+Türkçe-İngilizce kelime öğrenme PWA'sı. Vanilla JS (tek `app.js`) + hazır üretilmiş Tailwind frontend,
 Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Mimari haritası
@@ -88,6 +88,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yerel PostgreSQL ister (`PGHOST`/`PGPORT`, varsayılan `/tmp`, 5433); her test kendi geçici veritabanını açar. **Canlı veritabanına bağlanmaz**, e-posta göndermez.
   `PARALEL` (varsayılan 3) aynı anda çalışan test sayısıdır. Ekran görüntüleri `tests/.cikti/` içine düşer (repoya girmez).
 - Kelime verisi `tests/ornek-sozluk.js`'te uydurulur (Türkçesi anlamsız heceler). Gerçek sözlük, kelime listesi ya da kullanıcı bilgisi teste KONMAZ (repo açık).
+- **Tailwind ve simgeler dışarıdan inmez:** `vendor/tailwind.css` ve `vendor/ikonlar.js` (yalnızca kullanılan Lucide simgeleri) `cd tests && node araclar/stil-uret.js` ile üretilir.
+  `index.html`/`app.js`'e yeni Tailwind sınıfı ya da `data-lucide` simgesi eklenince ÇALIŞTIRIN (`stil-dosyasi` testi denetler) ve `?v=` artırın. Sınıf adını parçadan kurmayın (`text-${renk}-300` üretilmez).
+  `tailwind.css` sayfada `style.css`'ten sonra durur; sırayı değiştirmeyin. `vendor/…?v=` dosyaları SW'de depodan verilir: içerik değişince `?v=` artmazsa eskisi görünür.
 - Bir oyunu/ucu değiştirince onun testini, kayıt sistemine dokununca `kayip-korumasi` ve `hafiza-motoru`'nu da çalıştırın; yeni davranışa test ekleyin.
 - `tests/` ve `.claude/` siteye yüklenmez (`.vercelignore`).
 
@@ -616,12 +619,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## İnternetsiz açılış (`sw.js` + `OfflineCopy`)
 
-- SW kurulumda yerel dosyaları ve CDN'leri saklar (adresler `index.html`'den okunur; biri inmezse kurulum bozulmaz). Ağ-önce sürer;
+- SW kurulumda yerel dosyaları ve yazı tiplerini saklar (adresler `index.html`'den okunur; biri inmezse kurulum bozulmaz). Ağ-önce sürer;
   saklı kopyası olan istek `SLOW_MS` (3 sn) içinde yanıtlanmazsa kopya verilir, istek arkada sürüp depoyu günceller. Kopya yoksa beklenir.
   Yerel dosyada 500/404 gelirse de kopya verilir.
   **Sayfa, `app.js` ve `style.css` ile bir bütün saklanır** (`savePage`): dosyası eksik sayfa depoya yazılmaz. Eski sürüm deposu yalnızca yenisi
   tamsa silinir (`cleanup`); yedek arama önce yeni, sonra eski depolarda.
-  CDN/yazı tipi (opak dahil) sürümden bağımsız `kelime-ezber-cdn` deposundadır ve silinmez. **`/api/` SW'ye hiç girmez.**
+  Yazı tipi (opak dahil) sürümden bağımsız `kelime-ezber-cdn` deposundadır ve silinmez. **`/api/` SW'ye hiç girmez.**
   Yerel dosya değişince `?v=` ve `CACHE_VERSION` artar.
 - `OfflineCopy` (IndexedDB `wordplay_offline_v1`, uid başına): ham kelimeler, zorlu/yıldız listeleri, ilerleme, seviye. **Yalnızca
   sunucunun bildiği veri yazılır** (onaylanan cevap/işaretler `note()` ile eklenir); gönderilmemişler `progress_pending` / `ListSync`

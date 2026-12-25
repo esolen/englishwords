@@ -7686,8 +7686,8 @@ class WordArenaGame {
     const missed = Array.from(this.missed.values()).map(m => m.word);
     const known = this.collected.filter(w => !this.missed.has(WordProgress.key(w))), total = known.length + missed.length;   // her kelime bir kez
     const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
-    const list = (title, arr, tone) => arr.length ? `<div><p class="text-xs text-slate-400 mb-1.5">${title} (${arr.length})</p>
-      <div class="space-y-1.5 max-h-56 overflow-y-auto">${arr.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-${tone}-500/30 text-sm"><b class="text-${tone}-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">= ${escapeHtml(w.tr)}</span></div>`).join('')}</div></div>` : '';
+    const list = (title, arr, good) => arr.length ? `<div><p class="text-xs text-slate-400 mb-1.5">${title} (${arr.length})</p>
+      <div class="space-y-1.5 max-h-56 overflow-y-auto">${arr.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border ${good ? 'border-emerald-500/30' : 'border-rose-500/30'} text-sm"><b class="${good ? 'text-emerald-300' : 'text-rose-300'}">${escapeHtml(w.en)}</b> <span class="text-slate-300">= ${escapeHtml(w.tr)}</span></div>`).join('')}</div></div>` : '';
     this.stage.innerHTML = `
       <div class="mc3d ar3d w-full max-w-2xl mx-auto flex flex-col items-center text-center ${this.reducedMotion ? 'mc3d-still' : ''}">
         <div class="mc3d-medal-scene"><div class="mc3d-medal ${isRecord ? 'gold' : 'silver'}" style="--pct:${isRecord || !prev ? 100 : Math.min(100, Math.round(time / prev.time * 100))}">
@@ -7699,7 +7699,7 @@ class WordArenaGame {
           ${stat('Seviye', this.level, 'text-cyan-300')}${stat('Düşman', this.kills, 'text-violet-300')}
         </div>
         <div class="w-full grid grid-cols-1 ${missed.length && known.length ? 'sm:grid-cols-2' : ''} gap-4 mb-5 text-left">
-          ${list('Kaçırdığın kelimeler', missed, 'rose')}${list('Bildiğin kelimeler', known, 'emerald')}
+          ${list('Kaçırdığın kelimeler', missed, false)}${list('Bildiğin kelimeler', known, true)}
         </div>
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="arena-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
@@ -9221,6 +9221,7 @@ class ReviewCenterGame {
     const note = correct ? [move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ')
       : [move, entry.repeat < ReviewCenterGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
     back.classList.toggle('bad', !correct && !met);
+    back.classList.toggle('yeni', met);
     back.innerHTML = `
       <div class="mc3d-glow"></div>
       <div class="mc3d-verdict ${correct || met ? '' : 'bad'}">${correct ? '✓ Doğru' : met ? 'Yeni bir kelime' : '✗ Yanlış'}</div>

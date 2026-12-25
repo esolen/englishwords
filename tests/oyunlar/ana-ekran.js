@@ -16,8 +16,6 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await post('words/add',{words:[{english:'<img src=x onerror=window.kotu=1>',turkish:'"tırnak" & <b>etiket</b>',pronunciation:''},{english:'aa long test phrase with several words',turkish:UZUN,pronunciation:''}]},A.token);
   const p=await (await b.newContext({viewport:{width:390,height:800},serviceWorkers:'block'})).newPage(); p.setDefaultTimeout(6000);
   const errs=[]; p.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)}); p.on('dialog',d=>d.accept());
-  await p.route(/cdn\.tailwindcss\.com/,r=>r.fulfill({path:V+'@tailwindcss/browser/dist/index.global.js',contentType:'application/javascript'}));
-  await p.route(/unpkg\.com\/lucide/,r=>r.fulfill({path:V+'lucide/dist/umd/lucide.min.js',contentType:'application/javascript'}));
   await p.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
   const G=(f,a)=>p.evaluate(f,a), css=()=>p.addStyleTag({content:'.hidden{display:none !important}'}), bekle=ms=>p.waitForTimeout(ms);
   const hazir=()=>p.waitForFunction(()=>AuthStore.wordState==='hazir'&&!AuthStore._loading&&WordStore.words.length>100);

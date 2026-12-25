@@ -8,7 +8,7 @@ const SLOW_MS = 3000;
 
 const isCdn = (url) => url.includes('cdn.') || url.includes('unpkg.') || url.includes('fonts.googleapis') || url.includes('fonts.gstatic');
 
-// İstek adresiyle saklanır (unpkg lucide@latest yönlendirme yapar). Opak yanıtın durumu okunamaz, o da saklanır.
+// İstek adresiyle saklanır (yönlendirme olabilir). Opak yanıtın durumu okunamaz, o da saklanır.
 async function keep(cacheName, request, response) {
   if (response.status !== 200 && response.type !== 'opaque') return;
   try { await (await caches.open(cacheName)).put(request, response); } catch (e) { /* depolama dolu */ }
@@ -16,7 +16,7 @@ async function keep(cacheName, request, response) {
 
 const tags = (html) => [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"[^>]*>/g)]
   .filter(([tag]) => !/rel="preconnect"/.test(tag)).map(([, url]) => url.replace(/&amp;/g, '&'));
-// Sayfanın onsuz açılamayacağı yerel dosyalar (app.js, style.css)
+// Sayfanın onsuz açılamayacağı yerel dosyalar (app.js, style.css, vendor/…)
 const appFiles = (html) => tags(html).filter(url => !/^https?:/.test(url) && /\.(js|css)(\?|$)/.test(url));
 
 // Sayfa, app.js ve style.css'i ile BİR BÜTÜN saklanır: depodaki her sayfanın dosyaları da depodadır.
@@ -38,6 +38,9 @@ async function cleanup() {
   const page = await cache.match('/index.html');
   if (!page) return;
   for (const url of appFiles(await page.text())) if (!await cache.match(url)) return;
+  // Artık dışarıdan indirilmeyen eski dosyalar yer kaplamasın
+  const cdn = await caches.open(CDN_CACHE);
+  for (const r of await cdn.keys()) if (/cdn\.tailwindcss|unpkg\./.test(r.url)) await cdn.delete(r);
   const keys = await caches.keys();
   await Promise.all(keys.filter(k => k !== CACHE_NAME && k !== CDN_CACHE).map(k => caches.delete(k)));
 }
@@ -94,6 +97,14 @@ self.addEventListener('fetch', (event) => {
 
   const external = url.origin !== self.location.origin;
   if (external && !isCdn(url.href)) return;
+  // vendor/…?v= adresi sürümlüdür, içeriği değişmez: saklıysa ağa hiç gidilmez (zayıf bağlantıda bekletmez)
+  if (!external && url.pathname.startsWith('/vendor/') && url.search.startsWith('?v=')) {
+    event.respondWith(fromCache(request, false, false).then(hit => hit || fetch(request).then((response) => {
+      event.waitUntil(keep(CACHE_NAME, request, response.clone()));
+      return response;
+    })));
+    return;
+  }
   const navigate = request.mode === 'navigate';
   // Sorgulu sayfa açılışı (?reset=, ?verify_email=) tek kullanımlık anahtar taşır: saklanmaz
   const secret = navigate && !!url.search;
