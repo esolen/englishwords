@@ -31,7 +31,8 @@ ESKI=ln('M200 236v9M200 245q-10 11-22 3M200 245q16 16 36-3q3-2 2-6','#4a2418',4.
 assert all(ESKI in v[2] for v in V)
 V=[(a,b,c.replace(ESKI,'')) for a,b,c in V]
 V[1]=(V[1][0],V[1][1],V[1][2].replace('<ellipse cx="206" cy="456"',tahta()+'<ellipse cx="206" cy="456"',1))
-if __name__=='__main__': sayfa('o1.html','Öğretmenin 6 farklı hâli',V)
+if __name__=='__main__':
+    sayfa('o1.html','Öğretmenin 6 farklı hâli',V)
 
     kut=lambda c,w:f'<div style="width:{w}px">{c}</div>'
     open('ok.html','w').write('<!DOCTYPE html><meta charset="utf-8"><style>FONT body{margin:0;width:1090px;background:#1f4468;padding:20px;box-sizing:border-box}div.r{display:flex;justify-content:space-around;margin-bottom:20px}svg{display:block;width:100%}</style>'+''.join('<div class="r">'+''.join(kut(c.replace('viewBox="0 -44 420 516"','viewBox="64 -20 280 306"') if y else c,w) for _,_,c in V)+'</div>' for y,w in((1,150),(1,64),(0,64))))
