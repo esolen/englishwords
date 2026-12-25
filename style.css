@@ -752,6 +752,24 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
   .ls-skip { padding-bottom: 4px; }
 }
 
+/* SEVİYEMİ BUL (.ls.lt): aynı aile; "Bilmiyorum" şıklardan ayrı, dolgulu ikincil düğme */
+.lt .mq-opts { padding-bottom: 8px; }
+.lt .mq-top .mq-no { padding-right: 12px; }
+.lt-idk { flex: none; min-height: 50px; margin: 6px 20px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 14px; background: var(--hs-yuzey); color: inherit; font-size: 17px; font-weight: 700; }
+.lt-idk:disabled { opacity: .4; }
+.lt-last { font-size: 15px; color: var(--hs-soluk); }
+.lt-over { font-size: 16px; font-weight: 600; }
+.lt .mq-big { font-size: 56px; }
+.lt-name { font-size: 24px; font-weight: 700; padding-top: 2px; }
+.lt .ls-warn + h2, .lt .mq-sum + h2 { padding-top: 14px; }
+.lt .ls-level { min-height: 0; padding: 8px 14px; }
+.lt-note { padding-top: 10px; font-size: 15px; line-height: 1.4; color: var(--hs-soluk); }
+@media (max-height: 640px) {
+  .lt .mq-big { font-size: 44px; }
+  .lt-name { font-size: 20px; }
+  .lt .mq-sum { padding-top: 6px; font-size: 16px; }
+}
+
 /* ============================================================================
    KELİME KULESİ (.mt) — .mq çerçevesi; iki sütunun ortasında yükselen düz kule
    ============================================================================ */
@@ -1166,69 +1184,6 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 @media (max-width: 639px) {
   .me .fb3d-scene { margin-bottom: 18px; }
   .me .fb3d-board { min-height: 118px; padding: 10px 12px 12px; }
-}
-
-/* === Kolaydan Zora · Zirve Tırmanışı 3D === (dağ: MountainScene3D; kart .fc3d-*, test .mc3d-* ile ortak) */
-.ls3d-canvas { width: 100%; height: 100%; display: block; }
-.ls3d-view { position: relative; width: 100%; overflow: hidden; border-radius: 20px; border: 1px solid rgba(148,163,184,.25); background: linear-gradient(180deg, #1e3a8a 0%, #6366f1 45%, #f0abfc 78%, #fed7aa 100%); }
-.ls3d-view.hidden { display: none; }
-.ls3d-go:focus-visible, .ls3d-sub:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-.ls3d-num { flex: 0 0 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; font-weight: 800; color: #0f172a; background: var(--c); }
-.ls3d-bar { display: block; height: 6px; margin-top: 6px; border-radius: 4px; overflow: hidden; background: #0f172a; }
-.ls3d-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); }
-.ls3d-go { width: 100%; margin-top: 16px; padding: 13px 20px; border-radius: 14px; font-weight: 800; color: #052e1c; background: linear-gradient(180deg, #6ee7b7, #10b981); box-shadow: 0 6px 0 #065f46; }
-.ls3d-go:active, .ls3d-sub:active { transform: translateY(4px); box-shadow: 0 2px 0 #0b1220; }
-.lt3d-intro { align-self: center; font-size: 15px; line-height: 1.55; color: #cbd5e1; }
-.lt3d-intro ul { margin: 12px 0; display: grid; gap: 8px; list-style: disc; padding-left: 1.2em; }
-.lt3d-intro b { color: #fff; }
-.lt3d-last { font-size: 13px; color: #94a3b8; }
-.lt3d-bar { width: 100%; height: 6px; margin-bottom: 14px; border-radius: 4px; overflow: hidden; background: #1e293b; }
-.lt3d-bar i { display: block; height: 100%; border-radius: 4px; background: #34d399; }
-.lt3d-levels { width: 100%; display: grid; gap: 7px; }
-.lt3d-levels > div { display: grid; grid-template-columns: 26px 78px minmax(0, 1fr) 40px; align-items: center; gap: 10px; padding: 4px 8px; font-size: 13px; color: #cbd5e1; border-radius: 10px; border: 1px solid transparent; }
-.lt3d-levels > .on { color: #fff; border-color: var(--c); background: rgba(15,23,42,.55); }
-.lt3d-levels .ls3d-num { flex: none; width: 26px; height: 26px; font-size: 13px; border-radius: 8px; }
-.lt3d-levels .ls3d-bar { margin: 0; height: 8px; }
-.lt3d-levels small { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
-.lt3d-missed { margin-top: 20px; }
-.ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
-.ls3d-quiz.lt3d .ls3d-view { height: 480px; }
-/* Kart arkası: anlamların tamamı + örnek cümle; uzunsa içeride kayar, kesilmez */
-/* Test */
-.ls3d-quiz { width: 100%; display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 22px; align-items: start; }
-.ls3d-quiz .ls3d-view { height: 500px; }
-.ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 576px); justify-content: center; }
-.ls3d-main { min-width: 0; }
-.ls3d-options { grid-template-columns: 1fr 1fr; }
-/* Sonuç */
-.ls3d-view.end { height: 240px; }
-.ls3d-warn { width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.4; color: #fde68a; border-radius: 12px; border: 1px solid rgba(251,191,36,.4); background: rgba(120,53,15,.35); }
-.ls3d-warn button { flex-shrink: 0; padding: 7px 12px; border-radius: 9px; font-weight: 700; color: #422006; background: #fbbf24; }
-.ls3d-missed { width: 100%; max-height: 190px; overflow-y: auto; padding: 12px 14px; margin-bottom: 6px; border-radius: 14px; font-size: 14px; line-height: 1.45; color: #cbd5e1; background: rgba(15,23,42,.8); border: 1px solid rgba(244,63,94,.3); }
-.ls3d-missed h4 { margin-bottom: 6px; font-size: 12px; font-weight: 700; color: #fda4af; }
-.ls3d-missed b { color: #fff; }
-.ls3d-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 0 12px; }
-.ls3d-sub { flex: 1 1 40%; margin-top: 14px; padding: 11px 16px; border-radius: 14px; font-size: 14px; font-weight: 600; color: #e2e8f0; background: #334155; box-shadow: 0 5px 0 #0b1220; }
-@media (max-width: 767px) {
-  .ls3d-quiz, .ls3d-quiz:has(.ls3d-view.hidden) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .ls3d-go { margin-top: 13px; }
-  .ls3d-quiz .ls3d-view { height: 118px; }
-  .ls3d-options .mc3d-letter { display: none; }
-  .ls3d-options .mc3d-cap { padding: 8px 10px; justify-content: center; text-align: center; }
-  .ls3d-options .mc3d-text { font-size: 14px; }
-  .ls3d-view.end { height: 170px; }
-  .ls3d-quiz.lt3d:not(:has(.ls3d-view.hidden)) { grid-template-columns: minmax(0, 1fr); }
-  .ls3d-quiz.lt3d { gap: 8px; }
-  .ls3d-quiz.lt3d .ls3d-view { height: 88px; }
-  .lt3d .mc3d-face { min-height: 104px; }
-  .lt3d .mc3d-scene { margin-bottom: 24px; }
-  .lt3d .ls3d-sub { margin-top: 12px; padding: 9px 16px; }
-  .lt3d-bar { margin-bottom: 9px; }
-  .lt3d-intro { font-size: 14px; line-height: 1.45; }
-  .lt3d-intro h3 { font-size: 1.2rem; margin-bottom: 6px; }
-  .lt3d-intro ul { margin: 8px 0; gap: 5px; }
-  .ls3d-view.lt3d-end { height: 100px; }
-  .lt3d-levels { gap: 3px; }
 }
 
 /* İnternetsiz açılış: ince şerit + yükleniyor / ulaşılamadı kutusu */

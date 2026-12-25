@@ -13,7 +13,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
   - `HomeScreen` — ana ekran ve menü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
-  - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D). `MountainScene3D` artık yalnızca Seviyemi Bul'undur.
+  - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D).
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
   - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
@@ -294,7 +294,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
 - Kolaydan Zora'nın başlangıç seviyesini ölçer. Ana ekranda ayrı oyun satırı YOK: Ben bölümündeki `#level-test-btn`,
-  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer ama henüz eski 3D görünümdedir (`.ls3d-*`, `MountainScene3D`; kendi `_html/_loading/_error`'u); sonuçtan sonra `_lessons()` yeni bir ders nesnesi açar.
+  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer (aynı 2D `.mq` çerçevesi, `.ls.lt`; `heading` başlığı değiştirir); sonuçtan sonra `_lessons()` yeni bir ders nesnesi açar.
+- Ekranlar: giriş (üç kısa satır, "Başla") → soru (soru sayısı değişken: çubuk + "12. soru", toplam yazılmaz; "Bilmiyorum" şıklardan ayrı `.lt-idk`; cevapta doğrusu dolar, 0,7 / 1,4 sn sonra ilerler) →
+  sonuç (seviye, tek cümle, seviye oranları `.ls-level`, bilinmeyenler; hiç doğru yoksa oran satırları GÖSTERİLMEZ). Kaydedilemezse `.ls-warn` + "Şimdi dene". Test: `tests/oyunlar/seviyemi-bul.js`, `seviyemi-bul-gorunum.js`.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
   Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
   ±1 ~%99. Sabitleri (`MIN/MAX/SURE/GRID`) değiştirirseniz yeniden ölçün.

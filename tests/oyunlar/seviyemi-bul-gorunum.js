@@ -15,14 +15,37 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   const [,L]=await post('login',{username:'yonetici',password:'Yonetim2026'});
   for(let i=0;i<dict.length;i+=400) await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})});
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
-  const tour=async(o,t,H)=>{const x=await page(b,o); await login(x,'ayse','Ayse12345'); await x.waitForTimeout(1200); const sh=n=>x.screenshot({path:OUT+t+n+'.png'}); const bot=()=>x.evaluate(()=>Math.round([...document.querySelectorAll('#game-stage .ls3d *')].reduce((m,e)=>Math.max(m,e.getBoundingClientRect().bottom),0)));
-    await x.evaluate(()=>HomeScreen.go('ben')); await x.waitForTimeout(400); await sh('dash');
-    await x.evaluate(()=>launchGame('step-by-step-lessons')); await x.waitForFunction(()=>currentGameInstance.phase==='map',null,{timeout:9000}); await x.waitForTimeout(600); await sh('map'); const m=await x.evaluate(()=>Math.round(document.getElementById('lesson-start-btn').getBoundingClientRect().bottom));
-    await x.evaluate(()=>launchGame('level-test')); await x.waitForFunction(()=>currentGameInstance.scene3d,null,{timeout:9000}); await x.waitForTimeout(2000); await sh('intro'); const i=await bot();
-    await x.evaluate(()=>{window.g=()=>currentGameInstance;g().startTest();for(let i=0;i<9;i++){const q=g().q;g().answer(q.level<4?q.options.findIndex(o=>o.ok):-1);g()._clearTimers();g()._question();}}); await x.waitForTimeout(2200); await sh('q'); const q=await bot(); let worst=0; for(let k=0;k<30;k++){await x.evaluate(()=>g()._question()); worst=Math.max(worst,await bot());}
-    await x.evaluate(()=>{const j=g().q.options.findIndex(o=>!o.ok);g().answer(j);g()._clearTimers();}); await x.waitForTimeout(700); await sh('bad');
-    await x.evaluate(async()=>{for(let n=0;n<40&&!LevelEstimator.done(g().log);n++){g()._question();const q=g().q;g().answer(q.level<3||(q.level===3&&Math.random()<.5)?q.options.findIndex(o=>o.ok):-1);g()._clearTimers();}await g()._verdict();}); await x.waitForTimeout(2200); await sh('end'); const e=await x.evaluate(()=>Math.round(document.getElementById('lt-go').getBoundingClientRect().bottom));
-    console.log(`INFO ${t} ekran ${H}: harita ${m}, giriş ${i}, soru ${q}, 30 soruda en uzun ${worst}, sonuç düğmesi ${e}`); ok(await x.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=0,'yatay taşma yok'); ok(!x.errs.length,'hata yok',x.errs); await x.context().close();};
-  await Promise.all([tour({viewport:{width:1100,height:900},deviceScaleFactor:2},'lt_','900'),tour({...devices['iPhone 13'],viewport:{width:390,height:664}},'ltp_','664')]);
+  // Ekranda taşma, üst üste binme, kesilme ve küçük düğme ölçümü
+  const measure=x=>x.evaluate(()=>{const R=e=>e.getBoundingClientRect(), $=s=>document.querySelector('#game-stage '+s), bad=[];
+    if(document.documentElement.scrollWidth>innerWidth) bad.push('yatay taşma');
+    for(const b of document.querySelectorAll('#game-stage button')){const r=R(b); if(r.height<44||r.width<44) bad.push('küçük düğme '+b.textContent.trim().slice(0,20)+' '+Math.round(r.height)); if(r.left<0||r.right>innerWidth+1) bad.push('yandan taşan düğme');}
+    for(const e of document.querySelectorAll('#game-stage h1,#game-stage p:not(.mq-sr),#game-stage span,#game-stage b,#game-stage button')) if(e.clientWidth&&e.scrollWidth>e.clientWidth+1) bad.push('kesilen yazı '+e.textContent.trim().slice(0,25));
+    for(const sel of ['.mq-main','#lt-go','#lt-home','#lt-start','#lt-idk','.ls-foot']){const e=$(sel); if(e&&(R(e).bottom>innerHeight+1||R(e).top<0)) bad.push('görünmüyor '+sel);}
+    const parts=['.mq-up','.mq-opts','#lt-idk'].map(s=>$(s)).filter(Boolean).length?['.mq-up','.mq-opts','#lt-idk','.ls-state','.mq-page','.ls-foot'].map(s=>$(s)).filter(Boolean):[];
+    for(let i=1;i<parts.length;i++) if(R(parts[i]).top<R(parts[i-1]).bottom-1) bad.push('üst üste '+parts[i].className);
+    const o=$('.mq-opts'); if(o){ if(o.scrollHeight>o.clientHeight+1) bad.push('şıklar sığmıyor'); for(const b of o.children){const r=R(b); if(r.bottom>innerHeight+1) bad.push('şık ekran dışında');} const w=$('.mq-word'); if(w.scrollHeight>w.clientHeight+1) bad.push('soru sığmıyor'); }
+    return bad;});
+  const tour=async(o,t,font)=>{const x=await page(b,o); await login(x,'ayse','Ayse12345'); await x.waitForTimeout(1200); x.setDefaultTimeout(9000);
+    if(font) await x.evaluate(f=>{document.documentElement.style.fontSize=f},font);
+    const look=async name=>{await x.waitForTimeout(700); await x.screenshot({path:OUT+t+name+'.png'}); const bad=await measure(x); ok(!bad.length,t+' '+name+': taşma, kesilme, üst üste binme, küçük düğme yok',bad);};
+    // Testi verilen bilme oranlarıyla sonuca kadar yürütür (zamanlayıcısız)
+    const run=know=>x.evaluate(async k=>{launchGame('level-test');g().startTest();for(let n=0;n<40&&g().phase==='test';n++){const q=g().q;g().answer(k[q.level-1]>(n*7%10)/10?q.options.findIndex(o=>o.ok):-1);g()._clearTimers();if(LevelEstimator.done(g().log))await g()._verdict();else g()._question();}for(let n=0;n<100&&g().phase!=='verdict';n++)await new Promise(r=>setTimeout(r,50));return g().found.level;},know);
+    await x.evaluate(()=>{window.g=()=>currentGameInstance; localStorage.removeItem('level_test_v1_'+AuthStore.user.id); launchGame('level-test');}); await look('giris');
+    await x.evaluate(()=>g().startTest()); await look('soru');
+    // Çift dokunuş: ikinci dokunuş yeni sorunun şıkkına düşer, sayılmaz
+    await x.waitForTimeout(500); const r=await x.evaluate(()=>{const r=document.querySelector('.mq-opt').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}});
+    await x.mouse.click(r.x,r.y); await x.waitForFunction(()=>g().log.length===1&&!g().locked,null,{timeout:5000,polling:20}); await x.mouse.click(r.x,r.y); await x.waitForTimeout(100);
+    ok(await x.evaluate(()=>g().log.length===1&&!g().locked),t+' çift dokunuş sonraki soruyu cevaplamaz');
+    await x.evaluate(()=>{g().answer(g().q.options.findIndex(o=>!o.ok));g()._clearTimers();}); await look('yanlis');
+    await x.evaluate(()=>{g()._question(); g().q.word={...g().q.word,en:'counterrevolutionary'}; g().q.options.forEach((o,i)=>o.text='gereğinden fazla uzatmak, ayrıntıya boğmak; sözü dolandırmak '+i);
+      const q=g().q, next=LevelTestGame.question; LevelTestGame.question=()=>q; g()._question(); LevelTestGame.question=next;}); await look('uzun');
+    for(const [n,k,want] of [['sonuc1',[0,0,0,0,0],1],['sonuc3',[1,1,.3,0,0],3],['sonuc5',[1,1,1,1,1],5]]){const L=await run(k); ok(Math.abs(L-want)<=1,t+' '+n+' seviyesi',L); await look(n);}
+    await x.route(/api\/lessons/,q=>q.abort()); await run([1,1,.3,0,0]); ok(await x.evaluate(()=>!!document.querySelector('.ls-warn #lt-resend')),t+' kaydedilemedi uyarısı'); await look('kayitsiz');
+    await x.unroute(/api\/lessons/); await x.waitForTimeout(450); await x.click('#lt-resend'); await x.waitForFunction(()=>!document.getElementById('lt-unsaved'),null,{timeout:9000}); ok(true,t+' Şimdi dene gönderir');
+    await x.evaluate(()=>launchGame('level-test')); await look('giris-sonuclu');
+    ok(!x.errs.length,t+' hata yok',x.errs); await x.context().close();};
+  const phone=(w,h)=>({viewport:{width:w,height:h},deviceScaleFactor:2,hasTouch:true});
+  await tour(phone(320,568),'lt320_'); await tour(phone(360,640),'lt360_'); await tour(phone(390,780),'lt390_');
+  await tour(phone(320,568),'lt320b_','21px'); await tour(phone(390,780),'lt390b_','21px'); await tour({viewport:{width:1280,height:800}},'lt1280_');
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

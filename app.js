@@ -7413,319 +7413,6 @@ class TimeAttackGame extends MqScreen {
 
 GAMES['time-attack'] = TimeAttackGame;
 
-// ============================================================================
-// MODÜL: SEVİYEMİ BUL'un 3D dağı (Kolaydan Zora artık 2D; aşağıda)
-// ============================================================================
-// Sahne yalnızca çizer: setLevels / map(seviye) / camp(seviye) / climb() / slip() / celebrate() / attach(wrap) / detach().
-// Dağı saran yol 50 basamaktır (5 seviye x 10); her testte tırmanıcı o seviyenin 10 basamağını çıkar.
-class MountainScene3D {
-  static COLORS = ['#34d399', '#22d3ee', '#60a5fa', '#a78bfa', '#fbbf24'];
-  static H = 5;            // yolun bittiği yükseklik
-  static TURN = Math.PI * 3.3;
-
-  static r(t) { return 3.1 - 2.15 * t; }
-  static a(t) { return 1.2 - MountainScene3D.TURN * t; }
-  static at(t, out = 0) {
-    const r = MountainScene3D.r(t) + out, a = MountainScene3D.a(t);
-    return [Math.cos(a) * r, t * MountainScene3D.H, Math.sin(a) * r];
-  }
-
-  constructor(T, still) {
-    this.T = T;
-    this.still = !!still;
-    this.disposables = [];
-    this.t = 0;
-    this.mode = 'map';
-    this.level = 1;
-    this.step = 0;
-    this.pos = 0;                 // tırmanıcının yol üzerindeki yeri (0..1)
-    this.fromT = 0; this.toT = 0; this.hop = 1; this.shake = 0; this.party = 0;
-    this.fractions = [0, 0, 0, 0, 0];
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = T.ACESFilmicToneMapping;
-    r.outputColorSpace = T.SRGBColorSpace;
-    r.domElement.className = 'ls3d-canvas';
-    this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(34, 1, 0.1, 80);
-    this.cam = null;
-    this._light();
-    this._land();
-    this._steps();
-    this._climber();
-    this._sparks();
-    this.onResize = () => this.resize();
-    window.addEventListener('resize', this.onResize);
-    this.last = performance.now();
-    const loop = (now) => {
-      this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.last = now;
-      if (!this.wrap) return;     // kart ekranında tuval görünmez: çizim durur
-      this.update(dt);
-      r.render(this.scene, this.camera);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  attach(wrap) { this.wrap = wrap; wrap.appendChild(this.renderer.domElement); this.resize(); }
-  detach() { this.wrap = null; this.renderer.domElement.remove(); }
-
-  resize() {
-    if (!this.wrap) return;
-    const w = this.wrap.clientWidth || 320, h = this.wrap.clientHeight || 160;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-  }
-
-  _keep(o) { this.disposables.push(o); return o; }
-  _mat(color, extra) { return this._keep(new this.T.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, flatShading: true }, extra))); }
-
-  _light() {
-    const T = this.T;
-    this.scene.add(new T.HemisphereLight(0xdbeafe, 0x3f3a5a, 1.7));
-    this.sun = new T.DirectionalLight(0xfff1d6, 2.6);
-    this.scene.add(this.sun);
-  }
-
-  _land() {
-    const T = this.T, M = MountainScene3D, H = M.H, TOP = H + 1.15;
-    // Dağ: halka halka örülmüş, köşeli yüzey; renk yüksekliğe göre (çimen → kaya → kar)
-    const SEG = 44, ROW = 26, noise = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-    const radius = (y) => (y <= H ? M.r(y / H) - 0.08 : (M.r(1) - 0.08) * (1 - (y - H) / (TOP - H)));
-    const P = (i, j) => {
-      const y = (j / ROW) * TOP, k = i % SEG, a = (k / SEG) * Math.PI * 2 + (j % 2) * 0.07;
-      const r = Math.max(0, radius(y) - noise(k, j) * 0.2 * (j < ROW ? 1 : 0));
-      return [Math.cos(a) * r, y, Math.sin(a) * r];
-    };
-    const pos = [], col = [], c = new T.Color();
-    const tri = (...v) => {
-      const y = (v[0][1] + v[1][1] + v[2][1]) / 3, n = noise(pos.length, 7);
-      c.set(y < 0.9 + n * 0.5 ? '#3f7d4e' : y < 3.5 + n * 0.8 ? (n > 0.5 ? '#6b7290' : '#5a607c') : '#eef4ff');
-      c.multiplyScalar(0.86 + n * 0.22);
-      v.forEach(p => { pos.push(...p); col.push(c.r, c.g, c.b); });
-    };
-    for (let j = 0; j < ROW; j++) for (let i = 0; i < SEG; i++) {
-      const a = P(i, j), b = P(i + 1, j), d = P(i, j + 1), e = P(i + 1, j + 1);
-      tri(a, d, b);
-      if (j < ROW - 1) tri(b, d, e);
-    }
-    const g = this._keep(new T.BufferGeometry());
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    this.scene.add(new T.Mesh(g, this._mat(0xffffff, { vertexColors: true })));
-    // Yüzen ada tabanı
-    const grass = new T.Mesh(this._keep(new T.CylinderGeometry(4.25, 4.05, 0.3, 28)), this._mat(0x4f9a5f));
-    grass.position.y = -0.15;
-    const rock = new T.Mesh(this._keep(new T.ConeGeometry(4, 2.6, 14)), this._mat(0x4b4a66));
-    rock.rotation.x = Math.PI; rock.position.y = -1.6;
-    this.scene.add(grass, rock);
-    // Çamlar (yolun dışında kalır)
-    const N = 30, m = new T.Matrix4();
-    const trees = new T.InstancedMesh(this._keep(new T.ConeGeometry(0.17, 0.55, 6)), this._mat(0x2f6b46), N);
-    for (let i = 0; i < N; i++) {
-      const a = i * 2.4, r = 3.72 + noise(i, 3) * 0.35, s = 0.7 + noise(i, 5) * 0.7;
-      m.makeScale(s, s, s).setPosition(Math.cos(a) * r, 0.27 * s, Math.sin(a) * r);
-      trees.setMatrixAt(i, m);
-    }
-    this.scene.add(trees);
-    // Bulutlar (yalnızca harita görünümünde)
-    this.clouds = new T.Group();
-    const ball = this._keep(new T.IcosahedronGeometry(0.4, 1)), white = this._mat(0xffffff, { transparent: true, opacity: 0.85, emissive: 0x8fa3c8, emissiveIntensity: 0.35 });
-    for (let i = 0; i < 5; i++) {
-      const cl = new T.Group();
-      [[0, 0, 1], [0.42, -0.06, 0.72], [-0.42, -0.08, 0.66]].forEach(([x, y, s]) => { const b = new T.Mesh(ball, white); b.position.set(x, y, 0); b.scale.set(s, s * 0.6, s); cl.add(b); });
-      const a = i * 1.26;
-      cl.position.set(Math.cos(a) * 4.1, 2.5 + (i % 3) * 0.95, Math.sin(a) * 4.1);
-      cl.rotation.y = -a + Math.PI / 2;
-      this.clouds.add(cl);
-    }
-    this.scene.add(this.clouds);
-  }
-
-  _steps() {
-    const T = this.T, M = MountainScene3D, m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0);
-    this.steps = new T.InstancedMesh(this._keep(new T.BoxGeometry(1, 1, 1)), this._mat(0xffffff, { roughness: 0.55 }), 50);
-    for (let i = 0; i < 50; i++) {
-      const t = (i + 1) / 50, [x, y, z] = M.at(t, 0.08);
-      const arc = (M.TURN / 50) * (M.r(t) + 0.3);
-      q.setFromAxisAngle(up, -M.a(t));
-      m.compose(new T.Vector3(x, y - 0.11, z), q, new T.Vector3(0.74, 0.22, arc * 0.9));
-      this.steps.setMatrixAt(i, m);
-    }
-    this.scene.add(this.steps);
-    // Seviye sonu bayrakları
-    const pole = this._keep(new T.CylinderGeometry(0.02, 0.02, 0.85, 6)), poleM = this._mat(0xe2e8f0);
-    const cloth = this._keep(new T.BufferGeometry());
-    cloth.setAttribute('position', new T.Float32BufferAttribute([0, 0.18, 0, 0.44, 0, 0, 0, -0.18, 0], 3));
-    cloth.computeVertexNormals();
-    this.flags = M.COLORS.map((color, i) => {
-      const f = new T.Group(), p = new T.Mesh(pole, poleM);
-      const mat = this._mat(color, { side: T.DoubleSide, emissive: color, emissiveIntensity: 0.15 });
-      const cl = new T.Mesh(cloth, mat);
-      p.position.y = 0.42; cl.position.y = 0.66;
-      f.add(p, cl);
-      f.position.set(...M.at((i + 1) / 5, -0.05));
-      f.rotation.y = -M.a((i + 1) / 5) - Math.PI / 2;
-      f.userData = { cl, mat };
-      this.scene.add(f);
-      return f;
-    });
-  }
-
-  _climber() {
-    const T = this.T, g = this.hero = new T.Group();
-    const part = (geo, color, x, y, z) => { const b = new T.Mesh(this._keep(geo), this._mat(color, { flatShading: false, roughness: 0.6 })); b.position.set(x, y, z); g.add(b); return b; };
-    this.legs = [part(new T.CapsuleGeometry(0.035, 0.08, 3, 8), 0x1e293b, 0, 0.075, 0.05), part(new T.CapsuleGeometry(0.035, 0.08, 3, 8), 0x1e293b, 0, 0.075, -0.05)];
-    part(new T.CapsuleGeometry(0.09, 0.12, 4, 12), 0xf97316, 0, 0.25, 0);          // mont
-    part(new T.BoxGeometry(0.1, 0.2, 0.17), 0x2563eb, -0.11, 0.27, 0);             // sırt çantası
-    part(new T.SphereGeometry(0.085, 16, 12), 0xffd9b8, 0.01, 0.44, 0);            // yüz
-    part(new T.SphereGeometry(0.092, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xdc2626, 0, 0.455, 0);
-    part(new T.SphereGeometry(0.03, 8, 6), 0xffffff, 0, 0.56, 0);                  // ponpon
-    [0.035, -0.035].forEach(z => part(new T.SphereGeometry(0.012, 6, 6), 0x0f172a, 0.085, 0.445, z));
-    const stick = part(new T.CylinderGeometry(0.008, 0.008, 0.36, 5), 0xfde68a, 0.12, 0.18, 0.13);
-    stick.rotation.z = -0.2;
-    this.heroScale = 1.25;
-    this.scene.add(g);
-  }
-
-  _sparks() {
-    const T = this.T, N = this.N = 160;
-    this.p = { pos: new Float32Array(N * 3).fill(99), vel: new Float32Array(N * 3), col: new Float32Array(N * 3), life: new Float32Array(N), next: 0 };
-    const pg = this._keep(new T.BufferGeometry());
-    pg.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
-    pg.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
-    this.points = new T.Points(pg, this._keep(new T.PointsMaterial({ size: 0.075, vertexColors: true, transparent: true, depthWrite: false })));
-    this.points.frustumCulled = false;
-    this.scene.add(this.points);
-  }
-
-  _spray(n, at, colors, speed) {
-    if (this.still) return;
-    const c = new this.T.Color();
-    for (let i = 0; i < n; i++) {
-      const k = this.p.next = (this.p.next + 1) % this.N, j = k * 3, a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.8);
-      at.forEach((v, x) => { this.p.pos[j + x] = v; });
-      this.p.vel[j] = Math.cos(a) * s; this.p.vel[j + 1] = Math.random() * speed * 1.6; this.p.vel[j + 2] = Math.sin(a) * s;
-      c.set(colors[i % colors.length]);
-      this.p.col[j] = c.r; this.p.col[j + 1] = c.g; this.p.col[j + 2] = c.b;
-      this.p.life[k] = 0.5 + Math.random() * 0.7;
-    }
-  }
-
-  // Basamak renkleri: haritada tamamlanan kısım, testte bu dersin çıkılan basamakları parlak; 8. basamak (geçme çizgisi) altın
-  _paint() {
-    const c = new this.T.Color();
-    for (let i = 0; i < 50; i++) {
-      const lv = Math.floor(i / 10), k = i % 10 + 1;
-      const now = this.mode === 'climb' && lv === this.level - 1;
-      const lit = now ? k <= this.step : k <= Math.floor(this.fractions[lv] * 10 + 1e-6);
-      c.set(MountainScene3D.COLORS[lv]);
-      if (now && k === 8 && !lit) c.set('#fde047').multiplyScalar(0.75);
-      else c.multiplyScalar(lit ? 1 : this.mode === 'map' && lv === this.level - 1 ? 0.5 : 0.3);
-      this.steps.setColorAt(i, c);
-    }
-    this.steps.instanceColor.needsUpdate = true;
-    this.flags.forEach((f, i) => { f.userData.mat.emissiveIntensity = this.fractions[i] >= 1 || (this.party && i === this.level - 1) ? 0.8 : 0.12; });
-  }
-
-  setLevels(levels) { this.fractions = [0, 1, 2, 3, 4].map(i => { const l = levels && levels[i]; return l && l.total ? l.done / l.total : 0; }); this._paint(); }
-
-  _jumpTo(t, instant) { this.fromT = this.pos; this.toT = t; this.hop = instant || this.still ? 1 : 0; if (this.hop === 1) this.pos = t; }
-
-  map(level) {
-    this.mode = 'map'; this.level = level; this.party = 0;
-    this._jumpTo((level - 1 + Math.floor(this.fractions[level - 1] * 10 + 1e-6) / 10) / 5, !this.cam);
-    this._paint();
-  }
-
-  // Seviye testi: bütün dağ görünür, tırmanıcı tahmin edilen yüksekliğe gider (t: 0..1)
-  roam(level, t, instant) { this.mode = 'map'; this.level = level; this.party = 0; this._jumpTo(t, instant || !this.cam); this._paint(); }
-
-  camp(level) { this.mode = 'climb'; this.level = level; this.step = 0; this.party = 0; this._jumpTo((level - 1) / 5, true); this._paint(); }
-
-  climb() {
-    this.step = Math.min(10, this.step + 1);
-    this._jumpTo((this.level - 1) / 5 + this.step / 50);
-    this._paint();
-  }
-
-  slip() { this.shake = 1; this._spray(12, MountainScene3D.at(this.pos, 0.35), ['#94a3b8', '#fda4af', '#64748b'], 0.7); }
-
-  celebrate() { this.party = 1; this.nextBoom = 0.2; this._paint(); }
-
-  update(dt) {
-    const M = MountainScene3D;
-    this.t += dt;
-    // Tırmanıcı: basamaktan basamağa zıplar
-    let lift = 0;
-    if (this.hop < 1) {
-      const long = Math.abs(this.toT - this.fromT) > 0.05;
-      this.hop = Math.min(1, this.hop + dt / (long ? 1.1 : 0.5));
-      const e = this.hop * this.hop * (3 - 2 * this.hop);
-      this.pos = this.fromT + (this.toT - this.fromT) * e;
-      lift = Math.sin(this.hop * Math.PI) * (long ? 0 : 0.28);
-      if (this.hop >= 1 && !long) this._spray(14, M.at(this.pos, 0.2), ['#fef9c3', M.COLORS[this.level - 1], '#ffffff'], 0.9);
-    }
-    this.shake = Math.max(0, this.shake - dt * 1.7);
-    const h = this.hero, [x, y, z] = M.at(this.pos, 0.24), a = M.a(this.pos);
-    const idle = this.still ? 0 : Math.sin(this.t * 2.4) * 0.012;
-    h.position.set(x, y + lift + idle + (this.party && !this.still ? Math.abs(Math.sin(this.t * 6)) * 0.12 : 0), z);
-    h.scale.setScalar(this.heroScale * (this.mode === 'map' ? 1.7 : 1));
-    h.rotation.set(0, -a + Math.PI / 2 - 0.55, 0);           // yol yönüne, hafif kameraya dönük
-    h.rotation.z = Math.sin(this.t * 28) * this.shake * 0.3;
-    const sw = this.hop < 1 ? Math.sin(this.hop * Math.PI * 2) * 0.8 : 0;
-    this.legs[0].rotation.z = sw; this.legs[1].rotation.z = -sw;
-    this.flags.forEach((f, i) => { f.userData.cl.rotation.y = this.still ? 0 : Math.sin(this.t * 3 + i) * 0.28; });
-    this.clouds.visible = this.mode === 'map';
-    this.clouds.rotation.y += this.still ? 0 : dt * 0.03;
-
-    if (this.party) {
-      this.nextBoom -= dt;
-      if (this.nextBoom <= 0) { this.nextBoom = 0.6; this._spray(30, [x, y + 0.9, z], [['#fbbf24', '#fff7dd'], ['#a78bfa', '#f0abfc'], ['#38bdf8', '#a5f3fc'], ['#34d399', '#d1fae5']][Math.floor(Math.random() * 4)], 1.5); }
-    }
-    // Kamera dağın dışından bakar: haritada bütün dağ, testte tırmanıcı ve önündeki basamaklar
-    const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    let want;
-    if (this.mode === 'map') {
-      const d = Math.max(4.2 / half, 4.5 / half / this.camera.aspect);
-      want = { a: M.a((this.level - 0.45) / 5) + (this.still ? 0 : Math.sin(this.t * 0.3) * 0.22), d, y: 2.5 + d * 0.2, ly: 2.35, lr: 0 };
-    } else {
-      const wide = this.camera.aspect > 1.4, ahead = Math.min(1, this.pos + (wide ? 0.028 : 0.017));
-      const d = wide ? 2.9 : 6.4;
-      want = { a: M.a(ahead), d: M.r(ahead) + d, y: this.pos * M.H + (wide ? 0.75 : 2.3), ly: this.pos * M.H + (wide ? 0.34 : 0.75), lr: M.r(ahead) };
-    }
-    if (!this.cam || this.still) this.cam = want;
-    else { const k = 1 - Math.pow(0.04, dt); for (const n in want) this.cam[n] += (want[n] - this.cam[n]) * k; }
-    const v = this.cam;
-    this.camera.position.set(Math.cos(v.a) * v.d, v.y, Math.sin(v.a) * v.d);
-    this.camera.lookAt(Math.cos(v.a) * v.lr, v.ly, Math.sin(v.a) * v.lr);
-    this.sun.position.set(Math.cos(v.a + 0.7) * 6, v.ly + 6, Math.sin(v.a + 0.7) * 6);
-
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3;
-      if (this.p.life[i] <= 0) { this.p.pos[j] = 99; continue; }
-      this.p.life[i] -= dt;
-      this.p.vel[j + 1] -= 2.6 * dt;
-      for (let c = 0; c < 3; c++) this.p.pos[j + c] += this.p.vel[j + c] * dt;
-    }
-    this.points.geometry.attributes.position.needsUpdate = true;
-    this.points.geometry.attributes.color.needsUpdate = true;
-  }
-
-  dispose() {
-    cancelAnimationFrame(this.raf);
-    window.removeEventListener('resize', this.onResize);
-    this.wrap = null;
-    this.steps.dispose();
-    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
-  }
-}
 
 // Kolaydan Zora (Zirve Tırmanışı): seviye haritası → 10 öğrenme kartı → 10 soruluk test → sonuç.
 //  * Kartlar ÖĞRETİR, puan/ilerleme yazmaz; ilerlemeyi test yazar (WordStore.recordMistake/recordSuccess).
@@ -7857,18 +7544,19 @@ class StepByStepLessonsGame extends MqScreen {
   }
 
   _on(id, fn) { this.on(id, fn); }
+  get heading() { return 'Kolaydan Zora'; }
 
   _exitTitle(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
 
   _loading(text) {
     this.phase = 'loading';
     this._clearTimers();
-    this.frame(2, `${this._exitTitle('Kolaydan Zora')}<div class="ls-state"><p role="status">${text}</p></div>`);
+    this.frame(2, `${this._exitTitle(this.heading)}<div class="ls-state"><p role="status">${text}</p></div>`);
   }
 
   _error(title, message, retry) {
     this.phase = 'error';
-    this.frame(2, `${this._exitTitle('Kolaydan Zora')}
+    this.frame(2, `${this._exitTitle(this.heading)}
       <div class="ls-state"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p></div>
       <div class="ls-foot">
         ${retry ? '<button type="button" id="lesson-error-retry" class="wk-main">Tekrar dene</button>' : ''}
@@ -8213,16 +7901,7 @@ class StepByStepLessonsGame extends MqScreen {
       AudioService.playSfx('wrong');
     }
     this._saveOpen();
-    const list = document.getElementById('ls-opts');
-    if (list) {
-      list.classList.remove('mq-enter');
-      list.querySelectorAll('.mq-opt').forEach((b, k) => {
-        const right = q.options[k].ok;
-        b.disabled = true;
-        b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
-        if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
-      });
-    }
+    this._mark('ls-opts', q.options, i);
     const live = document.getElementById('mq-live');
     if (live) live.textContent = ok ? 'Doğru' : 'Yanlış';
     this.waiting = !ok || q.kind === 'sentence';       // cümlede çeviri okunabilsin diye doğruda da beklenir
@@ -8231,6 +7910,19 @@ class StepByStepLessonsGame extends MqScreen {
     if (!ok) this._later(() => this._explain(i), StepByStepLessonsGame.WRONG_DELAY);
     else if (q.kind === 'sentence') this._sentenceDone();
     else { this.fit(); this._later(() => this.next(true), StepByStepLessonsGame.CORRECT_DELAY); }
+  }
+
+  // Cevaptan sonra şıklar: doğrusu dolar (✓), seçilen yanlışın üstü çizilir (✗)
+  _mark(id, options, i) {
+    const list = document.getElementById(id);
+    if (!list) return;
+    list.classList.remove('mq-enter');
+    list.querySelectorAll('.mq-opt').forEach((b, k) => {
+      const right = options[k].ok;
+      b.disabled = true;
+      b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
+      if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+    });
   }
 
   // Doğru cümle sorusu: cümle tamamlanır, çevirisi yazar, yalnızca doğru şık kalır
@@ -8508,78 +8200,18 @@ class LevelTestGame extends StepByStepLessonsGame {
     return shuffleArray([{ text: askTr(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, 'tr').map(d => ({ text: askTr(d), ok: false, word: d }))]);
   }
 
-  // --- Eski 3D görünüm yardımcıları (yalnızca seviye testi) ---
-  _load3d() {
-    loadThree().then(T => {
-      if (!T || this.phase === 'destroyed') return;
-      try { this.scene3d = new MountainScene3D(T, this.reducedMotion); } catch (e) { console.warn('3D dağ açılamadı:', e); return; }
-      this.scene3d.setLevels(this.levels);
-      this._place();
-      this._mount();
-    });
+  constructor() {
+    super();
+    this.cls = 'ls lt';
   }
 
-  // Tuvali o anki ekranın #ls3d-view kutusuna taşır (yoksa çizimi durdurur)
-  _mount() {
-    const v = document.getElementById('ls3d-view');
-    if (!this.scene3d) return;
-    if (v) { v.classList.remove('hidden'); this.scene3d.attach(v); } else this.scene3d.detach();
-  }
-
-  _html(html) {
-    const stage = this.stage;
-    if (!stage) return;
-    if (this.scene3d) this.scene3d.detach();
-    stage.innerHTML = html;
-    if (window.lucide) window.lucide.createIcons();
-    this._mount();
-  }
-
-  _wrap(inner, cls = '') { return `<div class="mc3d ls3d w-full ${cls} flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">${inner}</div>`; }
-
-  _loading(text) {
-    this.phase = 'loading';
-    this._clearTimers();
-    this._html(`<div class="flex flex-col items-center p-8 gap-3 text-center"><div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div><span class="text-white font-bold text-sm">${text}</span></div>`);
-  }
-
-  _error(title, message, retry) {
-    this.phase = 'error';
-    this._html(`<div class="text-center p-8 max-w-md">
-        <h3 class="text-xl font-bold font-display text-white mb-2">${escapeHtml(title)}</h3>
-        <p class="text-slate-400 text-sm mb-6">${escapeHtml(message)}</p>
-        <div class="flex flex-wrap justify-center gap-3">
-          ${retry ? '<button id="lesson-error-retry" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm transition">Tekrar Dene</button>' : ''}
-          <button id="lesson-exit" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
-        </div></div>`);
-    this._on('lesson-error-retry', retry);
-    this._on('lesson-exit', () => closeGame());
-  }
-
-  _setLevels(levels, userLevel, ready) {
-    super._setLevels(levels, userLevel, ready);
-    if (this.scene3d) this.scene3d.setLevels(this.levels);
-  }
-
-  destroy() {
-    super.destroy();
-    if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; }
-  }
+  get heading() { return 'Seviyemi bul'; }
 
   async init() {
-    setGameHeader('Seviyemi Bul', 'Birkaç dakikada size uygun başlangıç seviyesi');
+    setGameHeader('Seviyemi Bul', 'Size uygun başlangıç seviyesi');
     updateGameScore(0);
-    this._load3d();
     this.intro();
   }
-
-  _place() {
-    if (this.phase === 'intro') this.scene3d.roam(1, 0);
-    else if (this.phase === 'test') this._climbTo(LevelEstimator.estimate(this.log), true);
-    else if (this.phase === 'verdict') this.scene3d.roam(this.found.level, (this.found.level - 1) / 5);
-  }
-
-  _climbTo(est, instant) { if (this.scene3d) this.scene3d.roam(est.level, this.log.length ? Math.min(0.98, est.height) : 0, instant); }
 
   intro() {
     this.phase = 'intro';
@@ -8589,22 +8221,17 @@ class LevelTestGame extends StepByStepLessonsGame {
     if (all.length < LevelTestGame.SMALL) { this._error('Kelime Az', `Seviyenizi ölçebilmek için listenizde en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).`); return; }
     this.bank = LevelTestGame.bank(all);
     const last = LevelTestGame.last(this._uid);
-    this._html(this._wrap(`
-      <div class="ls3d-quiz lt3d">
-        <div class="ls3d-view hidden" id="ls3d-view"></div>
-        <div class="ls3d-main lt3d-intro">
-          <h3 class="text-2xl font-bold font-display text-white mb-3">Hangi seviyeden başlamalısınız?</h3>
-          <p>Size İngilizce kelimeler göstereceğim, Türkçe karşılığını seçeceksiniz. Bildikçe zorlaşır, takıldıkça kolaylaşır.</p>
-          <ul>
-            <li>En fazla ${LevelEstimator.MAX} soru.</li>
-            <li>Bilmediğiniz kelimede tahmin yürütmeyin, <b>Bilmiyorum</b> deyin. Sonuç daha doğru çıkar.</li>
-            <li>Bu bir sınav değil: yanlışlarınız Zorlu Kelimeler listesine eklenmez.</li>
-          </ul>
-          ${last ? `<p class="lt3d-last">Son sonucunuz: <b>Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]}</b> (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
-          <button id="lt-start" class="ls3d-go">Teste Başla</button>
-          <button id="lt-map" class="ls3d-sub w-full">Kolaydan Zora haritasına git</button>
-        </div>
-      </div>`, 'max-w-4xl'));
+    this.frame(2, `${this._exitTitle(this.heading)}
+      <div class="ls-state">
+        <p>En fazla ${LevelEstimator.MAX} soru.</p>
+        <p>Bilmiyorsanız “Bilmiyorum” deyin, tahmin etmeyin.</p>
+        <p>Sonuç kelime ilerlemenizi değiştirmez.</p>
+        ${last ? `<p class="lt-last">Son sonucunuz: Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]} (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
+      </div>
+      <div class="ls-foot">
+        <button type="button" id="lt-start" class="wk-main">Başla</button>
+        <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
+      </div>`);
     this._on('lt-start', () => { AudioService.playSfx('click'); this.startTest(); });
     this._on('lt-map', () => this._lessons());
   }
@@ -8621,44 +8248,33 @@ class LevelTestGame extends StepByStepLessonsGame {
     this.log = [];                 // { level, result, word, picked }
     this.found = null;
     this._question();
-    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  // Soru sayısı baştan belli değildir: toplam yazılmaz, çubuk en çok soruya göre dolar
   _question() {
     this.q = LevelTestGame.question(this.bank, this.log);
     if (!this.q) { this._verdict(); return; }             // kelimeler tükendi (çok küçük liste)
-    const w = this.q.word;
+    const q = this.q, n = this.log.length;
     this.locked = false;
-    const n = this.log.length, longest = String(w.en).split(/\s+/).reduce((m, x) => Math.max(m, x.length), 1);
-    this._html(this._wrap(`
-      <div class="ls3d-quiz lt3d">
-        <div class="ls3d-view hidden" id="ls3d-view"></div>
-        <div class="ls3d-main">
-          <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-2 px-1">
-            <span class="font-semibold">Soru <b class="text-slate-200">${n + 1}</b></span><span>en fazla ${LevelEstimator.MAX}</span>
-          </div>
-          <div class="lt3d-bar" aria-hidden="true"><i style="width:${(n / LevelEstimator.MAX) * 100}%"></i></div>
-          <div class="mc3d-scene lt3d-scene" id="mc3d-scene">
-            <div class="mc3d-card ${this.reducedMotion ? '' : 'mc3d-enter'}" id="mc3d-card"><div class="mc3d-flip">
-              <div class="mc3d-layer" style="--z:-2px"></div><div class="mc3d-layer" style="--z:-5px"></div><div class="mc3d-layer" style="--z:-8px"></div>
-              <div class="mc3d-face mc3d-front">
-                <div class="mc3d-glow"></div>
-                <div class="relative text-center px-1 my-auto">
-                  <span class="mc3d-label">Türkçe karşılığı hangisi?</span>
-                  <h2 class="mc3d-word" style="--len:${Math.min(22, longest)}">${escapeHtml(w.en)}</h2>
-                </div>
-              </div>
-            </div></div>
-          </div>
-          <div class="mc3d-options ls3d-options">
-            ${this.q.options.map((o, i) => `<button class="mc3d-key" data-i="${i}"><span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${trHtml(o.text)}</span></span></button>`).join('')}
-          </div>
-          <button id="lt-idk" class="ls3d-sub w-full">Bilmiyorum</button>
+    this.frame(2, `
+      <div class="mq-up">
+        <div class="mq-top">${this.exitHtml()}
+          <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${n / LevelEstimator.MAX})"></i></div>
+          <span class="mq-no">${n + 1}. soru</span></div>
+        <div class="mq-word">
+          <h1 lang="en">${escapeHtml(q.word.en)}</h1>
+          <div class="mq-ask"><span>Türkçesi hangisi?</span></div>
         </div>
-      </div>`, 'max-w-4xl'));
-    document.querySelectorAll('.ls3d-options .mc3d-key').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
+      </div>
+      <div class="mq-opts" id="lt-opts">
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span>${trHtml(o.text)}</span></button>`).join('')}
+      </div>
+      <button type="button" class="lt-idk" id="lt-idk">Bilmiyorum</button>`);
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
     this._on('lt-idk', () => this.answer(-1));
-    attachCardTilt(document.getElementById('mc3d-scene'), document.getElementById('mc3d-card'), this.reducedMotion);
+    this.fit();
+    document.getElementById('lt-opts').classList.add('mq-enter');
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'test' && this.q === q && !this.locked) this.fit(); });
   }
 
   // i = şık, -1 = Bilmiyorum
@@ -8670,13 +8286,10 @@ class LevelTestGame extends StepByStepLessonsGame {
     const result = !o ? 'idk' : o.ok ? 'ok' : 'bad';
     this.log.push({ level: this.q.level, result, word: this.q.word, picked: o && o.word });
     AudioService.playSfx(result === 'ok' ? 'correct' : result === 'bad' ? 'wrong' : 'click');
-    updateGameScore(this.log.filter(x => x.result === 'ok').length);
-    document.querySelectorAll('.ls3d-options .mc3d-key').forEach((b, k) => { b.disabled = true; b.classList.add(this.q.options[k].ok ? 'correct' : k === i ? 'wrong' : 'dim'); });
+    this._mark('lt-opts', this.q.options, i);
     const idk = document.getElementById('lt-idk');
     if (idk) idk.disabled = true;
-    const est = LevelEstimator.estimate(this.log);
-    this._climbTo(est);
-    if (result === 'bad' && this.scene3d) this.scene3d.slip();
+    this.say(result === 'ok' ? 'Doğru' : result === 'bad' ? 'Yanlış' : 'Doğrusu işaretlendi');
     this._later(() => { if (LevelEstimator.done(this.log)) this._verdict(); else this._question(); }, result === 'ok' ? 700 : 1400);
   }
 
@@ -8696,36 +8309,53 @@ class LevelTestGame extends StepByStepLessonsGame {
     if (run !== this.run || this.phase === 'destroyed') return;
     if (res) this._setLevels(res.levels, res.new_level, true); else LevelFocus.update(est.level, true);
     this._renderVerdict(!!res);
+    AudioService.playSfx('win');
   }
 
   _renderVerdict(saved) {
     this.phase = 'verdict';
     const r = this.found, L = r.level, total = this.sizes.reduce((a, b) => a + b, 0), missed = this.log.filter(x => x.result !== 'ok');
+    const none = !this.log.some(x => x.result === 'ok');     // hiç bilinmediyse sıfır dolu yüzde satırları gösterilmez
     const why = L === 1 ? 'Temeli sağlam kuralım: en kolay kelimelerden başlıyoruz.'
       : L === 5 && r.known[4] >= 80 ? 'Listenin en zor kelimelerini bile büyük ölçüde biliyorsunuz. Geriye eksikleri tamamlamak kaldı.'
-      : `Daha kolay seviyelerdeki kelimelerin çoğunu biliyorsunuz; yeni kelime kazancınız en çok burada olur.`;
-    this._html(this._wrap(`
-        <div class="ls3d-view end lt3d-end hidden" id="ls3d-view"></div>
-        <p class="text-sm text-slate-400 mt-3">Başlangıç noktanız</p>
-        <h3 class="text-2xl font-bold font-display text-white mb-1">Seviye ${L} · ${StepByStepLessonsGame.LEVELS[L - 1]}</h3>
-        <p class="text-slate-300 text-sm mb-3 text-center">${why}</p>
-        <div class="lt3d-levels">
-          ${r.known.map((p, i) => (this.sizes[i] ? `<div class="${i === L - 1 ? 'on' : ''}" style="--c:${MountainScene3D.COLORS[i]}"><span class="ls3d-num">${i + 1}</span><b>${StepByStepLessonsGame.LEVELS[i]}</b><span class="ls3d-bar"><i style="width:${p}%"></i></span><small>%${p}</small></div>` : '')).join('')}
+      : 'Daha kolay seviyelerdeki kelimelerin çoğunu biliyorsunuz; yeni kelime kazancınız en çok burada olur.';
+    this.frame(2, `${this._exitTitle(this.heading)}
+      <div class="mq-page">
+        <p class="lt-over">Başlangıç noktanız</p>
+        <p class="mq-big">Seviye ${L}</p>
+        <p class="lt-name">${StepByStepLessonsGame.LEVELS[L - 1]}</p>
+        <p class="mq-sum">${why}</p>
+        ${saved ? '' : '<div class="ls-warn" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lt-resend">Şimdi dene</button></div>'}
+        ${none ? '' : `<h2>Tahminen bildiğiniz oran</h2>
+        <div class="ls-levels">
+          ${r.known.map((p, i) => (this.sizes[i] ? `<div class="ls-level ${i === L - 1 ? 'on' : ''}">
+              <span class="ls-name">Seviye ${i + 1} · ${StepByStepLessonsGame.LEVELS[i]}</span><span class="ls-count">%${p}</span>
+              <span class="ls-line" aria-hidden="true"><i style="width:${p}%"></i></span>
+            </div>` : '')).join('')}
+        </div>`}
+        <p class="lt-note">${r.count >= total * 0.05 ? `Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). ` : ''}Oyunlarda yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsiniz.</p>
+        ${missed.length ? `<h2>Tanışacağınız kelimeler</h2><div class="lt-missed">${missed.map(x => `<div class="mq-miss"><div><b lang="en">${escapeHtml(x.word.en)}</b><span>${trHtml(x.word.tr)}</span></div></div>`).join('')}</div>` : ''}
+      </div>
+      <div class="ls-foot">
+        <button type="button" id="lt-go" class="wk-main">Seviye ${L} dersine başla</button>
+        <button type="button" id="lt-home" class="wk-dark">Ana ekrana dön</button>
+        <div class="ls-links">
+          <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
+          ${missed.length ? '<button type="button" id="lt-cards" class="wk-link">Bilmediklerimi çalış</button>' : ''}
         </div>
-        <p class="text-xs text-slate-400 text-center mt-2">${r.count >= total * 0.05 ? `Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). ` : ''}Oyunlarda yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsiniz.</p>
-        ${saved ? '' : '<div class="ls3d-warn mt-3" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span></div>'}
-        <div class="ls3d-actions">
-          <button id="lt-go" class="ls3d-go">Seviye ${L} derslerine başla</button>
-          ${missed.length ? '<button id="lt-cards" class="ls3d-sub">Bilmediklerimi kartlarla çalış</button>' : ''}
-          <button id="lt-map" class="ls3d-sub">Haritaya git</button>
-        </div>
-        ${missed.length ? `<div class="ls3d-missed lt3d-missed"><h4>Testte bilmedikleriniz</h4>${missed.map(x => `<p><b>${escapeHtml(x.word.en)}</b> ${trHtml(x.word.tr)}</p>`).join('')}</div>` : ''}`, 'max-w-lg'));
-    if (this.scene3d) { this._place(); this.scene3d.celebrate(); }
-    AudioService.playSfx('win');
-    window.scrollTo({ top: 0, behavior: 'auto' });
+      </div>`);
     this._on('lt-go', () => { AudioService.playSfx('click'); this._lessons(L); });
+    this._on('lt-home', () => closeGame());
     this._on('lt-map', () => this._lessons());
     this._on('lt-cards', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed.map(x => x.word)); currentGameInstance.init(); });
+    this._on('lt-resend', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      const run = this.run, res = await this._sync() || LessonQueue.sentAlready(this._uid);   // arka planda gitmiş olabilir
+      if (run !== this.run || this.phase !== 'verdict') return;
+      b.disabled = false;
+      if (res) { this._setLevels(res.levels, res.new_level, true); this._renderVerdict(true); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
+    });
   }
 
   _onKey(e) {
