@@ -16,6 +16,7 @@ Kurallar: aynı anda tek ajan · yalnızca çalışma dalı · her adımdan sonr
 Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi döngüsü · veri silme · oyun ekleme, kaldırma, birleştirme · ad, simge, para modeli · ücretli ya da yeni dış servis, kurulum, dışarıdan kod/görsel/ses · yeni 3D sahne · hatırlatma/bildirim.
 
 ## Durum
+**DURDU (kullanıcı "ajanı durdur" dedi, 25 Aralık 2026).** Zamanlanmış görev silindi. Kullanıcı isteyince Tur 2 incelemesinden, baştan sürer.
 - [x] Tur 1 · İncele → `turlar/tur-1-rapor.md`
 - [x] Tur 1 · Karar → `turlar/tur-1-karar.md` (kodlarken kararlar oradan okunur)
 - [x] 1.1 Çift dokunuş koruması (400 ms; Kartlar + ortak `MqScreen`)
