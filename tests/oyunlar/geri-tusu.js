@@ -6,7 +6,8 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await page.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
   await page.goto('http://localhost:'+process.env.PORT+'/'); await page.waitForTimeout(600); await page.addStyleTag({content:'.hidden{display:none !important}'});
   await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
-  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.classList.add('hidden');});
+  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
+  await page.waitForTimeout(200);
   return {page,errs};}
 // Telefonun geri tuşu: oyundan ana ekrana döner, uygulamadan çıkmaz
 (async()=>{

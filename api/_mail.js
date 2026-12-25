@@ -64,18 +64,18 @@ async function send(to, subject, html, text) {
 
 async function sendPasswordReset(to, username, token) {
   const link = `${appUrl()}/?reset=${encodeURIComponent(token)}`;
-  const html = layout('Şifre yenileme', `Merhaba <b>${esc(username)}</b>, hesabın için şifre yenileme isteği aldık. Yeni şifreni belirlemek için aşağıdaki butona tıkla. Bağlantı <b>30 dakika</b> geçerlidir ve yalnızca bir kez kullanılabilir.`,
-    'Yeni şifre belirle', link, 'Bu isteği sen yapmadıysan bu e-postayı yok say; şifren değişmez.');
-  const text = `Merhaba ${username},\n\nYeni şifreni belirlemek için bu bağlantıyı aç (30 dakika geçerli, tek kullanımlık):\n${link}\n\nBu isteği sen yapmadıysan bu e-postayı yok say.`;
-  await send(to, 'Şifre yenileme bağlantın', html, text);
+  const html = layout('Şifre yenileme', `Merhaba <b>${esc(username)}</b>, hesabınız için şifre yenileme isteği aldık. Yeni şifrenizi belirlemek için aşağıdaki düğmeye dokunun. Bağlantı <b>30 dakika</b> geçerlidir ve yalnızca bir kez kullanılabilir.`,
+    'Yeni şifre belirle', link, 'Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın; şifreniz değişmez.');
+  const text = `Merhaba ${username},\n\nYeni şifrenizi belirlemek için bu bağlantıyı açın (30 dakika geçerli, tek kullanımlık):\n${link}\n\nBu isteği siz yapmadıysanız bu e-postayı dikkate almayın.`;
+  await send(to, 'Şifre yenileme bağlantınız', html, text);
 }
 
 async function sendEmailVerification(to, username, token) {
   const link = `${appUrl()}/?verify_email=${encodeURIComponent(token)}`;
-  const html = layout('E-posta adresini doğrula', `Merhaba <b>${esc(username)}</b>, bu adresi şifre yenileme için hesabına eklemek istedin. Onaylamak için aşağıdaki butona tıkla. Bağlantı <b>24 saat</b> geçerlidir.`,
-    'E-postamı doğrula', link, 'Bu isteği sen yapmadıysan bu e-postayı yok say; adres hesaba eklenmez.');
-  const text = `Merhaba ${username},\n\nE-posta adresini doğrulamak için bu bağlantıyı aç (24 saat geçerli):\n${link}`;
-  await send(to, 'E-posta adresini doğrula', html, text);
+  const html = layout('E-posta adresinizi doğrulayın', `Merhaba <b>${esc(username)}</b>, bu adresi şifre yenileme için hesabınıza eklemek istediniz. Onaylamak için aşağıdaki düğmeye dokunun. Bağlantı <b>24 saat</b> geçerlidir.`,
+    'E-postamı doğrula', link, 'Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın; adres hesaba eklenmez.');
+  const text = `Merhaba ${username},\n\nE-posta adresinizi doğrulamak için bu bağlantıyı açın (24 saat geçerli):\n${link}`;
+  await send(to, 'E-posta adresinizi doğrulayın', html, text);
 }
 
 module.exports = { mailConfigured, sendPasswordReset, sendEmailVerification, appUrl };

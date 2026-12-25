@@ -1234,31 +1234,36 @@ const AudioService = {
   }
 };
 
-// 4. Toast Bildirim Sistemi
+// 4. Toast Bildirim Sistemi: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir.
+const TOAST_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.500 20h19zM12 10v4M12 17.200v.1"/></svg>';
+let toastTimer = null;
 function showToast(message, type = 'info') {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
+  const box = document.getElementById('toast-container');
+  if (!box) return;
+  // Açık pencere (<dialog>) sayfanın üstündeki katmandadır: bildirim onun içinde durur, yoksa perdenin altında kalır
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (box.parentNode !== host) host.appendChild(box);
+  const text = String(message);
+  let toast = box.firstElementChild;
+  if (!toast || toast.dataset.msg !== text || toast.dataset.type !== type) {
+    box.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.dataset.msg = text;
+    toast.dataset.type = type;
+    toast.innerHTML = `${type === 'error' || type === 'warning' ? TOAST_ICON : ''}<span>${escapeHtml(text)}</span>`;
+    box.replaceChildren(toast);
+  }
+  requestAnimationFrame(() => placeToast(box));   // ekran bu çağrıdan sonra çizilmiş olabilir
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.replaceChildren(), Math.min(6000, Math.max(2500, 1500 + text.length * 55)));
+}
 
-  const toast = document.createElement('div');
-  const colors = {
-    info: 'bg-slate-800 text-brand-300 border-brand-500/40',
-    success: 'bg-slate-800 text-emerald-400 border-emerald-500/40',
-    warning: 'bg-slate-800 text-amber-400 border-amber-500/40',
-    error: 'bg-slate-800 text-rose-400 border-rose-500/40'
-  };
-
-  toast.className = `pointer-events-auto flex items-center space-x-2 px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
-  toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-  container.appendChild(toast);
-
-  requestAnimationFrame(() => {
-    toast.classList.remove('translate-y-2', 'opacity-0');
-  });
-
-  setTimeout(() => {
-    toast.classList.add('opacity-0', 'translate-y-2');
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
+// Oyunda üst çubuğun hemen altına; başka her yerde CSS'teki üst boşluk geçerli
+function placeToast(box) {
+  const play = document.querySelector('#game-play-view:not(.hidden)');
+  const bar = play && (play.querySelector('.wk-top, .mq-top') || play.firstElementChild);
+  box.style.top = bar ? `${Math.max(8, Math.round(bar.getBoundingClientRect().bottom) + 8)}px` : '';
 }
 
 // 4.1. Güvenli HTML kaçışı ve tek kelimelik İngilizce havuz filtreleri
@@ -1345,6 +1350,7 @@ const HomeScreen = {
     if (window.lucide) window.lucide.createIcons();
     const st = history.state;
     this.show(st && this.PAGES.includes(st.sayfa) ? st.sayfa : 'bugun');
+    if (st && st.pencere) BackButton.sheetClosed();   // sayfa pencere açıkken yenilendiyse kaydı geri al
   },
 
   // Menüden geçiş. Bugün dışındaki bölümler için geçmişte tek kayıt durur: telefonun geri tuşu önce Bugün'e döner.
@@ -1376,7 +1382,7 @@ const HomeScreen = {
 
   openPool() {
     const d = this.el('pool-sheet');
-    if (d && !d.open) d.showModal();
+    if (d) Sheet.open(d);
   },
   closePool() {
     ['pool-sheet', 'word-sheet'].forEach(id => { const d = this.el(id); if (d && d.open) d.close(); });
@@ -1392,7 +1398,7 @@ const HomeScreen = {
     d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
     const box = this.el('word-sheet-sent');
     box.innerHTML = '';
-    if (!d.open) d.showModal();
+    Sheet.open(d);
     SentenceBank.load().then(() => {
       const s = this.wordOpen === w.en && d.open ? SentenceBank.get(w) : null;
       if (s) box.innerHTML = `<h3>Örnek cümle</h3><p lang="en">${SentenceBank.filled(s)}</p><p class="hs-sub">${escapeHtml(s.tr)}</p>`;
@@ -2069,10 +2075,30 @@ function closeGame() {
 
 // Telefonun / tarayıcının geri tuşu: oyundayken uygulamadan çıkmaz, ana ekrana döner.
 // Oyun açıkken geçmişte tek bir ek kayıt durur; oyun başka yoldan kapanınca o kayıt geri alınır.
+// Alttan açılan pencereler (<dialog class="hs-sheet">): açıkken geçmişte tek bir ek kayıt durur, geri tuşu yalnızca pencereyi kapatır.
+const Sheet = {
+  anyOpen() { return !!document.querySelector('dialog.hs-sheet[open]'); },
+  open(d) { if (!d.open) d.showModal(); BackButton.sheetOpened(); },
+  closeAll() { document.querySelectorAll('dialog.hs-sheet[open]').forEach(d => d.close()); }
+};
+// "close" olayı yukarı çıkmaz, yakalama aşamasında dinlenir (✕, perde, Esc, Android geri: hepsi buraya gelir)
+document.addEventListener('close', (e) => {
+  if (!e.target.classList || !e.target.classList.contains('hs-sheet')) return;
+  const box = document.getElementById('toast-container');
+  if (box && e.target.contains(box)) document.body.appendChild(box);
+  if (!Sheet.anyOpen()) BackButton.sheetClosed();
+}, true);
+
 const BackButton = {
   own: false,          // bekleyen popstate bizim history.back() çağrımızdan mı?
   armed() { return !!(history.state && history.state.oyun); },
   opened() { if (!this.armed()) history.pushState({ oyun: true }, ''); },
+  sheetOpened() { const st = history.state || {}; if (!st.pencere) history.pushState({ ...st, pencere: true }, ''); },
+  sheetClosed() {
+    if (this.own || !(history.state && history.state.pencere)) return;
+    this.own = true;
+    history.back();
+  },
   closed() {
     if (!this.armed() || this.own) return;
     this.own = true;
@@ -2083,7 +2109,9 @@ const BackButton = {
       this.own = false;
       if (currentGameInstance) this.opened();   // kapanır kapanmaz yeni oyun açıldıysa kaydı yeniden koy
       else if (HomeScreen.page !== 'bugun' && !(history.state && history.state.sayfa)) history.pushState({ sayfa: HomeScreen.page }, '');
-    } else if (currentGameInstance && !this.armed()) closeGame();
+      if (Sheet.anyOpen()) this.sheetOpened();   // kapanır kapanmaz yeni pencere açıldıysa
+    } else if (Sheet.anyOpen()) Sheet.closeAll();   // geri tuşu: yalnızca pencere kapanır, arkadaki bölüm değişmez
+    else if (currentGameInstance && !this.armed()) closeGame();
     else if (!currentGameInstance) HomeScreen.show((history.state && history.state.sayfa) || 'bugun');
   }
 };
@@ -2320,6 +2348,17 @@ class FlashcardsGame {
     this.on('fc-start', () => this.startDeck());
   }
 
+  // Kartın içinde alta kalan satırı görünür yap: kart uzaması bittikten sonra yalnızca iç alan kayar
+  reveal(el) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      const box = el.closest('.wk-body');
+      if (!box) return;
+      const over = el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+      if (over > 0) box.scrollBy({ top: over + 8, behavior: still ? 'auto' : 'smooth' });
+    }, still ? 0 : 320);
+  }
+
   pickDir() {
     const d = this.settings.dir;
     if (d === 'mixed') return Math.random() < 0.5 ? 'en-tr' : 'tr-en';
@@ -2506,8 +2545,10 @@ class FlashcardsGame {
     this.on('fc-star-btn', () => { toggleStudyListHandler(word.en); this.renderStar(); });
     card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(word.en); }));
     card.querySelectorAll('.wk-chip.has-tr').forEach(b => b.addEventListener('click', () => {
-      document.getElementById('wk-syn-tr').textContent = `${b.dataset.en}: ${keepSuffix(b.dataset.tr)}`;
+      const out = document.getElementById('wk-syn-tr');
+      out.textContent = `${b.dataset.en}: ${keepSuffix(b.dataset.tr)}`;
       this.size();
+      this.reveal(out);
     }));
 
     card.addEventListener('pointerdown', (e) => {
@@ -3622,7 +3663,7 @@ class DifficultWordsGame {
                   <i data-lucide="volume-2" class="w-4 h-4 text-rose-400"></i> Dinle
                 </button>
                 <span class="text-slate-400 flex items-center gap-1">
-                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için tıkla
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için dokunun
                 </span>
               </div>
             </div>
@@ -4908,7 +4949,7 @@ class MiniExamGame {
     const blank = this.questions.filter(q => q.choice === null).length;
     const flagged = this.questions.filter(q => q.flag).length;
     const parts = [blank ? `${blank} boş` : '', flagged ? `${flagged} işaretli` : ''].filter(Boolean).join(', ');
-    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorun var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
+    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorunuz var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
     this.confirming = true;
     document.getElementById('me-confirm').hidden = false;
     document.getElementById('me-cancel').focus({ preventScroll: true });
@@ -8473,8 +8514,10 @@ class LevelTestGame extends StepByStepLessonsGame {
 
   // Soru bankası: çabuk okunabilen kelimeler (uzun anlamlı kayıtlar kelime bilgisini değil okuma hızını ölçer)
   static bank(all) {
-    let short = all.filter(w => w.tr.length <= 70 && w.en.length <= 26);
-    if (short.length < this.SMALL) short = all;
+    let clean = all.filter(w => !w.en.includes('.'));   // "b. c" gibi noktalı kayıtlar sorulmaz (veri değişmez)
+    if (clean.length < this.SMALL) clean = all;
+    let short = clean.filter(w => w.tr.length <= 70 && w.en.length <= 26);
+    if (short.length < this.SMALL) short = clean;
     return [1, 2, 3, 4, 5].map(L => {
       const mine = shuffleArray(short.filter(w => (Number(w.ydsLevel) || 1) === L));
       return { all: mine, next: mine.slice() };
@@ -8526,11 +8569,11 @@ class LevelTestGame extends StepByStepLessonsGame {
           <h3 class="text-2xl font-bold font-display text-white mb-3">Hangi seviyeden başlamalısınız?</h3>
           <p>Size İngilizce kelimeler göstereceğim, Türkçe karşılığını seçeceksiniz. Bildikçe zorlaşır, takıldıkça kolaylaşır.</p>
           <ul>
-            <li>En fazla ${LevelEstimator.MAX} soru, yaklaşık 3 dakika.</li>
+            <li>En fazla ${LevelEstimator.MAX} soru.</li>
             <li>Bilmediğiniz kelimede tahmin yürütmeyin, <b>Bilmiyorum</b> deyin. Sonuç daha doğru çıkar.</li>
             <li>Bu bir sınav değil: yanlışlarınız Zorlu Kelimeler listesine eklenmez.</li>
           </ul>
-          ${last ? `<p class="lt3d-last">Son sonucun: <b>Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]}</b> (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
+          ${last ? `<p class="lt3d-last">Son sonucunuz: <b>Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]}</b> (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
           <button id="lt-start" class="ls3d-go">Teste Başla</button>
           <button id="lt-map" class="ls3d-sub w-full">Kolaydan Zora haritasına git</button>
         </div>
@@ -8631,25 +8674,25 @@ class LevelTestGame extends StepByStepLessonsGame {
   _renderVerdict(saved) {
     this.phase = 'verdict';
     const r = this.found, L = r.level, total = this.sizes.reduce((a, b) => a + b, 0), missed = this.log.filter(x => x.result !== 'ok');
-    const why = L === 1 ? 'Temelden sağlam başlayalım: önce en sık kullanılan kelimeler.'
+    const why = L === 1 ? 'Temeli sağlam kuralım: en kolay kelimelerden başlıyoruz.'
       : L === 5 && r.known[4] >= 80 ? 'Listenin en zor kelimelerini bile büyük ölçüde biliyorsunuz. Geriye eksikleri tamamlamak kaldı.'
       : `Daha kolay seviyelerdeki kelimelerin çoğunu biliyorsunuz; yeni kelime kazancınız en çok burada olur.`;
     this._html(this._wrap(`
         <div class="ls3d-view end lt3d-end hidden" id="ls3d-view"></div>
-        <p class="text-sm text-slate-400 mt-3">Başlangıç noktan</p>
+        <p class="text-sm text-slate-400 mt-3">Başlangıç noktanız</p>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Seviye ${L} · ${StepByStepLessonsGame.LEVELS[L - 1]}</h3>
         <p class="text-slate-300 text-sm mb-3 text-center">${why}</p>
         <div class="lt3d-levels">
           ${r.known.map((p, i) => (this.sizes[i] ? `<div class="${i === L - 1 ? 'on' : ''}" style="--c:${MountainScene3D.COLORS[i]}"><span class="ls3d-num">${i + 1}</span><b>${StepByStepLessonsGame.LEVELS[i]}</b><span class="ls3d-bar"><i style="width:${p}%"></i></span><small>%${p}</small></div>` : '')).join('')}
         </div>
-        <p class="text-xs text-slate-400 text-center mt-2">Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). Oyunlarda da yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsin.</p>
+        <p class="text-xs text-slate-400 text-center mt-2">${r.count >= total * 0.05 ? `Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). ` : ''}Oyunlarda yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsiniz.</p>
         ${saved ? '' : '<div class="ls3d-warn mt-3" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span></div>'}
         <div class="ls3d-actions">
           <button id="lt-go" class="ls3d-go">Seviye ${L} derslerine başla</button>
           ${missed.length ? '<button id="lt-cards" class="ls3d-sub">Bilmediklerimi kartlarla çalış</button>' : ''}
           <button id="lt-map" class="ls3d-sub">Haritaya git</button>
         </div>
-        ${missed.length ? `<div class="ls3d-missed lt3d-missed"><h4>Testte bilmediklerin</h4>${missed.map(x => `<p><b>${escapeHtml(x.word.en)}</b> ${trHtml(x.word.tr)}</p>`).join('')}</div>` : ''}`, 'max-w-lg'));
+        ${missed.length ? `<div class="ls3d-missed lt3d-missed"><h4>Testte bilmedikleriniz</h4>${missed.map(x => `<p><b>${escapeHtml(x.word.en)}</b> ${trHtml(x.word.tr)}</p>`).join('')}</div>` : ''}`, 'max-w-lg'));
     if (this.scene3d) { this._place(); this.scene3d.celebrate(); }
     AudioService.playSfx('win');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -8676,7 +8719,7 @@ const Placement = {
   // Kolaydan zora; "rahatça anladığınız en zor cümle"
   LADDER: ['I drink tea every morning.','I have lived in this city since I was a child.','Despite the heavy rain, the match was not cancelled.','The proposal was rejected on the grounds that it was too costly.','Few foresaw how profoundly the discovery would alter the field.'],
   RESULT: ['',
-    'Temeli sağlam kuralım: en sık kullanılan kelimelerden başlıyoruz.',
+    'Temeli sağlam kuralım: en kolay kelimelerden başlıyoruz.',
     'Basit cümleleri anlıyorsunuz. Sırada günlük konuşmayı ve yazıyı açan kelimeler var.',
     'Günlük İngilizceniz oturmuş. Sırada gazete ve sınav metinlerine geçiş kelimeleri var.',
     'Uzun cümlelerin yapısını çözüyorsunuz. Sırada akademik metinlerin ve YDS\'nin kelimeleri var.',
@@ -8821,7 +8864,7 @@ const Welcome = {
     this.drawn = Date.now();
     this._on('wl-skip', () => this.finish(false));
     this.el.scrollTop = 0;
-    if (!document.querySelector('.modal-backdrop:not(.hidden)')) this.el.querySelector('h1').focus({ preventScroll: true });
+    if (!document.querySelector('.modal-backdrop:not(.hidden), dialog[open]')) this.el.querySelector('h1').focus({ preventScroll: true });
   },
   _on(id, fn) { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); },
   // Hızlı çift dokunuş, yeni açılan sayfanın şıkkını seçmesin
@@ -8900,7 +8943,7 @@ const Welcome = {
   // 1, 2, 3…: şıklar, sonra "Emin değilim"
   _onKey(e) {
     if (!['cumle', 'metin'].includes(this.step) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
-    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    if (document.querySelector('.modal-backdrop:not(.hidden), dialog[open]')) return;
     const b = this.el.querySelectorAll('.wl-opt, .wl-idk')[Number(e.key) - 1];
     if (b) { e.preventDefault(); b.click(); }
   }
@@ -8980,43 +9023,44 @@ const AuthStore = {
     }
   },
 
+  // Hesap pencereleri: kelime kartı ve havuz paneliyle aynı aile (<dialog class="hs-sheet">)
   simpleModal(id, title, bodyHtml) {
-    let modal = document.getElementById(id);
-    if (modal) modal.remove();
-    modal = document.createElement('div');
+    const old = document.getElementById(id);
+    if (old) old.remove();
+    const modal = document.createElement('dialog');
     modal.id = id;
-    modal.className = 'modal-backdrop';
+    modal.className = 'hs-sheet hs-form';
+    modal.setAttribute('aria-labelledby', `${id}-title`);
     modal.innerHTML = `
-      <div class="modal-container max-w-sm p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-display font-bold text-white text-lg">${title}</h3>
-          <button type="button" class="am-close p-1 rounded text-slate-400 hover:text-white" title="Kapat">✕</button>
-        </div>
+      <div>
+        <div class="sh-top"><h2 id="${id}-title">${title}</h2><button type="button" class="am-close sh-x" aria-label="Kapat">✕</button></div>
         ${bodyHtml}
       </div>`;
     document.body.appendChild(modal);
-    const close = () => modal.remove();
+    const close = () => modal.close();
+    modal.addEventListener('close', () => modal.remove());
     modal.querySelector('.am-close').addEventListener('click', close);
-    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });   // perdeye dokunma
+    Sheet.open(modal);
     return { modal, close };
   },
 
   openForgotModal() {
-    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const prefill = (document.getElementById('gate-username') || {}).value || '';
     const { modal } = this.simpleModal('forgot-modal', 'Şifremi Unuttum', `
-      <p class="text-xs text-slate-400 mb-3">Hesabınıza eklediğiniz e-posta adresini ya da kullanıcı adınızı yazın. E-postanıza <b class="text-slate-200">30 dakika geçerli</b> bir şifre yenileme bağlantısı gönderelim.</p>
-      <form id="fg-form" class="space-y-3">
-        <input type="text" id="fg-id" required autocomplete="email" autocapitalize="none" placeholder="E-posta veya kullanıcı adı" class="${inputCls}" value="${escapeHtml(prefill)}">
-        <p id="fg-msg" class="text-xs hidden"></p>
-        <button type="submit" id="fg-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Yenileme Bağlantısı Gönder</button>
+      <p class="sh-text">Hesabınıza eklediğiniz e-posta adresini ya da kullanıcı adınızı yazın. E-postanıza <b>30 dakika geçerli</b> bir şifre yenileme bağlantısı gönderelim.</p>
+      <form id="fg-form">
+        <label for="fg-id">E-posta ya da kullanıcı adı</label>
+        <input type="text" id="fg-id" required autocomplete="email" autocapitalize="none" value="${escapeHtml(prefill)}">
+        <p id="fg-msg" class="sh-msg" role="status" hidden></p>
+        <button type="submit" id="fg-submit" class="hs-go">Yenileme bağlantısı gönder</button>
       </form>
-      <p class="text-[11px] text-slate-500 mt-3">Not: Bağlantı yalnızca daha önce <b>Hesabım</b> bölümünden eklenip doğrulanmış e-postalara gider.</p>`);
+      <p class="sh-rule">Bağlantı yalnızca daha önce <b>Hesabım</b> bölümünden eklenip doğrulanmış e-postalara gider.</p>`);
     const msg = modal.querySelector('#fg-msg');
     modal.querySelector('#fg-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = modal.querySelector('#fg-submit');
-      const show = (t, ok) => { msg.textContent = t; msg.className = 'text-xs ' + (ok ? 'text-emerald-300' : 'text-rose-400'); };
+      const show = (t, ok) => { msg.textContent = t; msg.classList.toggle('hata', !ok); msg.hidden = false; };
       btn.disabled = true;
       try {
         const resp = await fetch('/api/auth/login', {
@@ -9024,7 +9068,7 @@ const AuthStore = {
           body: JSON.stringify({ action: 'request_reset', identifier: modal.querySelector('#fg-id').value })
         });
         const data = await resp.json().catch(() => null);
-        if (data && data.success) { show(data.message, true); btn.textContent = 'Tekrar Gönder'; }
+        if (data && data.success) { show(data.message, true); btn.textContent = 'Tekrar gönder'; }
         else show((data && data.error) || 'İstek gönderilemedi. Lütfen tekrar deneyin.', false);
       } catch (err) {
         show('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', false);
@@ -9035,20 +9079,22 @@ const AuthStore = {
   },
 
   openResetModal(token) {
-    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const { modal, close } = this.simpleModal('reset-modal', 'Yeni Şifre Belirle', `
-      <p class="text-xs text-slate-400 mb-3">E-postanızdaki bağlantı doğrulandıktan sonra şifreniz değişir ve oturumunuz açılır. Diğer cihazlardaki oturumlar kapanır.</p>
-      <form id="rs-form" class="space-y-3">
-        <input type="password" id="rs-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="${inputCls}">
-        <input type="password" id="rs-new2" required autocomplete="new-password" placeholder="Yeni şifre (tekrar)" class="${inputCls}">
-        <p id="rs-msg" class="text-xs text-rose-400 hidden"></p>
-        <button type="submit" id="rs-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Şifremi Kaydet</button>
+      <p class="sh-text">E-postanızdaki bağlantı doğrulandıktan sonra şifreniz değişir ve oturumunuz açılır. Diğer cihazlardaki oturumlar kapanır.</p>
+      <form id="rs-form">
+        <label for="rs-new">Yeni şifre</label>
+        <input type="password" id="rs-new" required autocomplete="new-password" aria-describedby="rs-rule">
+        <p class="sh-rule" id="rs-rule">En az 8 karakter, bir harf ve bir rakam</p>
+        <label for="rs-new2">Yeni şifre (tekrar)</label>
+        <input type="password" id="rs-new2" required autocomplete="new-password">
+        <p id="rs-msg" class="sh-msg hata" role="alert" hidden></p>
+        <button type="submit" id="rs-submit" class="hs-go">Şifremi kaydet</button>
       </form>`);
     const msg = modal.querySelector('#rs-msg');
-    const showErr = (t) => { msg.textContent = t; msg.classList.remove('hidden'); };
+    const showErr = (t) => { msg.textContent = t; msg.hidden = false; };
     modal.querySelector('#rs-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      msg.classList.add('hidden');
+      msg.hidden = true;
       const next = modal.querySelector('#rs-new').value, next2 = modal.querySelector('#rs-new2').value;
       if (next !== next2) return showErr('Yeni şifreler birbiriyle aynı değil.');
       const policy = this.passwordPolicyError(next);
@@ -9078,18 +9124,18 @@ const AuthStore = {
 
   // Mevcut kullanıcılara girişte bir kez: şifre yenileme için e-posta ekle
   openEmailPromptModal() {
-    const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const { modal, close } = this.simpleModal('email-prompt-modal', 'E-posta Adresini Ekle', `
-      <p class="text-xs text-slate-300 mb-3">Şifrenizi unutursanız e-postanıza yenileme bağlantısı gönderebilmemiz için bir e-posta adresi ekleyin. Adresinizi kimse görmez; yalnızca şifre yenilemede kullanılır.</p>
-      <form id="ep-form" class="space-y-3">
-        <input type="email" id="ep-email" required maxlength="254" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com" class="${inputCls}">
-        <p id="ep-msg" class="text-xs hidden"></p>
-        <div class="flex gap-2">
-          <button type="button" id="ep-later" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Şimdi değil</button>
-          <button type="submit" id="ep-save" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Kaydet</button>
+      <p class="sh-text">Şifrenizi unutursanız e-postanıza yenileme bağlantısı gönderebilmemiz için bir e-posta adresi ekleyin. Adresinizi kimse görmez; yalnızca şifre yenilemede kullanılır.</p>
+      <form id="ep-form">
+        <label for="ep-email">E-posta adresi</label>
+        <input type="email" id="ep-email" required maxlength="254" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com">
+        <p id="ep-msg" class="sh-msg hata" role="alert" hidden></p>
+        <div class="sh-pair">
+          <button type="button" id="ep-later" class="sh-second">Şimdi değil</button>
+          <button type="submit" id="ep-save" class="hs-go">Kaydet</button>
         </div>
       </form>
-      <p class="text-[11px] text-slate-500 mt-3">Sonradan Ben bölümünden de ekleyebilirsiniz.</p>`);
+      <p class="sh-rule">Sonradan Ben bölümünden de ekleyebilirsiniz.</p>`);
     modal.querySelector('#ep-later').addEventListener('click', close);
     const msg = modal.querySelector('#ep-msg');
     modal.querySelector('#ep-form').addEventListener('submit', async (e) => {
@@ -9103,9 +9149,9 @@ const AuthStore = {
         });
         const data = await resp.json().catch(() => null);
         if (data && data.success) { close(); showToast(data.message, 'success'); }
-        else { msg.textContent = (data && data.error) || 'Kaydedilemedi.'; msg.className = 'text-xs text-rose-400'; }
+        else { msg.textContent = (data && data.error) || 'Kaydedilemedi.'; msg.hidden = false; }
       } catch (err) {
-        msg.textContent = 'Sunucuya ulaşılamadı.'; msg.className = 'text-xs text-rose-400';
+        msg.textContent = 'Sunucuya ulaşılamadı.'; msg.hidden = false;
       } finally { btn.disabled = false; }
     });
   },
@@ -9116,8 +9162,8 @@ const AuthStore = {
     if (!box) return;
     const status = box.querySelector('#cp-email-status');
     const msg = box.querySelector('#cp-email-msg');
-    const show = (t, ok) => { msg.textContent = t; msg.className = 'text-xs mt-2 ' + (ok ? 'text-emerald-300' : 'text-rose-400'); };
-    msg.className = 'text-xs mt-2 hidden';
+    const show = (t, ok) => { msg.textContent = t; msg.classList.toggle('hata', !ok); msg.hidden = false; };
+    msg.hidden = true;
     status.textContent = 'Yükleniyor…';
     try {
       const resp = await apiFetch('/api/auth/login', {
@@ -9126,20 +9172,20 @@ const AuthStore = {
       const data = await resp.json().catch(() => null);
       if (!data || !data.success) { status.textContent = 'Hesap bilgisi alınamadı.'; return; }
       if (data.email_verified && data.email) {
-        status.innerHTML = `<span class="text-emerald-300">✓ ${escapeHtml(data.email)}</span> doğrulandı. <button type="button" id="cp-email-remove" class="underline text-slate-400 hover:text-rose-300 ml-1">Kaldır</button>`;
+        status.innerHTML = `<b>✓ ${escapeHtml(data.email)}</b> doğrulandı. <button type="button" id="cp-email-remove" class="sh-link">Kaldır</button>`;
         const rm = box.querySelector('#cp-email-remove');
         if (rm) rm.addEventListener('click', async () => {
           await apiFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_email' }) }).catch(() => null);
           this.loadEmailSection(modal);
         });
       } else if (data.pending_email) {
-        status.innerHTML = `<span class="text-amber-300">${escapeHtml(data.pending_email)}</span> doğrulama bekliyor. E-postandaki bağlantıya tıkla ya da aşağıdan tekrar gönder.`;
+        status.innerHTML = `<b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. E-postanızdaki bağlantıya dokunun ya da aşağıdan yeniden gönderin.`;
         const inp = box.querySelector('#cp-email');
         if (inp && !inp.value) inp.value = data.pending_email;
       } else {
         status.innerHTML = 'Henüz e-posta eklenmedi. Şifrenizi unutursanız yenileyebilmek için ekleyin.';
       }
-      if (!data.mail_enabled) status.innerHTML += '<br><span class="text-amber-300">E-posta gönderimi henüz ayarlanmadı (SMTP ayarları eklenince çalışır).</span>';
+      if (!data.mail_enabled) status.innerHTML += '<br>E-posta gönderimi henüz ayarlanmadı (SMTP ayarları eklenince çalışır).';
     } catch (e) {
       status.textContent = 'Sunucuya ulaşılamadı.';
     }
@@ -9148,7 +9194,7 @@ const AuthStore = {
       save.dataset.bound = '1';
       save.addEventListener('click', async () => {
         const email = box.querySelector('#cp-email').value.trim();
-        if (!email) return show('E-posta adresini yaz.', false);
+        if (!email) return show('E-posta adresinizi yazın.', false);
         save.disabled = true;
         try {
           const resp = await apiFetch('/api/auth/login', {
@@ -9187,81 +9233,67 @@ const AuthStore = {
   },
 
   openChangePasswordModal(forcedMessage) {
-    let modal = document.getElementById('change-password-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'change-password-modal';
-      modal.className = 'modal-backdrop';
-      modal.innerHTML = `
-        <div class="modal-container max-w-sm p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-display font-bold text-white text-lg">Hesabım</h3>
-            <button type="button" id="cp-close-btn" class="p-1 rounded text-slate-400 hover:text-white" title="Kapat">✕</button>
+    const { modal, close } = this.simpleModal('change-password-modal', 'Hesabım', `
+        <p id="cp-info" class="sh-msg" hidden></p>
+        <div id="cp-email-box">
+          <h3>E-posta <small>(şifremi unutursam)</small></h3>
+          <div id="cp-email-status" class="sh-rule" role="status"></div>
+          <label for="cp-email">E-posta adresi</label>
+          <div class="sh-inline">
+            <input type="email" id="cp-email" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com">
+            <button type="button" id="cp-email-save" class="sh-second">Doğrula</button>
           </div>
-          <p id="cp-info" class="text-xs text-amber-300 mb-3 hidden"></p>
-          <div id="cp-email-box" class="mb-4 p-3 rounded-xl bg-slate-900/70 border border-slate-700">
-            <div class="text-xs font-semibold text-slate-200 mb-1">E-posta <span class="font-normal text-slate-500">(şifremi unutursam)</span></div>
-            <div id="cp-email-status" class="text-xs text-slate-400 mb-2"></div>
-            <div class="flex gap-2">
-              <input type="email" id="cp-email" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <button type="button" id="cp-email-save" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold shrink-0">Doğrula</button>
-            </div>
-            <p id="cp-email-msg" class="text-xs mt-2 hidden"></p>
-          </div>
-          <div class="text-xs font-semibold text-slate-200 mb-2">Şifremi Değiştir</div>
-          <form id="cp-form" class="space-y-3">
-            <input type="password" id="cp-current" required autocomplete="current-password" placeholder="Mevcut şifre" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <input type="password" id="cp-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <input type="password" id="cp-new2" required autocomplete="new-password" placeholder="Yeni şifre (tekrar)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <p id="cp-error" class="text-xs text-rose-400 hidden"></p>
-            <button type="submit" id="cp-submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Şifreyi Güncelle</button>
-          </form>
-        </div>`;
-      document.body.appendChild(modal);
-      const close = () => modal.classList.add('hidden');
-      modal.querySelector('#cp-close-btn').addEventListener('click', close);
-      modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-      modal.querySelector('#cp-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const errEl = modal.querySelector('#cp-error');
-        const btn = modal.querySelector('#cp-submit');
-        const current = modal.querySelector('#cp-current').value;
-        const next = modal.querySelector('#cp-new').value;
-        const next2 = modal.querySelector('#cp-new2').value;
-        const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
-        errEl.classList.add('hidden');
-        if (next !== next2) return showErr('Yeni şifreler birbiriyle aynı değil.');
-        const policy = AuthStore.passwordPolicyError(next);
-        if (policy) return showErr(policy);
-        btn.disabled = true;
-        try {
-          const resp = await apiFetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'change_password', current_password: current, new_password: next })
-          });
-          let data = null;
-          try { data = await resp.json(); } catch (err) { data = null; }
-          if (data && data.success && data.token) {
-            AuthStore.user.token = data.token;
-            localStorage.setItem(AuthStore.USER_STORAGE_KEY, JSON.stringify(AuthStore.user));
-            modal.querySelector('#cp-form').reset();
-            close();
-            showToast('Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.', 'success');
-          } else {
-            showErr((data && data.error) || 'Şifre güncellenemedi. Lütfen tekrar deneyin.');
-          }
-        } catch (err) {
-          showErr('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
-        } finally {
-          btn.disabled = false;
+          <p id="cp-email-msg" class="sh-msg" role="status" hidden></p>
+        </div>
+        <h3>Şifremi değiştir</h3>
+        <form id="cp-form">
+          <label for="cp-current">Mevcut şifre</label>
+          <input type="password" id="cp-current" required autocomplete="current-password">
+          <label for="cp-new">Yeni şifre</label>
+          <input type="password" id="cp-new" required autocomplete="new-password" aria-describedby="cp-rule">
+          <p class="sh-rule" id="cp-rule">En az 8 karakter, bir harf ve bir rakam</p>
+          <label for="cp-new2">Yeni şifre (tekrar)</label>
+          <input type="password" id="cp-new2" required autocomplete="new-password">
+          <p id="cp-error" class="sh-msg hata" role="alert" hidden></p>
+          <button type="submit" id="cp-submit" class="hs-go">Şifreyi güncelle</button>
+        </form>`);
+    modal.querySelector('#cp-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = modal.querySelector('#cp-error');
+      const btn = modal.querySelector('#cp-submit');
+      const current = modal.querySelector('#cp-current').value;
+      const next = modal.querySelector('#cp-new').value;
+      const next2 = modal.querySelector('#cp-new2').value;
+      const showErr = (m) => { errEl.textContent = m; errEl.hidden = false; };
+      errEl.hidden = true;
+      if (next !== next2) return showErr('Yeni şifreler birbiriyle aynı değil.');
+      const policy = AuthStore.passwordPolicyError(next);
+      if (policy) return showErr(policy);
+      btn.disabled = true;
+      try {
+        const resp = await apiFetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'change_password', current_password: current, new_password: next })
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (err) { data = null; }
+        if (data && data.success && data.token) {
+          AuthStore.user.token = data.token;
+          localStorage.setItem(AuthStore.USER_STORAGE_KEY, JSON.stringify(AuthStore.user));
+          close();
+          showToast('Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.', 'success');
+        } else {
+          showErr((data && data.error) || 'Şifre güncellenemedi. Lütfen tekrar deneyin.');
         }
-      });
-    }
+      } catch (err) {
+        showErr('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
     const info = modal.querySelector('#cp-info');
-    if (forcedMessage) { info.textContent = forcedMessage; info.classList.remove('hidden'); }
-    else info.classList.add('hidden');
-    modal.classList.remove('hidden');
+    if (forcedMessage) { info.textContent = forcedMessage; info.hidden = false; }
     this.loadEmailSection(modal);
   },
 
@@ -9296,6 +9328,7 @@ const AuthStore = {
   },
 
   showGate() {
+    Sheet.closeAll();
     Welcome.close();
     if (typeof AdminPanel !== 'undefined') AdminPanel.close();
     this.updateAdminButtons();
@@ -9342,7 +9375,7 @@ const AuthStore = {
         const user = document.getElementById('gate-username'), email = document.getElementById('gate-email'), pw = document.getElementById('gate-password');
         if (user) user.maxLength = isRegisterMode ? 30 : 254;
         if (email) email.required = isRegisterMode;
-        if (pw) pw.autocomplete = isRegisterMode ? 'new-password' : 'current-password';
+        if (pw) { pw.autocomplete = isRegisterMode ? 'new-password' : 'current-password'; pw.minLength = isRegisterMode ? 8 : 4; }
         if (errorBox) errorBox.classList.add('hidden');
       });
     }

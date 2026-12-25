@@ -10,7 +10,8 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   await page.addInitScript(()=>{ if(!localStorage.getItem('dashboard_card_order')) localStorage.setItem('dashboard_card_order',JSON.stringify(['hangman','true-false','word-arena','flashcards','time-attack'])); });
   await page.goto(H); await page.waitForTimeout(600); await page.addStyleTag({content:'.hidden{display:none !important}'});
   await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
-  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.classList.add('hidden');});
+  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
+  await page.waitForTimeout(200);
   // --- motor kuralları (saat taklidiyle) ---
   const r=await page.evaluate(()=>{
     const D=86400000, t0=new Date('2026-12-21T10:00:00').getTime(); const w={en:'TestWordX'}; const P=WordProgress; const out=[];

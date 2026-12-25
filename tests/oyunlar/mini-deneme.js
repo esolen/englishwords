@@ -67,8 +67,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // onay metni
   await p.click('#me-finish');
   r=await G(()=>{const g=currentGameInstance,t=document.getElementById('me-confirm-text').textContent; const i=g.index; key('1'); key('ArrowRight'); const still=g.index===i&&g.questions[i].choice===null; key('Escape'); return [t,still,document.getElementById('me-confirm').hidden];});
-  ok(r[0]==='18 boş, 2 işaretli sorun var. Bitirilsin mi?'&&r[1]&&r[2],'onay: boş ve işaretli sayısı; açıkken seçim yok, Esc kapatır',r);
-  await G(()=>{const g=currentGameInstance; g.questions.forEach(q=>q.flag=false);}); await p.click('#me-finish'); ok(await G(()=>document.getElementById('me-confirm-text').textContent==='18 boş sorun var. Bitirilsin mi?'),'onay: yalnız boş');
+  ok(r[0]==='18 boş, 2 işaretli sorunuz var. Bitirilsin mi?'&&r[1]&&r[2],'onay: boş ve işaretli sayısı; açıkken seçim yok, Esc kapatır',r);
+  await G(()=>{const g=currentGameInstance; g.questions.forEach(q=>q.flag=false);}); await p.click('#me-finish'); ok(await G(()=>document.getElementById('me-confirm-text').textContent==='18 boş sorunuz var. Bitirilsin mi?'),'onay: yalnız boş');
   await p.click('#me-cancel'); ok(await G(()=>currentGameInstance.phase==='exam'&&document.getElementById('me-confirm').hidden&&!LOG.length),'Vazgeç: deneme sürer, kayıt yok');
   await G(()=>{currentGameInstance.questions.forEach(q=>{if(q.choice===null)q.choice=0;});}); await p.click('#me-finish'); ok(await G(()=>document.getElementById('me-confirm-text').textContent==='Bütün soruları cevapladınız. Bitirilsin mi?'),'onay: boş ve işaret yoksa kısa onay');
   await G(()=>{closeGame(); LOG.length=0; STATS.length=0;});

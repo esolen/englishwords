@@ -56,7 +56,7 @@
 
         <label for="gate-password">Şifre</label>
         <input type="password" id="gate-password" required minlength="4" autocomplete="current-password" aria-describedby="gate-password-rule">
-        <p class="gate-rule gate-new" id="gate-password-rule">En az 8 karakter, içinde harf ve rakam olsun</p>
+        <p class="gate-rule gate-new" id="gate-password-rule">En az 8 karakter, bir harf ve bir rakam</p>
         <div id="gate-forgot-row"><button type="button" id="gate-forgot-btn" class="gate-link">Şifremi unuttum</button></div>
 
         <p id="gate-auth-error" class="gate-error hidden" role="alert"><span id="gate-auth-error-text"></span></p>
@@ -152,7 +152,7 @@
             <button type="button" data-list="secilen" aria-pressed="false">Seçtiklerim <span id="study-list-count-badge">0</span></button>
             <button type="button" data-list="zorlu" aria-pressed="false">Zorlu <span id="difficult-count-badge">0</span></button>
           </div>
-          <button type="button" class="hs-link" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
+          <button type="button" class="hs-more" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
           <ul id="words-list" class="hs-words"></ul>
           <button type="button" class="hs-more" id="words-more" hidden>Daha fazla göster</button>
         </div>
@@ -258,7 +258,7 @@
   </div>
 
   <!-- Bildirim / Toast Kapsayıcısı -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+  <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
   <script src="app.js?v=10.5"></script>

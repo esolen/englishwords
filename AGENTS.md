@@ -87,6 +87,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Dokunulan bölüm değişince 400 ms içindeki parmak/fare `click`'i sayılmaz (klavye, ekran okuyucu, kaydırma etkilenmez). Kartlar ve `MqScreen.frame` kendisi kurar; frame dışında altına yeni düğme getiren yer `TapGuard.arm(el)` çağırır, yeri değişmeyen çıkış düğmesi `data-tap-free` taşır.
 - Test: `tests/oyunlar/cift-dokunus.js`. Testlerde `element.click()` beklemez; gerçek `click()`/`tap` yeni ekranda 400 ms bekler.
 
+## Pencereler ve bildirimler
+
+- Pencereler `<dialog class="hs-sheet">`'tir ve `Sheet.open(d)` ile açılır (havuz, kelime kartı, Hesabım, şifre ve e-posta pencereleri). Açıkken geçmişte tek kayıt durur:
+  geri tuşu yalnızca pencereyi kapatır. `modal-backdrop` yalnızca yönetim panelindedir.
+- `showToast`: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir; süre yazıya göre 2,5-6 sn. Test: `tests/oyunlar/metin-bildirim.js`.
+
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).

@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
       // Adres "doğrulama bekliyor" olarak kaydedilir; doğrulanınca şifre yenilemede kullanılır
       await pool.query('UPDATE users SET pending_email = $1, email_prompted = TRUE WHERE id = $2', [email, user.id]);
       if (!mail.mailConfigured()) {
-        return res.status(200).json({ success: true, pending: true, message: `${email} kaydedildi. E-posta gönderimi ayarlanınca buradan doğrulama bağlantısı isteyebilirsin.` });
+        return res.status(200).json({ success: true, pending: true, message: `${email} kaydedildi. E-posta gönderimi ayarlanınca buradan doğrulama bağlantısı isteyebilirsiniz.` });
       }
       if (await auth.isRateLimited(pool, 'verify_mail', String(user.id), 5, 60)) {
         return res.status(429).json({ success: false, error: 'Çok fazla deneme. Lütfen bir saat sonra tekrar deneyin.' });
@@ -97,7 +97,7 @@ module.exports = async function handler(req, res) {
         console.error('Doğrulama e-postası gönderilemedi:', e && e.message);
         return res.status(502).json({ success: false, error: 'E-posta gönderilemedi. Adresi kontrol edip tekrar deneyin.' });
       }
-      return res.status(200).json({ success: true, message: `${email} adresine doğrulama bağlantısı gönderildi. Gelen kutunu (ve spam klasörünü) kontrol et.` });
+      return res.status(200).json({ success: true, message: `${email} adresine doğrulama bağlantısı gönderildi. Gelen kutunuzu (ve spam klasörünü) kontrol edin.` });
     }
 
     if (action === 'remove_email') {
@@ -140,7 +140,7 @@ module.exports = async function handler(req, res) {
       // Hesap var/yok bilgisi sızdırılmaz: yanıt her durumda aynıdır.
       return res.status(200).json({
         success: true,
-        message: 'Bu bilgilere bağlı doğrulanmış bir e-posta varsa şifre yenileme bağlantısı gönderildi. Gelen kutunu (ve spam klasörünü) kontrol et. Bağlantı 30 dakika geçerlidir.'
+        message: 'Bu bilgilere bağlı doğrulanmış bir e-posta varsa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu (ve spam klasörünü) kontrol edin. Bağlantı 30 dakika geçerlidir.'
       });
     }
 

@@ -562,9 +562,6 @@ textarea.admin-input { font-family: inherit; resize: vertical; }
 /* Ana içerik üst menünün altında bir katmandır: kart açıkken öne alınır, arkadaki sayfa kaymaz */
 main:has(#game-play-view:not(.hidden) .wk) { z-index: 45; }
 html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden) .wk) { overflow: hidden !important; }
-/* Bildirimler alttaki cevap düğmelerini örtmesin */
-body:has(#game-play-view:not(.hidden) .wk) #toast-container { top: calc(70px + env(safe-area-inset-top, 0px)); bottom: auto; }
-body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events: none; }
 .wk { position: fixed; inset: 0; background: var(--hs-zemin); color: var(--hs-yazi); overflow: hidden; text-align: left; user-select: none; -webkit-user-select: none;
   font-family: Inter, system-ui, sans-serif; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
 .wk [lang="en"] { font-family: 'Atkinson Next', Inter, system-ui, sans-serif; }   /* I/l, rn/m karışmaz */
@@ -691,6 +688,13 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
   .fc-setup .fc-opts:not(.cols-3):not(.cols-4) { grid-template-columns: 1fr 1fr; }
   .fc-mode { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 58px; }
   .fc-mode span { margin-left: 0; }
+}
+/* 320x568: ayar ekranının son satırı kesilmesin */
+@media (max-height: 600px) {
+  .fc-setup h2 { padding: 9px 0 4px; }
+  .fc-setup .fc-mode { min-height: 50px; padding-top: 4px; padding-bottom: 4px; }
+  .fc-setup .fc-opt:not(.fc-mode) { min-height: 46px; }
+  .fc-setup .fc-toggle { margin-top: 4px; }
 }
 @media (max-height: 640px) {
   .wk-top { padding-top: 6px; }
@@ -1552,7 +1556,7 @@ body { margin: 0; }
 .hs-switch:checked::before { background: var(--hs-odak); }
 .hs-switch:checked::after { background: var(--hs-zemin); transform: translateX(22px); }
 
-.hs-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: 92vh; margin: 0 auto; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--hs-yuzey); color: var(--hs-yazi); font-size: 1rem; line-height: 1.4; overflow-y: auto; }
+.hs-sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; margin: 0 auto; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: var(--hs-yuzey); color: var(--hs-yazi); font-size: 1rem; line-height: 1.4; overflow-y: auto; }
 .hs-sheet[open] { animation: hs-up .24s cubic-bezier(.16, 1, .3, 1); }
 .hs-sheet::backdrop { background: rgba(8, 12, 20, .66); }
 .hs-sheet > div { padding: 22px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
@@ -1560,7 +1564,39 @@ body { margin: 0; }
 .hs-now { min-height: 22px; padding-top: 14px; font-weight: 600; }
 .hs-sheet .hs-go { margin-top: 14px; }
 @keyframes hs-up { from { transform: translateY(40px); opacity: 0; } }
-body:not(.in-game) #toast-container { left: 16px; right: 16px; bottom: calc(var(--hs-nav) + 14px + env(safe-area-inset-bottom, 0px)); align-items: center; }
+
+/* Hesap pencereleri (Hesabım, şifre yenileme, e-posta): etiketli kutular, 16px+ yazı (telefon yakınlaştırmasın) */
+.hs-form { overscroll-behavior: contain; text-align: left; }
+.hs-form [hidden] { display: none; }
+.sh-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hs-sheet .sh-x { flex: none; width: 46px; height: 46px; border-radius: 12px; font-size: 1.25rem; }
+.hs-form h3 { padding-top: 20px; font-size: 1.0625rem; font-weight: 700; }
+.hs-form h3 small { font-size: .9375rem; font-weight: 400; color: var(--hs-soluk); }
+.hs-form label { display: block; margin: 14px 0 6px; font-weight: 600; }
+.hs-form input { width: 100%; min-width: 0; min-height: 50px; padding: 8px 14px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-zemin); color: var(--hs-yazi); font: inherit; font-size: max(16px, 1rem); }
+.hs-form input::placeholder { color: var(--hs-soluk); opacity: 1; }
+.sh-text { padding-top: 10px; }
+.sh-rule { margin-top: 6px; font-size: .9375rem; color: var(--hs-soluk); overflow-wrap: anywhere; }
+.sh-msg { margin-top: 12px; padding: 10px 14px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.sh-msg.hata { border-color: var(--hs-yazi); }
+.sh-inline { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-inline input { flex: 1 1 11rem; width: auto; }
+.hs-sheet button.sh-second { min-height: 50px; padding: 8px 16px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-weight: 700; }
+.sh-inline .sh-second { flex: 1 0 auto; }
+.sh-pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.sh-pair > button { flex: 1 1 8rem; }
+.hs-sheet .sh-pair .hs-go { margin-top: 0; min-height: 50px; }
+.hs-sheet button.sh-link { min-height: 44px; padding: 0 6px; text-decoration: underline; text-underline-offset: 3px; }
+.hs-sheet button:disabled { opacity: .6; }
+
+/* ---- Bildirim: tek, üstte, dokunmayı geçirir (yeri: showToast / placeToast) ---- */
+#toast-container { position: fixed; z-index: 2000; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; justify-content: center; pointer-events: none; }
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; max-width: 460px; padding: 11px 16px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-yuzey); color: var(--hs-yazi); font: 600 .9375rem/1.4 Inter, system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; animation: toast-in .18s ease-out; }
+.toast svg { flex: none; margin-top: 1px; }
+.toast.error, .toast.warning { border-color: var(--hs-yazi); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
 
 @media (max-width: 360px) {
   .hs { padding-left: 16px; padding-right: 16px; }
@@ -1655,5 +1691,4 @@ body:not(.in-game):has(#auth-gate-view.hidden) #bg-glow { display: none; }
 .wl button.wl-go { background: var(--hs-vurgu); color: var(--hs-zemin); }
 #welcome-view :focus-visible { outline: 3px solid var(--hs-odak); outline-offset: 2px; }
 #welcome-view h1:focus-visible { outline: none; }
-.in-welcome #toast-container { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 @media (max-height: 640px) { .wl-say img { width: 76px; } .wl-say.big img { width: 150px; } .wl-say.big h1 { font-size: 1.625rem; } .wl button.wl-opt { min-height: 52px; padding: 7px 14px; } }

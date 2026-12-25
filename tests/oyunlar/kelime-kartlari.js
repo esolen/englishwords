@@ -6,7 +6,8 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await page.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
   await page.goto('http://localhost:'+process.env.PORT+'/'); await page.waitForTimeout(600); await page.addStyleTag({content:'.hidden{display:none !important}'});
   await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
-  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.classList.add('hidden');});
+  await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
+  await page.waitForTimeout(200);
   return {page,errs};}
 // Kelime Kartları: tam ekran, seviyeye göre açık renkli kart. Önce "Cevabı gör", sonra karar.
 const W=(p)=>p.evaluate(()=>{const g=currentGameInstance, e=g.queue[g.currentIndex]; return {idx:g.currentIndex, len:g.queue.length, en:e&&e.word.en, tr:e&&e.word.tr, id:e&&String(e.word.id), rep:e&&e.repeat, known:g.knownCount, flipped:g.isFlipped};});

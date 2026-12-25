@@ -20,7 +20,7 @@ Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi
 - [x] Tur 1 · Karar → `turlar/tur-1-karar.md` (kodlarken kararlar oradan okunur)
 - [x] 1.1 Çift dokunuş koruması (400 ms; Kartlar + ortak `MqScreen`)
 - [x] 1.2 Kelime Kartları B taslağı (`turlar/kart-b.css.md`)
-- [ ] 1.3 Hesabım `<dialog>`, "sen" dili (e-postalar dahil), yanlış metinler, bildirimler (üst üste binmez, cevap düğmesini örtmez)
+- [x] 1.3 Hesabım `<dialog>`, "sen" dili (e-postalar dahil), yanlış metinler, bildirimler (üst üste binmez, cevap düğmesini örtmez)
 - [ ] 1.4 Kolaydan Zora 2D
 - [ ] 1.5 Seviyemi Bul 2D
 - [ ] 1.6 Günlük Tekrar + İnatçı 2D, sade giriş, yanlışta cümle, cümle sorusu, hedef dolunca kısa tur
