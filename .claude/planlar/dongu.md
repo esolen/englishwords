@@ -1,13 +1,13 @@
-# 2 saatlik döngü (kullanıcı: "Gönder ve bunu 2 saatlik döngü haline getir, benim onayım olmadan devam etsin")
+# Döngü: 25 Aralık 18.00'e kadar kesintisiz (kullanıcı: "benim onayım olmadan devam etsin", "saat 18.00'e kadar döngüde çalışsın")
 
-Her uyanışta sıradaki TEK iş yapılır, denetlenir, commit + push edilir (yalnızca çalışma dalı), burası işaretlenir, sonuç kısaca yazılır.
+İşler ara vermeden sırayla; ajan araştırırken ana ajan B işlerini yapabilir. Her iş ayrı, denetlenir, commit + push edilir (yalnızca çalışma dalı), burası işaretlenir, sonuç kısaca yazılır.
 Önceki iş sürüyorsa yenisi başlatılmaz. Aynı anda tek ajan. Kullanıcı "dur" / "ajan gitsin" derse zamanlanmış görev kapatılır.
 
 ## Sıra
-- [ ] A1 Ajan, tur 1: kelime uygulamaları (`benzer-uygulamalar-gorevi.md`) → `benzer-uygulamalar-rapor.md`
+- [x] A1 Ajan, tur 1: kelime uygulamaları (`benzer-uygulamalar-gorevi.md`) → `benzer-uygulamalar-rapor.md`
 - [ ] A2 Ajan, tur 2: Türkiye ve alışkanlık
 - [ ] A3 Ajan, tur 3: karşılaştırma ve en çok 7 öneri; ana ajan denetler, kullanıcıya PDF
-- [ ] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
+- [x] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
 - [ ] B2 İstatistik bölümü (`istatistik-taslak.py`)
 - [ ] B3 A3'ten seçilen küçük/orta işler, tek tek, testiyle
 - [ ] B4 Bütün testler, ekranların görüntüsü, son rapor → döngü KAPATILIR

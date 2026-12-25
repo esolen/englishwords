@@ -274,9 +274,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Karşılama (`Welcome`, `#welcome-view`, `.wl-*`)
 
-- Yeni üyeye bir kez: selam → günlük süre (`DailyGoal`) → başlangıç → kısa test (10-12 soru, `LevelTestGame.bank/question` ortak) → "Başlangıç noktan: Seviye N" → ilk ders. Yüzde/kelime sayısı YAZILMAZ.
+- Yeni üyeye bir kez: selam → "rahatça anladığınız en zor cümle" (5 cümle) → 7 kısa metin → tempo (`DailyGoal`) → "Başlangıç noktanız: Seviye N" → ilk ders. Yüzde, kelime sayısı, doğru/yanlış YAZILMAZ.
+- **Üslup: kibar "siz"** (kullanıcı kararı: misafir karşılar gibi; "Günde ne kadar vaktin var?" sorgu gibi bulundu). Kişiye seviyesini ya da nasıl hissettiğini SORMAYIN: seviye ölçmez, kullanıcı reddetti.
+- `Placement`: 30 özgün İngilizce metin (5 düzey x anlam/kelime/boşluk), 3 şık + "Emin değilim" (hata sayılmaz, aşağı indirir). Beyan yalnızca başlangıçtır; arada kalınca alttaki seviye. Simülasyon: gereğinden yükseğe koyma ~%7
+  (yalnız beyanla %36); `sim.js` `.claude/planlar/yerlestirme/` içinde, olasılıkları ya da `N`'yi değiştirirseniz yeniden ölçün. Kesin ölçüm isteyen Ben → Seviyemi Bul'u kullanır (`LevelTestGame`, ayrıdır).
+- Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz (çift dokunuş). Yarıda kapanınca kaldığı metinden sürer; "Geri" cevabı siler, aynı metni gösterir.
 - Yalnızca `GET /api/words` → `fresh_account` true iken (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) ve cihazda iz yokken, en az 40 kelimeyle açılır. Yönetici görmez.
-- Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, choice, level, answers, lessons, asked}`. `history`'ye dokunmaz.
+- Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, pick, time, level, answers, lessons, asked}`. `history`'ye dokunmaz.
 - Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
   **Yalnızca karşılamada görünür** (kullanıcı kararı: sürekli çıkarsa yorar): kendini tanıtır, seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Ders, oyun, ana ekran, bildirim ya da boş ekrana EKLEMEYİN.
   Test sorularında duruşu hep aynıdır (`sakin`), cevaba tepki vermez. SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).

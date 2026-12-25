@@ -13109,20 +13109,100 @@ class LevelTestGame extends StepByStepLessonsGame {
   }
 }
 
-// Karşılama: yeni üyeye bir kez (selam → günlük süre → başlangıç → kısa test → sonuç). Ölçer ve ayarlar; kelime ilerlemesi YAZMAZ.
-// Susamuru (karakter/*.svg) yalnızca burada görünür; test sorularında duruşu sabittir, cevaba tepki vermez.
-// Durum cihazda: welcome_v1_<uid> = {done, step, choice, level, answers:[{level,result}], lessons, asked}
+// Yerleştirme (karşılamadaki kısa metinler). Seviye = henüz oturmamış İLK düzey (1-5). Kişinin beyanı yalnızca başlangıçtır, kararı cevaplar verir;
+// arada kalınca alttaki seviye seçilir. Simülasyon: .claude/planlar/yerlestirme/sim.js (sayılar değişirse yeniden ölçün). Kelime listesi değildir, ilerleme yazmaz.
+const Placement = {
+  N: 7,
+  GUESS: .4 / 3,      // bilmeyenin %60'ı "Emin değilim" der, %40'ı üç şıktan birini tahmin eder
+  // Kolaydan zora; "rahatça anladığınız en zor cümle"
+  LADDER: ['I drink tea every morning.','I have lived in this city since I was a child.','Despite the heavy rain, the match was not cancelled.','The proposal was rejected on the grounds that it was too costly.','Few foresaw how profoundly the discovery would alter the field.'],
+  RESULT: ['',
+    'Temeli sağlam kuralım: en sık kullanılan kelimelerden başlıyoruz.',
+    'Basit cümleleri anlıyorsunuz. Sırada günlük konuşmayı ve yazıyı açan kelimeler var.',
+    'Günlük İngilizceniz oturmuş. Sırada gazete ve sınav metinlerine geçiş kelimeleri var.',
+    'Uzun cümlelerin yapısını çözüyorsunuz. Sırada akademik metinlerin ve YDS\'nin kelimeleri var.',
+    'Akademik metinlerde rahatsınız. Sırada en seyrek ve en ince anlamlı kelimeler var.'],
+  // [düzey, tür, metin, soru, şıklar]: *…* sorulan kelime, _ boşluk; ilk şık doğrudur, ekranda karışır. Metinler özgündür (Claude yazdı).
+  TEXTS: [
+    [1,'anlam','I am sorry, I am late. The bus did not come.','Bu kişi neden geç kalmış?',['Otobüs gelmemiş','Uyuyakalmış','Yolu karıştırmış']],
+    [1,'kelime','My grandmother lives in a *small* village near the sea.','',['küçük','eski','sessiz']],
+    [1,'bosluk','It is very cold today. Please _ your coat.','',['wear','open','drink']],
+    [1,'anlam','The shop is open from Monday to Saturday. It is closed on Sunday.','Dükkân ne zaman kapalı?',['Pazar günü','Cumartesi günü','Pazartesi günü']],
+    [1,'kelime','Can you *help* me carry this bag?','',['yardım etmek','izin vermek','beklemek']],
+    [1,'bosluk','I was hungry, so I _ a sandwich.','',['ate','slept','wrote']],
+    [2,'anlam','I was going to call you last night, but I fell asleep on the sofa.','Dün gece ne olmuş?',['Arayamadan uyuyakalmış','Arayıp uzun uzun konuşmuş','Aramış ama cevap alamamış']],
+    [2,'kelime','We should *avoid* this road; there is always heavy traffic.','',['kaçınmak','tercih etmek','tamir etmek']],
+    [2,'bosluk','The train was delayed, _ we missed the meeting.','',['so','although','unless']],
+    [2,'anlam','You don\'t have to finish the report today. Tomorrow morning is fine.','Raporla ilgili ne söyleniyor?',['Yarın sabaha kadar vakit var','Bugün mutlaka bitmesi gerekiyor','Artık rapora gerek kalmamış']],
+    [2,'kelime','She finally *managed* to open the old door.','',['başarmak','denemek','vazgeçmek']],
+    [2,'bosluk','He apologised for his _; he should not have shouted.','',['behaviour','advice','journey']],
+    [3,'anlam','The film was praised by critics, yet it failed to attract large audiences.','Filmle ilgili hangisi doğru?',['Eleştirmenler beğenmiş, izleyici az gelmiş','İzleyici sevmiş, eleştirmenler beğenmemiş','Eleştirmenler de izleyici de çok beğenmiş']],
+    [3,'kelime','The company is *reluctant* to invest in new projects this year.','',['isteksiz','kararlı','mecbur']],
+    [3,'bosluk','Water is _ in this region, so farmers must use it carefully.','',['scarce','abundant','shallow']],
+    [3,'anlam','Had we left earlier, we would not have got stuck in the storm.','Ne olmuş?',['Geç çıkıp fırtınaya yakalanmışlar','Erken çıkıp fırtınadan kurtulmuşlar','Fırtına yüzünden hiç çıkmamışlar']],
+    [3,'kelime','Her explanation was too *vague* to be useful.','',['belirsiz','uzun','sert']],
+    [3,'bosluk','The new law will _ small businesses by lowering their taxes.','',['benefit','threaten','postpone']],
+    [4,'anlam','The findings, while promising, should be interpreted with caution owing to the limited number of participants.','Yazar ne demek istiyor?',['Sonuçlar umut verici ama kesin sayılmaz','Sonuçlar kesin, yeni araştırma gerekmez','Sonuçlar hatalı, dikkate alınmamalı']],
+    [4,'kelime','The disease is far more *prevalent* in rural areas.','',['yaygın','tehlikeli','nadir']],
+    [4,'bosluk','Critics argue that the reform will _ existing inequalities rather than reduce them.','',['exacerbate','alleviate','eradicate']],
+    [4,'anlam','Far from resolving the dispute, the minister\'s remarks only served to inflame it.','Bakanın sözleri neye yol açmış?',['Anlaşmazlığı büyütmüş','Anlaşmazlığı çözmüş','Anlaşmazlığı unutturmuş']],
+    [4,'kelime','The new report *undermines* the claim that the policy was successful.','',['zayıflatmak','desteklemek','tekrarlamak']],
+    [4,'bosluk','The two accounts are so similar that it is hard to _ between them.','',['distinguish','negotiate','alternate']],
+    [5,'anlam','His speech, for all its eloquence, was conspicuously devoid of substance.','Konuşma nasılmış?',['Güzel söylenmiş ama içi boş','Kötü söylenmiş ama içi dolu','Hem güzel söylenmiş hem içi dolu']],
+    [5,'kelime','The minister tried to *placate* the angry protesters.','',['yatıştırmak','suçlamak','dağıtmak']],
+    [5,'bosluk','Years of neglect had left the building utterly _.','',['dilapidated','immaculate','lucrative']],
+    [5,'anlam','The committee\'s decision, ostensibly impartial, was anything but.','Karar nasılmış?',['Tarafsız görünmüş ama öyle değilmiş','Herkesin gözünde tarafsızmış','Taraflı sanılmış ama tarafsızmış']],
+    [5,'kelime','She kept her *frugal* habits even after becoming wealthy.','',['tutumlu','gösterişli','düzenli']],
+    [5,'bosluk','The evidence was so _ that even his lawyer admitted defeat.','',['incontrovertible','tenuous','superfluous']]
+  ],
+  _norm(p) { const t = p.reduce((a, b) => a + b, 0); return p.map(x => x / t); },
+  // Seviyesi L olanın d düzeyindeki metni gerçekten anlama olasılığı
+  _knows: (L, d) => d < L ? .93 : d === L ? .5 : d === L + 1 ? .22 : .08,
+  _likely(L, d, r) { const k = this._knows(L, d); return r === 'ok' ? k + (1 - k) * this.GUESS : r === 'idk' ? (1 - k) * .6 : (1 - k) * (.4 - this.GUESS); },
+  // pick: seçilen cümle (0-5). İnsanlar kendini yüksek görür: ağırlık bir aşağıya verilir. log: [{level, result: ok|bad|idk}]
+  odds(pick, log) {
+    const m = Math.max(1, pick);
+    return this._norm([1, 2, 3, 4, 5].map(L => log.reduce((a, x) => a * this._likely(L, x.level, x.result), L === m ? .36 : L === m + 1 ? .22 : L === m - 1 ? .24 : .09)));
+  },
+  // Fazla yükseğe koymak, fazla aşağıya koymaktan 2 kat zararlı sayılır
+  level(pick, log) {
+    const p = this.odds(pick, log), cost = [1, 2, 3, 4, 5].map(S => p.reduce((a, x, i) => a + x * (S > i + 1 ? 2 * (S - i - 1) : i + 1 - S), 0));
+    return cost.indexOf(Math.min(...cost)) + 1;
+  },
+  // İlk metin seçilen cümlenin bir altından; sonrakiler kararı en çok netleştirecek düzeyden
+  nextLevel(pick, log) {
+    if (!log.length) return Math.min(4, Math.max(1, pick - 1));
+    const p = this.odds(pick, log), unsure = (q) => -q.reduce((a, x) => a + (x > 0 ? x * Math.log(x) : 0), 0);
+    let best = Infinity, out = 1;
+    for (let d = 1; d <= 5; d++) {
+      if (log.filter(x => x.level === d).length >= 4) continue;
+      let h = 0;
+      for (const r of ['ok', 'idk', 'bad']) { const q = p.map((x, i) => x * this._likely(i + 1, d, r)), t = q.reduce((a, b) => a + b, 0); h += t * unsure(q.map(x => x / t)); }
+      if (h < best - 1e-9) { best = h; out = d; }
+    }
+    return out;
+  },
+  // Aynı metin iki kez gelmez, türler art arda tekrarlanmaz. log[].i = TEXTS sırası
+  question(pick, log) {
+    const level = this.nextLevel(pick, log), used = log.map(x => x.i), last = log.length ? this.TEXTS[used[used.length - 1]][1] : '';
+    const free = this.TEXTS.map((t, i) => i).filter(i => this.TEXTS[i][0] === level && !used.includes(i)), other = free.filter(i => this.TEXTS[i][1] !== last);
+    const i = shuffleArray(other.length ? other : free)[0], [, type, text, ask, options] = this.TEXTS[i];
+    return { i, level, type, text, ask, right: options[0], options: shuffleArray(options.slice()) };
+  }
+};
+
+// Karşılama: yeni üyeye bir kez (selam → cümle merdiveni → 7 kısa metin → tempo → sonuç). Ölçer ve ayarlar; kelime ilerlemesi YAZMAZ.
+// Susamuru (karakter/*.svg) yalnızca burada görünür; doğru/yanlış söylemez, cevaba tepki vermez. Üslup: kibar "siz".
+// Durum cihazda: welcome_v1_<uid> = {done, step, pick, time, level, answers:[{level,result,i}], lessons, asked}
 const Welcome = {
   MIN_WORDS: 40,
-  TEST: { MIN: 10, MAX: 12, SURE: 0.85 },
-  TIMES: [[10, '5 dakika', 'Günde 10 yeni kelime'], [20, '10 dakika', 'Günde 20 yeni kelime'], [30, '20 dakika', 'Günde 30 yeni kelime']],
-  STARTS: [['test', 'Kısa testle bul', 'Önerdiğim bu, yaklaşık 2 dakika'], ['1', 'Yeni başlıyorum', 'En kolay kelimelerden'], ['2', 'Biraz biliyorum', 'Temel kelimeleri atlayarak'], ['3', 'İyi biliyorum', 'Orta seviyeden']],
-  uid: null, timer: null, q: null, log: [],
+  TIMES: [[10, 'Sakin', 'Günde 10 yeni kelime'], [20, 'Dengeli', 'Günde 20 yeni kelime'], [30, 'Yoğun', 'Günde 30 yeni kelime']],
+  uid: null, q: null, shown: [], drawn: 0,
 
   key: (uid) => `welcome_v1_${uid}`,
   read(uid) { try { const o = JSON.parse(localStorage.getItem(this.key(uid)) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } },
   save(patch, uid = this.uid) {
-    const o = { done: false, step: 'selam', choice: null, level: 0, answers: [], lessons: 0, asked: false, ...this.read(uid), ...patch };
+    const o = { done: false, step: 'selam', pick: null, level: 0, answers: [], lessons: 0, asked: false, ...this.read(uid), ...patch };
     try { localStorage.setItem(this.key(uid), JSON.stringify(o)); } catch (e) { /* yoksay */ }
     return o;
   },
@@ -13135,22 +13215,21 @@ const Welcome = {
     if (!fresh || this.open || currentGameInstance || AuthStore.degraded || !AuthStore.user || AuthStore.user.is_admin) return;
     const o = this.read(uid);
     if ((o && o.done) || WordProgress.map.size || WordProgress.dirty.size || LessonQueue.list(uid).length || Object.keys(ListSync.pending()).length) return;
-    this.words = uniqueWords(WordStore.getAllWords().filter(w => w && w.en && w.tr));
-    if (this.words.length < this.MIN_WORDS) return;
+    if (WordStore.getAllWords().length < this.MIN_WORDS) return;
     this.uid = uid;
     this.keyHandler = (e) => this._onKey(e);
     window.addEventListener('keydown', this.keyHandler);
     document.body.classList.add('in-welcome');
     this.el.hidden = false;
-    this.go(o && ['sure', 'basla', 'test'].includes(o.step) ? o.step : 'selam');
+    this.shown = [];
+    this.go(o && Number.isInteger(o.pick) && ['metin', 'tempo'].includes(o.step) ? o.step : o && o.step === 'cumle' ? 'cumle' : 'selam');
   },
 
   close() {
     if (!this.open) return;
-    clearTimeout(this.timer);
     window.removeEventListener('keydown', this.keyHandler);
     this.uid = null;
-    this.q = this.words = null;
+    this.q = null;
     document.body.classList.remove('in-welcome');
     this.el.hidden = true;
     this.el.innerHTML = '';
@@ -13165,13 +13244,12 @@ const Welcome = {
   },
 
   go(step) {
-    clearTimeout(this.timer);
     this.step = step;
     if (step !== 'sonuc') this.save({ step });
     this[step]();
   },
 
-  // poz: karakterin duruşu · bar: ilerleme (%) · back: "Geri"nin adımı
+  // poz: karakterin duruşu · bar: ilerleme (%) · back: "Geri"nin işlevi
   _html({ poz, title, bar, back, skip, body, big }) {
     this.el.innerHTML = `
       <div class="wl">
@@ -13180,105 +13258,92 @@ const Welcome = {
         <div class="wl-say ${big ? 'big' : ''}">${poz ? `<img src="karakter/${poz}.svg" alt="" width="304" height="327">` : ''}<h1 tabindex="-1">${title}</h1></div>
         ${body}
       </div>`;
-    this._on('wl-back', () => this.go(back));
+    this._on('wl-back', back);
+    this.drawn = Date.now();
     this._on('wl-skip', () => this.finish(false));
     this.el.scrollTop = 0;
     if (!document.querySelector('.modal-backdrop:not(.hidden)')) this.el.querySelector('h1').focus({ preventScroll: true });
   },
   _on(id, fn) { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); },
-  _choices(list, pick) {
-    this.el.querySelectorAll('.wl-opt').forEach((b, i) => b.addEventListener('click', () => { AudioService.playSfx('click'); pick(list[i][0]); }));
+  // Hızlı çift dokunuş, yeni açılan sayfanın şıkkını seçmesin
+  _tap(fn) { return () => { if (Date.now() - this.drawn < 300) return; AudioService.playSfx('click'); fn(); }; },
+  _options(list, now, lang) {
+    return `<div class="wl-opts">${list.map(([a, b], i) => `<button type="button" class="wl-opt" ${now === undefined ? '' : `aria-pressed="${i === now}"`}><b${lang ? ' lang="en"' : ''}>${escapeHtml(a)}</b>${b ? `<small>${b}</small>` : ''}</button>`).join('')}</div>`;
   },
-  _optHtml(list, now) {
-    return `<div class="wl-opts">${list.map(([v, a, b]) => `<button type="button" class="wl-opt" aria-pressed="${v === now}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>`;
+  _pick(fn, none) {
+    this.el.querySelectorAll('.wl-opt').forEach((b, i) => b.addEventListener('click', this._tap(() => fn(i))));
+    if (none) this._on('wl-idk', this._tap(none));
   },
 
   selam() {
-    this._html({ poz: 'selam', big: true, skip: true, title: `Merhaba ${escapeHtml(AuthStore.user.username)}!`, body: `
-      <p class="wl-text">Ben yol arkadaşın susamuru. Seviyeni bulana kadar yanındayım: iki kısa sorum var, istersen küçük bir test de çözeriz.</p>
+    this._html({ poz: 'selam', big: true, skip: true, title: 'Hoş geldiniz!', body: `
+      <p class="wl-text">Ben susamuru, ilk adımlarınızda size eşlik edeceğim. Birkaç kısa metne birlikte bakalım, size en uygun başlangıcı bulayım.</p>
       <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
-    this._on('wl-next', () => this.go('sure'));
+    this._on('wl-next', () => this.go('cumle'));
   },
 
-  sure() {
-    const now = this.read(this.uid).time;
-    this._html({ poz: 'merak', bar: 25, back: 'selam', skip: true, title: 'Günde ne kadar vaktin var?', body: `${this._optHtml(this.TIMES, now)}<p class="wl-note">Bunu sonra Ben bölümünden değiştirebilirsin.</p>` });
-    this._choices(this.TIMES, (n) => { DailyGoal.set(n); this.save({ time: n }); this.go('basla'); });
+  cumle() {
+    const now = this.read(this.uid).pick, start = (n) => { this.shown = []; this.save({ pick: n, answers: [] }); this.go('metin'); };
+    this._html({ poz: 'merak', bar: 10, back: () => this.go('selam'), skip: true, title: 'Rahatça anladığınız en zor cümle hangisi?', body: `
+      ${this._options(Placement.LADDER.map(t => [t]), now === null ? -1 : now - 1, true)}
+      <button type="button" class="wl-idk" id="wl-idk">Şimdilik hiçbiri</button>` });
+    this._pick(i => start(i + 1), () => start(0));
   },
 
-  basla() {
-    const now = this.read(this.uid).choice;
-    this._html({ poz: 'kitap', bar: 50, back: 'sure', skip: true, title: 'Nereden başlayalım?', body: this._optHtml(this.STARTS, now) });
-    this._choices(this.STARTS, (v) => {
-      this.save({ choice: v, answers: [] });
-      if (v === 'test') this.go('test'); else this.result(Number(v));
+  metin() {
+    const { pick, answers } = this.read(this.uid), n = answers.length;
+    if (n >= Placement.N) { this.go('tempo'); return; }
+    const q = this.q = this.shown[n] || (this.shown[n] = Placement.question(pick, answers));      // "Geri" aynı metni gösterir
+    this._html({ poz: q.type === 'anlam' ? 'kitap' : 'sakin', bar: 20 + 65 * n / Placement.N, skip: true,
+      back: () => { this.shown.length = n; if (n) { this.save({ answers: answers.slice(0, -1) }); this.go('metin'); } else this.go('cumle'); },
+      title: q.type === 'anlam' ? q.ask : q.type === 'kelime' ? 'Altı çizili kelime burada ne demek?' : 'Boşluğa hangisi uygun?', body: `
+      <p class="wl-quote" lang="en">${escapeHtml(q.text).replace(/\*(.+?)\*/, '<b>$1</b>').replace('_', '<i role="img" aria-label="boşluk"></i>')}</p>
+      ${this._options(q.options.map(t => [t]), undefined, q.type === 'bosluk')}
+      <button type="button" class="wl-idk" id="wl-idk">Emin değilim</button>` });
+    const answer = (result) => { this.save({ answers: [...answers, { level: q.level, result, i: q.i }] }); this.go('metin'); };
+    this._pick(i => answer(q.options[i] === q.right ? 'ok' : 'bad'), () => answer('idk'));
+  },
+
+  tempo() {
+    const { time, answers } = this.read(this.uid);
+    this._html({ poz: 'merak', bar: 90, skip: true, back: () => { this.save({ answers: answers.slice(0, -1) }); this.go('metin'); }, title: 'Son olarak, size nasıl bir tempo uygun olur?', body: `
+      ${this._options(this.TIMES.map(t => t.slice(1)), this.TIMES.findIndex(t => t[0] === time))}<p class="wl-note">Dilerseniz sonra Ben bölümünden değiştirebilirsiniz.</p>` });
+    this._pick(i => {
+      const n = this.TIMES[i][0], o = this.save({ time: n });
+      DailyGoal.set(n);
+      this.result(Placement.level(o.pick, o.answers));
     });
-  },
-
-  test() {
-    this.log = [];
-    this.bank = LevelTestGame.bank(this.words);
-    this.ask();
-  },
-
-  ask() {
-    this.q = LevelTestGame.question(this.bank, this.log);
-    if (!this.q) { this.result(LevelEstimator.estimate(this.log).level); return; }
-    const n = this.log.length;
-    this._html({ poz: 'sakin', bar: 50 + 45 * n / this.TEST.MAX, back: 'basla', title: `<small>Soru ${n + 1}</small><span lang="en">${escapeHtml(this.q.word.en)}</span>`, body: `
-      <p class="wl-text">${n ? 'Türkçesi hangisi?' : 'Türkçesi hangisi? Bilmiyorsan "Bilmiyorum" de, bu bir sınav değil.'}</p>
-      <div class="wl-opts">${this.q.options.map(o => `<button type="button" class="wl-opt wl-ans"><b>${escapeHtml(o.text)}</b></button>`).join('')}</div>
-      <button type="button" class="wl-idk" id="wl-idk">Bilmiyorum</button>` });
-    this.el.querySelectorAll('.wl-ans').forEach((b, i) => b.addEventListener('click', () => this.answer(i)));
-    this._on('wl-idk', () => this.answer(-1));
-  },
-
-  // i = şık, -1 = Bilmiyorum
-  answer(i) {
-    const o = this.q && this.q.options[i];
-    if (this.step !== 'test' || !this.q || (i >= 0 && !o)) return;
-    this.log.push({ level: this.q.level, result: !o ? 'idk' : o.ok ? 'ok' : 'bad' });
-    AudioService.playSfx(!o ? 'click' : o.ok ? 'correct' : 'wrong');
-    this.el.querySelectorAll('.wl-ans').forEach((b, k) => {
-      b.disabled = true;
-      const mark = this.q.options[k].ok ? 'ok' : k === i ? 'bad' : '';
-      if (mark) { b.classList.add(mark); b.insertAdjacentHTML('beforeend', `<i>${mark === 'ok' ? '✓ Doğrusu' : '✗ Yanlış'}</i>`); }
-    });
-    this.el.querySelector('#wl-idk').disabled = true;
-    this.q = null;
-    this.timer = setTimeout(() => {
-      if (LevelEstimator.done(this.log, this.TEST)) this.result(LevelEstimator.estimate(this.log).level); else this.ask();
-    }, o && o.ok ? 600 : 1500);
   },
 
   // Seviye sıraya girer ve gönderilir; bağlantı yoksa ders yerine ana ekran önerilir
   result(level) {
     const uid = this.uid;
     this.step = 'sonuc';
-    this.save({ level, answers: this.read(uid).choice === 'test' ? this.log : [], done: true });     // seviye belli: yarıda kapansa da baştan başlamaz
+    this.save({ level, done: true });     // seviye belli: yarıda kapansa da baştan başlamaz
     try { localStorage.setItem(`lesson_last_level_v1_${uid}`, String(level)); } catch (e) { /* yoksay */ }
     LessonQueue.push(uid, { action: 'set_level', level_number: level });
     LevelFocus.update(level, true);
     StepByStepLessonsGame.badge(level);
     this._result(level, true);
-    LessonQueue.send(uid).then(res => { if (!res && this.uid === uid && this.step === 'sonuc' && LessonQueue.list(uid).length) this._result(level, false); });
+    LessonQueue.send(uid).then(res => { if (!res && this.uid === uid && this.step === 'sonuc' && this.read(uid).level === level && LessonQueue.list(uid).length) this._result(level, false); });
   },
 
   _result(level, online) {
-    this._html({ poz: 'kutla', big: true, bar: 100, title: `Başlangıç noktan: <span class="wl-level">Seviye ${level}</span>`, body: `
-      <p class="wl-text">${online ? 'Benim işim bu kadar, buradan sonrası sende. Bol şans!' : 'Seviyen kaydedildi, bağlantı gelince ders açılır.'}</p>
-      ${online ? '<button type="button" class="wl-go" id="wl-lesson">İlk dersi başlat</button><button type="button" class="wl-link wl-mid" id="wl-home">Ana ekrana git</button>' : '<button type="button" class="wl-go" id="wl-home">Ana ekrana git</button>'}` });
+    this._html({ poz: 'kutla', big: true, bar: 100, title: `Başlangıç noktanız: <span class="wl-level">Seviye ${level}</span>`, body: `
+      <p class="wl-text">${online ? Placement.RESULT[level] : 'Seviyeniz kaydedildi. Bağlantı gelince dersiniz açılacak.'}</p>
+      ${online ? '<button type="button" class="wl-go" id="wl-lesson">İlk derse geçelim</button>' : '<button type="button" class="wl-go" id="wl-home">Ana ekrana geçelim</button>'}
+      <div class="wl-two">${level > 1 ? '<button type="button" class="wl-link" id="wl-easier">Daha kolayından başlayayım</button>' : ''}${online ? '<button type="button" class="wl-link" id="wl-home">Ana ekrana geçeyim</button>' : ''}</div>` });
     this._on('wl-lesson', () => this.finish(true));
     this._on('wl-home', () => this.finish(false));
+    this._on('wl-easier', this._tap(() => this.result(level - 1)));
   },
 
+  // 1, 2, 3…: şıklar, sonra "Emin değilim"
   _onKey(e) {
-    if (this.step !== 'test' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    if (!['cumle', 'metin'].includes(this.step) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
     if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
-    const i = '12345'.indexOf(e.key);
-    if (i < 0) return;
-    e.preventDefault();
-    this.answer(i === 4 ? -1 : i);
+    const b = this.el.querySelectorAll('.wl-opt, .wl-idk')[Number(e.key) - 1];
+    if (b) { e.preventDefault(); b.click(); }
   }
 };
 
