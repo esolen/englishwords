@@ -29,15 +29,15 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // --- ayar ekranı
   await G(()=>launchGame('multiple-choice'));
   ok(await G(()=>g().phase==='setup'&&!g().words.length&&!!document.getElementById('quiz-start')),'önce ayar ekranı, soru yok');
-  await p.click('[data-value="tempo"]'); await p.click('[data-value="10"]'); await p.waitForTimeout(80); await p.screenshot({path:OUT+'mc_setup.png'});
+  await p.waitForTimeout(450); await p.click('[data-value="tempo"]'); await p.click('[data-value="10"]'); await p.waitForTimeout(80); await p.screenshot({path:OUT+'mc_setup.png'});
   await p.click('#quiz-start');
   ok(await G(()=>g().words.length===10&&g().words.every(w=>g().levelOf(w)===3)),'Tempo + 10 soru: yalnızca seviye 3');
   await G(()=>{closeGame();launchGame('multiple-choice')}); ok(await G(()=>document.querySelectorAll('.mq-page .on').length===3&&g().settings.mode==='tempo'&&g().settings.size===10),'seçimler hatırlanır');
   ok(await G(()=>{const o=g().pool;g().pool=o.filter(w=>g().levelOf(w)===1).slice(0,9);g().renderSetup();const r=[document.querySelector('[data-value="tempo"]').disabled,g().activeMode().id];g().start();r.push(g().words.length);g().pool=o;return r.join()==='true,rastgele,9'}),'kelimesi olmayan mod kapalı, Rastgele kullanılır');
-  await G(()=>{closeGame();launchGame('multiple-choice')}); await p.click('[data-value="rastgele"]'); await p.click('[data-value="15"]'); await p.click('#quiz-start');
+  await G(()=>{closeGame();launchGame('multiple-choice')}); await p.waitForTimeout(450); await p.click('[data-value="rastgele"]'); await p.click('[data-value="15"]'); await p.click('#quiz-start');
   ok(await G(()=>WordStore.getWords().length>3000&&g().words.length===15&&g().seenSessionWordIds.size===15),'15 soruluk test');
   // --- soru
-  const o1=await opts(); await p.click('#quiz-star-btn');
+  const o1=await opts(); await p.waitForTimeout(450); await p.click('#quiz-star-btn');
   ok(o1===await opts()&&await G(()=>document.getElementById('quiz-star-btn').classList.contains('on')&&document.activeElement===document.body),'yıldız şıkları karıştırmaz, odak kalmaz'); await p.click('#quiz-star-btn');
   ok(!await G(()=>['r','c','a'].map(k=>key(k,{ctrlKey:true})).some(Boolean))&&await G(()=>!g().answered),'Ctrl+R / Ctrl+C / Ctrl+A engellenmez, cevap sayılmaz');
   await p.waitForTimeout(400); await p.screenshot({path:OUT+'mc_q.png'});
@@ -58,7 +58,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>g().currentIndex===1&&!g().answered),'Enter bir soru ilerletir (çift basış atlatmaz)');
   // --- cümle
   ok(await G(async()=>{await SentenceBank.load();const old=SentenceBank.get;SentenceBank.get=()=>({text:'They _ it.',tr:'Onu <b>yaptılar</b>.',answer:'did'});pick(false);await new Promise(r=>setTimeout(r,800));SentenceBank.get=old;const s=document.getElementById('mq-sent');return s.innerText.includes('They did it.')&&s.innerText.includes('<b>yaptılar</b>')}),'örnek cümle ve çevirisi');
-  await p.click('#mc3d-continue'); ok(await G(()=>g().currentIndex===2),'Devam düğmesi');
+  await p.waitForTimeout(450); await p.click('#mc3d-continue'); ok(await G(()=>g().currentIndex===2),'Devam düğmesi');
   // --- TR→EN
   await G(()=>{g().settings.direction='tr-to-en';g().currentQuestion=null;g().render();window.said=[];const o=AudioService.speak;AudioService.speak=x=>said.push(x);window.unsay=()=>AudioService.speak=o;});
   ok(await G(()=>{key('r');return !said.length&&!document.getElementById('quiz-listen-btn')&&g().currentDir==='tr-to-en'}),'TR→EN: ses cevabı ele vermez'); await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_tren.png'});
@@ -72,12 +72,12 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.screenshot({path:OUT+'mc_done.png'});
   // --- tekrar turu: alıştırma
   const first=await G(()=>g().answers.map(a=>a.word.id));
-  const rep=async good=>{await p.click('#quiz-retry-btn'); await G(()=>{window.R=g().words.slice();log.length=0;}); const n=await G(()=>R.length);
-    for(let i=0;i<n;i++){ await G(x=>pick(x),good); if(!good){await why(); await p.click('#mc3d-continue');} else await p.waitForFunction(k=>g().currentIndex>k||g().phase==='done',i); }};
+  const rep=async good=>{await p.waitForTimeout(450); await p.click('#quiz-retry-btn'); await G(()=>{window.R=g().words.slice();log.length=0;}); const n=await G(()=>R.length);
+    for(let i=0;i<n;i++){ await G(x=>pick(x),good); if(!good){await why(); await p.waitForTimeout(450); await p.click('#mc3d-continue');} else await p.waitForFunction(k=>g().currentIndex>k||g().phase==='done',i); }};
   await rep(false); ok(await G(()=>!log.length&&g().wrongCount===3&&g().phase==='done'),'tekrar turunda yanlış ikinci kez kaydedilmez',await G(()=>log));
   await rep(true); ok(await G(()=>log.length===3&&log.every(x=>x[2]==='practice')&&R.every(w=>w.wrongCount>0&&WordProgress.stageOf(w)<=1)),'tekrar turundaki doğrular alıştırma: Zorlu listesinde kalır',await G(()=>log));
   ok(await G(()=>!document.getElementById('quiz-retry-btn')&&/Hepsini bildiniz/.test(document.getElementById('mq').innerText)),'hepsi bilinince tekrar düğmesi yok');
-  await p.click('#quiz-next-test-btn'); ok(await G(f=>g().words.length===15&&!g().retryOnly&&!g().words.some(w=>f.includes(w.id)),first),'yeni test: önceki kelimeler yok');
+  await p.waitForTimeout(450); await p.click('#quiz-next-test-btn'); ok(await G(f=>g().words.length===15&&!g().retryOnly&&!g().words.some(w=>f.includes(w.id)),first),'yeni test: önceki kelimeler yok');
   ok(await G(()=>{const x=g(); x.allWords=WordStore.getWords().slice(0,20); x.seenSessionWordIds.clear(); const a=x._pickNewWords(15),c=x._pickNewWords(15); return a.length===15&&c.length===15&&new Set(c.map(w=>w.id)).size===15;}),'küçük havuzda ikinci test de 15 kelime');
   // --- oyun ortasında çıkış
   await G(()=>{pick(false);closeGame()}); await p.keyboard.press('Enter'); await p.waitForTimeout(800); ok(await G(()=>!currentGameInstance&&!document.querySelector('.mq:not(.hidden) #mc3d-continue')),'çıkınca zamanlayıcı ekran açmaz');
@@ -90,7 +90,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     const fit=()=>m.evaluate(()=>{const c=[...document.querySelectorAll('.mq-in,.mq-word,.mq-opts,.mq-why,.mq-page')].filter(x=>x.scrollHeight>x.clientHeight+1||x.scrollWidth>x.clientWidth+1).map(x=>x.className+x.scrollHeight+'/'+x.clientHeight);const d=document.querySelector('.mq-main');if(d&&d.getBoundingClientRect().bottom>innerHeight)c.push('düğme dışarıda');const small=[...document.querySelectorAll('.mq button')].filter(x=>{const r=x.getBoundingClientRect();return r.width<44||r.height<44});if(small.length)c.push('küçük düğme '+small.map(x=>x.id||x.textContent));return c});
     await m.evaluate(()=>launchGame('multiple-choice')); let r=await fit(); ok(!r.filter(x=>!/mq-page/.test(x)).length,name+': ayar ekranı sığar',r); await m.screenshot({path:OUT+`mc_${name}_setup.png`});
     ok(await m.evaluate(()=>{const e=document.elementFromPoint(innerWidth/2,20);return !!e.closest('.mq')}),name+': üst menünün önünde, tam ekran');
-    await m.tap('#quiz-start'); await m.waitForTimeout(400); r=await fit(); ok(!r.length,name+': soru sığar',r); await m.screenshot({path:OUT+`mc_${name}_q.png`});
+    await m.waitForTimeout(450); await m.tap('#quiz-start'); await m.waitForTimeout(400); r=await fit(); ok(!r.length,name+': soru sığar',r); await m.screenshot({path:OUT+`mc_${name}_q.png`});
     for(const dir of ['en-to-tr','tr-to-en']){
       await m.evaluate(d=>{const x=g();x._clearTimeouts();x.settings.direction=d;x.words=WordStore.getWords().slice().sort((a,b)=>b.tr.length-a.tr.length).slice(0,15);x.currentIndex=0;x.locked=false;x.awaitingContinue=false;x.currentQuestion=null;x.answered=null;x.render();},dir);
       await m.waitForTimeout(400); r=await fit(); const q=await m.evaluate(()=>[parseFloat(getComputedStyle(document.querySelector('.mq-word h1')).fontSize),document.documentElement.scrollWidth-innerWidth,Math.max(...g().currentQuestion.options.map(o=>o.text.length)),g().currentQuestion.word.tr.length]); ok(q[1]<=0&&!r.some(x=>/düğme/.test(x)),`${name} ${dir}: en uzun metin taşmaz`,[r,q]); console.log('INFO',name,dir,JSON.stringify(r),q.join());

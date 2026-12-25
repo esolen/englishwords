@@ -36,7 +36,7 @@ async function masaustu(b){
   ok(md.isinma.pool+md.tempo.pool+md.zirve.pool===md.rastgele.pool,'üç mod birlikte bütün kelimeleri kapsıyor',md);
   const bos=await page.evaluate(()=>{const o=WordStore.getWords; WordStore.getWords=function(){return o.apply(this,arguments).filter(w=>Number(w.ydsLevel)!==3)}; const g=currentGameInstance; g.settings.mode='tempo'; g.renderSetup(); const r={dis:document.querySelector('.fc-mode[data-value="tempo"]').disabled, act:document.querySelector('.fc-mode.active').dataset.value}; g.startDeck(); r.n=g.queue.length; WordStore.getWords=o; g.settings.mode='rastgele'; g.settings.save(); g.renderSetup(); return r;});
   ok(bos.dis&&bos.act==='rastgele'&&bos.n>0,'o seviyeden kelime yoksa mod kapalı, deste boş kalmaz',bos);
-  await page.click('.fc-opt[data-group="size"][data-value="10"]'); await page.click('#fc-auto-speak');
+  await page.waitForTimeout(450); await page.click('.fc-opt[data-group="size"][data-value="10"]'); await page.click('#fc-auto-speak');
   ok(await page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('flashcards_settings_v1')); return o.size===10&&o.autoSpeak===true&&o.dir==='en-tr';}),'ayarlar kaydediliyor');
   await page.evaluate(()=>{window.__spoken=[]; AudioService.speak=(t)=>{__spoken.push(t);};
     window.__rm=[]; window.__rs=[]; const o=WordStore.recordMistake; WordStore.recordMistake=function(id){__rm.push(String(id)); return o.apply(this,arguments)}; const p=WordStore.recordSuccess; WordStore.recordSuccess=function(id,g,sk){__rs.push(id+':'+(sk||'')); return p.apply(this,arguments)};});
@@ -92,11 +92,11 @@ ok(await page.evaluate(()=>{const g=currentGameInstance; return document.querySe
   ok(/Deste bitti/.test(end.t)&&/Aşama atlayan/.test(end.t)&&/Yarına kadar/.test(end.t)&&end.rows===10,'bitiş: özet ve 10 kelime',end);
   ok(/Tekrarda bildiniz/.test(end.t),'bitiş: tekrarda öğrenilenler',end.t.slice(0,300));
   await page.screenshot({path:OUT+'fc_end.png'});
-  await page.click('#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length>0&&currentGameInstance.isRetry),'zorlandıklarım: yeni deste');
+  await page.waitForTimeout(450); await page.click('#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length>0&&currentGameInstance.isRetry),'zorlandıklarım: yeni deste');
   await page.evaluate(()=>currentGameInstance.renderComplete());
   // TR→EN
-  await page.click('#fc-settings'); ok(!!(await page.$('.fc-setup')),'Ayarlar → ayar ekranı');
-  await page.click('.fc-opt[data-group="dir"][data-value="tr-en"]'); await page.click('#fc-start'); await page.waitForTimeout(500);
+  await page.waitForTimeout(450); await page.click('#fc-settings'); ok(!!(await page.$('.fc-setup')),'Ayarlar → ayar ekranı');
+  await page.waitForTimeout(450); await page.click('.fc-opt[data-group="dir"][data-value="tr-en"]'); await page.click('#fc-start'); await page.waitForTimeout(500);
   const t=await page.evaluate(()=>({front:document.querySelector('.wk-front').textContent, mean:document.querySelector('.wk-front .wk-mean').textContent, back:document.querySelector('.wk-strip b').textContent, say:!!document.querySelector('.wk-front [data-say]'), w:currentGameInstance.entry.word, sp:__spoken.length}));
   ok(t.mean===t.w.tr&&t.back===t.w.en&&!t.front.includes(t.w.en)&&!t.say,'TR→EN: ön Türkçe, arka İngilizce; ön yüz cevabı vermiyor',t);
   await press(page,'s'); ok(await page.evaluate((n)=>__spoken.length===n,t.sp),'TR→EN: cevap görülmeden S tuşu söylemez');
@@ -108,8 +108,8 @@ ok(await page.evaluate(()=>{const g=currentGameInstance; return document.querySe
   const syn=await page.evaluate(()=>({chips:[...document.querySelectorAll('.wk-chip')].map(x=>x.textContent), tr:document.getElementById('wk-syn-tr').textContent, self:currentGameInstance.entry.word.en, f:currentGameInstance.isFlipped}));
   ok(syn.chips.includes('profuse')&&syn.chips.includes('copious')&&!syn.chips.includes(syn.self)&&syn.tr==='profuse: bol; çok'&&syn.f,'eş anlamlıya dokununca anlamların tamamı kartta',syn);
   // yıldız kartı kapatmaz
-  await page.click('#fc-star-btn'); ok(await page.evaluate(()=>document.getElementById('fc-star-btn').classList.contains('on')&&currentGameInstance.isFlipped),'yıldız: işaretlenir, kart açık kalır');
-  await page.click('#fc-star-btn');
+  await page.waitForTimeout(450); await page.click('#fc-star-btn'); ok(await page.evaluate(()=>document.getElementById('fc-star-btn').classList.contains('on')&&currentGameInstance.isFlipped),'yıldız: işaretlenir, kart açık kalır');
+  await page.waitForTimeout(450); await page.click('#fc-star-btn');
   // karışık + uzun deste
   await page.evaluate(()=>{FlashcardSettings.dir='mixed'; FlashcardSettings.size=50; FlashcardSettings.save(); currentGameInstance.restart(null,{skipSetup:true});});
   ok(await page.evaluate(()=>new Set(currentGameInstance.queue.map(e=>e.dir)).size===2),'karışık: iki yön de var');
@@ -128,7 +128,7 @@ async function telefon(b){
   await p.screenshot({path:OUT+'fc_phone.png'});
   const cdp=await p.context().newCDPSession(p);
   const tp=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
-  await p.click('#flip-card-btn'); await p.waitForTimeout(800); await SENT(p);
+  await p.waitForTimeout(450); await p.click('#flip-card-btn'); await p.waitForTimeout(800); await SENT(p);
   const c=await box(p), x=c.x+c.width/2, y=c.y+c.height/2;
   await tp('touchStart',x,y); for(let i=1;i<=8;i++) await tp('touchMove',x+i*20,y+i); await tp('touchEnd'); await p.waitForTimeout(60); await ready(p);
   ok(await p.evaluate(()=>currentGameInstance.currentIndex===1&&currentGameInstance.knownCount===1),'telefonda parmakla kaydırma');
@@ -151,7 +151,7 @@ async function telefon(b){
           const s=document.getElementById('wk-scene').getBoundingClientRect(); if(s.height<300) say('kart '+s.height); } return out;});
     ok(!bad.length,`${w}x${h}: kelime ve anlamlar taşmıyor, düğmeler ekranda`,bad);
     // uzun arka yüz parmakla kayar, kayınca cevap verilmez
-    await p.click('#flip-card-btn'); await p.waitForTimeout(800);
+    await p.waitForTimeout(450); await p.click('#flip-card-btn'); await p.waitForTimeout(800);
     const r=await p.locator('.wk-body').boundingBox(), cx=r.x+r.width/2, i0=(await W(p)).idx;
     await tp('touchStart',cx,r.y+r.height-20); for(let i=1;i<=8;i++) await tp('touchMove',cx,r.y+r.height-20-i*18); await tp('touchEnd'); await p.waitForTimeout(400);
     const sc=await p.evaluate(()=>({top:document.querySelector('.wk-body').scrollTop, idx:currentGameInstance.currentIndex, f:currentGameInstance.isFlipped}));

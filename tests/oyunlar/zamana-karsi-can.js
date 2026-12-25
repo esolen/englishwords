@@ -24,7 +24,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // seçim ekranı
   await G(()=>{localStorage.setItem('time_attack_mode_v1','courier'); launchGame('time-attack');}); r=await G(()=>[[...document.querySelectorAll('.ta-mode')].map(b=>b.firstChild.textContent+b.getAttribute('aria-pressed')).join(),[...document.querySelectorAll('.ta-dur')].map(b=>b.dataset.duration).join()]);
   ok(r[0]==='Süreyletrue,3 canlafalse'&&r[1]==='30,60,90,120','eski kayıtlı seçim (Gece Kuryesi) süreli türle açılır',r);
-  await p.click('.ta-mode[data-mode="can"]'); await wait(200); r=await G(()=>[document.querySelector('.ta-mode[aria-pressed="true"]').firstChild.textContent,[...document.querySelectorAll('.ta-dur')].map(b=>b.dataset.duration).join(),document.activeElement.dataset.mode]);
+  await p.waitForTimeout(450); await p.click('.ta-mode[data-mode="can"]'); await wait(200); r=await G(()=>[document.querySelector('.ta-mode[aria-pressed="true"]').firstChild.textContent,[...document.querySelectorAll('.ta-dur')].map(b=>b.dataset.duration).join(),document.activeElement.dataset.mode]);
   ok(r[0]==='3 canla'&&r[1]==='10,15,20,25'&&r[2]==='can','3 canla: soru başına 10/15/20/25 sn',r); await p.screenshot({path:OUT+'can_sec.png'});
   await G(()=>{closeGame(); launchGame('time-attack');}); ok(await G(()=>currentGameInstance.can),'seçim hatırlanır');
   // doğru: can gitmez, süre yeniden dolar, +2 sn yok
@@ -41,7 +41,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // aynı kelime tekrar: ikinci yanlış kaydedilmez; son can → sonuç
   r=await G(async()=>{g._continue(); LOG.length=0; const w=W1; g.queue.unshift(w); g.retryQueue=[]; g.nextQuestion(); g.answer(g.q.options.findIndex(x=>!x.correct)); await new Promise(f=>setTimeout(f,600)); const x={l:g.lives,n:LOG.length,b:document.getElementById('ta-continue').textContent,t:document.getElementById('mq').innerText}; g._continue(); await new Promise(f=>setTimeout(f,150)); return {...x,ph:g.phase,end:document.getElementById('game-stage').innerText,best:JSON.parse(localStorage.getItem('time_attack_best_v1')),cv:0,iv:0};});
   ok(r.l===0&&r.n===0&&/Sonucu gör/.test(r.b)&&/Canınız bitti/.test(r.t)&&r.ph==='over'&&/Tur bitti[\s\S]*5 doğru/.test(r.end)&&!/Süre doldu/.test(r.end)&&r.best.can15===80&&r.cv===0,'üçüncü canda tur biter; rekor ayrı tutulur',r); await wait(300); await p.screenshot({path:OUT+'can_son.png'});
-  await p.click('#ta-replay'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000}); ok(await G(()=>currentGameInstance.lives===3&&currentGameInstance.can),'Tekrar Dene: aynı tür, üç can');
+  await p.waitForTimeout(450); await p.click('#ta-replay'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000}); ok(await G(()=>currentGameInstance.lives===3&&currentGameInstance.can),'Tekrar Dene: aynı tür, üç can');
   // arka plan
   await start(10); r=await G(async()=>{const hid=v=>{Object.defineProperty(document,'hidden',{value:v,configurable:true}); document.dispatchEvent(new Event('visibilitychange'));}; hid(true); const a=g.timeLeftMs(); await new Promise(f=>setTimeout(f,700)); const b=g.timeLeftMs(); g.nextQuestion(); const c=g.pausedLeft; await new Promise(f=>setTimeout(f,300)); hid(false); return [a===b,c>9900,g.timeLeftMs()>9800,g.pausedLeft==null,g.lives];});
   ok(r[0]&&r[1]&&r[2]&&r[3]&&r[4]===3,'arka planda süre akmaz, can gitmez',r);

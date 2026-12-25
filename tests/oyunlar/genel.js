@@ -35,7 +35,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
   ok(cards.length===8&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 8 oyun, Zamana Karşı geri geldi',cards);
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
-  await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(2200);
+  await page.waitForTimeout(450); await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(2200);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});
   ok(ta1.phase==='play'&&ta1.opts===4&&ta1.left>27000,'Zamana Karşı: 3-2-1 sonrası başladı, 4 şık',ta1);
   // yanlış cevap
@@ -63,7 +63,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(/Süre doldu/.test(end)&&end.includes(wrong.tr),'bitiş ekranı: kaçırılan kelimeler tüm anlamlarıyla');
   await page.screenshot({path:OUT+'g_ta_end.png'});
   ok(await page.evaluate(()=>!!JSON.parse(localStorage.getItem('time_attack_best_v1')||'{}')[30]),'rekor kaydedildi');
-  await page.click('#ta-study'); await page.waitForTimeout(400);
+  await page.waitForTimeout(450); await page.click('#ta-study'); await page.waitForTimeout(400);
   ok(await page.evaluate(()=>currentGameInstance instanceof ReviewCenterGame && currentGameInstance.words.length===1),'"Kaçırdıklarımı Çalış" Tekrar Merkezini yalnızca kaçırılanlarla açtı');
   await page.evaluate(()=>closeGame());
 

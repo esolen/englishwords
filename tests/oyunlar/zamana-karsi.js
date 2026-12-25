@@ -19,9 +19,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   p.setDefaultTimeout(6000); const G=f=>p.evaluate(f);
 
 
-  const fresh=async(x=p)=>{await x.evaluate(()=>{closeGame(); launchGame('time-attack');}); await x.click('.ta-dur[data-duration="60"]'); await x.click('#ta-start'); await x.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000});};
+  const fresh=async(x=p)=>{await x.evaluate(()=>{closeGame(); launchGame('time-attack');}); await x.waitForTimeout(450); await x.click('.ta-dur[data-duration="60"]'); await x.click('#ta-start'); await x.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000});};
   await G(()=>launchGame('time-attack')); await p.waitForTimeout(400); await p.screenshot({path:OUT+'ta_sel.png'});
-  await p.click('.ta-dur[data-duration="60"]'); ok(await G(()=>currentGameInstance.phase==='select'&&document.querySelector('.ta-dur.on').textContent==='60'),'süreye dokununca seçilir, tur Başla ile açılır'); await p.click('#ta-start'); await p.waitForTimeout(900); await p.screenshot({path:OUT+'ta_count.png'});
+  await p.waitForTimeout(450); await p.click('.ta-dur[data-duration="60"]'); ok(await G(()=>currentGameInstance.phase==='select'&&document.querySelector('.ta-dur.on').textContent==='60'),'süreye dokununca seçilir, tur Başla ile açılır'); await p.click('#ta-start'); await p.waitForTimeout(900); await p.screenshot({path:OUT+'ta_count.png'});
   await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000});
   ok(await G(()=>!document.querySelector('.ta canvas')&&!!document.getElementById('ta-water')),'2D: çizim tuvali yok, süre arkadaki sudur');
   await p.waitForTimeout(1300);
@@ -59,10 +59,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{const g=currentGameInstance; g.endTime=Date.now()+8000; g.nextQuestion();}); await p.waitForTimeout(1200); await p.screenshot({path:OUT+'ta_low.png'}); ok(await G(()=>document.getElementById('ta-sec').classList.contains('low')),'son 10 sn uyarısı');
   // son saniyede yanlış → Sonucu gör
   await G(()=>{const g=currentGameInstance; g.endTime=Date.now()+2000; g.answer(g.q.options.findIndex(o=>!o.correct));}); await p.waitForTimeout(600);
-  ok(await G(()=>/Sonucu gör/.test(document.getElementById('ta-continue').textContent)),'süre bittiyse Sonucu gör'); await p.click('#ta-continue'); await p.waitForTimeout(1300); await p.screenshot({path:OUT+'ta_end.png'});
+  ok(await G(()=>/Sonucu gör/.test(document.getElementById('ta-continue').textContent)),'süre bittiyse Sonucu gör'); await p.waitForTimeout(450); await p.click('#ta-continue'); await p.waitForTimeout(1300); await p.screenshot({path:OUT+'ta_end.png'});
   const e=await G(()=>({t:document.getElementById('game-stage').innerText,cv:Math.round(document.getElementById('ta-water')?document.getElementById('ta-water').getBoundingClientRect().top-innerHeight+1:0),b:JSON.parse(localStorage.getItem('time_attack_best_v1'))[60],s:currentGameInstance.score}));
   ok(/Süre doldu/.test(e.t)&&/Sonra doğru bildiniz/.test(e.t)&&e.b===e.s,'bitiş: kaçırılanlar, rekor',e);
-  await p.click('#ta-replay'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000}); ok(await G(()=>currentGameInstance.score===0&&currentGameInstance.missed.size===0),'Tekrar Dene temiz tur');
+  await p.waitForTimeout(450); await p.click('#ta-replay'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000}); ok(await G(()=>currentGameInstance.score===0&&currentGameInstance.missed.size===0),'Tekrar Dene temiz tur');
   // yarıda çıkış
   const qt=await G(async()=>{localStorage.removeItem('time_attack_best_v1'); const g=currentGameInstance; g.score=55; closeGame(); launchGame('multiple-choice'); await new Promise(r=>setTimeout(r,900)); const t=document.getElementById('game-stage').innerText; closeGame(); return {b:JSON.parse(localStorage.getItem('time_attack_best_v1')||'{}')[60],o:/Süre doldu/.test(t),cv:document.querySelectorAll('.ta').length};});
   ok(qt.b===55&&!qt.o&&qt.cv===0,'yarıda çıkınca skor kaydedilir, başka oyuna yazmaz',qt);

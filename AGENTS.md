@@ -82,6 +82,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `history`'ye doğrudan DOKUNMAYIN. `history.back()` gecikmeli çalışır: `own` bayrağı "kapat + hemen yeni oyun aç" durumunda yeni oyunun kapanmasını önler.
 - Test: `tests/oyunlar/geri-tusu.js`.
 
+## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
+
+- Dokunulan bölüm değişince 400 ms içindeki parmak/fare `click`'i sayılmaz (klavye, ekran okuyucu, kaydırma etkilenmez). Kartlar ve `MqScreen.frame` kendisi kurar; frame dışında altına yeni düğme getiren yer `TapGuard.arm(el)` çağırır, yeri değişmeyen çıkış düğmesi `data-tap-free` taşır.
+- Test: `tests/oyunlar/cift-dokunus.js`. Testlerde `element.click()` beklemez; gerçek `click()`/`tap` yeni ekranda 400 ms bekler.
+
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).

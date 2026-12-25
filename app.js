@@ -2144,6 +2144,26 @@ function getRandomSample(array, count) {
 // ============================================================================
 // MODÜL 1: KELİME KARTLARI (FLASHCARDS)
 // ============================================================================
+// Çift dokunuş koruması: ekranın dokunulan bölümü değişince kısa süre gelen parmak/fare dokunuşu sessizce sayılmaz.
+// Klavye ve ekran okuyucu tıklaması (detail 0) ile kaydırma etkilenmez. data-tap-free: yeri hiç değişmeyen çıkış düğmesi.
+const TAP_GUARD_MS = 400;
+const TapGuard = {
+  arm(el) { if (el) el.tapGuardAt = performance.now(); },
+  release(el) { if (el) el.tapGuardAt = 0; },
+  blocks(e) {
+    if (e.target.closest && e.target.closest('[data-tap-free]')) return false;
+    for (let n = e.target; n; n = n.parentNode) if (n.tapGuardAt && e.timeStamp - n.tapGuardAt < TAP_GUARD_MS) return true;
+    return false;
+  }
+};
+document.addEventListener('click', (e) => {
+  if (!e.detail || !TapGuard.blocks(e)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const b = e.target.closest && e.target.closest('button');
+  if (b) b.blur();   // odak kalırsa Enter / boşluk o düğmeye basar
+}, true);
+
 // Kelime Kartları ayarları (localStorage'da kalıcı)
 const FlashcardSettings = {
   KEY: 'flashcards_settings_v1',
@@ -2234,12 +2254,13 @@ class FlashcardsGame {
     stage.innerHTML = `
       <div class="wk" id="wk"><div class="wk-in">
         <div class="wk-top">
-          <button type="button" class="wk-round" id="wk-exit" aria-label="Menüye dön">${this.icon('back')}</button>
+          <button type="button" class="wk-round" id="wk-exit" data-tap-free aria-label="Menüye dön">${this.icon('back')}</button>
           ${middle}${right}
         </div>
         ${body}
         <div class="wk-foot" id="wk-foot">${foot}</div>
       </div></div>`;
+    TapGuard.arm(this.root);
     this.on('wk-exit', () => closeGame());
     return true;
   }
@@ -2513,7 +2534,7 @@ class FlashcardsGame {
         return;
       }
       this.pull(0, 0);
-      if (up && d.far < 8) this.flip();
+      if (up && d.far < 8 && !TapGuard.blocks(e)) this.flip();
     };
     card.addEventListener('pointerup', end);
     card.addEventListener('pointercancel', end);
@@ -2538,6 +2559,8 @@ class FlashcardsGame {
     this.card.querySelector('.wk-back').inert = !this.isFlipped;
     this.size();
     this.renderFoot();
+    TapGuard.arm(this.card);                               // arka yüzdeki düğmeler
+    TapGuard.arm(document.getElementById('wk-foot'));      // karar düğmeleri
     AudioService.playSfx('click');
     // Türkçe→İngilizce kartta İngilizce cevap arka yüzdedir: çevrilince seslendir
     if (this.settings.autoSpeak && this.entry.dir === 'tr-en' && this.isFlipped) this.speakSoon(this.entry.word);
@@ -2601,7 +2624,11 @@ class FlashcardsGame {
       const s = known ? 1 : -1;
       this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 12}deg` });
       document.querySelectorAll('.wk-next').forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
-      this.flyTimer = setTimeout(go, 340);
+      this.flyTimer = setTimeout(() => {
+        go();
+        // Kart uçarken 0,48 sn geçti: yeni karta basan bilerek basmıştır, ayrıca bekletilmez (sonuç ekranı korunur)
+        if (this.card) TapGuard.release(this.root);
+      }, 340);
     }, 140);
   }
 
@@ -3054,6 +3081,7 @@ class MqScreen {
     const root = this.root;
     root.dataset.level = level;
     root.innerHTML = html;
+    TapGuard.arm(root);
     this.on('mq-exit', () => closeGame());
     return true;
   }
@@ -3066,7 +3094,7 @@ class MqScreen {
 
   say(text) { const el = document.getElementById('mq-live'); if (el) el.textContent = text; }
 
-  exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" aria-label="Menüye dön">${this.icon('back')}</button>`; }
+  exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" data-tap-free aria-label="Menüye dön">${this.icon('back')}</button>`; }
 
   // Yazılar sığana kadar küçülür: önce soru, sonra alttaki metin. Kesilmez; en küçükte de sığmazsa kendi içinde kayar.
   fit() {
@@ -4123,6 +4151,7 @@ class MatchingGame extends MqScreen {
         <p class="mq-note">Süreye 3 saniye eklendi. Siz okurken süre durur.</p></div>
       <button type="button" class="mq-main" id="mt-continue">Devam</button>`;
     box.classList.remove('hidden');
+    TapGuard.arm(box);
     document.getElementById('mt-board').inert = true;
     this.say(`Yanlış. ${pairs.map(p => `${p.word.en}: ${p.word.tr}`).join('. ')}`);
     box.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(b.dataset.word); }));
@@ -4135,6 +4164,7 @@ class MatchingGame extends MqScreen {
     if (this.phase !== 'explain' || !box || box.classList.contains('hidden')) return;
     box.classList.add('hidden');
     document.getElementById('mt-board').inert = false;
+    TapGuard.arm(document.getElementById('mt-board'));
     (this.bad || []).forEach(t => { t.el.classList.remove('wrong'); t.el.firstElementChild.textContent = MatchingGame.KEYS[t.side][t.i].toUpperCase(); });
     this.phase = 'play';
     if (!document.hidden) this._resume();
@@ -6184,11 +6214,12 @@ class WordWheelGame extends MqScreen {
     const o = this.$('ww-over'), main = this.$('ww-main');
     o.innerHTML = `<div class="mq-page"><h2>${title}</h2>${html}</div><button type="button" id="ww-continue" class="mq-main">Devam</button>`;
     o.classList.remove('hidden');
+    TapGuard.arm(o);
     main.inert = true;
     this._says(o);
     this.say(title);
     const go = this.$('ww-continue');
-    go.addEventListener('click', () => { main.inert = false; o.classList.add('hidden'); o.innerHTML = ''; then(); }, { once: true });
+    go.addEventListener('click', () => { main.inert = false; TapGuard.arm(main); o.classList.add('hidden'); o.innerHTML = ''; then(); }, { once: true });
     go.focus({ preventScroll: true });
   }
 
@@ -6947,6 +6978,7 @@ class TimeAttackGame extends MqScreen {
       } catch (e) { /* yoksay */ }
       AudioService.playSfx('click');
       this.renderSetup();
+      TapGuard.release(this.root);     // aynı ekran: ikinci seçim bekletilmez
       const on = this.root.querySelector(sel + '.on');
       if (on) on.focus({ preventScroll: true });
     }));
