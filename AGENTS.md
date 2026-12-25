@@ -111,6 +111,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   yutar (state korunur); `fetchUserWords` kelimeler çekilemezse listeyi **silmez** (bellekteki ya da cihaz kopyası
   kalır, bkz. "İnternetsiz açılış"). Arayüzdeki her DOM erişimi `if (el)` ile korunur.
 - Tüm `w.en`/`w.tr` erişimlerinde `String(w.en || '')` kullanın; DB'den `null/undefined` gelebilir.
+- Ekrana Türkçe anlam `trHtml()` ile basılır ("-e" eki satır sonunda bölünmez; araya görünmez U+2060 girer). `keepSuffix` çıktısını veriye, `data-*` alanına ya da form kutusuna YAZMAYIN.
 
 ## Kelime Türü Filtresi (KALDIRILDI)
 

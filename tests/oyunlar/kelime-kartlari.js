@@ -129,6 +129,12 @@ async function telefon(b){
   const c=await box(p), x=c.x+c.width/2, y=c.y+c.height/2;
   await tp('touchStart',x,y); for(let i=1;i<=8;i++) await tp('touchMove',x+i*20,y+i); await tp('touchEnd'); await p.waitForTimeout(60); await ready(p);
   ok(await p.evaluate(()=>currentGameInstance.currentIndex===1&&currentGameInstance.knownCount===1),'telefonda parmakla kaydırma');
+  // "-e bağlı" gibi ekler satır sonunda "-" / "e" diye bölünmez; veri değişmez
+  const ek=await p.evaluate(()=>{ const T='kesinlikle -ecek olmak; -e bağlı olmak, -den dolayı, -i sevmek', d=document.createElement('div'), broken=(html)=>{ d.innerHTML=html; const n=d.firstChild; return [...n.textContent.matchAll(/-[^\s,;]+/g)].some(m=>{ const r=document.createRange(); r.setStart(n,m.index); r.setEnd(n,m.index+m[0].length); return new Set([...r.getClientRects()].filter(x=>x.width>0).map(x=>Math.round(x.top))).size>1; }); };
+    d.style.cssText='position:absolute;left:0;top:0;font:20px sans-serif'; document.body.append(d); let raw=0, fixed=0;
+    for(let w=120;w<420;w+=3){ d.style.width=w+'px'; raw+=broken(escapeHtml(T)); fixed+=broken(trHtml(T)); } d.remove();
+    return {raw,fixed,plain:keepSuffix('well-known, a - b'),data:askTr({en:'x',tr:T})===T}; });
+  ok(ek.raw>0&&ek.fixed===0&&ek.plain==='well-known, a - b'&&ek.data,'Türkçe ek satır sonunda bölünmüyor',ek);
   // taşma: kısa/uzun kelime ve anlamlar, iki yön, küçük ve normal telefon
   for(const [w,h] of [[390,664],[320,568]]){
     await p.setViewportSize({width:w,height:h});
