@@ -29,7 +29,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
     P.map.delete('testwordx'); P.dirty.delete('testwordx'); return out;});
   ok(JSON.stringify(r)==='[1,1,2,2,3,2,10,2,3,7,4,21,4]','aşama kuralları (aynı gün 1 aşama, beceri sınırları, düşüş, aralıklar)',r);
   // zorlu listeden çıkış: 2 doğru gerekir
-  const hard=await page.evaluate(()=>{const w=WordStore.getAllWords().find(x=>x.en==='brief'); WordStore.recordMistake(w.id,'multiple-choice'); const a=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); const b=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); return [a>0,b>0,w.wrongCount];});
+  const hard=await page.evaluate(()=>{const w=WordStore.getAllWords().find(x=>x.en==='brief'); WordStore.recordSuccess(w.id,'multiple-choice','practice'); WordStore.recordMistake(w.id,'multiple-choice'); const a=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); const b=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); return [a>0,b>0,w.wrongCount];});
   ok(hard[0]&&hard[1]&&hard[2]===0,'zorlu kelime tek doğruyla çıkmıyor, ikinci doğruda çıkıyor',hard);
   // sıralama: zamanı gelen önce
   const ord=await page.evaluate(()=>{const ws=WordStore.getAllWords(); const P=WordProgress; const now=Date.now(); const target=ws.find(x=>x.en==='scarce');

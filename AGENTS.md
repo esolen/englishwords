@@ -45,6 +45,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - "Zorlu Kelimeler" istatistiği **tek kaynak**: yanlış cevap anında `WordStore.recordMistake(id, game)`
   → `/api/words/wrong` + `AuthStore.recordStatToBackend()` → `/api/statistics/update`.
   Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
+- **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
+  (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (ders, İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
 - "Ekstra Oyunlar Odası" (arcade) ve "Düşen Kelimeler" **kaldırıldı**; geri eklemeyin.
   Kelime Bombası ana ekranda bağımsız bir oyundur ve **4 şıklı hızlı yarış** mekaniğiyle
   çalışır (fitil + 3 can + 2x2 şık paneli). Oyun açılışta **fitil süresi seçim ekranı** gösterir
@@ -193,6 +195,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
   seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
   yoksa "Yine de çalış" (tekrar). Ders eş anlamlı sormaz ve sunucu ister: eş anlamlı modunda ve `degraded` `'ag'`/`'sunucu'` iken önerilmez (yerine kartlar).
+  50'den çok birikmiş tekrar sayıyla yazılmaz (`WordProgress.dueText`: "50+", "Tekrar zamanı geldi"): borç gibi görünmesin.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı

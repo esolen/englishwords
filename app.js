@@ -181,11 +181,17 @@ const WordStore = {
   },
 
   // gameType: oyun kimliği (ör. 'hangman'); skill: isteğe bağlı beceri (WordProgress.SKILL_CAP)
-  recordMistake(wordId, gameType = 'general', skill = '') {
+  // İlk tanışma: hiç görülmemiş kelimeyi bilememek hata sayılmaz. İlerlemesi yazılır (az sonra yine sorulur) ama Zorlu listesine
+  // girmez; ikinci karşılaşmadaki yanlış girer. Önce öğretip sonra soran yerler (ders, İkizler) { taught: true } gönderir.
+  firstMiss: '',
+  recordMistake(wordId, gameType = 'general', skill = '', { taught = false } = {}) {
+    this.firstMiss = '';
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
     if (word) {
+      const p = WordProgress.get(word), first = !taught && !(p && p.seen) && !(word.wrongCount > 0);
       WordProgress.record(word, false, gameType, skill);
+      if (first) { this.firstMiss = WordProgress.key(word); return; }
       word.wrongCount = (word.wrongCount || 0) + 1;
       this.notifyUpdate();
       if (AuthStore && AuthStore.user && AuthStore.user.id) {
@@ -468,7 +474,7 @@ const Confused = {
 
   add(asked, chosen, now = Date.now()) {
     const a = WordProgress.key(asked), b = WordProgress.key(chosen);
-    if (!this._key() || !a || !b || a === b) return;
+    if (!this._key() || !a || !b || a === b || WordStore.firstMiss === a) return;   // ilk tanışmadaki tahmin karıştırma sayılmaz
     const o = this._read(), id = JSON.stringify([a, b].sort());
     o[id] = { n: (Number(o[id] && o[id].n) || 0) + 1, at: now };
     // Dolunca en az karıştırılan, eşitlikte en eski atılır (yeni eklenen kalır)
@@ -694,6 +700,9 @@ const WordProgress = {
   isStubborn(p) {
     return !!p && p.lapses >= 4 && p.stage < 3 && p.streak < 3;
   },
+
+  // Çok birikmiş tekrar borç gibi görünmesin: sınırı aşınca tam sayı yazılmaz
+  dueText(n) { return n > this.BACKLOG_LIMIT ? `${this.BACKLOG_LIMIT}+` : Number(n).toLocaleString('tr-TR'); },
 
   isDue(p, now = Date.now()) {
     return !!p && p.seen > 0 && p.due > 0 && p.due <= now;
@@ -1425,7 +1434,7 @@ const HomeScreen = {
     const st = WordProgress.summary(all), early = st.total - st.fresh < 20;
     document.querySelectorAll('.hs-tile small[data-text]').forEach(e => { e.textContent = early ? 'Birkaç dersten sonra açılır' : e.dataset.text; });
     const due = WordProgress.summary(words).due;
-    set('review-due-count', `${due} tekrar`);
+    set('review-due-count', `${WordProgress.dueText(due)} tekrar`);
     const dueEl = this.el('review-due-count');
     if (dueEl) dueEl.hidden = !due;
     if (this.page === 'bugun') this.renderToday(words, all, due);
@@ -1471,7 +1480,9 @@ const HomeScreen = {
         if (!LevelFocus.level) { nextTitle = 'İstersen önce'; next = ['hs-find-level']; }
       } else { sub = 'Kartı çevir, anlamına bak.'; go = 'Kartlarla başla'; start = 'flashcards'; }
     } else if (due) {
-      title = `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`; sub = 'Şimdi tekrar edersen unutmazsın.';
+      const many = due > WordProgress.BACKLOG_LIMIT;
+      title = many ? 'Tekrar zamanı geldi' : `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`;
+      sub = many ? 'Kısa turlarla ilerleyebilirsin, hepsini bugün bitirmen gerekmiyor.' : 'Şimdi tekrar edersen unutmazsın.';
       go = 'Tekrara başla'; start = 'review-center';
       nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
     } else if (!goalDone && pool.fresh) {
@@ -1486,7 +1497,7 @@ const HomeScreen = {
     if (!lesson) next = next.filter(id => id !== 'hs-lesson');
     this.startGame = start;
     this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
-    this.el('hs-review-sub').textContent = `${this.num(due)} kelime bekliyor`;
+    this.el('hs-review-sub').textContent = `${WordProgress.dueText(due)} kelime bekliyor`;
     this.el('hs-title').innerHTML = title;
     this.el('hs-sub').textContent = sub;
     this.el('hs-start').textContent = go;
@@ -1514,7 +1525,7 @@ const HomeScreen = {
   // Haftanın tek cümlelik özeti. Sayılar gerçektir; az çalışılan hafta suçlanmaz, kayıt yoksa tahmin yazılmaz.
   weekText(days, seen, due) {
     const n = days.filter(d => d.answers).length, sum = (f) => days.reduce((a, d) => a + d[f], 0), fresh = sum('fresh'), moved = sum('moved');
-    const next = due ? ` ${this.num(due)} kelimenin tekrar zamanı geldi, dilerseniz oradan devam edebilirsiniz.` : '';
+    const next = due ? ` ${due > WordProgress.BACKLOG_LIMIT ? 'Bazı kelimelerin' : this.num(due) + ' kelimenin'} tekrar zamanı geldi, dilerseniz oradan devam edebilirsiniz.` : '';
     if (!seen) return 'Hoş geldiniz. Çalıştıkça haftanızın özetini burada bulacaksınız.';
     if (!n) return `Çalıştıkça haftanızın özetini burada bulacaksınız.${next}`;
     const parts = [fresh && `${this.num(fresh)} yeni kelimeyle tanıştınız`, moved && `${this.num(moved)} kelime hafızanıza biraz daha yerleşti`].filter(Boolean);
@@ -8044,7 +8055,7 @@ class TwinBridgeGame {
     }
     this.streak = 0;
     if (!repeat) {
-      WordStore.recordMistake(word.id, 'twin-bridge');
+      WordStore.recordMistake(word.id, 'twin-bridge', '', { taught: true });
       Confused.add(word, sides[i]);
     }
     if (repeat < TwinBridgeGame.MAX_REPEATS) {
@@ -8982,7 +8993,7 @@ class ReviewCenterGame {
         ${this._shelfHtml(true)}
         <p class="text-xs text-slate-400 mt-4 mb-5">Bu oyun kelimeleri <b class="text-slate-200">Biliyor</b> kutusuna kadar taşır; orada da zamanında bildikçe daha seyrek sorulur. <b class="text-slate-200">Bağlamda</b> ve <b class="text-slate-200">Usta</b> <b class="text-slate-200">Boşluk Doldurma</b>'daki cümle sorularıyla dolar.</p>
         <div class="rv3d-plan">${item('⏰', p.due, 'zamanı gelen')}${item('🔥', p.hard, 'zorlu')}${item('✨', p.fresh, 'yeni')}${item('🔁', p.other, 'pekiştirme')}</div>
-        ${rest > 0 ? `<p class="text-xs text-violet-200 mb-3">Bu turdan sonra ${rest} tekrar daha bekliyor.</p>` : ''}
+        ${rest > 0 ? `<p class="text-xs text-violet-200 mb-3">${rest > WordProgress.BACKLOG_LIMIT ? 'Kalanlar sonraki turlarda gelecek; hepsini bugün bitirmen gerekmiyor.' : `Bu turdan sonra ${rest} tekrar daha bekliyor.`}</p>` : ''}
         <div class="flex items-center gap-2 mb-5" role="group" aria-label="Tur uzunluğu">
           ${ReviewCenterGame.SIZES.map(n => `<button class="rv3d-size ${n === this.size ? 'on' : ''}" data-size="${n}" aria-pressed="${n === this.size}">${n} kelime</button>`).join('')}
         </div>
@@ -9204,14 +9215,15 @@ class ReviewCenterGame {
     const back = document.getElementById('rv3d-back');
     if (!back) return;
     const cw = !correct && chosen ? chosen.word : null;
+    const met = !correct && !entry.repeat && WordStore.firstMiss === WordProgress.key(word);   // ilk tanışma: hata gibi gösterilmez
     const move = after > before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna geçti`
       : after < before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna döndü` : '';
     const note = correct ? [move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ')
       : [move, entry.repeat < ReviewCenterGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
-    back.classList.toggle('bad', !correct);
+    back.classList.toggle('bad', !correct && !met);
     back.innerHTML = `
       <div class="mc3d-glow"></div>
-      <div class="mc3d-verdict ${correct ? '' : 'bad'}">${correct ? '✓ Doğru' : '✗ Yanlış'}</div>
+      <div class="mc3d-verdict ${correct || met ? '' : 'bad'}">${correct ? '✓ Doğru' : met ? 'Yeni bir kelime' : '✗ Yanlış'}</div>
       <div class="relative text-center w-full">
         <div class="mc3d-back-en">${escapeHtml(word.en)}${syn ? ` <span class="mc3d-approx">≈ ${escapeHtml(syn.correct)}</span>` : ''}</div>
         ${syn ? `<p class="syn-note">${escapeHtml(synonymExplainText(syn))}</p>` : `<div class="mc3d-back-tr">${escapeHtml(word.tr)}</div>`}
@@ -12759,7 +12771,7 @@ class StepByStepLessonsGame {
     } else {
       if (!this.missed.has(key)) {
         this.missed.set(key, w);
-        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall');
+        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall', { taught: true });
         if (q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
       }
       if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });

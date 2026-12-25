@@ -31,7 +31,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     const A=Confused.add; Confused.add=function(a,c,n){CONF.push(1); return A.call(this,a,c,n);};
     const N=Date.now; window.OFF=0; Date.now=()=>N()+OFF;
     window.key=(k,o)=>window.dispatchEvent(new KeyboardEvent('keydown',Object.assign({key:k,cancelable:true},o)));
-    window.choose=(right)=>{const g=currentGameInstance,q=g.questions[g.index]; const i=q.options.findIndex(o=>(o===q.answer)===right); document.querySelector('#me-options [data-index="'+i+'"]').click(); return q.word.en;};
+    window.gor=w=>{const k=WordProgress.key(w);if(!WordProgress.map.has(k))WordProgress.map.set(k,Object.assign(WordProgress._blank(),{seen:1}));}; window.choose=(right)=>{const g=currentGameInstance,q=g.questions[g.index]; if(!right) gor(q.word); const i=q.options.findIndex(o=>(o===q.answer)===right); document.querySelector('#me-options [data-index="'+i+'"]').click(); return q.word.en;};
   };
   await G(helpers);
   const exam=async(timed=true)=>{await G(()=>launchGame('fill-blanks')); await p.waitForSelector('#fb-exam-btn:not([disabled])'); if(!timed) await p.click('.me-seg [data-timed="0"]'); await p.click('#fb-exam-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam');};

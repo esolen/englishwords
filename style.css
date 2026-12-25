@@ -1645,6 +1645,9 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .ww-list .tb-side { padding: 9px 12px; }
 .ww-list .tb-tr { font-size: .95rem; }
 
+/* Oyun üst çubuğu telefonda: yalnızca ok kalır, oyun adı tek satıra sığar */
+@media (max-width: 480px) { .geri-yazi { display: none; } #exit-game-btn { min-width: 44px; min-height: 44px; justify-content: center; } }
+
 /* === Ana ekran ve menü (HomeScreen, .hs-*) === deniz mavisi, düz; vurgu rengi yalnızca ana düğme, günün sayısı ve seçili menüde. Tailwind'e bağlı değildir. */
 :root { --hs-zemin: #1f4468; --hs-yuzey: #2a547c; --hs-yazi: #ffffff; --hs-soluk: #cfdeee; --hs-vurgu: #ffd062; --hs-cizgi: #3b6690; --hs-kenar: #8fb2d4; --hs-odak: #a9d3ff; --hs-nav: 68px; }
 body:not(.in-game) #app-authenticated-container { background: var(--hs-zemin); }

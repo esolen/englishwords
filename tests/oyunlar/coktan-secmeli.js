@@ -21,7 +21,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   p.setDefaultTimeout(6000); const G=(f,a)=>p.evaluate(f,a);
   const tools=q=>q.evaluate(()=>{window.g=()=>currentGameInstance;
     window.key=(k,o={})=>{const e=new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o});(document.activeElement||document.body).dispatchEvent(e);return e.defaultPrevented;};
-    window.pick=ok=>document.querySelector(`#quiz-options-container [data-correct="${ok}"]`).click();
+    // yanlışı sınanan kelime daha önce görülmüş olsun (ilk tanışma hata sayılmaz)
+    const gor=w=>{const k=WordProgress.key(w);if(!WordProgress.map.has(k))WordProgress.map.set(k,Object.assign(WordProgress._blank(),{seen:1}));};
+    window.pick=ok=>{ if(!ok) gor(currentGameInstance.currentQuestion.word); document.querySelector(`#quiz-options-container [data-correct="${ok}"]`).click(); };
     window.log=[]; for(const m of ['recordSuccess','recordMistake']){const o=WordStore[m];WordStore[m]=function(id,t,s){log.push([m,String(id),s]);return o.call(this,id,t,s);};}});
   await tools(p);
   const opts=()=>G(()=>[...document.querySelectorAll('#quiz-options-container button span')].map(x=>x.textContent).join('|'));

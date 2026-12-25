@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.27.0';
+const CACHE_VERSION = 'v2.28.0';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez

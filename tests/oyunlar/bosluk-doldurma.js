@@ -41,7 +41,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await fix('escape'); await p.keyboard.press('h'); await p.waitForTimeout(150); ok(await G(()=>/tünel kazarak/.test(document.getElementById('fb3d-info').textContent)),'H ile ipucu: cümlenin Türkçesi'); await p.screenshot({path:OUT+'fb_hint.png'});
   await p.click('#blank-options-container [data-correct="true"]'); await p.waitForTimeout(700); ok(await G(()=>WordProgress.get({en:'escape'}).stage===2),'ipucuyla doğru Bağlamda sayılmaz'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   // cümle başı boşluk + yanlış
-  await fix('apart from'); await p.waitForTimeout(450); const len=await G(()=>currentGameInstance.queue.length);
+  await G(()=>WordStore.recordSuccess(WordStore.getWords().find(x=>x.en==='apart from').id,'fill-blanks','practice')); await fix('apart from'); await p.waitForTimeout(450); const len=await G(()=>currentGameInstance.queue.length);
   await p.click('#blank-options-container [data-correct="false"]'); await p.waitForTimeout(600); await p.screenshot({path:OUT+'fb_wrong1.png'}); await p.waitForTimeout(1200); await p.screenshot({path:OUT+'fb_wrong.png'});
   ok(await p.evaluate(len=>{const g=currentGameInstance,t=document.getElementById('fb3d-info').textContent; return document.getElementById('blank-placeholder').textContent==='Apart from'&&/Senin seçtiğin/.test(t)&&g.queue.length===len+1&&g.queue[g.index+4].repeat===1&&g.q.word.wrongCount===1;},len),'yanlış: doğru blok büyük harfle oturur, seçilenin anlamı, 4 soru sonra tekrar');
   await p.keyboard.press('Enter');
