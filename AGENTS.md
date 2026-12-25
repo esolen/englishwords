@@ -74,6 +74,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Maddeler tek tek yapılır; her maddenin sonunda kullanıcıya sonuç gösterilir ve devam izni istenir. Plan dışına çıkmak için de sorulur.
 - Mod açıkken yeni işlerde önce ajan inceler. Yazı/renk gibi küçük işlerde ve ajan planı zaten hazır olan işte tekrar çağrılmaz.
 - **"Ajan gitsin"** derse mod kapanır, çalışan ajan varsa durdurulur, normal düzene dönülür. Yapılmış işler geri alınmaz.
+- **Ajanın her raporu kullanıcıyla da paylaşılır (kullanıcı isteği):** rapor gelince iki PDF gönderilir: (1) ajanın raporu, metnine dokunulmadan; (2) ana ajanın kararı: ne alındı, ne
+  değiştirildi, ne reddedildi, neden ve son hâli. Telefona bildirim de gönderilir.
 - `gelistirici` ajan listesinde yoksa (dosya sohbet açıldıktan sonra geldiyse): `Explore` ajanı `model: sonnet` ile çağrılır ve
   önce `.claude/agents/gelistirici.md` dosyasını okuyup ona uyması istenir.
 - `kelime-yazari` ajanı (Sonnet) yalnızca yeni kelime listesinin 50'lik paketlerini yazar; ana ajan her paketi denetler, bulduğu yeni hata türünü ajan dosyasındaki

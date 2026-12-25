@@ -9,7 +9,7 @@
 - [x] A3 Ajan, tur 3: karşılaştırma ve en çok 7 öneri; ana ajan denetler, kullanıcıya PDF
 - [x] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
 - [x] B2 İstatistik bölümü (`istatistik-taslak.py`)
-- [ ] B3 A3'ten seçilen küçük/orta işler, tek tek, testiyle
+- [x] B3 İlk tanışma hata sayılmaz, birikmiş tekrar korkutmaz, Tailwind/simge yerel, tek üslup "siz" (seviye tablosu ve "Hata bildir" kullanıcı kararında)
 - [ ] B4 Bütün testler, ekranların görüntüsü, son rapor → döngü KAPATILIR
 
 ## Onaysız YAPILMAZ (sıra buna gelirse atla, rapora yaz)
