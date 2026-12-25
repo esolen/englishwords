@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays } = require('./_db');
 const { requireUser } = require('./_auth');
 const { levelOf } = require('./_levels');
 
@@ -6,7 +6,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
 
   // GET  /api/words                         → kelimeler (kendi + kütüphane) + kullanıcının ilerleme kayıtları
-  // POST /api/words { action: 'progress', items: [...] } → hafıza motoru ilerlemesini kaydet
+  // POST /api/words { action: 'progress', items: [...], days: [...] } → hafıza motoru ilerlemesini kaydet
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
@@ -33,12 +33,15 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
       }
       const { saved, merged } = await saveProgress(pool, userId, body.items);
-      return res.status(200).json({ success: true, saved, merged });
+      // Çalışma günleri yan bilgidir: yazılamazsa ilerleme yine kaydedilmiş sayılır, istemci sonra yeniden gönderir
+      let daysSaved = false;
+      try { await saveStudyDays(pool, userId, body.days); daysSaved = true; } catch (e) { console.warn('Study days skipped:', e && e.message); }
+      return res.status(200).json({ success: true, saved, merged, days_saved: daysSaved });
     }
 
     // Yalnızca ilerleme: uzun süre açık kalan uygulama başka cihazdaki çalışmayı buradan alır
     if (req.query && req.query.progress) {
-      return res.status(200).json({ success: true, progress: await fetchProgress(pool, userId) });
+      return res.status(200).json({ success: true, progress: await fetchProgress(pool, userId), days: await fetchStudyDays(pool, userId).catch(() => null) });
     }
 
     // YDS alanları atanmamış kelimeleri zenginleştir. İşlem tek toplu UPDATE ile ve
@@ -106,6 +109,7 @@ module.exports = async function handler(req, res) {
       lesson_level: lessonLevel,
       level_ready: levelReady,      // seviye biliniyor: test çözülmüş ya da 2. seviyeye ulaşılmış
       fresh_account: fresh,
+      days: await fetchStudyDays(pool, userId).catch(() => null),      // null = okunamadı
       progress
     });
   } catch (err) {

@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=9.7">
+  <link rel="stylesheet" href="style.css?v=9.8">
   <script>
     tailwind.config = {
       theme: {
@@ -187,15 +187,23 @@
         </div>
 
         <!-- BEN -->
-        <div class="hs-page" data-page="ben" hidden>
-          <div class="hs-top"><h1 id="header-username-display">kullanıcı</h1></div>
-          <p class="hs-sub" id="hs-me-new" hidden>Kelime çalıştıkça burada ilerlemeni görürsün.</p>
+        <div class="hs-page" data-page="istatistik" hidden>
+          <div class="hs-top"><h1>İstatistik</h1></div>
+          <div class="hs-ozet"><img src="karakter/kitap.svg" alt="" width="304" height="327"><p id="hs-week-text"></p></div>
+          <div id="hs-past" hidden>
+            <h2 class="hs-h">Son 7 günde cevaplarınız</h2>
+            <div id="hs-past-week"></div>
+            <div class="hs-uc" id="hs-past-sum"></div>
+          </div>
           <div id="hs-progress">
-            <h2 class="hs-h">Hafızandaki kelimeler</h2>
+            <h2 class="hs-h">Hafızanızdaki kelimeler</h2>
             <div class="hs-stages" id="hs-stages"></div>
             <h2 class="hs-h">Önümüzdeki 7 günün tekrarları</h2>
             <div id="hs-week"></div>
           </div>
+        </div>
+        <div class="hs-page" data-page="ben" hidden>
+          <div class="hs-top"><h1 id="header-username-display">kullanıcı</h1></div>
           <h2 class="hs-h">Çalışma</h2>
           <button type="button" class="hs-row" id="level-test-btn"><span><b id="hs-level"></b><small id="hs-level-sub"></small></span></button>
           <div class="hs-row"><label for="hs-goal">Günlük yeni kelime<small id="review-daily-line"></small></label><select id="hs-goal"></select></div>
@@ -266,6 +274,7 @@
       <button type="button" data-page="bugun"><span class="hs-pill"><i data-lucide="house" aria-hidden="true"></i></span>Bugün</button>
       <button type="button" data-page="oyunlar"><span class="hs-pill"><i data-lucide="gamepad-2" aria-hidden="true"></i></span>Oyunlar</button>
       <button type="button" data-page="kelimeler"><span class="hs-pill"><i data-lucide="book-open" aria-hidden="true"></i></span>Kelimeler</button>
+      <button type="button" data-page="istatistik"><span class="hs-pill"><i data-lucide="chart-column" aria-hidden="true"></i></span>İstatistik</button>
       <button type="button" data-page="ben"><span class="hs-pill"><i data-lucide="user" aria-hidden="true"></i></span>Ben</button>
     </nav>
 
@@ -301,6 +310,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=9.7"></script>
+  <script src="app.js?v=9.8"></script>
 </body>
 </html>

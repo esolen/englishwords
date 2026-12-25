@@ -148,6 +148,17 @@ async function ensureTables() {
       PRIMARY KEY (user_id, word_key)
     );
 
+    -- Gün gün çalışma sayıları (İstatistik). Cihaz başına bir satır: aynı günün tekrar gönderimi iki kez saymaz.
+    CREATE TABLE IF NOT EXISTS study_days (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day VARCHAR(10) NOT NULL,
+      device VARCHAR(16) NOT NULL,
+      answers INTEGER NOT NULL DEFAULT 0,
+      fresh INTEGER NOT NULL DEFAULT 0,
+      moved INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day, device)
+    );
+
     -- Kaba kuvvet koruması için giriş/kayıt denemeleri
     CREATE TABLE IF NOT EXISTS auth_attempts (
       id SERIAL PRIMARY KEY,
@@ -470,6 +481,31 @@ async function fetchProgress(pool, userId) {
   return out;
 }
 
+// Son 8 günün cihaz başına çalışma sayıları (gün = kullanıcının yerel günü; saat farkı için bir gün fazla)
+async function fetchStudyDays(pool, userId) {
+  const from = new Date(Date.now() - 8 * 86400000).toISOString().slice(0, 10);
+  const r = await pool.query('SELECT day, device, answers, fresh, moved FROM study_days WHERE user_id = $1 AND day >= $2 ORDER BY day LIMIT 400', [userId, from]);
+  return r.rows;
+}
+
+// Sayaçlar yalnızca büyür: tekrar ya da geç gelen istek bir şeyi bozmaz
+async function saveStudyDays(pool, userId, days) {
+  const lo = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10), hi = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  let saved = 0;
+  for (const d of (Array.isArray(days) ? days : []).slice(0, 10)) {
+    const day = String((d && d.day) || ''), device = String((d && d.device) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < lo || day > hi || !/^[a-z0-9]{6,16}$/.test(device)) continue;
+    await pool.query(
+      `INSERT INTO study_days (user_id, day, device, answers, fresh, moved) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, day, device) DO UPDATE SET answers = GREATEST(study_days.answers, EXCLUDED.answers),
+         fresh = GREATEST(study_days.fresh, EXCLUDED.fresh), moved = GREATEST(study_days.moved, EXCLUDED.moved)`,
+      [userId, day, device, clampInt(d.answers, 0, 20000), clampInt(d.fresh, 0, 20000), clampInt(d.moved, 0, 20000)]
+    );
+    saved++;
+  }
+  return saved;
+}
+
 function clampInt(v, lo, hi) {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
@@ -551,6 +587,8 @@ async function saveProgress(pool, userId, items) {
 
 module.exports = {
   getPool,
+  fetchStudyDays,
+  saveStudyDays,
   ensureTables,
   parseBody,
   incrementWrongWords,

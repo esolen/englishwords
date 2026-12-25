@@ -5,7 +5,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Mimari haritası
 
-- `index.html` — tüm görünümler ve modallar (ana ekranın dört bölümü `#dashboard-view` + `#app-nav` + `#pool-sheet`, `#game-play-view`, `#game-stage`,
+- `index.html` — tüm görünümler ve modallar (ana ekranın beş bölümü `#dashboard-view` + `#app-nav` + `#pool-sheet`, `#game-play-view`, `#game-stage`,
   Asset cache-busting: `style.css?v=`, `app.js?v=`.
 - `app.js` — tek dosya. Bölümler:
   - `WordStore` — kelime havuzu, `studyList` (yıldızlı), `useOnlyStudyList` filtresi,
@@ -188,7 +188,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
 
-- Dört bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Kelimeler / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `ben`). `#app-nav` telefonda altta,
+- Beş bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Kelimeler / İstatistik / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ). `#app-nav` telefonda altta,
   900px'ten genişte solda; oyun açıkken gizli (`body.in-game`).
 - **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
   seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
@@ -196,7 +196,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
-  kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben: aşama sayıları ve 7 günlük görünüm (Bugün'ü kalabalık yapmasın diye burada), seviye, günlük hedef,
+  kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben yalnızca ayardır: seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
 - Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez. 20'den az kelime görülmüşken İkizler ve
   Çark satırında "Birkaç dersten sonra açılır" yazar (`data-text` asıl açıklamadır). Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
@@ -282,9 +282,17 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yalnızca `GET /api/words` → `fresh_account` true iken (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) ve cihazda iz yokken, en az 40 kelimeyle açılır. Yönetici görmez.
 - Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, pick, time, level, answers, lessons, asked}`. `history`'ye dokunmaz.
 - Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
-  **Yalnızca karşılamada görünür** (kullanıcı kararı: sürekli çıkarsa yorar): kendini tanıtır, seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Ders, oyun, ana ekran, bildirim ya da boş ekrana EKLEMEYİN.
+  **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada kendini tanıtır, seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Ders, oyun, ana ekran, bildirim ya da boş ekrana EKLEMEYİN.
   Test sorularında duruşu hep aynıdır (`sakin`), cevaba tepki vermez. SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
 - Testlerde `sunucu.js` `fresh_account`'u yanıttan çıkarır; açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
+
+## İstatistik (`StudyDays`, `HomeScreen.renderStats`)
+
+- Susamuru + haftanın tek cümlelik özeti (`weekText`), son 7 günün cevap çubukları, üç sayı (çalışılan gün / yeni / ilerleyen), aşamalar, önümüzdeki 7 günün tekrarları. Üslup kibar "siz".
+- Az çalışılan ya da boş hafta SUÇLANMAZ ("0 gün çalıştınız" yazılmaz); gün serisi (streak), rozet, bildirim YOK. Kayıt bu bölümle başladı: geçmiş tahmin edilmez.
+- Kayıt tek yerde: `WordProgress.record` → `StudyDays.add` (cevap, ilk görülme, aşama atlama; ilk görülme "ilerleyen" sayılmaz). Cihazda `study_days_v1_<uid>` = `{mine, others}`, cihaz kimliği `study_device_v1` (rastgele).
+- Sunucu: `study_days (user_id, day, device)`; `POST /api/words {action:'progress', days}` satırı en büyük değerle günceller (tekrar gönderim iki kez saymaz), `GET /api/words` ve `?progress=1` `days` döner
+  (`null` = okunamadı). Cihazlar istemcide toplanır. Gün kaydı yazılamazsa ilerleme yine kaydedilir (`days_saved:false`, sonra yeniden gönderilir). Test: `tests/oyunlar/istatistik.js`.
 
 ## Yeni Kelimeler Seviyemden (`LevelFocus`)
 

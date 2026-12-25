@@ -5,10 +5,10 @@
 
 ## Sıra
 - [x] A1 Ajan, tur 1: kelime uygulamaları (`benzer-uygulamalar-gorevi.md`) → `benzer-uygulamalar-rapor.md`
-- [ ] A2 Ajan, tur 2: Türkiye ve alışkanlık
+- [x] A2 Ajan, tur 2: Türkiye ve alışkanlık
 - [ ] A3 Ajan, tur 3: karşılaştırma ve en çok 7 öneri; ana ajan denetler, kullanıcıya PDF
 - [x] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
-- [ ] B2 İstatistik bölümü (`istatistik-taslak.py`)
+- [x] B2 İstatistik bölümü (`istatistik-taslak.py`)
 - [ ] B3 A3'ten seçilen küçük/orta işler, tek tek, testiyle
 - [ ] B4 Bütün testler, ekranların görüntüsü, son rapor → döngü KAPATILIR
 

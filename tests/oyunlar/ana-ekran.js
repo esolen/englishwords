@@ -45,12 +45,12 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(/sorularda/.test(await t('hs-sub')),'testte kalınca yazı değişir',await t('hs-sub')); await p.reload(); await css(); await hazir(); ok(await t('hs-title')==='Dersin yarım kaldı','sayfa yenilense de durur');
   await p.click('#hs-start'); await p.waitForFunction(()=>currentGameInstance.phase==='quiz'); v=await G(()=>{const g=currentGameInstance,L=[];for(const k of ['recordMistake','recordSuccess'])WordStore[k]=(...a)=>{L.push([k,a[2]])};const once=[...g.asked];for(let i=0;i<10;i++){const w=g.q.word,eski=once.includes(WordProgress.key(w));L.length=0;g.answer(g.q.options.findIndex(o=>o.ok));if(L.length!==1||(L[0][1]==='practice')!==eski)return [i,L,eski];g.waiting=true;g.next();}return [once.length,g.missed.size,'tamam'];});
   ok(v[2]==='tamam'&&v[0]===2&&v[1]===1,'testte cevaplananlar ikinci kez kaydedilmez',v); await p.waitForFunction(()=>currentGameInstance.phase==='result'); await kapat(); ok(await G(()=>StepByStepLessonsGame.openLesson()===null)&&await t('hs-title')!=='Dersin yarım kaldı','ders bitince kayıt silinir',await t('hs-title'));
-  await p.reload(); await css(); await hazir(); await G(async()=>{await WordProgress.flush();WordProgress.flush=async()=>{};for(const w of WordStore.getDifficultWords())WordStore.learnHardWord(w);await ListSync.flush();WordProgress.map.clear();localStorage.removeItem('daily_new_v1_'+AuthStore.user.id);HomeScreen.render();});
+  await p.reload(); await css(); await hazir(); await G(async()=>{await WordProgress.flush();WordProgress.flush=async()=>{};for(const w of WordStore.getDifficultWords())WordStore.learnHardWord(w);await ListSync.flush();WordProgress.map.clear();localStorage.removeItem('daily_new_v1_'+AuthStore.user.id);localStorage.removeItem('study_days_v1_'+AuthStore.user.id);HomeScreen.render();});
   v=await G(()=>{const u=AuthStore.user.id,k='lesson_open_v1_'+u,w=WordStore.words.slice(0,10).map(x=>x.id),o={at:Date.now(),level:1,filters:'00',phase:'cards',words:w,deck:w.map(i=>[i,0]),card:0,asked:[],missed:[],before:[]},d=(x)=>{localStorage.setItem(k,JSON.stringify({...o,...x}));return !!StepByStepLessonsGame.openLesson();};const s=[d({}),d({at:Date.now()-25*36e5}),d({filters:'10'}),d({words:[...w,'yok']})];localStorage.setItem(k,'{bozuk');s.push(!!StepByStepLessonsGame.openLesson());localStorage.removeItem(k);return s.join();});
   ok(v==='true,false,false,false,false','bir günden eski, başka seçimle, kelimesi silinmiş ya da bozuk ders önerilmez',v);
   v=await G(()=>[...document.querySelectorAll('.hs-tile small[data-text]')].map(e=>e.textContent).join()); ok(v==='Birkaç dersten sonra açılır,Birkaç dersten sonra açılır','yeni kullanıcıya İkizler ve Çark\'ın ne zaman açılacağı söylenir',v);
   await p.click('#hs-find-level'); ok(await oyun()==='LevelTestGame','Seviyemi bul satırı testi açar'); await kapat();
-  await nav('ben'); ok(await G(()=>document.getElementById('hs-progress').hidden&&!document.getElementById('hs-me-new').hidden),'yeni kullanıcı: Ben\'de aşama ve 7 gün yerine açıklama'); await nav('bugun');
+  await nav('istatistik'); ok(await G(()=>document.getElementById('hs-progress').hidden&&document.getElementById('hs-past').hidden&&/Hoş geldiniz/.test(document.getElementById('hs-week-text').textContent)),'yeni kullanıcı: İstatistik\'te sayı yerine açıklama'); await nav('bugun');
 
   const yarimSil=()=>G(()=>{localStorage.removeItem('lesson_open_v1_'+AuthStore.user.id);HomeScreen.render();});
 
@@ -82,7 +82,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
 
   // bölümler ve geri tuşu
   const n0=await G(()=>history.length);
-  for(const s of ['oyunlar','kelimeler','ben']){await nav(s); v=await gor(); ok(yer(v,s),s+' açılır',v);}
+  for(const s of ['oyunlar','kelimeler','istatistik','ben']){await nav(s); v=await gor(); ok(yer(v,s),s+' açılır',v);}
   ok(await G(()=>history.length)<=n0+1,'bölümler geçmişi şişirmez'); await geri(); ok(yer(await gor(),'bugun'),'bölümden geri tuşu Bugün\'e döner');
   await nav('oyunlar'); await p.click('[data-game="flashcards"] .hs-tile'); await geri(); v=await gor(); ok(yer(v,'oyunlar')&&!v.oyun,'Oyunlar\'dan açılan oyun Oyunlar\'a döner',v);
   await p.click('[data-game="multiple-choice"] .hs-tile'); await G(()=>closeGame()); await bekle(250); v=await gor(); ok(yer(v,'oyunlar'),'düğmeyle kapatınca da',v);
@@ -141,9 +141,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
 
   // ben
   await nav('ben'); ok(await t('header-username-display')==='ayse'&&await t('hs-level')==='Seviyem: henüz ölçülmedi'&&await t('hs-level-sub')==='Seviyemi bul','ad ve seviye');
-  const beklenen=await G(()=>WordProgress.week(uniqueWords(WordStore.getWords())));
-  ok(await G(b=>[...document.querySelectorAll('#hs-week .hs-week>div span')].map(x=>+x.textContent).join()===b.join()&&b[0]>=18,beklenen),'7 gün çubukları Ben\'de',beklenen);
-  ok(await G(()=>{const s=WordProgress.summary(WordStore.getAllWords()).stages; return [...document.querySelectorAll('#hs-stages b')].map(x=>+x.textContent.replace(/\./g,'')).join()===s.join();}),'aşama sayıları');
+  await nav('istatistik'); const beklenen=await G(()=>WordProgress.week(uniqueWords(WordStore.getWords())));
+  ok(await G(b=>[...document.querySelectorAll('#hs-week .hs-week>div span')].map(x=>+x.textContent).join()===b.join()&&b[0]>=18,beklenen),'7 gün çubukları İstatistik\'te',beklenen);
+  ok(await G(()=>{const s=WordProgress.summary(WordStore.getAllWords()).stages; return [...document.querySelectorAll('#hs-stages b')].map(x=>+x.textContent.replace(/\./g,'')).join()===s.join();}),'aşama sayıları'); await nav('ben');
   await p.selectOption('#hs-goal','50'); ok(await G(()=>DailyGoal.goal===50)&&/\/50 yeni/.test(await t('review-daily-line')),'günlük hedef değişir'); await p.click('#sfx-toggle'); ok(await G(()=>AudioService.sfxEnabled===false),'ses kapanır');
   ok(await G(()=>!document.querySelector('.admin-panel-btn').getClientRects().length),'yönetim düğmesi normal kullanıcıda yok'); await G(()=>LevelFocus.update(2,true)); await G(()=>HomeScreen.render()); ok(await t('hs-level')==='Seviyem: 2'&&await t('hs-level-sub')==='Seviyemi yeniden ölç','seviye bilinince'); await p.screenshot({path:OUT+'ana-ben.png'});
   await p.click('#level-test-btn'); ok(await oyun()==='LevelTestGame','Ben\'deki satır seviye testini açar'); await kapat();
@@ -152,7 +152,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   const olc=()=>G(()=>{const n=document.getElementById('app-nav').getBoundingClientRect(), dar=n.width>300, sayfa=document.querySelector('.hs-page:not([hidden])'), son=[...sayfa.querySelectorAll('button, select, input, li, .hs-row')].filter(e=>e.getClientRects().length);
     return {tasma:document.documentElement.scrollWidth-innerWidth, alt:dar?Math.max(...son.map(e=>e.getBoundingClientRect().bottom))-n.top:0, kucuk:[...son.filter(e=>e.tagName!=='LI'),...document.querySelectorAll('#app-nav button')].filter(e=>e.tagName!=='DIV'&&(e.offsetWidth<43.5||e.offsetHeight<43.5)).map(e=>e.id||e.textContent.trim()), tasan:[...sayfa.querySelectorAll('*'),...document.querySelectorAll('#app-nav *')].filter(e=>e.getClientRects().length&&!e.closest('svg')&&!e.matches('input')&&e.clientWidth&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline').map(e=>e.className||e.tagName)};});
   for(const [w,h,font] of [[320,568],[390,800],[1280,800],[390,800,'200%']]){ await p.setViewportSize({width:w,height:h}); await G(f=>document.documentElement.style.fontSize=f||'',font);
-    for(const s of ['bugun','oyunlar','kelimeler','ben']){ await nav(s); await G(()=>window.scrollTo(0,1e6)); await bekle(60);
+    for(const s of ['bugun','oyunlar','kelimeler','istatistik','ben']){ await nav(s); await G(()=>window.scrollTo(0,1e6)); await bekle(60);
       v=await olc(); ok(v.tasma<=0&&v.alt<=0&&!v.kucuk.length&&!v.tasan.length,`${w}x${h}${font?' yazı '+font:''} ${s}: yerleşim`,v); await G(()=>window.scrollTo(0,0)); await p.screenshot({path:OUT+`ana-${w}${font?'-buyuk':''}-${s}.png`}); } }
   await G(()=>document.documentElement.style.fontSize=''); await p.setViewportSize({width:390,height:800});
 

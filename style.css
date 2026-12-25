@@ -1760,6 +1760,12 @@ body { margin: 0; }
 .hs-stages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 6px; padding-top: 6px; text-align: center; }
 .hs-stages b { display: block; font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .hs-stages span { font-size: .875rem; color: var(--hs-soluk); }
+.hs-ozet { display: flex; align-items: center; gap: 14px; padding-top: 6px; }
+.hs-ozet img { flex: none; width: 92px; height: auto; }
+.hs-ozet p { font-size: 1.0625rem; }
+.hs-uc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding-top: 16px; text-align: center; }
+.hs-uc b { display: block; font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hs-uc span { font-size: .875rem; color: var(--hs-soluk); }
 .hs-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding-top: 6px; font-size: .875rem; text-align: center; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
 .hs-week div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 76px; padding-bottom: 6px; border-bottom: 2px solid var(--hs-kenar); }
 .hs-week i { width: 8px; border-radius: 3px; background: var(--hs-kenar); }

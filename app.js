@@ -391,6 +391,66 @@ const DailyGoal = {
   }
 };
 
+// Gün gün çalışma (İstatistik bölümü): cevap, ilk kez görülen ve aşama atlayan kelime sayısı. Cihazda study_days_v1_<uid> =
+// { mine: {gün: {answers, fresh, moved, sent}}, others: {gün: {…}} }. Sunucuya cihaz başına gider (en büyük değer kalır), cihazlar toplanır. Geçmiş tahmin edilmez.
+const StudyDays = {
+  key: (uid) => 'study_days_v1_' + uid,
+  read(uid) {
+    const o = LocalQueue.read(this.key(uid)), obj = (x) => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+    return { mine: obj(o.mine), others: obj(o.others) };
+  },
+  edit(uid, change) {
+    const old = WordProgress.today(Date.now() - 35 * 86400000);
+    LocalQueue.edit(this.key(uid), (o) => {
+      Object.assign(o, this.read(uid));
+      change(o);
+      Object.keys(o.mine).forEach(d => { if (d < old) delete o.mine[d]; });
+    });
+  },
+  device() {
+    try {
+      let id = localStorage.getItem('study_device_v1');
+      if (!/^[a-z0-9]{6,16}$/.test(id || '')) { id = Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); localStorage.setItem('study_device_v1', id); }
+      return id;
+    } catch (e) { return ''; }
+  },
+  add(uid, now, fresh, moved) {
+    const day = WordProgress.today(now);
+    this.edit(uid, (o) => {
+      const d = o.mine[day] || (o.mine[day] = { answers: 0, fresh: 0, moved: 0, sent: 0 });
+      d.answers++; if (fresh) d.fresh++; if (moved) d.moved++;
+    });
+  },
+  pending(uid) {
+    const device = this.device();
+    return !device ? [] : Object.entries(this.read(uid).mine).filter(([, d]) => d.answers > (d.sent || 0)).slice(-10)
+      .map(([day, d]) => ({ day, device, answers: d.answers, fresh: d.fresh, moved: d.moved }));
+  },
+  sent(uid, list) { if (list.length) this.edit(uid, (o) => list.forEach(x => { if (o.mine[x.day]) o.mine[x.day].sent = Math.max(o.mine[x.day].sent || 0, x.answers); })); },
+  // Sunucudaki satırlar: bu cihazınki yalnızca büyükse alınır, öbür cihazlar toplanır. null = okunamadı, eldeki kalır.
+  load(uid, rows) {
+    if (!uid || !Array.isArray(rows)) return;
+    const me = this.device();
+    this.edit(uid, (o) => {
+      o.others = {};
+      rows.forEach(r => {
+        const n = { answers: Number(r.answers) || 0, fresh: Number(r.fresh) || 0, moved: Number(r.moved) || 0 };
+        if (r.device === me) { if (!o.mine[r.day] || o.mine[r.day].answers < n.answers) o.mine[r.day] = { ...n, sent: n.answers }; return; }
+        const d = o.others[r.day] || (o.others[r.day] = { answers: 0, fresh: 0, moved: 0 });
+        d.answers += n.answers; d.fresh += n.fresh; d.moved += n.moved;
+      });
+    });
+  },
+  // Son 7 gün, bugün en sonda (yerel gün)
+  week(uid, now = Date.now()) {
+    const { mine, others } = this.read(uid), d = new Date(now);
+    return [6, 5, 4, 3, 2, 1, 0].map(i => {
+      const day = WordProgress.today(new Date(d.getFullYear(), d.getMonth(), d.getDate() - i, 12).getTime()), a = mine[day] || {}, b = others[day] || {};
+      return { day, answers: (a.answers || 0) + (b.answers || 0), fresh: (a.fresh || 0) + (b.fresh || 0), moved: (a.moved || 0) + (b.moved || 0) };
+    });
+  }
+};
+
 // Karıştırılan kelime çiftleri: şıklı bir soruda doğru kelime yerine seçilen kelime. Yalnızca bu cihazda,
 // kullanıcıya özel durur; çiftin yönü yoktur. { '["a","b"]': { n: kaç kez, at: son zaman } }
 const Confused = {
@@ -537,7 +597,7 @@ const WordProgress = {
       if (!srv || srv.seen <= rec.seen) this.map.set(k, rec);
     });
     if (sent.length) this._stash(uid, o => sent.forEach(k => delete o[k]));
-    if (this.dirty.size) this.scheduleFlush(300);
+    if (this.dirty.size || StudyDays.pending(uid).length) this.scheduleFlush(300);
   },
 
   // Sunucu ilerlemeyi okuyamadıysa cihaz kopyasındaki (sunucunun onayladığı) kayıtlarla boşluk doldurulur
@@ -579,7 +639,8 @@ const WordProgress = {
     const queued = this.dirty.get(k) || this.sending.get(k);
     const base = queued ? queued.base : p.seen;
     const bad = !!(queued && queued.bad) || (!correct && (cap > 0 || skill === 'guess'));
-    if (!p.seen) DailyGoal.add(now);      // ilk kez görülen kelime: günlük hedefe sayılır
+    const first = !p.seen;
+    if (first) DailyGoal.add(now);      // ilk kez görülen kelime: günlük hedefe sayılır
     p.seen = Math.max(now, p.seen + 1);   // her kayıt öncekinden yeni olmalı (kuyruk ve çakışma buna bakar)
     let advanced = false;
     let dropped = false;
@@ -624,7 +685,7 @@ const WordProgress = {
     this.map.set(k, p);
     const entry = { rec: { ...p }, base, bad };
     this.dirty.set(k, entry);
-    if (this._uid()) this._stash(this._uid(), o => { o[k] = entry; });
+    if (this._uid()) { this._stash(this._uid(), o => { o[k] = entry; }); StudyDays.add(this._uid(), now, first, advanced && !first); }
     this.scheduleFlush();
     return { stage: p.stage, advanced, dropped };
   },
@@ -743,7 +804,8 @@ const WordProgress = {
   async flush(keepalive = false) {
     clearTimeout(this.flushTimer);
     const uid = this._uid();
-    if (!uid || this.dirty.size === 0 || (this.busy && !keepalive)) return;
+    const days = uid ? StudyDays.pending(uid) : [];
+    if (!uid || (this.dirty.size === 0 && !days.length) || (this.busy && !keepalive)) return;
     const batch = Array.from(this.dirty).slice(0, keepalive ? 150 : 300);
     batch.forEach(([k, q]) => { this.dirty.delete(k); this.sending.set(k, q); });
     if (!keepalive) this.busy = true;
@@ -752,13 +814,14 @@ const WordProgress = {
       const resp = await apiFetch('/api/words', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad })) }),
+        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad })), days }),
         keepalive,
         signal: requestTimeout()
       });
       if (resp.ok) data = await resp.json().catch(() => ({}));
     } catch (e) { /* aşağıda yeniden sıraya alınır */ }
     if (!keepalive) this.busy = false;
+    if (data && data.days_saved) StudyDays.sent(uid, days);
     // Onaylanan kayıtlar cihaz kopyasına da işlenir (yalnızca değişenler yazılır)
     if (data && this._uid() === uid) {
       const changed = new Map((data.merged || []).map(m => [m.word, m]));
@@ -790,6 +853,7 @@ const WordProgress = {
       const data = resp.ok ? await resp.json() : null;
       if (data && data.progress && this._uid() === uid) {
         this.load(data.progress);
+        StudyDays.load(uid, data.days);
         OfflineCopy.saveProgress(uid, data.progress, since);
         updateHeaderBadges();
       }
@@ -1222,10 +1286,10 @@ function escapeHtml(str) {
 }
 
 
-// 5. ANA EKRAN (HomeScreen): dört bölüm, ana menü, sıradaki iş, kelime listesi
-// Bölümler: bugun / oyunlar / kelimeler / ben. Bugün'de tek ana düğme durur; neyi açacağını durum belirler.
+// 5. ANA EKRAN (HomeScreen): beş bölüm, ana menü, sıradaki iş, kelime listesi
+// Bölümler: bugun / oyunlar / kelimeler / istatistik / ben. Bugün'de tek ana düğme durur; neyi açacağını durum belirler.
 const HomeScreen = {
-  PAGES: ['bugun', 'oyunlar', 'kelimeler', 'ben'],
+  PAGES: ['bugun', 'oyunlar', 'kelimeler', 'istatistik', 'ben'],
   LIST_STEP: 60,
   page: 'bugun',
   list: 'hepsi',
@@ -1366,7 +1430,8 @@ const HomeScreen = {
     if (dueEl) dueEl.hidden = !due;
     if (this.page === 'bugun') this.renderToday(words, all, due);
     else if (this.page === 'kelimeler') this.renderWords();
-    else if (this.page === 'ben') this.renderMe(all);
+    else if (this.page === 'istatistik') this.renderStats(all, due);
+    else if (this.page === 'ben') this.renderMe();
   },
 
   renderToday(words, all, due) {
@@ -1437,22 +1502,43 @@ const HomeScreen = {
     this.el('hs-pool-note-text').textContent = this.poolText();
   },
 
-  weekHtml(counts) {
+  // today: bugünün sırası (0 = gelecek 7 gün, 6 = geçen 7 gün)
+  weekHtml(counts, label, today = 0) {
     const max = Math.max(1, ...counts), now = new Date();
-    const day = (i, weekday) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i).toLocaleDateString('tr-TR', { weekday });
-    return `<div class="hs-week" role="img" aria-label="Tekrar sayıları: ${counts.map((n, i) => `${i ? day(i, 'long') : 'Bugün'} ${n}`).join(', ')}">
-      ${counts.map((n, i) => `<div class="${i ? '' : 'now'}"><span>${this.num(n)}</span><i style="height:${n ? Math.max(6, Math.round(n / max * 44)) : 0}px"></i></div>`).join('')}
-      ${counts.map((_, i) => `<small class="${i ? '' : 'now'}">${i ? day(i, 'short') : 'Bugün'}</small>`).join('')}</div>`;
+    const day = (i, weekday) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - today).toLocaleDateString('tr-TR', { weekday });
+    return `<div class="hs-week" role="img" aria-label="${label}: ${counts.map((n, i) => `${i !== today ? day(i, 'long') : 'Bugün'} ${n}`).join(', ')}">
+      ${counts.map((n, i) => `<div class="${i !== today ? '' : 'now'}"><span>${this.num(n)}</span><i style="height:${n ? Math.max(6, Math.round(n / max * 44)) : 0}px"></i></div>`).join('')}
+      ${counts.map((_, i) => `<small class="${i !== today ? '' : 'now'}">${i !== today ? day(i, 'short') : 'Bugün'}</small>`).join('')}</div>`;
   },
 
-  renderMe(all) {
-    const sum = WordProgress.summary(all), seen = sum.total - sum.fresh;
+  // Haftanın tek cümlelik özeti. Sayılar gerçektir; az çalışılan hafta suçlanmaz, kayıt yoksa tahmin yazılmaz.
+  weekText(days, seen, due) {
+    const n = days.filter(d => d.answers).length, sum = (f) => days.reduce((a, d) => a + d[f], 0), fresh = sum('fresh'), moved = sum('moved');
+    const next = due ? ` ${this.num(due)} kelimenin tekrar zamanı geldi, dilerseniz oradan devam edebilirsiniz.` : '';
+    if (!seen) return 'Hoş geldiniz. Çalıştıkça haftanızın özetini burada bulacaksınız.';
+    if (!n) return `Çalıştıkça haftanızın özetini burada bulacaksınız.${next}`;
+    const parts = [fresh && `${this.num(fresh)} yeni kelimeyle tanıştınız`, moved && `${this.num(moved)} kelime hafızanıza biraz daha yerleşti`].filter(Boolean);
+    const text = parts.join(', ');
+    return `Son 7 günde ${n === 7 ? 'her gün' : n + ' gün'} çalıştınız.${text ? ` ${text}.` : ''}${n <= 2 ? next : ''}`;
+  },
+
+  renderStats(all, due) {
+    const sum = WordProgress.summary(all), seen = sum.total - sum.fresh, days = StudyDays.week(AuthStore.user ? AuthStore.user.id : 0);
+    const total = (f) => this.num(days.reduce((a, d) => a + d[f], 0)), any = days.some(d => d.answers);
+    this.el('hs-week-text').textContent = this.weekText(days, seen, due);
+    this.el('hs-past').hidden = !any;
+    if (any) {
+      this.el('hs-past-week').innerHTML = this.weekHtml(days.map(d => d.answers), 'Cevap sayıları', 6);
+      this.el('hs-past-sum').innerHTML = [[days.filter(d => d.answers).length, 'çalışılan gün'], [total('fresh'), 'yeni kelime'], [total('moved'), 'ilerleyen kelime']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('');
+    }
     this.el('hs-progress').hidden = !seen;
-    this.el('hs-me-new').hidden = !!seen || !all.length;
     if (seen) {
       this.el('hs-stages').innerHTML = sum.stages.map((n, i) => `<div><b>${this.num(n)}</b><span>${WordProgress.STAGE_NAMES[i]}</span></div>`).join('');
-      this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())));
+      this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())), 'Tekrar sayıları');
     }
+  },
+
+  renderMe() {
     this.el('hs-level').textContent = LevelFocus.level ? `Seviyem: ${LevelFocus.level}` : 'Seviyem: henüz ölçülmedi';
     this.el('hs-level-sub').textContent = LevelFocus.level ? 'Seviyemi yeniden ölç' : 'Seviyemi bul';
     this.el('hs-goal').innerHTML = DailyGoal.OPTIONS.map(n => `<option value="${n}" ${n === DailyGoal.goal ? 'selected' : ''}>${n || 'Sınırsız'}</option>`).join('');
@@ -14038,6 +14124,7 @@ const AuthStore = {
     study = withRecent(study, 'study');
 
     this.degraded = null;
+    StudyDays.load(uid, data.days);
     if (!data.progress && copy) WordProgress.seed(copy.progress);
     this._applyWords(uid, data.words, wrong, study, { level: data.lesson_level, ready: data.level_ready }, data.progress || null);
     OfflineCopy.save(uid, { words: data.words, wrong, study, level: data.lesson_level, ready: data.level_ready, at: Date.now() }, data.progress || null, since);
