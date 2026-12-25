@@ -85,12 +85,27 @@ module.exports = async function handler(req, res) {
       console.warn('Lesson level skipped:', lvErr && lvErr.message);
     }
 
+    // Hiçbir iz bırakmamış hesap: karşılama ekranı bir kez yalnızca buna açılır. Emin olunamazsa açılmaz.
+    let fresh = false;
+    try {
+      fresh = (await pool.query(`SELECT NOT (
+          EXISTS (SELECT 1 FROM word_progress WHERE user_id = $1)
+          OR EXISTS (SELECT 1 FROM user_statistics WHERE user_id = $1)
+          OR EXISTS (SELECT 1 FROM user_study_list WHERE user_id = $1)
+          OR EXISTS (SELECT 1 FROM user_words WHERE user_id = $1)
+          OR EXISTS (SELECT 1 FROM lesson_progress WHERE user_id = $1 AND (level_set OR level_number > 1 OR completed_word_ids::text ~ '[[][ ]*["0-9]'))
+        ) AS fresh`, [userId])).rows[0].fresh === true;
+    } catch (frErr) {
+      console.warn('Fresh account check skipped:', frErr && frErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       words: userWords,
       count: userWords.length,
       lesson_level: lessonLevel,
       level_ready: levelReady,      // seviye biliniyor: test çözülmüş ya da 2. seviyeye ulaşılmış
+      fresh_account: fresh,
       progress
     });
   } catch (err) {

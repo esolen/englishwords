@@ -271,6 +271,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Sonuç `POST /api/lessons {action:'set_level'}` ile `level_number`'a yazılır; tamamlanan kelimelere dokunulmaz, seviyeler kilitlenmez. Bağlantı
   yoksa `lesson_pending_v1_<uid>` sırasında bekler. Son sonuç cihazda: `level_test_v1_<uid>`. Eş anlamlı moduna uygun değildir.
 
+## Karşılama (`Welcome`, `#welcome-view`, `.wl-*`)
+
+- Yeni üyeye bir kez: selam → günlük süre (`DailyGoal`) → başlangıç → kısa test (10-12 soru, `LevelTestGame.bank/question` ortak) → "Başlangıç noktan: Seviye N" → ilk ders. Yüzde/kelime sayısı YAZILMAZ.
+- Yalnızca `GET /api/words` → `fresh_account` true iken (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) ve cihazda iz yokken, en az 40 kelimeyle açılır. Yönetici görmez.
+- Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, choice, level, answers, lessons, asked}`. `history`'ye dokunmaz.
+- Karakter çizimleri `karakter/*.svg` (selam, merak, kitap, kutla; elle çizildi): karakter değişirse yalnızca bu dosyalar değişir.
+- Testlerde `sunucu.js` `fresh_account`'u yanıttan çıkarır; açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
+
 ## Yeni Kelimeler Seviyemden (`LevelFocus`)
 
 - Oyunlarda **yeni** (hiç görülmemiş) kelimelerin ~%70'i kullanıcının Kolaydan Zora seviyesinden, %20'si bir üst, %10'u bir alt seviyeden gelir;

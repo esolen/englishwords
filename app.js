@@ -12858,7 +12858,8 @@ const LevelEstimator = {
     return { level: i < 0 ? 5 : i + 1, sure, known, height: known.reduce((a, b) => a + b, 0) / 5 };
   },
 
-  done(answers) { return answers.length >= this.MAX || (answers.length >= this.MIN && this.estimate(answers).sure >= this.SURE); },
+  // o: {MIN, MAX, SURE}; karşılamadaki kısa test kendi sınırlarını verir
+  done(answers, o = this) { return answers.length >= o.MAX || (answers.length >= o.MIN && this.estimate(answers).sure >= o.SURE); },
 
   // Kararı en çok netleştirecek seviye (cevaptan sonra beklenen belirsizlik en düşük). İlk soru hep 2. seviyeden:
   // yeni başlayanı zor kelimeyle karşılamamak için. available: [seviye 1'de kelime kaldı mı, …]
@@ -12911,6 +12912,30 @@ class LevelTestGame extends StepByStepLessonsGame {
     try { const r = JSON.parse(localStorage.getItem(`level_test_v1_${uid}`) || 'null'); return r && r.level >= 1 && r.level <= 5 ? r : null; } catch (e) { return null; }
   }
 
+  // Soru bankası: çabuk okunabilen kelimeler (uzun anlamlı kayıtlar kelime bilgisini değil okuma hızını ölçer)
+  static bank(all) {
+    let short = all.filter(w => w.tr.length <= 70 && w.en.length <= 26);
+    if (short.length < this.SMALL) short = all;
+    return [1, 2, 3, 4, 5].map(L => {
+      const mine = shuffleArray(short.filter(w => (Number(w.ydsLevel) || 1) === L));
+      return { all: mine, next: mine.slice() };
+    });
+  }
+
+  // Sıradaki soru { word, level, options } ya da null (kelime kalmadı)
+  static question(bank, log) {
+    const level = LevelEstimator.nextLevel(log, bank.map(b => b.next.length > 0));
+    if (!level) return null;
+    // Türkçesinden belli olan kelime atlanır (yalnızca onlar kaldıysa sorulur)
+    const b = bank[level - 1], i = b.next.findIndex(w => !looksLikeTurkish(w)), w = b.next.splice(Math.max(0, i), 1)[0];
+    return { word: w, level, options: this.options(b.all, w) };
+  }
+
+  // Çeldiriciler aynı seviyeden: kolay kelimelerin arasındaki tek zor anlam cevabı belli etmesin
+  static options(pool, w) {
+    return shuffleArray([{ text: askTr(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, 'tr').map(d => ({ text: askTr(d), ok: false, word: d }))]);
+  }
+
   async init() {
     setGameHeader('Seviyemi Bul', 'Birkaç dakikada sana uygun başlangıç seviyesi');
     updateGameScore(0);
@@ -12933,13 +12958,7 @@ class LevelTestGame extends StepByStepLessonsGame {
     const all = uniqueWords(WordStore.getAllWords().filter(w => w && w.en && w.tr));
     this.sizes = [1, 2, 3, 4, 5].map(L => all.filter(w => (Number(w.ydsLevel) || 1) === L).length);
     if (all.length < LevelTestGame.SMALL) { this._error('Kelime Az', `Seviyeni ölçebilmek için listende en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).`); return; }
-    // Çabuk okunabilen kelimeler: uzun anlamlı kayıtlar kelime bilgisini değil okuma hızını ölçer
-    let short = all.filter(w => w.tr.length <= 70 && w.en.length <= 26);
-    if (short.length < LevelTestGame.SMALL) short = all;
-    this.bank = [1, 2, 3, 4, 5].map(L => {
-      const mine = shuffleArray(short.filter(w => (Number(w.ydsLevel) || 1) === L));
-      return { all: mine, next: mine.slice() };
-    });
+    this.bank = LevelTestGame.bank(all);
     const last = LevelTestGame.last(this._uid);
     this._html(this._wrap(`
       <div class="ls3d-quiz lt3d">
@@ -12976,19 +12995,10 @@ class LevelTestGame extends StepByStepLessonsGame {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  // Seviyenin sıradaki kelimesi; Türkçesinden belli olanlar atlanır (yalnızca onlar kaldıysa sorulur)
-  _draw(level) {
-    const b = this.bank[level - 1], i = b.next.findIndex(w => !looksLikeTurkish(w));
-    return b.next.splice(Math.max(0, i), 1)[0];
-  }
-
   _question() {
-    const level = LevelEstimator.nextLevel(this.log, this.bank.map(b => b.next.length > 0));
-    if (!level) { this._verdict(); return; }             // kelimeler tükendi (çok küçük liste)
-    const w = this._draw(level);
-    // Çeldiriciler aynı seviyeden: kolay kelimelerin arasındaki tek zor anlam cevabı belli etmesin
-    const wrong = pickDistractorWords(this.bank[level - 1].all, w, 3, 'tr');
-    this.q = { word: w, level, options: shuffleArray([{ text: askTr(w), ok: true, word: w }, ...wrong.map(d => ({ text: askTr(d), ok: false, word: d }))]) };
+    this.q = LevelTestGame.question(this.bank, this.log);
+    if (!this.q) { this._verdict(); return; }             // kelimeler tükendi (çok küçük liste)
+    const w = this.q.word;
     this.locked = false;
     const n = this.log.length, longest = String(w.en).split(/\s+/).reduce((m, x) => Math.max(m, x.length), 1);
     this._html(this._wrap(`
@@ -13098,6 +13108,178 @@ class LevelTestGame extends StepByStepLessonsGame {
     this.answer(i === 4 ? -1 : i);
   }
 }
+
+// Karşılama: yeni üyeye bir kez (selam → günlük süre → başlangıç → kısa test → sonuç). Ölçer ve ayarlar; kelime ilerlemesi YAZMAZ.
+// Durum cihazda: welcome_v1_<uid> = {done, step, choice, level, answers:[{level,result}], lessons, asked}
+const Welcome = {
+  MIN_WORDS: 40,
+  TEST: { MIN: 10, MAX: 12, SURE: 0.85 },
+  TIMES: [[10, '5 dakika', 'Günde 10 yeni kelime'], [20, '10 dakika', 'Günde 20 yeni kelime'], [30, '20 dakika', 'Günde 30 yeni kelime']],
+  STARTS: [['test', 'Kısa testle bul', 'Önerdiğim bu, yaklaşık 2 dakika'], ['1', 'Yeni başlıyorum', 'En kolay kelimelerden'], ['2', 'Biraz biliyorum', 'Temel kelimeleri atlayarak'], ['3', 'İyi biliyorum', 'Orta seviyeden']],
+  uid: null, timer: null, q: null, log: [],
+
+  key: (uid) => `welcome_v1_${uid}`,
+  read(uid) { try { const o = JSON.parse(localStorage.getItem(this.key(uid)) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } },
+  save(patch, uid = this.uid) {
+    const o = { done: false, step: 'selam', choice: null, level: 0, answers: [], lessons: 0, asked: false, ...this.read(uid), ...patch };
+    try { localStorage.setItem(this.key(uid), JSON.stringify(o)); } catch (e) { /* yoksay */ }
+    return o;
+  },
+
+  get el() { return document.getElementById('welcome-view'); },
+  get open() { return this.uid !== null; },
+
+  // Kelimeler gelince çağrılır. Hesapta ya da bu cihazda en ufak bir iz varsa açılmaz.
+  offer(uid, fresh) {
+    if (!fresh || this.open || currentGameInstance || AuthStore.degraded || !AuthStore.user || AuthStore.user.is_admin) return;
+    const o = this.read(uid);
+    if ((o && o.done) || WordProgress.map.size || WordProgress.dirty.size || LessonQueue.list(uid).length || Object.keys(ListSync.pending()).length) return;
+    this.words = uniqueWords(WordStore.getAllWords().filter(w => w && w.en && w.tr));
+    if (this.words.length < this.MIN_WORDS) return;
+    this.uid = uid;
+    this.keyHandler = (e) => this._onKey(e);
+    window.addEventListener('keydown', this.keyHandler);
+    document.body.classList.add('in-welcome');
+    this.el.hidden = false;
+    this.go(o && ['sure', 'basla', 'test'].includes(o.step) ? o.step : 'selam');
+  },
+
+  close() {
+    if (!this.open) return;
+    clearTimeout(this.timer);
+    window.removeEventListener('keydown', this.keyHandler);
+    this.uid = null;
+    this.q = this.words = null;
+    document.body.classList.remove('in-welcome');
+    this.el.hidden = true;
+    this.el.innerHTML = '';
+  },
+
+  finish(lesson) {
+    this.save({ done: true });
+    this.close();
+    HomeScreen.go('bugun');
+    if (lesson) launchGame('step-by-step-lessons', { lesson: true });
+    else document.getElementById('hs-start').focus({ preventScroll: true });
+  },
+
+  go(step) {
+    clearTimeout(this.timer);
+    this.step = step;
+    if (step !== 'sonuc') this.save({ step });
+    this[step]();
+  },
+
+  // poz: karakterin duruşu · bar: ilerleme (%) · back: "Geri"nin adımı
+  _html({ poz, title, bar, back, skip, body, big }) {
+    this.el.innerHTML = `
+      <div class="wl">
+        <div class="wl-top">${back ? '<button type="button" class="wl-link" id="wl-back">Geri</button>' : '<span></span>'}${skip ? '<button type="button" class="wl-link" id="wl-skip">Şimdilik geç</button>' : ''}</div>
+        ${bar ? `<div class="wl-bar" aria-hidden="true"><i style="width:${bar}%"></i></div>` : ''}
+        <div class="wl-say ${big ? 'big' : ''}">${poz ? `<img src="karakter/${poz}.svg" alt="" width="340" height="366">` : ''}<h1 tabindex="-1">${title}</h1></div>
+        ${body}
+      </div>`;
+    this._on('wl-back', () => this.go(back));
+    this._on('wl-skip', () => this.finish(false));
+    this.el.scrollTop = 0;
+    if (!document.querySelector('.modal-backdrop:not(.hidden)')) this.el.querySelector('h1').focus({ preventScroll: true });
+  },
+  _on(id, fn) { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); },
+  _choices(list, pick) {
+    this.el.querySelectorAll('.wl-opt').forEach((b, i) => b.addEventListener('click', () => { AudioService.playSfx('click'); pick(list[i][0]); }));
+  },
+  _optHtml(list, now) {
+    return `<div class="wl-opts">${list.map(([v, a, b]) => `<button type="button" class="wl-opt" aria-pressed="${v === now}"><b>${a}</b><small>${b}</small></button>`).join('')}</div>`;
+  },
+
+  selam() {
+    this._html({ poz: 'selam', big: true, skip: true, title: `Merhaba ${escapeHtml(AuthStore.user.username)}!`, body: `
+      <p class="wl-text">Ben sana yol göstereceğim. Kelimeleri kartla öğren, cümlede dene, unutmadan tekrar et.</p>
+      <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
+    this._on('wl-next', () => this.go('sure'));
+  },
+
+  sure() {
+    const now = this.read(this.uid).time;
+    this._html({ poz: 'merak', bar: 25, back: 'selam', skip: true, title: 'Günde ne kadar vaktin var?', body: `${this._optHtml(this.TIMES, now)}<p class="wl-note">Bunu sonra Ben bölümünden değiştirebilirsin.</p>` });
+    this._choices(this.TIMES, (n) => { DailyGoal.set(n); this.save({ time: n }); this.go('basla'); });
+  },
+
+  basla() {
+    const now = this.read(this.uid).choice;
+    this._html({ poz: 'kitap', bar: 50, back: 'sure', skip: true, title: 'Nereden başlayalım?', body: this._optHtml(this.STARTS, now) });
+    this._choices(this.STARTS, (v) => {
+      this.save({ choice: v, answers: [] });
+      if (v === 'test') this.go('test'); else this.result(Number(v));
+    });
+  },
+
+  test() {
+    this.log = [];
+    this.bank = LevelTestGame.bank(this.words);
+    this.ask();
+  },
+
+  ask() {
+    this.q = LevelTestGame.question(this.bank, this.log);
+    if (!this.q) { this.result(LevelEstimator.estimate(this.log).level); return; }
+    const n = this.log.length;
+    this._html({ bar: 50 + 45 * n / this.TEST.MAX, back: 'basla', title: `<small>Soru ${n + 1}</small><span lang="en">${escapeHtml(this.q.word.en)}</span>`, body: `
+      <p class="wl-text">${n ? 'Türkçesi hangisi?' : 'Türkçesi hangisi? Bilmiyorsan "Bilmiyorum" de, bu bir sınav değil.'}</p>
+      <div class="wl-opts">${this.q.options.map(o => `<button type="button" class="wl-opt wl-ans"><b>${escapeHtml(o.text)}</b></button>`).join('')}</div>
+      <button type="button" class="wl-idk" id="wl-idk">Bilmiyorum</button>` });
+    this.el.querySelectorAll('.wl-ans').forEach((b, i) => b.addEventListener('click', () => this.answer(i)));
+    this._on('wl-idk', () => this.answer(-1));
+  },
+
+  // i = şık, -1 = Bilmiyorum
+  answer(i) {
+    const o = this.q && this.q.options[i];
+    if (this.step !== 'test' || !this.q || (i >= 0 && !o)) return;
+    this.log.push({ level: this.q.level, result: !o ? 'idk' : o.ok ? 'ok' : 'bad' });
+    AudioService.playSfx(!o ? 'click' : o.ok ? 'correct' : 'wrong');
+    this.el.querySelectorAll('.wl-ans').forEach((b, k) => {
+      b.disabled = true;
+      const mark = this.q.options[k].ok ? 'ok' : k === i ? 'bad' : '';
+      if (mark) { b.classList.add(mark); b.insertAdjacentHTML('beforeend', `<i>${mark === 'ok' ? '✓ Doğrusu' : '✗ Yanlış'}</i>`); }
+    });
+    this.el.querySelector('#wl-idk').disabled = true;
+    this.q = null;
+    this.timer = setTimeout(() => {
+      if (LevelEstimator.done(this.log, this.TEST)) this.result(LevelEstimator.estimate(this.log).level); else this.ask();
+    }, o && o.ok ? 600 : 1500);
+  },
+
+  // Seviye sıraya girer ve gönderilir; bağlantı yoksa ders yerine ana ekran önerilir
+  result(level) {
+    const uid = this.uid;
+    this.step = 'sonuc';
+    this.save({ level, answers: this.read(uid).choice === 'test' ? this.log : [], done: true });     // seviye belli: yarıda kapansa da baştan başlamaz
+    try { localStorage.setItem(`lesson_last_level_v1_${uid}`, String(level)); } catch (e) { /* yoksay */ }
+    LessonQueue.push(uid, { action: 'set_level', level_number: level });
+    LevelFocus.update(level, true);
+    StepByStepLessonsGame.badge(level);
+    this._result(level, true);
+    LessonQueue.send(uid).then(res => { if (!res && this.uid === uid && this.step === 'sonuc' && LessonQueue.list(uid).length) this._result(level, false); });
+  },
+
+  _result(level, online) {
+    this._html({ poz: 'kutla', big: true, bar: 100, title: `Başlangıç noktan: <span class="wl-level">Seviye ${level}</span>`, body: `
+      <p class="wl-text">${online ? 'İlk derslerde bunu birlikte netleştireceğiz.' : 'Seviyen kaydedildi, bağlantı gelince ders açılır.'}</p>
+      ${online ? '<button type="button" class="wl-go" id="wl-lesson">İlk dersi başlat</button><button type="button" class="wl-link wl-mid" id="wl-home">Ana ekrana git</button>' : '<button type="button" class="wl-go" id="wl-home">Ana ekrana git</button>'}` });
+    this._on('wl-lesson', () => this.finish(true));
+    this._on('wl-home', () => this.finish(false));
+  },
+
+  _onKey(e) {
+    if (this.step !== 'test' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    if (document.querySelector('.modal-backdrop:not(.hidden)')) return;
+    const i = '12345'.indexOf(e.key);
+    if (i < 0) return;
+    e.preventDefault();
+    this.answer(i === 4 ? -1 : i);
+  }
+};
 
 GAMES['level-test'] = LevelTestGame;
 GAMES['step-by-step-lessons'] = StepByStepLessonsGame;
@@ -13489,6 +13671,7 @@ const AuthStore = {
   },
 
   showGate() {
+    Welcome.close();
     if (typeof AdminPanel !== 'undefined') AdminPanel.close();
     this.updateAdminButtons();
     const gateView = document.getElementById('auth-gate-view');
@@ -13573,7 +13756,7 @@ const AuthStore = {
           if (data && data.success && data.user && data.token) {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
             localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
-            showToast(isRegisterMode ? 'Kayıt başarılı, hoş geldiniz!' : 'Giriş başarılı!', 'success');
+            if (!isRegisterMode) showToast('Giriş başarılı!', 'success');
             this.showApp();
             await this.fetchUserWords();
             if (data.weak_password) {
@@ -13793,6 +13976,7 @@ const AuthStore = {
     if (!data.progress && copy) WordProgress.seed(copy.progress);
     this._applyWords(uid, data.words, wrong, study, { level: data.lesson_level, ready: data.level_ready }, data.progress || null);
     OfflineCopy.save(uid, { words: data.words, wrong, study, level: data.lesson_level, ready: data.level_ready, at: Date.now() }, data.progress || null, since);
+    Welcome.offer(uid, data.fresh_account === true);
   },
 
   // Sunucuya ulaşılamadı: bellekte liste varsa o kalır, yoksa cihaz kopyasından açılır

@@ -7,7 +7,7 @@ Object.assign(process.env,{SMTP_USER:'test@example.com',SMTP_PASS:'test',APP_URL
 const POSTA=require('path').join(__dirname,'.cikti','posta-'+process.env.PORT+'.jsonl'); require('fs').rmSync(POSTA,{force:true});
 require(R+'node_modules/nodemailer').createTransport=()=>({sendMail:async m=>{require('fs').appendFileSync(POSTA,JSON.stringify({to:String(m.to),subject:m.subject,text:m.text,html:m.html})+'\n');}});
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-let DOWN=false, BEKLE=0, BOZ='';   // __bekle: yerel dosyalar geç gelir; __boz: o adres 500 döner
+let DOWN=false, BEKLE=0, BOZ='', KARSILAMA=false;   // __karsilama: yalnızca bu açıkken yeni hesaba karşılama ekranı gelir (öbür testler doğrudan ana ekranla başlar) · __bekle: yerel dosyalar geç gelir; __boz: o adres 500 döner
 const routes={'/api/words':'api/words.js','/api/auth/login':'api/auth/login.js','/api/auth/register':'api/auth/register.js','/api/words/add':'api/words/add.js','/api/words/wrong':'api/words/wrong.js','/api/statistics/update':'api/statistics/update.js','/api/statistics/remove-wrong':'api/statistics/remove-wrong.js','/api/study-list':'api/study-list/index.js','/api/study-list/add':'api/study-list/add.js','/api/study-list/remove':'api/study-list/remove.js','/api/lessons':'api/lessons/index.js','/api/admin':'api/admin.js'};
 (async()=>{
   const {getPool,ensureTables}=require(R+'api/_db.js'); await ensureTables(); const pool=getPool();
@@ -19,18 +19,19 @@ const routes={'/api/words':'api/words.js','/api/auth/login':'api/auth/login.js',
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/__down'){DOWN=u.searchParams.get('v')==='1';return res.end('ok');}
     if(u.pathname==='/__bekle'){BEKLE=+u.searchParams.get('v')||0;return res.end('ok');}
+    if(u.pathname==='/__karsilama'){KARSILAMA=u.searchParams.get('v')==='1';return res.end('ok');}
     if(u.pathname==='/__boz'){BOZ=u.searchParams.get('f')||'';return res.end('ok');}
     if(u.pathname.startsWith('/api/')){
       if(DOWN){res.statusCode=504;res.setHeader('Content-Type','text/html');return res.end('<html>FUNCTION_INVOCATION_TIMEOUT</html>');}
       const f=routes[u.pathname]; if(!f){res.statusCode=404;return res.end('{}');}
       let raw='';req.setEncoding('utf8');req.on('data',c=>raw+=c);req.on('end',async()=>{
         req.query=Object.fromEntries(u.searchParams); try{req.body=raw?JSON.parse(raw):{};}catch(e){req.body=raw;}
-        res.status=(c)=>{res.statusCode=c;return res;}; res.json=(o)=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));return res;};
+        res.status=(c)=>{res.statusCode=c;return res;}; res.json=(o)=>{if(!KARSILAMA&&o&&o.fresh_account!==undefined){o={...o};delete o.fresh_account;}res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));return res;};
         try{await require(R+f)(req,res);}catch(e){console.error(e);res.statusCode=500;res.end('{}');}
       });return;
     }
     if(u.pathname===BOZ){res.statusCode=500;return res.end('bozuk');}
     const fp=path.join(R,u.pathname==='/'?'index.html':u.pathname);
-    setTimeout(()=>fs.readFile(fp,(e,d)=>{if(e){res.statusCode=404;return res.end();}res.setHeader('Content-Type',{'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.png':'image/png'}[path.extname(fp)]||'application/octet-stream');res.end(d);}),BEKLE);
+    setTimeout(()=>fs.readFile(fp,(e,d)=>{if(e){res.statusCode=404;return res.end();}res.setHeader('Content-Type',{'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'}[path.extname(fp)]||'application/octet-stream');res.end(d);}),BEKLE);
   }).listen(+process.env.PORT,()=>console.log('up'));
 })();
