@@ -2361,6 +2361,8 @@ class FlashcardsGame {
 
   // -------------------------------------------------------------- Kart çizimi
   levelOf(word) { return Math.min(5, Math.max(1, Number(word.ydsLevel) || 1)); }
+  // Kart rengi: seviyesi bilinmeyen kelime 2. seviyenin rengini alır
+  colorLevel(word) { return Number(word.ydsLevel) ? this.levelOf(word) : 2; }
 
   // Yer kaplamasın diye çipte yalnızca İngilizce yazılır; havuzda Türkçesi olan çipe dokununca
   // anlamlarının TAMAMI altında gösterilir (kesme yok).
@@ -2407,12 +2409,12 @@ class FlashcardsGame {
     const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
     const next = [2, 1].map(d => this.queue[this.currentIndex + d]
-      ? `<div class="wk-next" style="--d:${d}"></div>` : '').join('');
+      ? `<div class="wk-next" style="--d:${d}" data-level="${this.colorLevel(this.queue[this.currentIndex + d].word)}"></div>` : '').join('');
     const ok = this.frame(this.barHtml(),
       `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`, `
       <div class="wk-scene" id="wk-scene">
         ${next}
-        <div class="wk-card" id="wk-card" data-level="${this.levelOf(word)}">
+        <div class="wk-card" id="wk-card" data-level="${this.colorLevel(word)}">
           <div class="wk-flip" id="wk-flip">
             <div class="wk-face wk-front">
               <div class="wk-info"><span>Seviye ${this.levelOf(word)}${entry.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(word)]}</span></div>

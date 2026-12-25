@@ -481,7 +481,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Kelime Kartları (`flashcards`, `.wk-*`)
 
-- **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`; kullanıcı siyah zeminli, seviye renkli eski hâlini "çok çirkin" diye reddetti). Seviye rengi KULLANILMAZ, "Seviye N" yazar; vurgu sarısı yalnızca ana düğmede.
+- **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`; kullanıcı siyah zeminli eski hâlini "çok çirkin", mavi zemindeki mavi kartı da çirkin buldu).
+  **Kart açık renklidir, ince iç çerçevesi vardır; renk kelimenin seviyesine göredir** (kullanıcı seçti; `[data-level]`, `--kart/--cizgi/--murekkep/--soluk`; bilinmeyen seviye = 2). Renk tek başına bilgi taşımaz, "Seviye N" yazısı kalır.
+  Seçim ve sonuç ekranı deniz mavisidir; vurgu sarısı yalnızca ana düğmede.
   `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
 - **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
   Kolaydan Zora'nın öğretme kartı hâlâ eski `.fc3d-*` stillerini kullanır; SİLMEYİN.

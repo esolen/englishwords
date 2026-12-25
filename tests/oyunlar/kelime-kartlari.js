@@ -8,7 +8,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
   await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.classList.add('hidden');});
   return {page,errs};}
-// Kelime Kartları: tam ekran, seviye renkli kart. Önce "Cevabı gör", sonra karar.
+// Kelime Kartları: tam ekran, seviyeye göre açık renkli kart. Önce "Cevabı gör", sonra karar.
 const W=(p)=>p.evaluate(()=>{const g=currentGameInstance, e=g.queue[g.currentIndex]; return {idx:g.currentIndex, len:g.queue.length, en:e&&e.word.en, tr:e&&e.word.tr, id:e&&String(e.word.id), rep:e&&e.repeat, known:g.knownCount, flipped:g.isFlipped};});
 const ready=(p)=>p.waitForFunction(()=>!currentGameInstance.busy);
 const box=(p)=>p.locator('#wk-scene').boundingBox();
@@ -47,8 +47,16 @@ async function masaustu(b){
   ok(await page.evaluate(()=>{const e=currentGameInstance.queue.map(x=>x.word.en.toLowerCase()); return new Set(e).size===e.length;}),'destede aynı kelime iki kez yok');
   ok(f.word===s.en&&f.mean===s.tr,'EN→TR: ön İngilizce, arka TÜM anlamlar',f);
   ok(f.front.includes('Seviye '+f.lv)&&Number(f.card)===f.lv&&!/Fiil|İsim|Sıfat|Zarf|Bağlaç|Edat/.test(f.front),'seviye yazılı, kelime türü YOK',f);
-  const cols=await page.evaluate(()=>{const c=document.getElementById('wk-card'), k=c.dataset.level, r=[1,2,3,4,5].map(l=>{c.dataset.level=l; return getComputedStyle(document.querySelector('.wk-front')).backgroundColor;}); c.dataset.level=k; return [...r,getComputedStyle(document.getElementById('wk')).backgroundColor,getComputedStyle(document.getElementById('dashboard-view').closest('body')).getPropertyValue('--hs-zemin').trim()];});
-  ok(new Set(cols.slice(0,5)).size===1&&cols[5]==='rgb(31, 68, 104)'&&cols[6]==='#1f4468','kart her seviyede aynı renkte, zemin ana ekranın deniz mavisi',cols);
+  const cols=await page.evaluate(()=>{const c=document.getElementById('wk-card'), k=c.dataset.level, face=document.querySelector('.wk-front');
+    const rgb=(v)=>v.match(/[\d.]+/g).slice(0,3).map(Number), lum=(v)=>rgb(v).map(x=>{x/=255; return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);
+    const cr=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((m,n)=>n-m); return (x+.05)/(y+.05);}, zemin=getComputedStyle(document.getElementById('wk')).backgroundColor;
+    const r=[1,2,3,4,5,''].map(l=>{c.dataset.level=l; const bg=getComputedStyle(face).backgroundColor, f=getComputedStyle(face,'::after');
+      return {bg, zemin:cr(bg,zemin), yazi:cr(getComputedStyle(face.querySelector('.wk-ask')).color,bg), soluk:cr(getComputedStyle(face.querySelector('.wk-info')).color,bg), cerceve:f.borderTopWidth+' '+f.borderTopStyle, cizgi:f.borderTopColor};});
+    c.dataset.level=k; return {r,zemin};});
+  const bes=cols.r.slice(0,5);
+  ok(new Set(bes.map(x=>x.bg)).size===5&&new Set(bes.map(x=>x.cizgi)).size===5&&cols.r[5].bg===bes[1].bg&&cols.zemin==='rgb(31, 68, 104)','kart rengi seviyeye göre değişir, bilinmeyen seviye 2. rengi alır, zemin deniz mavisi',cols);
+  ok(cols.r.every(x=>x.zemin>=7&&x.yazi>=4.5&&x.soluk>=4.5&&x.cerceve==='2px solid'&&x.cizgi!==x.bg),'kart zeminden belirgin ayrışır, iç çerçeve var, yazılar okunur (≥4,5:1)',cols);
+  ok(await page.evaluate(()=>[...document.querySelectorAll('.wk-next')].every(n=>n.dataset.level===String(currentGameInstance.colorLevel(currentGameInstance.queue[currentGameInstance.currentIndex+Number(n.style.getPropertyValue('--d'))].word)))),'arkadaki kartlar kendi kelimesinin rengini taşır');
   ok(await page.evaluate(()=>__spoken.length===1),'otomatik seslendirme');
   const boy=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(), b=document.querySelector('.wk-body'); return {oran:c.height/s.height, orta:Math.abs((c.top+c.bottom)/2-(s.top+s.bottom)/2), h:c.height, kayar:b.scrollHeight-b.clientHeight};});
   const k0=await boy(); ok(k0.oran<0.6&&k0.h>=240&&k0.orta<2,'kapalı kart ekranı kaplamaz, ortada durur',k0);

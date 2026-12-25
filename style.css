@@ -589,47 +589,65 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
    Arkada bekleyen kartların yalnızca alt kenarı görünür. Cevap dönerek değil, yerinde açılır. */
 .wk-scene { flex: 1; min-height: 0; position: relative; margin: 6px 20px 30px; }
 .wk-next, .wk-card, .wk-flip, .wk-face { position: absolute; inset: 0; border-radius: 22px; }
+/* Kartın kâğıdı ve iç çerçevesi kelimenin seviyesine göre açık renktir; seviyesi bilinmeyen 2. seviyenin rengini alır.
+   Renk tek başına bilgi taşımaz: "Seviye N" yazısı kartta durur. */
+.wk-next, .wk-card { --kart: #e3effb; --cizgi: #a8c6e4; --murekkep: #17344f; --soluk: #4d6780; }
+.wk-next[data-level="1"], .wk-card[data-level="1"] { --kart: #e4f3ea; --cizgi: #a9cfb8; }
+.wk-next[data-level="3"], .wk-card[data-level="3"] { --kart: #fdf1d3; --cizgi: #e2c581; }
+.wk-next[data-level="4"], .wk-card[data-level="4"] { --kart: #fde6dc; --cizgi: #e8b49d; }
+.wk-next[data-level="5"], .wk-card[data-level="5"] { --kart: #ece6f8; --cizgi: #c0b0e0; }
 .wk-next, .wk-card { --box: min(100%, var(--h, var(--h0, 100%))); inset: calc((100% - var(--box)) / 2) 0 auto; height: var(--box); }
-.wk-next { background: color-mix(in srgb, var(--hs-yuzey) 55%, var(--hs-zemin)); border: 1.5px solid var(--hs-cizgi); transform-origin: bottom;
+.wk-next { background: color-mix(in srgb, var(--kart) 62%, var(--hs-zemin)); transform-origin: bottom;
   transform: translateY(calc(var(--d) * 9px)) scaleX(calc(1 - var(--d) * .06)); transition: transform .3s cubic-bezier(.05,.7,.1,1), background-color .3s; }
-.wk-next[style*="--d: 0"] { background: var(--hs-yuzey); }
-.wk-card { touch-action: pan-y; cursor: pointer; transition: transform .3s cubic-bezier(.05,.7,.1,1), height .28s cubic-bezier(.05,.7,.1,1), top .28s cubic-bezier(.05,.7,.1,1); transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--rz, 0deg)); }
+.wk-next[style*="--d: 0"] { background: var(--kart); }
+.wk-card { color: var(--murekkep); touch-action: pan-y; cursor: pointer; transition: transform .3s cubic-bezier(.05,.7,.1,1), height .28s cubic-bezier(.05,.7,.1,1), top .28s cubic-bezier(.05,.7,.1,1); transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--rz, 0deg)); }
 .wk-card.dragging { transition: height .28s, top .28s; cursor: grabbing; }
-.wk-face { overflow: hidden; display: flex; flex-direction: column; background: var(--hs-yuzey); border: 1.5px solid var(--hs-cizgi); transition: opacity .16s linear; }
-.wk-front { padding: 18px 20px 14px; }
+.wk-flip { background: var(--kart); }   /* yüzler değişirken zemin araya sızmaz */
+.wk-face { overflow: hidden; display: flex; flex-direction: column; background: var(--kart); transition: opacity .16s linear; }
+/* İnce iç çerçeve yüzün kendisindedir: arka yüz kayarken yerinde durur */
+.wk-face::after, .wk-next[style*="--d: 0"]::after { content: ""; position: absolute; inset: 8px; border: 2px solid var(--cizgi); border-radius: 15px; pointer-events: none; }
+.wk-front { padding: 24px 26px 18px; }
+/* Kayan alan çerçevenin içinde biter: çizgi yazının üstüne binmez */
+.wk-back { padding-bottom: 14px; }
 .wk-back, .wk-flip.flipped .wk-front { opacity: 0; }
 .wk-flip.flipped .wk-back { opacity: 1; }
 .wk-flip.flipped .wk-body > * { animation: wk-open .28s cubic-bezier(.05,.7,.1,1) both; }
 .wk-flip.flipped .wk-body > :nth-child(2) { animation-delay: .06s; }
 .wk-flip.flipped .wk-body > :nth-child(n+3) { animation-delay: .1s; }
 @keyframes wk-open { from { opacity: 0; transform: translateY(12px); } }
-.wk-info { flex: none; display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; color: var(--hs-soluk); }
+.wk-info { flex: none; display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; color: var(--soluk); }
 .wk-ask { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; padding: 12px 0; text-align: center; }
 .wk-ask > :first-child { margin-top: auto; }
 .wk-ask > :last-child { margin-bottom: auto; }
-.wk-word { font-weight: 700; line-height: 1.12; font-size: min(var(--max), calc((min(100vw, 460px) - 90px) / (var(--len) * .6))); }
+.wk-word { font-weight: 700; line-height: 1.12; font-size: min(var(--max), calc((min(100vw, 460px) - 96px) / (var(--len) * .6))); }
 .wk-ipa { margin-top: 8px; font-size: 17px; }
 .wk-mean { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .wk-front > .wk-sound { align-self: center; }
-.wk-strip { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 20px; padding: 14px 0 12px; border-bottom: 1.5px solid var(--hs-cizgi); }
+.wk-strip { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 26px; padding: 16px 0 10px; border-bottom: 1.5px solid var(--cizgi); }
 .wk-strip b { flex: 1; min-width: 0; font-weight: 700; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
 .wk-strip .wk-sound { margin-right: -10px; }
 /* pan-y burada da şart: kendi kayan alanında tarayıcı yana kaydırmayı kendine alıyordu */
-.wk-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 20px 20px 18px; display: flex; flex-direction: column; }
+.wk-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 18px 26px 10px; display: flex; flex-direction: column; }
 .wk-body > * { flex: none; }
 .wk-en { padding-top: 18px; font-size: 18.5px; line-height: 1.45; }
 .wk-en b { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
-.wk-tr { padding-top: 6px; font-size: 17px; line-height: 1.45; color: var(--hs-soluk); }
+.wk-tr { padding-top: 6px; font-size: 17px; line-height: 1.45; color: var(--soluk); }
 .wk-syn { padding-top: 12px; }
-.wk-syn h3 { font-size: 15px; font-weight: 600; padding: 8px 0 6px; color: var(--hs-soluk); }
+.wk-syn h3 { font-size: 15px; font-weight: 600; padding: 8px 0 6px; color: var(--soluk); }
 .wk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.wk-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border: 1.5px solid var(--hs-cizgi); border-radius: 99px; font-size: 16px; font-weight: 600; color: inherit; }
-.wk-chip.has-tr { border-color: var(--hs-kenar); }
+.wk-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border: 1.5px solid var(--cizgi); border-radius: 99px; font-size: 16px; font-weight: 600; color: inherit; }
+/* Dokunulabilen çip beyazdır ve kenarı koyudur */
+.wk-chip.has-tr { background: #fff; border-color: var(--soluk); }
+.wk-chip.has-tr:active { background: var(--murekkep); color: #fff; }
 #wk-syn-tr:not(:empty) { padding-top: 10px; font-size: 16px; line-height: 1.4; }
 .wk .learned-hard-btn { max-width: none; margin-top: 14px; min-height: 46px; font-size: 14.5px; background: none; color: inherit; border: 2px solid var(--hs-cizgi); box-shadow: none; }
+.wk-card .learned-hard-btn { border-color: var(--soluk); }
+.wk-card .wk-sound { color: var(--hs-zemin); }
+.wk-card .wk-sound:active { background: var(--cizgi); }
+.wk .wk-card button:focus-visible { outline-color: var(--murekkep); }
 .wk-label { position: absolute; top: 66%; left: 50%; padding: 12px 22px; border-radius: 14px; font-weight: 700; font-size: 19px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
-.wk-label-know { background: #fff; color: var(--hs-zemin); opacity: var(--know, 0); }
-.wk-label-hard { background: var(--hs-zemin); box-shadow: inset 0 0 0 2px var(--hs-kenar); opacity: var(--hard, 0); }
+.wk-label-know { background: var(--murekkep); color: #fff; opacity: var(--know, 0); }
+.wk-label-hard { background: #fff; color: var(--murekkep); box-shadow: inset 0 0 0 2px var(--murekkep); opacity: var(--hard, 0); }
 
 .wk-foot { flex: none; display: flex; gap: 10px; padding: 0 20px 20px; }
 .wk-foot button { flex: 1; min-height: 60px; border-radius: 14px; font-weight: 800; font-size: 19px; }
@@ -677,8 +695,9 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 @media (max-height: 640px) {
   .wk-top { padding-top: 6px; }
   .wk-scene { margin-top: 4px; margin-bottom: 26px; }
-  .wk-front { padding: 12px 16px 6px; }
-  .wk-body { padding-top: 14px; }
+  .wk-front { padding: 18px 22px 14px; }
+  .wk-strip { margin: 0 22px; padding-top: 12px; }
+  .wk-body { padding: 14px 22px 8px; }
   .wk-foot { padding-bottom: 14px; }
   .wk-foot button { min-height: 52px; }
 }
