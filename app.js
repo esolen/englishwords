@@ -698,7 +698,7 @@ const WordProgress = {
     this.map.set(k, p);
     const entry = { rec: { ...p }, base, bad };
     this.dirty.set(k, entry);
-    if (this._uid()) { this._stash(this._uid(), o => { o[k] = entry; }); StudyDays.add(this._uid(), now, first, advanced && !first); }
+    if (this._uid()) { this._stash(this._uid(), o => { o[k] = entry; }); StudyDays.add(this._uid(), now, first && !claimed, advanced && !first); }
     this.scheduleFlush();
     return { stage: p.stage, advanced, dropped };
   },
@@ -1471,7 +1471,7 @@ const HomeScreen = {
     // title yalnızca sabit metin ve sayı içerir (kullanıcı verisi HTML'e girmez)
     const half = lesson && words.length ? StepByStepLessonsGame.openLesson() : null;
     // Görülenlerin hepsi bugün öğrenildiyse "tekrar bitti" demek yanlış olur
-    const doneTitle = seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimeniz tamam` : 'Bekleyen tekrarınız yok';
+    const doneTitle = seen < 10 ? 'İlk kelimelerinizle tanıştınız' : seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimeniz tamam` : 'Bekleyen tekrarınız yok';
     let title, sub, go, start, nextTitle = '', next = [];
     if (!words.length) {
       title = 'Bu seçimde kelime yok'; sub = 'Kelime seçiminizi değiştirince devam edebilirsiniz.';
@@ -8078,6 +8078,7 @@ const Welcome = {
   selam() {
     this._html({ poz: 'selam', big: true, skip: true, title: 'Hoş geldiniz!', body: `
       <p class="wl-text">Ben susamuru, ilk adımlarınızda size eşlik edeceğim. Birkaç kısa metne birlikte bakalım, size en uygun başlangıcı bulayım.</p>
+      ${this.mailed ? '<p class="wl-note wl-mail">E-postanıza doğrulama bağlantısı gönderdik; onaylarsanız şifrenizi unuttuğunuzda yenileyebilirsiniz.</p>' : ''}
       <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
     this._on('wl-next', () => this.go('cumle'));
   },
@@ -8253,7 +8254,7 @@ const AuthStore = {
         <p id="fg-msg" class="sh-msg" role="status" hidden></p>
         <button type="submit" id="fg-submit" class="hs-go">Yenileme bağlantısı gönder</button>
       </form>
-      <p class="sh-rule">Bağlantı yalnızca daha önce <b>Hesabım</b> bölümünden eklenip doğrulanmış e-postalara gider.</p>`);
+      <p class="sh-rule">Bağlantı yalnızca doğruladığınız e-postaya gider. Kayıtta gelen doğrulama iletisini onaylamadıysanız önce onu onaylayın.</p>`);
     const msg = modal.querySelector('#fg-msg');
     modal.querySelector('#fg-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -8377,7 +8378,7 @@ const AuthStore = {
           this.loadEmailSection(modal);
         });
       } else if (data.pending_email) {
-        status.innerHTML = `<b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. E-postanızdaki bağlantıya dokunun ya da aşağıdan yeniden gönderin.`;
+        status.innerHTML = `<b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. E-postanızdaki bağlantıya dokunun ya da aşağıdan "Doğrula" ile yeniden gönderin.`;
         const inp = box.querySelector('#cp-email');
         if (inp && !inp.value) inp.value = data.pending_email;
       } else {
@@ -8408,10 +8409,17 @@ const AuthStore = {
     }
   },
 
-  showGateError(message) {
+  // fieldId verilirse uyarı o kutunun altında çıkar ve kutu işaretlenir; verilmezse ana düğmenin üstünde
+  showGateError(message, fieldId = '') {
     const errorBox = document.getElementById('gate-auth-error');
     const errorText = document.getElementById('gate-auth-error-text');
+    const input = fieldId && document.getElementById(fieldId);
     if (errorBox && errorText) {
+      if (input) {
+        (input.closest('.gate-pw') || input).after(errorBox);
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+      } else document.getElementById('gate-auth-submit-btn').before(errorBox);
       errorText.textContent = message;
       errorBox.classList.remove('hidden');
     }
@@ -8574,6 +8582,7 @@ const AuthStore = {
         if (user) user.maxLength = isRegisterMode ? 30 : 254;
         if (email) email.required = isRegisterMode;
         if (pw) { pw.autocomplete = isRegisterMode ? 'new-password' : 'current-password'; pw.minLength = isRegisterMode ? 8 : 4; }
+        form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
         if (errorBox) errorBox.classList.add('hidden');
       });
     }
@@ -8582,6 +8591,30 @@ const AuthStore = {
     if (forgotBtn) forgotBtn.addEventListener('click', () => this.openForgotModal());
 
     if (form) {
+      // Uyarılar tarayıcının değil bizim: Türkçe, ilgili kutunun hemen altında, ilk hatadan başlayarak
+      form.noValidate = true;
+      const field = (id) => document.getElementById(id);
+      const fieldError = () => {
+        const u = field('gate-username').value.trim(), pw = field('gate-password').value, mail = field('gate-email').value.trim();
+        if (!u) return ['gate-username', isRegisterMode ? 'Bir kullanıcı adı yazın.' : 'Kullanıcı adınızı ya da e-postanızı yazın.'];
+        if (isRegisterMode) {
+          if (/\s/.test(u)) return ['gate-username', 'Kullanıcı adında boşluk olamaz.'];
+          if (u.length < 3 || u.length > 30) return ['gate-username', 'Kullanıcı adı 3-30 karakter olmalıdır.'];
+          if (!/^[a-z0-9_.-]+$/i.test(u)) return ['gate-username', 'Kullanıcı adında ç, ğ, ı, ö, ş, ü ve özel işaret olamaz.'];
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return ['gate-email', mail ? 'E-posta adresi eksik ya da hatalı görünüyor.' : 'E-posta adresinizi yazın.'];
+        }
+        if (!pw) return ['gate-password', isRegisterMode ? 'Bir şifre belirleyin.' : 'Şifrenizi yazın.'];
+        const policy = isRegisterMode && this.passwordPolicyError(pw);
+        return policy ? ['gate-password', policy] : null;
+      };
+      form.addEventListener('input', (e) => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); if (errorBox) errorBox.classList.add('hidden'); } });
+      const eye = field('gate-eye');
+      if (eye) eye.addEventListener('click', () => {
+        const pw = field('gate-password'), show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        eye.textContent = show ? 'Gizle' : 'Göster';
+        eye.setAttribute('aria-label', show ? 'Şifreyi gizle' : 'Şifreyi göster');
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const username = document.getElementById('gate-username').value.trim();
@@ -8589,10 +8622,9 @@ const AuthStore = {
 
         if (errorBox) errorBox.classList.add('hidden');
 
-        if (isRegisterMode) {
-          const policy = this.passwordPolicyError(password);
-          if (policy) { this.showGateError(policy); return; }
-        }
+        form.querySelectorAll('[aria-invalid]').forEach(x => x.removeAttribute('aria-invalid'));
+        const wrong = fieldError();
+        if (wrong) { this.showGateError(wrong[1], wrong[0]); return; }
 
         const submitBtn = document.getElementById('gate-auth-submit-btn');
         if (submitBtn) submitBtn.disabled = true;
@@ -8612,6 +8644,8 @@ const AuthStore = {
           if (data && data.success && data.user && data.token) {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
             localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+            if (eye && field('gate-password').type === 'text') eye.click();     // sonraki girişte şifre açık kalmasın
+            Welcome.mailed = isRegisterMode && !!data.email_sent;     // karşılama bunu kendi sayfasında yazar
             this.showApp();
             await this.fetchUserWords();
             if (data.weak_password) {
@@ -8619,7 +8653,7 @@ const AuthStore = {
             } else if (data.needs_email) {
               this.openEmailPromptModal();
             }
-            if (isRegisterMode && data.email_sent) {
+            if (isRegisterMode && data.email_sent && !Welcome.open) {
               showToast('E-postanıza doğrulama bağlantısı gönderildi. Şifrenizi unutursanız yenileyebilmek için onaylayın.', 'info');
             }
           } else {

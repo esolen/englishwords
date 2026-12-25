@@ -363,6 +363,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 30 kayıt (okul, yurt ve telefon hatları tek adresi paylaşır).
 - **E-postayla giriş:** `@` varsa doğrulanmış, sonra bekleyen adreslerde aranır; en çok 3 hesapta şifre denenir, yalnızca tutan açılır. Hatalar hem yazılana hem bulunan kullanıcı adlarına işlenir;
   kilitli hesap SESSİZCE atlanır, hata metni her durumda aynıdır (adresin hesabı olduğu belli edilmez). Giriş ekranı `.gate*` stilleridir, Tailwind'e bağlı değildir.
+- Giriş/kayıt formunda tarayıcının uyarı baloncuğu KULLANILMAZ (`noValidate`; telefon diline göre İngilizce çıkıyor, düğmeyi örtüyordu): `fieldError` → `showGateError(metin, kutu)` ilk hatayı kutunun altında yazar. Kayıttan sonraki
+  "doğrulama bağlantısı gönderdik" karşılamada bildirim değil, sayfa yazısıdır (`Welcome.mailed`). Test: `tests/oyunlar/ilk-gun.js`.
 - Çıkış ve şifre değiştirme `POST /api/auth/login` içinde `action: 'logout' | 'change_password'` ile işlenir.
   **Vercel Hobby planı en fazla 12 sunucu fonksiyonuna izin verir** (şu an **12 — DOLU**: `_` ile başlayanlar sayılmaz);
   yeni dosya EKLEMEYİN; mevcut bir uca `action` ekleyin (yönetim işlemleri `api/admin.js` içinde).

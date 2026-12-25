@@ -1175,6 +1175,10 @@ body:not(.in-game):has(#auth-gate-view.hidden) #bg-glow { display: none; }
 .gate-desc { margin: 10px 0 28px; font-size: 1.0625rem; color: var(--hs-soluk); }
 .gate label { display: block; margin: 16px 0 6px; font-weight: 600; }
 .gate input { width: 100%; min-height: 52px; padding: 8px 14px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-yuzey); font-size: 1.0625rem; }
+.gate input[aria-invalid] { border-color: var(--hs-yazi); }
+.gate-pw { position: relative; }
+.gate-pw input { padding-right: 92px; }
+.gate-pw .gate-link { position: absolute; top: 4px; right: 14px; }
 .gate-rule { margin-top: 6px; font-size: .9375rem; color: var(--hs-soluk); }
 .gate-new { display: none; }
 .gate.kayit .gate-new { display: block; }
@@ -1211,6 +1215,7 @@ body:not(.in-game):has(#auth-gate-view.hidden) #bg-glow { display: none; }
 .wl-level { display: block; color: var(--hs-vurgu); }
 .wl-text { font-size: 1.0625rem; color: var(--hs-soluk); }
 .big + .wl-text { margin-bottom: 28px; text-align: center; }
+.wl-text + .wl-note.wl-mail { margin: -12px 0 24px; text-align: center; }
 .wl-note { margin-top: 14px; color: var(--hs-soluk); }
 .wl-opts { display: flex; flex-direction: column; gap: 10px; }
 .wl-text + .wl-opts { margin-top: 18px; }
