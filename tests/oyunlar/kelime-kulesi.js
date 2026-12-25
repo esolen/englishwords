@@ -38,7 +38,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{const t=document.getElementById('mt-explain').textContent;return t.includes(A.word.tr)&&t.includes(Bp.word.tr)&&t.includes(Bp.word.en);}),'açıklamada iki kelimenin tüm anlamları');
   const m1=await G(()=>currentGameInstance.ms()); await p.waitForTimeout(600); ok(await G(()=>currentGameInstance.ms())===m1&&m1>=3000,'açıklamada süre durur, +3 sn ceza',m1);
   await p.keyboard.press('Enter'); ok(await G(()=>currentGameInstance.phase==='play'&&!document.querySelector('.match-card.wrong')),'Enter ile devam');
-  await G(()=>{const g=currentGameInstance; tap('en',g.board.en.indexOf(A)); tap('tr',g.board.tr.indexOf(Bp));}); await p.waitForTimeout(500); await p.keyboard.press(' '); ok(await G(()=>LOG.filter(x=>x[0]==='bad').length===1),'aynı kelime ikinci kez yanlış yazılmaz');
+  await G(()=>{const g=currentGameInstance; tap('en',g.board.en.indexOf(A)); tap('tr',g.board.tr.indexOf(Bp));}); await p.waitForSelector('#mt-explain:not(.hidden)'); await p.waitForTimeout(500); await p.keyboard.press(' '); await p.waitForFunction(()=>currentGameInstance.phase==='play'); ok(await G(()=>LOG.filter(x=>x[0]==='bad').length===1),'aynı kelime ikinci kez yanlış yazılmaz');
   // 3 doğru: cevabı görülen → practice; hızlı ardışık eşleme
   await G(()=>{const g=currentGameInstance; LOG=[]; tap('en',g.board.en.indexOf(A)); tap('tr',g.board.tr.indexOf(A));}); ok(await G(()=>LOG[0][2]==='practice'),'cevabı görülen kelime practice',await G(()=>LOG));
   await G(()=>{const q=pairs(); tap('tr',q[1][1]); tap('en',q[1][0]);}); ok(await G(()=>currentGameInstance.matched===2),'uçuş sürerken ikinci eşleşme yapılabilir, sağdan da başlanır'); await p.waitForTimeout(1500);
