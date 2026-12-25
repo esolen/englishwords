@@ -32,7 +32,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   const s4=await page.evaluate(()=>({exp:document.getElementById('bomb-scene').classList.contains('bomb-exploded'), parts:currentGameInstance.scene3d.shards.length, fb:document.getElementById('bomb-explain').textContent, lives:currentGameInstance.lives}));
   ok(s4.exp&&s4.parts>10&&s4.fb.includes(wq.tr)&&s4.lives===2,'yanlış kablo: patlama, doğru anlam tamamıyla, can −1',s4);
   await page.screenshot({path:OUT+'bomb_boom.png'});
-  await page.waitForTimeout(1500); ok(await page.evaluate(()=>currentGameInstance.awaitingContinue&&/Senin kestiğin/.test(document.getElementById('bomb-explain').textContent)&&currentGameInstance._wordQueue[3]===currentGameInstance.question.word),'yanlışta Devam bekler, seçilenin anlamı var, kelime 4 bomba sonra gelecek');
+  await page.waitForTimeout(1500); ok(await page.evaluate(()=>currentGameInstance.awaitingContinue&&/Kestiğiniz/.test(document.getElementById('bomb-explain').textContent)&&currentGameInstance._wordQueue[3]===currentGameInstance.question.word),'yanlışta Devam bekler, seçilenin anlamı var, kelime 4 bomba sonra gelecek');
   await page.keyboard.press('Enter'); await page.waitForTimeout(80);
   // yeni bomba: sahne sıfırlandı + fitil yine 10'dan
   const s5=await page.evaluate(()=>({exp:document.getElementById('bomb-scene').classList.contains('bomb-exploded'), cut:document.querySelectorAll('.bomb-wire.cut').length, lcd:document.getElementById('bomb-lcd').textContent}));

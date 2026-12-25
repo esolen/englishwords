@@ -59,6 +59,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Süre asla `step = duration * (tickMs/1000)` gibi çarpılarak hesaplanmaz — bu eski hata tüm süreleri
   ~1 saniyede bitiriyordu. Seçilen süre `selectedFuseDuration`'da tutulur ve her soruda sıfırlanır.
 
+## Dil ve üslup
+
+- Kullanıcıya **kibar ve kısa "siz"** denir (karşılama için kullanıcı istedi, bütünlük için uygulamanın tamamına yayıldı). "sen / -sın / -din" yazmayın. Kısa düğme ve başlık yazıları (Başla, Devam et, Tekrar dene, Cevabı gör) olduğu gibi kalır.
+- Yanlış ya da az çalışma suçlanmaz, ünlem ve övgü abartılmaz. Yönetim paneli bu kuralın dışındadır.
+
 ## Ajan modu ("ajan gelsin" / "ajan gitsin")
 
 - Varsayılan **kapalı**: ana ajan tek başına çalışır, `gelistirici` ajanı (`.claude/agents/gelistirici.md`) ÇAĞRILMAZ. Her yeni sohbet kapalı başlar.

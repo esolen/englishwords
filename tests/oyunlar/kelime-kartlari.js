@@ -87,7 +87,7 @@ async function masaustu(b){
   await page.evaluate(async()=>{const g=currentGameInstance; g.reduced=true; while(document.getElementById('wk-card')){ const kind=g.entry.repeat?'known':'hard'; g.flip(); g.answer(kind); await new Promise(r=>setTimeout(r,150)); }});
   const end=await page.evaluate(()=>({t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length}));
   ok(/Deste bitti/.test(end.t)&&/Aşama atlayan/.test(end.t)&&/Yarına kadar/.test(end.t)&&end.rows===10,'bitiş: özet ve 10 kelime',end);
-  ok(/Tekrarda bildin/.test(end.t),'bitiş: tekrarda öğrenilenler',end.t.slice(0,300));
+  ok(/Tekrarda bildiniz/.test(end.t),'bitiş: tekrarda öğrenilenler',end.t.slice(0,300));
   await page.screenshot({path:OUT+'fc_end.png'});
   await page.click('#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length>0&&currentGameInstance.isRetry),'zorlandıklarım: yeni deste');
   await page.evaluate(()=>currentGameInstance.renderComplete());

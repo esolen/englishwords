@@ -32,7 +32,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{const e=new KeyboardEvent('keydown',{key:'1',ctrlKey:true,cancelable:true}); window.dispatchEvent(e); return !e.defaultPrevented&&!currentGameInstance.locked;}),'Ctrl+1 engellenmez');
   const w0=await G(()=>({w:currentGameInstance.q.word,c:currentGameInstance.q.word.wrongCount||0}));
   await p.click('#review-options [data-correct="false"]'); await p.waitForTimeout(900); await p.screenshot({path:OUT+'rv_wrong.png'});
-  const bt=await p.textContent('#rv3d-back'); ok(bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Senin seçtiğin/.test(bt),'yanlışta tüm anlam + seçilenin anlamı',bt);
+  const bt=await p.textContent('#rv3d-back'); ok(bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Seçtiğiniz/.test(bt),'yanlışta tüm anlam + seçilenin anlamı',bt);
   ok(await G(()=>currentGameInstance.queue.length===11&&currentGameInstance.queue[4].repeat===1&&currentGameInstance.queue[4].word===currentGameInstance.q.word),'yanlış kelime 4 kart sonra tekrar gelir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(1000); ok(await G(()=>currentGameInstance.index===1),'Enter tek kart ilerletir');
   const bx=await G(()=>({s:WordProgress.stageOf(currentGameInstance.q.word),st:[...currentGameInstance.stages]}));

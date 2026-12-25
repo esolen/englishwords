@@ -1426,8 +1426,8 @@ const HomeScreen = {
     set('synonym-count-badge', syn);
     set('hs-pool-text', this.poolText());
     const n = SynonymMode.on ? syn : words.length;
-    set('pool-now', n ? `Şu an ${this.num(n)} kelimeyle çalışıyorsun.`
-      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Kelimeler bölümünde yıldıza basarak kelime seçebilirsin.'
+    set('pool-now', n ? `Şu an ${this.num(n)} kelimeyle çalışıyorsunuz.`
+      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Kelimeler bölümünde yıldıza basarak kelime seçebilirsiniz.'
       : all.length ? 'Eş anlamlısı kayıtlı kelime yok; oyunlar Türkçe anlamı sorar.' : '');
     DailyGoal.render();
     // İkizler ve Çark görülmüş kelimelerle kurulur; yeni kullanıcı boş ekrana girmeden bunu bilsin
@@ -1463,34 +1463,34 @@ const HomeScreen = {
     // title yalnızca sabit metin ve sayı içerir (kullanıcı verisi HTML'e girmez)
     const half = lesson && words.length ? StepByStepLessonsGame.openLesson() : null;
     // Görülenlerin hepsi bugün öğrenildiyse "tekrar bitti" demek yanlış olur
-    const doneTitle = seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimen tamam` : 'Bekleyen tekrarın yok';
+    const doneTitle = seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimeniz tamam` : 'Bekleyen tekrarınız yok';
     let title, sub, go, start, nextTitle = '', next = [];
     if (!words.length) {
-      title = 'Bu seçimde kelime yok'; sub = 'Kelime seçimini değiştirince devam edebilirsin.';
+      title = 'Bu seçimde kelime yok'; sub = 'Kelime seçiminizi değiştirince devam edebilirsiniz.';
       go = 'Seçimi değiştir'; start = '';
     } else if (half) {
-      title = 'Dersin yarım kaldı'; sub = half.phase === 'quiz' ? 'Kartlar bitti, sıra sorularda.' : 'Kelime kartlarında kalmıştın.';
-      go = 'Kaldığın yerden devam et'; start = 'step-by-step-lessons';
+      title = 'Dersiniz yarım kaldı'; sub = half.phase === 'quiz' ? 'Kartlar bitti, sıra sorularda.' : 'Kelime kartlarında kalmıştınız.';
+      go = 'Kaldığım yerden devam et'; start = 'step-by-step-lessons';
       if (due) { nextTitle = 'Dersten sonra'; next = ['hs-review']; }
     } else if (!seen) {
-      title = whole && lesson ? 'İlk 10 kelimeni öğrenelim' : 'İlk kelimelerini öğrenelim';
+      title = whole && lesson ? 'İlk 10 kelimenizi öğrenelim' : 'İlk kelimelerinizi öğrenelim';
       if (lesson) {
-        sub = 'Kartlarla tanış, sonra sorularla dene.'; go = 'İlk dersi başlat'; start = 'step-by-step-lessons';
-        if (whole) sub = 'Kartlarla tanış, sonra 10 soruyla dene.';
-        if (!LevelFocus.level) { nextTitle = 'İstersen önce'; next = ['hs-find-level']; }
-      } else { sub = 'Kartı çevir, anlamına bak.'; go = 'Kartlarla başla'; start = 'flashcards'; }
+        sub = 'Kartlarla tanışın, sonra sorularla deneyin.'; go = 'İlk dersi başlat'; start = 'step-by-step-lessons';
+        if (whole) sub = 'Kartlarla tanışın, sonra 10 soruyla deneyin.';
+        if (!LevelFocus.level) { nextTitle = 'İsterseniz önce'; next = ['hs-find-level']; }
+      } else { sub = 'Kartı çevirin, anlamına bakın.'; go = 'Kartlarla başla'; start = 'flashcards'; }
     } else if (due) {
       const many = due > WordProgress.BACKLOG_LIMIT;
       title = many ? 'Tekrar zamanı geldi' : `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`;
-      sub = many ? 'Kısa turlarla ilerleyebilirsin, hepsini bugün bitirmen gerekmiyor.' : 'Şimdi tekrar edersen unutmazsın.';
+      sub = many ? 'Kısa turlarla ilerleyebilirsiniz, hepsini bugün bitirmeniz gerekmiyor.' : 'Şimdi tekrar ederseniz unutmazsınız.';
       go = 'Tekrara başla'; start = 'review-center';
       nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
     } else if (!goalDone && pool.fresh) {
-      title = doneTitle; sub = seen === DailyGoal.count() ? 'Zamanı gelince tekrar karşına çıkacaklar.' : 'Sırada yeni kelimeler var.';
+      title = doneTitle; sub = seen === DailyGoal.count() ? 'Zamanı gelince tekrar karşınıza çıkacaklar.' : 'Sırada yeni kelimeler var.';
       go = lesson ? 'Sıradaki derse başla' : 'Yeni kelime öğren'; start = lesson ? 'step-by-step-lessons' : 'flashcards';
       nextTitle = 'Ya da'; next = lesson ? ['hs-cards', 'hs-bomb'] : ['hs-bomb'];
     } else {
-      title = doneTitle; sub = goalDone ? 'Bugünkü yeni kelime hedefin de tamam.' : 'Dilersen yine de çalışabilirsin.';
+      title = doneTitle; sub = goalDone ? 'Bugünkü yeni kelime hedefiniz de tamam.' : 'Dilerseniz yine de çalışabilirsiniz.';
       go = 'Yine de çalış'; start = 'review-center';
       nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-bomb'];
     }
@@ -1506,7 +1506,7 @@ const HomeScreen = {
     ['hs-review', 'hs-lesson', 'hs-cards', 'hs-bomb', 'hs-find-level'].forEach(id => { this.el(id).hidden = !next.includes(id); });
     this.el('hs-lesson-tail').textContent = whole ? ', sıradaki 10 kelime' : ', sıradaki ders';
     const n = DailyGoal.count();
-    this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevir, anlamına bak' : `Bugün ${n} yeni kelime`)
+    this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevirin, anlamına bakın' : `Bugün ${n} yeni kelime`)
       : n >= DailyGoal.goal ? 'Bugünkü yeni kelime hedefi tamam' : n ? `Bugün ${n} / ${DailyGoal.goal} yeni kelime` : `Bugünkü hedef ${DailyGoal.goal} yeni kelime`;
     // Kelime havuzu düğmesi: ilk kez girende yalnızca bir seçim açıksa görünür
     this.el('hs-pool-note').hidden = !seen && !filtered;
@@ -1568,8 +1568,8 @@ const HomeScreen = {
     const order = new Intl.Collator('en');
     words = words.slice().sort((a, b) => order.compare(a.en, b.en));
     const empty = AuthStore.wordState !== 'hazir' || !WordStore.getAllWords().length ? ''
-      : q ? 'Aradığın kelime bulunamadı.'
-      : this.list === 'secilen' ? 'Henüz kelime seçmedin. Yıldızına bastığın kelimeler burada toplanır.' : 'Zorlu kelimen yok. Yanlış yaptığın kelimeler burada toplanır.';
+      : q ? 'Aradığınız kelime bulunamadı.'
+      : this.list === 'secilen' ? 'Henüz kelime seçmediniz. Yıldızına bastığınız kelimeler burada toplanır.' : 'Zorlu kelimeniz yok. Zorlandığınız kelimeler burada toplanır.';
     ul.innerHTML = words.length ? words.slice(0, this.shown).map(w => {
       const stage = WordProgress.stageOf(w), fav = WordStore.isInStudyList(w.en), name = escapeHtml(w.en);
       return `<li data-en="${name}">
@@ -1996,33 +1996,33 @@ function launchGame(gameId, opts) {
     showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
   }
   if (WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
-    showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar dene.'
-      : 'Kelimelere ulaşılamadı. Bağlantını kontrol edip "Tekrar dene"ye bas.', 'warning');
+    showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar deneyin.'
+      : 'Kelimelere ulaşılamadı. Bağlantınızı kontrol edip "Tekrar dene"ye basın.', 'warning');
     return;
   }
   if (words.length === 0) {
     if (WordStore.useOnlyStudyList) {
-      showToast('Henüz kelime seçmedin. Çalışmak istediğin kelimelerin yıldızına bas.', 'warning');
+      showToast('Henüz kelime seçmediniz. Çalışmak istediğiniz kelimelerin yıldızına basın.', 'warning');
       HomeScreen.showList('hepsi');
       HomeScreen.go('kelimeler');
       return;
     }
     if (WordStore.useOnlyDifficult) {
-      showToast('Zorlu kelimen yok. Oyunlar bölümünden "Zorlu kelimeler" seçimini kapatabilirsin.', 'warning');
+      showToast('Zorlu kelimeniz yok. Oyunlar bölümünden "Zorlu kelimeler" seçimini kapatabilirsiniz.', 'warning');
       return;
     }
-    showToast('Kelimeler henüz hazır değil. Biraz sonra yeniden dene.', 'warning');
+    showToast('Kelimeler henüz hazır değil. Biraz sonra yeniden deneyin.', 'warning');
     return;
   }
 
   // Oyun gereksinim kontrolleri
   if (gameId === 'matching' && words.length < 6) {
-    showToast('Bu oyun için en az 6 kelime gerekiyor. Kelime seçimini değiştir.', 'warning');
+    showToast('Bu oyun için en az 6 kelime gerekiyor. Kelime seçiminizi değiştirin.', 'warning');
     return;
   }
 
   if (['multiple-choice', 'fill-blanks'].includes(gameId) && words.length < 4) {
-    showToast('Bu oyun için en az 4 kelime gerekiyor. Kelime seçimini değiştir.', 'warning');
+    showToast('Bu oyun için en az 4 kelime gerekiyor. Kelime seçiminizi değiştirin.', 'warning');
     return;
   }
 
@@ -2213,7 +2213,7 @@ class FlashcardsGame {
   };
 
   init() {
-    setGameHeader('Kelime Kartları', 'Önce hatırla, sonra cevabı gör');
+    setGameHeader('Kelime Kartları', 'Önce hatırlayın, sonra cevabı görün');
     window.addEventListener('keydown', this.keyHandler);
     // Örnek cümle: inmezse kart cümlesiz çalışır
     SentenceBank.load().then(() => { if (!this.closed) this.fillSentence(); });
@@ -2664,11 +2664,11 @@ class FlashcardsGame {
     const hard = words.filter(isHard);
     const { moved, dueSoon } = this.progressSummary(words);
     const row = (w) => `<div class="wk-row" data-level="${this.levelOf(w)}"><b>${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span>
-      <em>${!isHard(w) ? 'Bildin' : this.learned.has(String(w.id)) ? 'Tekrarda bildin' : 'Zorlandın'}</em></div>`;
+      <em>${!isHard(w) ? 'Bildiniz' : this.learned.has(String(w.id)) ? 'Tekrarda bildiniz' : 'Zorlandınız'}</em></div>`;
     const ok = this.frame('<div class="wk-mid"></div>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
       <div class="wk-page wk-end">
         <h1>Deste bitti</h1>
-        <p>${words.length} kelimenin ${this.knownCount} tanesini ilk seferde bildin.</p>
+        <p>${words.length} kelimenin ${this.knownCount} tanesini ilk seferde bildiniz.</p>
         <dl><div><dt>Aşama atlayan</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
         <div class="wk-rows">${hard.map(row).join('')}${words.filter(w => !isHard(w)).map(row).join('')}</div>
         <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oyna.</p>
@@ -3126,7 +3126,7 @@ class MultipleChoiceGame {
   }
 
   init() {
-    setGameHeader('Çoktan Seçmeli', this.synMode ? 'Eş anlamlısını 4 şık arasından bul' : '4 şık arasından doğru karşılığı seç');
+    setGameHeader('Çoktan Seçmeli', this.synMode ? 'Eş anlamlısını 4 şık arasından bulun' : '4 şık arasından doğru karşılığı seçin');
     // Açıklamadaki örnek cümle: inmezse oyun cümlesiz çalışır
     SentenceBank.load().then(() => this._fillSentence());
     this.renderSetup();
@@ -3433,7 +3433,7 @@ class MultipleChoiceGame {
       </div>
       <div class="mq-why" id="mc3d-back">
         ${q.syn ? `<p id="quiz-syn-note">${escapeHtml(synonymExplainText(q.syn))}</p>` : '<div id="mq-sent"></div>'}
-        <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Senin seçtiğin:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</span></div></div>
+        <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</span></div></div>
       </div>
       <button type="button" class="mq-main" id="mc3d-continue">Devam</button>`);
     this._bindTop();
@@ -3503,14 +3503,14 @@ class MultipleChoiceGame {
     if (!this.frame(2, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.retryOnly ? 'Tekrar bitti' : 'Test bitti'}</h1></div>
         <div class="mq-word"><p class="mq-big">${this.correctCount}/${total}</p>
-          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğin kelime' : 'İlk seferde bildiğin kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}</p></div>
+          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğiniz kelime' : 'İlk seferde bildiğiniz kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}</p></div>
       </div>
       <div class="mq-page">
         ${wrong.length ? `<h2>Bir daha bakalım</h2>${wrong.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div>
             <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
           ${this.retryOnly ? '' : '<p class="mq-note">Bu kelimeler Zorlu Kelimeler listene eklendi.</p>'}`
-        : '<p class="mq-note">Hepsini bildin.</p>'}
+        : '<p class="mq-note">Hepsini bildiniz.</p>'}
       </div>
       ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}
       <button type="button" class="mq-main" id="quiz-next-test-btn">Yeni test</button>`)) return;
@@ -3539,7 +3539,7 @@ class DifficultWordsGame {
   }
 
   init() {
-    setGameHeader('Zorlu Kelimeler Modu', 'Yanlış yaptığın kelimeler özel kırmızı filtreyle burada toplanır');
+    setGameHeader('Zorlu Kelimeler Modu', 'Zorlandığınız kelimeler burada toplanır');
     this.render();
   }
 
@@ -3632,7 +3632,7 @@ class DifficultWordsGame {
                 <span class="flex items-center gap-1 text-rose-300">
                   <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir
                 </span>
-                <span class="text-[11px] text-rose-200/80">Aşağıdan listeden çıkarabilirsin</span>
+                <span class="text-[11px] text-rose-200/80">Aşağıdan listeden çıkarabilirsiniz</span>
               </div>
             </div>
           </div>
@@ -4008,8 +4008,8 @@ class MatchingGame {
   }
 
   init() {
-    setGameHeader('Kelime Kulesi', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştir, her çiftle kuleye bir kat ekle!'
-      : 'Kelimeyi anlamıyla eşleştir, her çiftle kuleye bir kat ekle!');
+    setGameHeader('Kelime Kulesi', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştirin, her çiftle kuleye bir kat ekleyin!'
+      : 'Kelimeyi anlamıyla eşleştirin, her çiftle kuleye bir kat ekleyin!');
     if (SynonymMode.on && !this.synMode && synonymModeWords(this.pool)) {
       showToast('Seçili kelimelerin 6\'dan azının eş anlamlısı var; bu oyun Türkçe anlamlarla açılıyor.', 'warning');
     }
@@ -4051,7 +4051,7 @@ class MatchingGame {
     const available = this.pool.length;
     stage.innerHTML = `
       <div class="mc3d mt3d w-full max-w-2xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <h3 class="text-2xl font-bold font-display text-white mb-1">Kulen kaç katlı olsun?</h3>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Kuleniz kaç katlı olsun?</h3>
         <p class="text-slate-400 text-sm mb-5 text-center">Her doğru eşleşme bir kat. Havuzunda <b class="text-purple-300">${available}</b> ${this.synMode ? 'eş anlamlısı olan ' : ''}kelime var.</p>
         <div class="mt3d-levels">
           ${Object.values(MatchingGame.DIFFICULTIES).map(d => {
@@ -4066,7 +4066,7 @@ class MatchingGame {
             </button>`;
           }).join('')}
         </div>
-        <p class="text-xs text-slate-400 mt-5 text-center">Yanlış eşleştirme süreye 3 saniye ekler; doğrusunu görüp devam edersin.</p>
+        <p class="text-xs text-slate-400 mt-5 text-center">Yanlış eşleştirme süreye 3 saniye ekler; doğrusunu görüp devam edersiniz.</p>
       </div>`;
     stage.querySelectorAll('.matching-diff-btn').forEach(btn => btn.addEventListener('click', () => {
       this.difficulty = btn.getAttribute('data-diff');
@@ -4116,7 +4116,7 @@ class MatchingGame {
     const want = MatchingGame.DIFFICULTIES[this.difficulty].pairs;
     const pairs = this._pickPairs(want);
     if (pairs.length < 2) {
-      showToast('Seçili kelimelerin anlamları birbirine çok yakın; eşleştirme için farklı kelimeler ekle.', 'warning');
+      showToast('Seçili kelimelerin anlamları birbirine çok yakın; eşleştirme için başka kelimeler seçin.', 'warning');
       this.renderDifficultySelect();
       return;
     }
@@ -4410,7 +4410,7 @@ class MatchingGame {
       <div class="mc3d mt3d text-center w-full max-w-lg mx-auto flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
         <div id="mt-final" class="mt3d-final" aria-hidden="true"></div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">${isRecord ? 'Yeni rekor!' : 'Kule tamamlandı!'}</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.total} katı ${MatchingGame.formatTime(time)} sürede çıktın.${prev ? (isRecord ? ` Eski rekorun ${MatchingGame.formatTime(prev)}.` : ` Rekorun ${MatchingGame.formatTime(prev)}.`) : ''}</p>
+        <p class="text-slate-400 text-sm mb-4">${this.total} katı ${MatchingGame.formatTime(time)} sürede çıktınız.${prev ? (isRecord ? ` Eski rekorunuz ${MatchingGame.formatTime(prev)}.` : ` Rekorunuz ${MatchingGame.formatTime(prev)}.`) : ''}</p>
         <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
           ${stat('İlk seferde', '%' + acc, 'text-white')}${stat('Yanlış', this.wrong, 'text-rose-300')}
           ${stat('En iyi seri', this.maxStreak, 'text-amber-300')}${stat('Puan', this.score, 'text-emerald-300')}
@@ -4419,7 +4419,7 @@ class MatchingGame {
           <p class="w-full text-xs text-slate-400 text-left mb-1.5">Karıştırdığın kelimeler (${missed.length})</p>
           <div class="w-full space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
             ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm"><b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
-          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç karıştırmadan bitirdin!</p>'}
+          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç karıştırmadan bitirdiniz!</p>'}
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="matching-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Karıştırdıklarımı Çalış</button>' : ''}
           <button id="matching-new-btn" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-sm">Yeni Kule</button>
@@ -4533,7 +4533,7 @@ class FillBlanksGame {
       <div class="me-menu">
         <section class="me-choice">
           <h3>Alıştırma</h3>
-          <p>Her cevabın doğrusunu hemen görürsün; yanlışın az sonra yeniden sorulur.</p>
+          <p>Her cevabın doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur.</p>
           <button type="button" id="fb-practice-btn" class="me-start">Alıştırma</button>
         </section>
         <section class="me-choice exam">
@@ -4568,8 +4568,8 @@ class FillBlanksGame {
     if (!why || !btn || !SentenceBank.map && SentenceBank.loading) return;
     const n = SentenceBank.map ? Math.min(MiniExamGame.SIZE, MiniExamGame.pool().length) : 0;
     btn.disabled = n < MiniExamGame.MIN;
-    why.textContent = !SentenceBank.map ? 'Cümle dosyası indirilemedi. Bağlantını kontrol edip bu oyunu yeniden aç.'
-      : n < MiniExamGame.MIN ? `Seçili kelimelerinde cümlesi olan en az ${MiniExamGame.MIN} kelime gerekiyor (şu an ${n}).`
+    why.textContent = !SentenceBank.map ? 'Cümle dosyası indirilemedi. Bağlantınızı kontrol edip bu oyunu yeniden açın.'
+      : n < MiniExamGame.MIN ? `Seçili kelimelerinizde cümlesi olan en az ${MiniExamGame.MIN} kelime gerekiyor (şu an ${n}).`
       : `${n} soru · ${this.timed ? `${n} dakika` : 'süre sınırı yok'}`;
   }
 
@@ -4813,7 +4813,7 @@ class FillBlanksGame {
     info.innerHTML = `
       ${sentence ? `<p class="fb3d-tr">${escapeHtml(sentence.tr)}</p>` : ''}
       <p class="fb3d-mean">${syn ? escapeHtml(synonymExplainText(syn)) : `<b>${escapeHtml(word.en)}</b> = ${escapeHtml(word.tr)}`}</p>
-      ${!correct && chosen.tr ? `<p class="mc3d-back-hint">Senin seçtiğin: <b>${escapeHtml(chosen.text)}</b> = ${escapeHtml(chosen.tr)}</p>` : ''}
+      ${!correct && chosen.tr ? `<p class="mc3d-back-hint">Seçtiğiniz: <b>${escapeHtml(chosen.text)}</b> = ${escapeHtml(chosen.tr)}</p>` : ''}
       ${note ? `<p class="rv3d-note">${note}</p>` : ''}
       <div class="flex items-center justify-center gap-3 mt-3">
         <button id="fb3d-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
@@ -5106,7 +5106,7 @@ class MiniExamGame {
     const blank = this.questions.filter(q => q.choice === null).length;
     const flagged = this.questions.filter(q => q.flag).length;
     const parts = [blank ? `${blank} boş` : '', flagged ? `${flagged} işaretli` : ''].filter(Boolean).join(', ');
-    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorun var. Bitirilsin mi?` : 'Bütün soruları cevapladın. Bitirilsin mi?';
+    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorun var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
     this.confirming = true;
     document.getElementById('me-confirm').hidden = false;
     document.getElementById('me-cancel').focus({ preventScroll: true });
@@ -5196,7 +5196,7 @@ class MiniExamGame {
         <p class="me-res-sent">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
         <p class="me-res-tr">${escapeHtml(q.tr)}</p>
         <p class="me-res-mean"><b>${escapeHtml(q.word.en)}</b> = ${escapeHtml(q.word.tr)}</p>
-        ${chosen ? `<p class="me-res-mine">Senin seçtiğin: <b>${escapeHtml(chosen)}</b>${mean ? ` = ${escapeHtml(mean.tr)}` : ''}</p>` : ''}
+        ${chosen ? `<p class="me-res-mine">Seçtiğiniz: <b>${escapeHtml(chosen)}</b>${mean ? ` = ${escapeHtml(mean.tr)}` : ''}</p>` : ''}
       </li>`;
     };
     const stat = (label, n) => `<div class="mc3d-stat"><p>${label}</p><b class="text-white">${n}</b></div>`;
@@ -5723,7 +5723,7 @@ class WordBombGame {
   }
 
   init() {
-    setGameHeader('Kelime Bombası', 'Fitil bitmeden doğru anlamın kablosunu kes!');
+    setGameHeader('Kelime Bombası', 'Fitil bitmeden doğru anlamın kablosunu kesin!');
     this.finished = false;
     this.locked = false;
 
@@ -6068,7 +6068,7 @@ class WordBombGame {
           <i data-lucide="alert-triangle" class="w-8 h-8"></i>
         </div>
         <h3 class="text-xl font-bold font-display text-white mb-2">Yeterli Kelime Yok</h3>
-        <p class="text-slate-300 text-sm mb-4">Bu oyun için anlamları farklı en az 4 kelime gerekiyor. Kelime seçimini değiştir.</p>
+        <p class="text-slate-300 text-sm mb-4">Bu oyun için anlamları farklı en az 4 kelime gerekiyor. Kelime seçiminizi değiştirin.</p>
         <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
       </div>`;
     if (window.lucide) window.lucide.createIcons();
@@ -6154,9 +6154,9 @@ class WordBombGame {
     const cw = chosen && !chosen.correct ? chosen.word : null;
     const last = this.lives <= 0;
     el.innerHTML = `
-      <p class="bomb-explain-top">${chosen ? 'Yanlış kablo' : 'Süre doldu'} · ${last ? 'canın bitti' : `${this.lives} can kaldı`}</p>
+      <p class="bomb-explain-top">${chosen ? 'Yanlış kablo' : 'Süre doldu'} · ${last ? 'canınız bitti' : `${this.lives} can kaldı`}</p>
       <p class="bomb-explain-main">${q.syn ? escapeHtml(synonymExplainText(q.syn)) : `<b>${escapeHtml(q.word.en)}</b> = ${escapeHtml(q.word.tr)}`}</p>
-      ${cw ? `<p class="bomb-explain-sub">Senin kestiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+      ${cw ? `<p class="bomb-explain-sub">Kestiğiniz: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
       <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
         <button id="bomb-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
         <button id="bomb-continue" class="mc3d-continue">${last ? 'Sonucu Gör' : 'Devam'} <span>Enter ↵</span></button>
@@ -6287,7 +6287,7 @@ class WordBombGame {
           </div>
         </div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Oyun Bitti!</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.defused} bombayı etkisiz hâle getirdin.${isNewBest ? '' : ` Rekorun ${best}.`}</p>
+        <p class="text-slate-400 text-sm mb-4">${this.defused} bombayı etkisiz hâle getirdiniz.${isNewBest ? '' : ` Rekorunuz ${best}.`}</p>
         <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
           <div class="mc3d-stat"><p>Başarı</p><b class="text-white">%${accuracy}</b></div>
           <div class="mc3d-stat"><p>Patlayan</p><b class="text-rose-300">${this.wrongCount}</b></div>
@@ -6983,7 +6983,7 @@ class WordArenaGame {
   _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
 
   init() {
-    setGameHeader('Kelime Arenası', this.synMode ? 'Hayatta kal, eş anlamlının dairesine koş!' : 'Hayatta kal, doğru anlamın dairesine koş!');
+    setGameHeader('Kelime Arenası', this.synMode ? 'Hayatta kalın, eş anlamlının dairesine koşun!' : 'Hayatta kalın, doğru anlamın dairesine koşun!');
     updateGameScore(0);
     const lives = this.$('game-lives-container');
     if (lives) lives.classList.add('hidden');
@@ -7009,14 +7009,14 @@ class WordArenaGame {
     const tip = (icon, title, text) => `<div class="ar3d-tip"><span>${icon}</span><div><b>${title}</b><p>${text}</p></div></div>`;
     this.stage.innerHTML = `
       <div class="mc3d ar3d w-full max-w-xl flex flex-col items-center text-center">
-        <h3 class="text-2xl font-bold font-display text-white mb-1">Adada ne kadar dayanırsın?</h3>
-        <p class="text-slate-400 text-sm mb-4">Silahın kendiliğinden ateş eder. Sen kaç, kelimeleri bil, güçlen.</p>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">Adada ne kadar dayanırsınız?</h3>
+        <p class="text-slate-400 text-sm mb-4">Silahınız kendiliğinden ateş eder. Siz kaçın, kelimeleri bilin, güçlenin.</p>
         <div class="w-full text-left space-y-2.5 mb-5">
-          ${tip('🕹️', 'Hareket', 'Parmağını ekranda sürükle ya da WASD / ok tuşlarını kullan.')}
-          ${tip('🎯', 'Kelime anı', `Üstte bir kelime çıkar, düşmanlar yavaşlar. ${this.synMode ? 'Eş anlamlısının' : 'Doğru anlamın'} rengindeki daireye gir ve bir an dur. Şıkka dokunursan karakterin oraya kendisi koşar.`)}
-          ${tip('⬆️', 'Güçlen', 'Seviye atlayınca bir güç seç; sorulan kelimeyi bilirsen senin olur.')}
+          ${tip('🕹️', 'Hareket', 'Parmağınızı ekranda sürükleyin ya da WASD / ok tuşlarını kullanın.')}
+          ${tip('🎯', 'Kelime anı', `Üstte bir kelime çıkar, düşmanlar yavaşlar. ${this.synMode ? 'Eş anlamlısının' : 'Doğru anlamın'} rengindeki daireye girip bir an durun. Şıkka dokunursanız karakteriniz oraya kendisi koşar.`)}
+          ${tip('⬆️', 'Güçlen', 'Seviye atlayınca bir güç seçin; sorulan kelimeyi bilirseniz sizin olur.')}
         </div>
-        ${best ? `<p class="mb-4 text-sm text-slate-400">Rekorun <b class="text-amber-300">${this.fmtTime(best.time)}</b>, ${best.gold || 0} kelime</p>` : ''}
+        ${best ? `<p class="mb-4 text-sm text-slate-400">Rekorunuz <b class="text-amber-300">${this.fmtTime(best.time)}</b>, ${best.gold || 0} kelime</p>` : ''}
         <button id="arena-start-btn" class="px-8 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Adaya İn</button>
         ${this.calmHtml()}
       </div>`;
@@ -7072,7 +7072,7 @@ class WordArenaGame {
       this.bindRunEvents();
       this.phase = 'play';
       this.last = performance.now();
-      this.notice(this.scene.canvas && window.matchMedia('(pointer: coarse)').matches ? 'Parmağını sürükleyerek koş' : 'WASD veya ok tuşlarıyla koş', 'cyan');
+      this.notice(this.scene.canvas && window.matchMedia('(pointer: coarse)').matches ? 'Parmağınızı sürükleyerek koşun' : 'WASD veya ok tuşlarıyla koşun', 'cyan');
       this.raf = requestAnimationFrame(ts => this.loop(ts));
     });
   }
@@ -7407,7 +7407,7 @@ class WordArenaGame {
       ? `<b>${escapeHtml(w.en)}</b> ≈ <b>${escapeHtml(q.syn.correct)}</b>${q.syn.correctTr ? ` (${escapeHtml(q.syn.correctTr)})` : ''}<br>${line(w.en, w.tr)}`
       : line(w.en, w.tr);
     const c = chosen && (chosen.word || (chosen.tr ? { en: chosen.text, tr: chosen.tr } : null));
-    return `<p class="ar3d-top">${title}</p><p class="ar3d-main">${main}</p>${c ? `<p class="ar3d-sub">Senin seçtiğin: ${line(c.en, c.tr)}</p>` : ''}
+    return `<p class="ar3d-top">${title}</p><p class="ar3d-main">${main}</p>${c ? `<p class="ar3d-sub">Seçtiğiniz: ${line(c.en, c.tr)}</p>` : ''}
       <button class="mc3d-continue" data-main>Devam <span>(Enter)</span></button>`;
   }
 
@@ -7691,15 +7691,15 @@ class WordArenaGame {
     this.stage.innerHTML = `
       <div class="mc3d ar3d w-full max-w-2xl mx-auto flex flex-col items-center text-center ${this.reducedMotion ? 'mc3d-still' : ''}">
         <div class="mc3d-medal-scene"><div class="mc3d-medal ${isRecord ? 'gold' : 'silver'}" style="--pct:${isRecord || !prev ? 100 : Math.min(100, Math.round(time / prev.time * 100))}">
-          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${this.fmtTime(time)}</span><span class="mc3d-medal-sub">dayandın</span></div></div></div>
+          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${this.fmtTime(time)}</span><span class="mc3d-medal-sub">dayandınız</span></div></div></div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">${isRecord ? 'Yeni rekor!' : 'Ada düştü'}</h3>
-        <p class="text-slate-400 text-sm mb-4">${prev ? (isRecord ? `Eski rekorun ${this.fmtTime(prev.time)}.` : `Rekorun ${this.fmtTime(prev.time)}.`) : 'İlk turun, sıradaki hedef bunu geçmek.'}</p>
+        <p class="text-slate-400 text-sm mb-4">${prev ? (isRecord ? `Eski rekorunuz ${this.fmtTime(prev.time)}.` : `Rekorunuz ${this.fmtTime(prev.time)}.`) : 'İlk turunuz, sıradaki hedef bunu geçmek.'}</p>
         <div class="w-full max-w-lg grid grid-cols-4 gap-2.5 mb-6">
           ${stat('Doğru', this.gold, 'text-emerald-300')}${stat('İlk seferde', total ? '%' + Math.round(known.length / total * 100) : '-', 'text-white')}
           ${stat('Seviye', this.level, 'text-cyan-300')}${stat('Düşman', this.kills, 'text-violet-300')}
         </div>
         <div class="w-full grid grid-cols-1 ${missed.length && known.length ? 'sm:grid-cols-2' : ''} gap-4 mb-5 text-left">
-          ${list('Kaçırdığın kelimeler', missed, false)}${list('Bildiğin kelimeler', known, true)}
+          ${list('Kaçırdığınız kelimeler', missed, false)}${list('Bildiğiniz kelimeler', known, true)}
         </div>
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="arena-study-btn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
@@ -7888,7 +7888,7 @@ class TwinBridgeGame {
   _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
 
   init() {
-    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayır, doğru köprüden geç');
+    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırın, doğru köprüden geçin');
     updateGameScore(0);
     this.pairs = this.given || TwinPairs.find(WordStore.getWords(), TwinBridgeGame.PAIRS);
     if (this.pairs.length < (this.given ? 1 : TwinBridgeGame.MIN_PAIRS)) { this._renderEmpty(); return; }
@@ -7913,7 +7913,7 @@ class TwinBridgeGame {
   _renderEmpty() {
     this.phase = 'empty';
     this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><p class="text-white font-bold text-lg mb-2">Henüz yeterli ikiz kelime yok</p>
-      <p class="text-slate-300 text-sm mb-5">Bu oyun daha önce gördüğün kelimelerin benzerlerini sorar. Önce birkaç ders yap, sonra buraya gel.</p>
+      <p class="text-slate-300 text-sm mb-5">Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.</p>
       <button id="tb-review" class="mc3d-continue ok">Derse başla</button>
       <button onclick="closeGame()" class="ml-2 px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
     this.$('tb-review').addEventListener('click', () => launchGame('step-by-step-lessons', { lesson: true }));
@@ -8013,8 +8013,8 @@ class TwinBridgeGame {
     this.q = null;
     this.$('tb-ask').innerHTML = '';
     this.$('tb-options').innerHTML = '';
-    this._progress('Farkı gör, sonra köprüde sorulacak');
-    this._over(`<h3 class="tb-title">Bu ikisini ayır</h3><div class="tb-pair">${this._sideHtml(pair[0], pair[1])}${this._sideHtml(pair[1], pair[0])}</div>`,
+    this._progress('Farkı görün, sonra köprüde sorulacak');
+    this._over(`<h3 class="tb-title">Bu ikisini ayırın</h3><div class="tb-pair">${this._sideHtml(pair[0], pair[1])}${this._sideHtml(pair[1], pair[0])}</div>`,
       () => { this.index++; this._next(); });
   }
 
@@ -8023,7 +8023,7 @@ class TwinBridgeGame {
     const sides = shuffleArray([...e.pair]);
     this.q = { ...e, sides, right: sides.indexOf(e.word) };
     this._progress(e.repeat ? 'Bir daha dene' : `Soru <b>${this.asked + 1}</b> / ${this.total}`);
-    this.$('tb-ask').innerHTML = `<p class="tb-mean">${escapeHtml(askTr(e.word))}</p><p class="tb-hint">Hangi köprü seni karşıya geçirir?</p>`;
+    this.$('tb-ask').innerHTML = `<p class="tb-mean">${escapeHtml(askTr(e.word))}</p><p class="tb-hint">Hangi köprü sizi karşıya geçirir?</p>`;
     this.$('tb-options').innerHTML = sides.map((w, i) => `
       <button type="button" class="mc3d-key tb-opt" data-side="${i}" style="--c:${TwinBridgeGame.COLORS[i]}"><span class="mc3d-cap"><span>${this._marked(w, sides[1 - i])}</span></span></button>`).join('');
     this.$('tb-options').querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.side))));
@@ -8116,8 +8116,8 @@ class TwinBridgeGame {
       <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
         <div class="mc3d-medal-scene"><div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
           <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${right}/${this.total} doğru</span></div></div></div>
-        <h3 class="text-2xl font-extrabold text-white font-display">${missed.length ? 'Köprüler geçildi' : 'Hiçbir ikiz seni kandıramadı'}</h3>
-        <p class="text-slate-300 text-sm mb-4 text-center">${this.pairs.length} çiftin ${clean} tanesini hatasız ayırdın.</p>
+        <h3 class="text-2xl font-extrabold text-white font-display">${missed.length ? 'Köprüler geçildi' : 'Hiçbir ikiz sizi kandıramadı'}</h3>
+        <p class="text-slate-300 text-sm mb-4 text-center">${this.pairs.length} çiftin ${clean} tanesini hatasız ayırdınız.</p>
         <div class="w-full space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">${[...missed, ...this.pairs.filter(p => p.every(okOf))].map(row).join('')}</div>
         <div class="flex flex-wrap items-center justify-center gap-3">
           ${missed.length ? `<button id="tb-retry" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Tekrar Et (${missed.length})</button>` : ''}
@@ -8385,7 +8385,7 @@ class WordWheelGame {
   _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
 
   init() {
-    setGameHeader('Kelime Çarkı', 'Türkçe anlama bak, harfleri birleştirip İngilizcesini kur');
+    setGameHeader('Kelime Çarkı', 'Türkçe anlama bakın, harfleri birleştirip İngilizcesini kurun');
     updateGameScore(0);
     SentenceBank.load();
     this.p = WheelMaker.make(this.words, this.used);
@@ -8427,8 +8427,8 @@ class WordWheelGame {
     this.phase = 'empty';
     const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
     this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><p class="text-white font-bold text-lg mb-2">Bu kelimelerle bulmaca kurulamadı</p>
-      <p class="text-slate-300 text-sm mb-5">${filtered ? 'Özel / Zorlu filtresindeki kelimeler ortak harflerle kesişmiyor. Filtreyi kapatıp yeniden dene.'
-        : 'Çark, daha önce gördüğün kısa kelimeleri sorar. Önce birkaç ders yap, sonra buraya gel.'}</p>
+      <p class="text-slate-300 text-sm mb-5">${filtered ? 'Özel / Zorlu filtresindeki kelimeler ortak harflerle kesişmiyor. Filtreyi kapatıp yeniden deneyin.'
+        : 'Çark, daha önce gördüğünüz kısa kelimeleri sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.'}</p>
       ${filtered ? '' : '<button id="ww-lesson" class="mc3d-continue ok mr-2">Derse başla</button>'}
       <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
     const go = document.getElementById('ww-lesson');
@@ -8518,7 +8518,7 @@ class WordWheelGame {
     // Hiç görülmemiş kelimenin ilk harfi açık gelir
     this.p.slots.forEach(s => { this.used.add(s.en); s.done = false; s.hinted = false; if (!s.seen) s.cells[0].open = true; });
     this.$('ww-board').innerHTML = this.p.cells.map((c, i) => `<button type="button" class="ww-cell" data-cell="${i}" tabindex="-1"></button>`).join('');
-    this._note('Harfleri parmağınla birleştir ya da tek tek dokun');
+    this._note('Harfleri parmağınızla birleştirin ya da tek tek dokunun');
     this.slot = this.p.slots.find(s => s.seen) || this.p.slots[0];
     this._layout();
     this._select(this.slot);
@@ -8599,7 +8599,7 @@ class WordWheelGame {
       AudioService.playSfx('pop');
       this._note(`Bonus: <b>${escapeHtml(w.en)}</b> = ${escapeHtml(w.tr)}`);
     } else {
-      this._note(w ? `<b>${escapeHtml(word)}</b> bonusunu aldın` : `<b>${escapeHtml(word)}</b> kelime listende yok, başka bir dizilim dene`);
+      this._note(w ? `<b>${escapeHtml(word)}</b> bonusunu aldınız` : `<b>${escapeHtml(word)}</b> kelime listenizde yok, başka bir dizilim deneyin`);
       const el = this.$('ww-wheel');
       if (!this.reducedMotion) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
     }
@@ -8720,9 +8720,9 @@ class WordWheelGame {
     this.stage.innerHTML = `
       <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
         <div class="mc3d-medal-scene"><div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
-          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${n}</span><span class="mc3d-medal-sub">kelime kurdun</span></div></div></div>
-        <h3 class="text-2xl font-extrabold text-white font-display mb-1">${this.missed.length ? 'Tur bitti' : 'Bütün kelimeleri sen kurdun'}</h3>
-        <p class="text-slate-300 text-sm mb-4">Puanın <b>${this.score}</b>${this.missed.length ? ` · ${this.missed.length} kelimenin cevabına baktın` : ''}</p>
+          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${n}</span><span class="mc3d-medal-sub">kelime kurdunuz</span></div></div></div>
+        <h3 class="text-2xl font-extrabold text-white font-display mb-1">${this.missed.length ? 'Tur bitti' : 'Bütün kelimeleri siz kurdunuz'}</h3>
+        <p class="text-slate-300 text-sm mb-4">Puanınız <b>${this.score}</b>${this.missed.length ? ` · ${this.missed.length} kelimenin cevabına baktınız` : ''}</p>
         <div class="w-full space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">${this.missed.map(w => row(w, true)).join('')}${this.found.map(w => row(w)).join('')}</div>
         <div class="flex flex-wrap items-center justify-center gap-3">
           ${this.missed.length ? `<button id="ww-retry" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış (${this.missed.length})</button>` : ''}
@@ -8986,14 +8986,14 @@ class ReviewCenterGame {
     const item = (icon, n, label) => n > 0 ? `<span>${icon} <b>${n}</b> ${label}</span>` : '';
     st.innerHTML = `
       <div class="rv3d w-full max-w-xl flex flex-col items-center text-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <h3 class="text-2xl font-bold font-display text-white mb-1">${p.due ? 'Bugünkü tekrarın hazır' : 'Zamanı gelen tekrarın yok'}</h3>
+        <h3 class="text-2xl font-bold font-display text-white mb-1">${p.due ? 'Bugünkü tekrarınız hazır' : 'Zamanı gelen tekrarınız yok'}</h3>
         <p class="text-slate-400 text-sm mb-5">${p.due
-          ? 'Unutmadan hemen önce hatırlarsan kelime kalıcı olur. Bildikçe kelimeler sağdaki kutulara geçer.'
-          : DailyGoal.left() ? 'İstersen yeni ve zorlu kelimelerle bir tur yapabilirsin.' : 'İstersen zorlu ve eski kelimelerle bir tur yapabilirsin.'}</p>
+          ? 'Unutmadan hemen önce hatırlarsanız kelime kalıcı olur. Bildikçe kelimeler sağdaki kutulara geçer.'
+          : DailyGoal.left() ? 'İsterseniz yeni ve zorlu kelimelerle bir tur yapabilirsiniz.' : 'İsterseniz zorlu ve eski kelimelerle bir tur yapabilirsiniz.'}</p>
         ${this._shelfHtml(true)}
         <p class="text-xs text-slate-400 mt-4 mb-5">Bu oyun kelimeleri <b class="text-slate-200">Biliyor</b> kutusuna kadar taşır; orada da zamanında bildikçe daha seyrek sorulur. <b class="text-slate-200">Bağlamda</b> ve <b class="text-slate-200">Usta</b> <b class="text-slate-200">Boşluk Doldurma</b>'daki cümle sorularıyla dolar.</p>
         <div class="rv3d-plan">${item('⏰', p.due, 'zamanı gelen')}${item('🔥', p.hard, 'zorlu')}${item('✨', p.fresh, 'yeni')}${item('🔁', p.other, 'pekiştirme')}</div>
-        ${rest > 0 ? `<p class="text-xs text-violet-200 mb-3">${rest > WordProgress.BACKLOG_LIMIT ? 'Kalanlar sonraki turlarda gelecek; hepsini bugün bitirmen gerekmiyor.' : `Bu turdan sonra ${rest} tekrar daha bekliyor.`}</p>` : ''}
+        ${rest > 0 ? `<p class="text-xs text-violet-200 mb-3">${rest > WordProgress.BACKLOG_LIMIT ? 'Kalanlar sonraki turlarda gelecek; hepsini bugün bitirmeniz gerekmiyor.' : `Bu turdan sonra ${rest} tekrar daha bekliyor.`}</p>` : ''}
         <div class="flex items-center gap-2 mb-5" role="group" aria-label="Tur uzunluğu">
           ${ReviewCenterGame.SIZES.map(n => `<button class="rv3d-size ${n === this.size ? 'on' : ''}" data-size="${n}" aria-pressed="${n === this.size}">${n} kelime</button>`).join('')}
         </div>
@@ -9031,7 +9031,7 @@ class ReviewCenterGame {
   _stubbornHtml() {
     const n = SynonymMode.on ? 0 : this._stubbornWords().length;   // öğretme turu eş anlamlı sorusu sormaz
     return n ? `<button type="button" id="review-stubborn-btn" class="st-btn">İnatçı kelimeler (${n})</button>
-        <p class="st-hint">Sık unuttuğun kelimeler: önce hatırlatılır, sonra sorulur.</p>` : '';
+        <p class="st-hint">Sık unuttuğunuz kelimeler: önce hatırlatılır, sonra sorulur.</p>` : '';
   }
 
   _endNote() { return ''; }
@@ -9228,7 +9228,7 @@ class ReviewCenterGame {
       <div class="relative text-center w-full">
         <div class="mc3d-back-en">${escapeHtml(word.en)}${syn ? ` <span class="mc3d-approx">≈ ${escapeHtml(syn.correct)}</span>` : ''}</div>
         ${syn ? `<p class="syn-note">${escapeHtml(synonymExplainText(syn))}</p>` : `<div class="mc3d-back-tr">${escapeHtml(word.tr)}</div>`}
-        ${cw ? `<p class="mc3d-back-hint">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+        ${cw ? `<p class="mc3d-back-hint">Seçtiğiniz: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
         ${note ? `<p class="rv3d-note">${note}</p>` : ''}
       </div>
       <div class="relative">${correct ? '' : '<button id="rv3d-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button>'}</div>`;
@@ -9380,7 +9380,7 @@ class StubbornReviewGame extends ReviewCenterGame {
   }
 
   init() {
-    setGameHeader('İnatçı Kelimeler', 'Önce hatırla, sonra İngilizcesini bul');
+    setGameHeader('İnatçı Kelimeler', 'Önce hatırlayın, sonra İngilizcesini bulun');
     updateGameScore(0);
     const st = this.stage;
     if (!this.words.length) { this._restart(null); return; }
@@ -9426,7 +9426,7 @@ class StubbornReviewGame extends ReviewCenterGame {
           <h2 class="st-en">${escapeHtml(word.en)}</h2>
           <p class="st-tr">${escapeHtml(word.tr)}</p>
           ${sentence}
-          ${other ? `<div class="st-mix"><h4>Bunu şununla karıştırıyorsun</h4><div class="st-pair">${side(word)}${side(other)}</div></div>` : ''}
+          ${other ? `<div class="st-mix"><h4>Bunu şununla karıştırıyorsunuz</h4><div class="st-pair">${side(word)}${side(other)}</div></div>` : ''}
           <div class="st-actions">
             <button type="button" id="st-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
             <button type="button" id="st-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button>
@@ -9726,7 +9726,7 @@ class TimeAttackGame {
   }
 
   init() {
-    setGameHeader('Zamana Karşı', 'Süreyi seç, seriyi koru, olabildiğince çok kelime bil!');
+    setGameHeader('Zamana Karşı', 'Süreyi seçin, seriyi koruyun, olabildiğince çok kelime bilin!');
     this.toggleTimer(false);
     window.addEventListener('keydown', this.keyHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
@@ -9761,13 +9761,13 @@ class TimeAttackGame {
           <i data-lucide="timer" class="w-8 h-8"></i>
         </div>
         <h3 class="text-2xl font-bold font-display text-white mb-3">Süre Seç</h3>
-        ${synOn ? '<div class="syn-mode-chip mb-3">⇄ Eş anlamlı modu: kelimenin eş anlamlısını bul</div>' : `
+        ${synOn ? '<div class="syn-mode-chip mb-3">⇄ Eş anlamlı modu: kelimenin eş anlamlısını bulun</div>' : `
         <div class="w-full flex gap-1 p-1 rounded-xl bg-slate-800/80 border border-slate-700 mb-3">
           ${modeBtn('classic', '⏱ Klasik')}${modeBtn('courier', '🏃 Gece Kuryesi')}
         </div>`}
         <p class="text-slate-400 text-sm mb-6">${courier
-          ? 'Neon çatılarda koş: kapı gelmeden doğru anlamın şeridine geç, bacadan zıpla, ipin altından eğil. Her 5 doğruda +2 sn, yanlışta −3 sn.'
-          : 'Kum bitmeden bilebildiğin kadar kelime bil. Her 5 doğruda +2 sn; yanlışta −3 sn, ama sen doğru cevabı okurken süre durur.'}</p>
+          ? 'Neon çatılarda koşun: kapı gelmeden doğru anlamın şeridine geçin, bacadan zıplayın, ipin altından eğilin. Her 5 doğruda +2 sn, yanlışta −3 sn.'
+          : 'Kum bitmeden bilebildiğiniz kadar kelime bilin. Her 5 doğruda +2 sn; yanlışta −3 sn, ama siz doğru cevabı okurken süre durur.'}</p>
         <div class="w-full grid grid-cols-2 gap-3 sm:gap-4">
           ${this.durations.map(sec => `
             <button class="ta-dur ta3d-dur group" data-duration="${sec}">
@@ -10074,7 +10074,7 @@ class TimeAttackGame {
     el.innerHTML = `
       <p class="bomb-explain-top">Süre durdu${last ? ' · bu son soruydu' : ' · kelime birazdan geri gelecek'}</p>
       <p class="bomb-explain-main">${syn ? escapeHtml(synonymExplainText(syn)) : `<b>${escapeHtml(word.en)}</b> = ${escapeHtml(word.tr)}`}</p>
-      ${cw ? `<p class="bomb-explain-sub">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
+      ${cw ? `<p class="bomb-explain-sub">Seçtiğiniz: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
       <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
         <button id="ta-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
         <button id="ta-continue" class="mc3d-continue">${last ? 'Sonucu Gör' : 'Devam'} <span>Enter ↵</span></button>
@@ -10150,17 +10150,17 @@ class TimeAttackGame {
           </div>
         </div>
         <h3 class="text-2xl font-bold font-display text-white mb-1">Süre Doldu!</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.duration} saniyede ${this.correctCount} doğru.${isRecord ? (prev ? ` Eski rekorun ${prev}.` : '') : ` Rekorun ${prev}.`}</p>
+        <p class="text-slate-400 text-sm mb-4">${this.duration} saniyede ${this.correctCount} doğru.${isRecord ? (prev ? ` Eski rekorunuz ${prev}.` : '') : ` Rekorunuz ${prev}.`}</p>
         <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
           ${stat('Başarı', '%' + acc, 'text-white')}${stat('Yanlış', this.wrongCount, 'text-rose-300')}
           ${stat('En iyi seri', this.maxCombo, 'text-amber-300')}${stat('Kazanılan', '+' + this.bonusTime + ' sn', 'text-emerald-300')}
         </div>
         ${missed.length ? `
-          <p class="w-full text-xs text-slate-400 text-left mb-1.5">Kaçırdığın kelimeler (${missed.length})</p>
+          <p class="w-full text-xs text-slate-400 text-left mb-1.5">Kaçırdığınız kelimeler (${missed.length})</p>
           <div class="w-full space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
             ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
               <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? ' <span class="text-emerald-300 text-xs">düzeltildi</span>' : ''}</div>`).join('')}
-          </div>` : total ? '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığın kelime yok!</p>' : ''}
+          </div>` : total ? '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığınız kelime yok!</p>' : ''}
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="ta-study" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
           <button id="ta-replay" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm">Tekrar Dene</button>
@@ -11010,7 +11010,7 @@ class NightCourierGame {
   }
 
   init(seconds) {
-    setGameHeader('Zamana Karşı · Gece Kuryesi', 'Kapı gelmeden doğru anlamın şeridine geç!');
+    setGameHeader('Zamana Karşı · Gece Kuryesi', 'Kapı gelmeden doğru anlamın şeridine geçin!');
     const lives = document.getElementById('game-lives-container');
     if (lives) lives.classList.add('hidden');
     if (WordStore.getWords().length === 0 || WordStore.getAllWords().length < 3) {
@@ -11061,7 +11061,7 @@ class NightCourierGame {
       }
       this.stage.innerHTML = `<div class="text-center animate-pop">
         <div class="text-7xl font-extrabold font-display text-cyan-300">${n}</div>
-        <div class="mt-3 text-xs text-slate-400">← → şerit değiştir · ↑ zıpla · ↓ eğil<br>Telefonda: kaydır ya da şeride dokun</div></div>`;
+        <div class="mt-3 text-xs text-slate-400">← → şerit değiştir · ↑ zıpla · ↓ eğil<br>Telefonda: kaydırın ya da şeride dokunun</div></div>`;
       AudioService.playSfx('click');
       n--;
       this.later(show, 650);
@@ -11436,7 +11436,7 @@ class NightCourierGame {
       if (fb) {
         const cw = chosen && chosen.word;
         fb.innerHTML = `<div class="text-sm">${escapeHtml(word.en)} = ${escapeHtml(word.tr)}</div>
-          ${cw ? `<div class="mt-1 text-slate-300 font-normal">Senin seçtiğin: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</div>` : ''}
+          ${cw ? `<div class="mt-1 text-slate-300 font-normal">Seçtiğiniz: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</div>` : ''}
           <button id="nc-continue" class="mc3d-continue my-2" style="pointer-events:auto">Devam <span>Enter ↵</span></button>`;
         fb.classList.remove('hidden');
         document.getElementById('nc-continue').addEventListener('click', () => this.continueRun());
@@ -11828,11 +11828,11 @@ class NightCourierGame {
           ${cell('Yanlış kapı', this.wrongCount, 'text-rose-400')}${cell('En uzun seri', this.maxCombo, 'text-amber-400')}
         </div>
         ${missed.length ? `
-          <p class="text-xs text-slate-400 text-left mb-1.5">Kaçırdığın kelimeler (${missed.length})</p>
+          <p class="text-xs text-slate-400 text-left mb-1.5">Kaçırdığınız kelimeler (${missed.length})</p>
           <div id="nc-missed" class="space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
             ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
               <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span></div>`).join('')}
-          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç yanlış kapıdan geçmedin!</p>'}
+          </div>` : '<p class="text-sm text-emerald-300 mb-4">Hiç yanlış kapıdan geçmediniz!</p>'}
         <div class="flex items-center justify-center gap-2 flex-wrap">
           ${missed.length ? '<button id="nc-study" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
           <button id="nc-replay" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-sm">Tekrar Koş</button>
@@ -12236,7 +12236,7 @@ class StepByStepLessonsGame {
   }
 
   async init(opts = {}) {
-    setGameHeader('Kolaydan Zora', 'Kelimeleri öğren, testi geç, zirveye tırman');
+    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin, zirveye tırmanın');
     FlashcardSettings.load();
     updateGameScore(0);
     this._load3d();
@@ -12274,7 +12274,7 @@ class StepByStepLessonsGame {
     const o = StepByStepLessonsGame.openLesson();
     if (!o) return false;
     const run = ++this.run;
-    this._loading('Dersin açılıyor...');
+    this._loading('Dersiniz açılıyor...');
     await SentenceBank.load();
     if (run !== this.run || this.phase === 'destroyed') return true;
     const w = (id) => o.byId.get(String(id));
@@ -12295,13 +12295,13 @@ class StepByStepLessonsGame {
   // Bugün'deki ana düğme: haritada ikinci kez "başla" dedirtmeden sıradaki ders
   async _direct() {
     const run = ++this.run;
-    this._loading('Dersin hazırlanıyor...');
+    this._loading('Dersiniz hazırlanıyor...');
     let data;
     try {
       await this._sync();
       data = await this._get('overview=1');
     } catch (e) {
-      if (run === this.run && this.phase !== 'destroyed') this._error('Bağlantı Hatası', 'Ders yüklenemedi. Bağlantını kontrol edip yeniden dene.', () => this._direct());
+      if (run === this.run && this.phase !== 'destroyed') this._error('Bağlantı Hatası', 'Ders yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.', () => this._direct());
       return;
     }
     if (run !== this.run || this.phase === 'destroyed') return;
@@ -12419,7 +12419,7 @@ class StepByStepLessonsGame {
       <div class="ls3d-map">
         <div class="ls3d-view hidden" id="ls3d-view"></div>
         <div class="ls3d-side">
-          ${filtered ? '<p class="ls3d-note">Yalnızca seçtiğin (özel / zorlu) kelimelerle çalışıyorsun.</p>' : ''}
+          ${filtered ? '<p class="ls3d-note">Yalnızca seçtiğiniz (özel / zorlu) kelimelerle çalışıyorsunuz.</p>' : ''}
           <div class="ls3d-levels" role="radiogroup" aria-label="Seviye">
             ${this.levels.map((l, i) => {
               const pct = l.total ? (l.done / l.total) * 100 : 0;
@@ -12432,7 +12432,7 @@ class StepByStepLessonsGame {
           </div>
           <button id="lesson-start-btn" class="ls3d-go"></button>
           <p class="ls3d-hint" id="lesson-hint"></p>
-          <button id="lesson-test-btn" class="lt3d-open ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağını bilmiyor musun? <b>Seviyemi bul</b>' : '<b>Seviyemi bul</b> testi'}</button>
+          <button id="lesson-test-btn" class="lt3d-open ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağınızı bilmiyor musunuz? <b>Seviyemi bul</b>' : '<b>Seviyemi bul</b> testi'}</button>
           ${allDone ? '<button id="lesson-reset-btn" class="ls3d-link">Bütün seviyeler bitti! Baştan başla</button>' : ''}
         </div>
       </div>`, 'max-w-4xl'));
@@ -12450,12 +12450,12 @@ class StepByStepLessonsGame {
     const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn');
     if (go) go.textContent = l.done >= l.total ? `Seviye ${n} · Tekrar Dersi` : `Seviye ${n} · Derse Başla`;
     const hint = document.getElementById('lesson-hint'), left = l.total - l.done;
-    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime · yaklaşık ${Math.ceil(left / 10)} ders · kolaydan zora sırayla` : 'Bu seviye bitti; istediğin kadar tekrar edebilirsin';
+    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime · yaklaşık ${Math.ceil(left / 10)} ders · kolaydan zora sırayla` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
     if (this.scene3d) this.scene3d.map(n);
   }
 
   async reset() {
-    if (!window.confirm('Kolaydan Zora ilerlemen sıfırlanıp Seviye 1\'den başlanacak. Kelimelerin ve hafıza aşamaların değişmez. Emin misin?')) return;
+    if (!window.confirm('Kolaydan Zora ilerlemeniz sıfırlanıp Seviye 1\'den başlanacak. Kelimeleriniz ve hafıza aşamalarınız değişmez. Emin misiniz?')) return;
     const run = ++this.run;
     this._loading('Sıfırlanıyor...');
     let ok = false;
@@ -12464,7 +12464,7 @@ class StepByStepLessonsGame {
       ok = resp.ok && (await resp.json()).success === true;
     } catch (e) { /* aşağıda bildirilir */ }
     if (run !== this.run || this.phase === 'destroyed') return;
-    showToast(ok ? 'Yeni tur başladı. İyi tırmanışlar!' : 'Sıfırlanamadı, bağlantını kontrol edip tekrar dene.', ok ? 'success' : 'warning');
+    showToast(ok ? 'Yeni tur başladı. İyi tırmanışlar!' : 'Sıfırlanamadı, bağlantınızı kontrol edip tekrar deneyin.', ok ? 'success' : 'warning');
     this.openMap(true);
   }
 
@@ -12494,11 +12494,11 @@ class StepByStepLessonsGame {
     this.stageBefore = new Map(this.lessonWords.map(w => [WordProgress.key(w), WordProgress.stageOf(w)]));
     this.asked = new Set();       // bu derste ilerlemesi yazılmış kelimeler
     this.missed = new Map();      // bu derste yanlış yapılmış kelimeler
-    if (this.review) showToast('Bu seviyenin bütün kelimelerini bitirdin; tekrar dersi açıldı.', 'success');
+    if (this.review) showToast('Bu seviyenin bütün kelimelerini bitirdiniz; tekrar dersi açıldı.', 'success');
     else if (data.lesson.is_mini) showToast(`Bu derste ${this.lessonWords.length} kelime var (mini ders).`, 'info');
     // Hafıza motorunda zaten "Biliyor" ve üstü olan (zorlu listesinde olmayan) kelimelere kart gösterilmez; yalnızca testte sorulur
     const learn = this.lessonWords.filter(w => WordProgress.stageOf(w) < 2 || isWordInHardList(w));
-    if (learn.length < this.lessonWords.length && !this.review) showToast(learn.length ? `${this.lessonWords.length - learn.length} kelimeyi zaten biliyorsun; onlar yalnızca testte sorulacak.` : 'Bu derste kelimelerin hepsini biliyorsun; doğrudan teste geçildi.', 'info');
+    if (learn.length < this.lessonWords.length && !this.review) showToast(learn.length ? `${this.lessonWords.length - learn.length} kelimeyi zaten biliyorsunuz; onlar yalnızca testte sorulacak.` : 'Bu dersteki kelimelerin hepsini biliyorsunuz; doğrudan teste geçildi.', 'info');
     if (learn.length) this.startCards(learn); else this.startQuiz();
   }
 
@@ -12541,7 +12541,7 @@ class StepByStepLessonsGame {
                 ${w.ipa ? `<p class="text-sm font-mono text-violet-200/90 mt-2">[${escapeHtml(w.ipa)}]</p>` : ''}
               </div>
               <div class="w-full flex items-center justify-between text-[11px] text-violet-100/80 relative">
-                <button class="fc3d-listen" data-listen><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button><span>Anlamı için dokun</span>
+                <button class="fc3d-listen" data-listen><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button><span>Anlamı için dokunun</span>
               </div>
             </div>
             <div class="fc3d-face fc3d-back">
@@ -12551,7 +12551,7 @@ class StepByStepLessonsGame {
                 <div class="ls3d-mean">${escapeHtml(w.tr)}</div>
                 ${s ? `<div class="ls3d-ex"><p>${this._filled(s)}</p><p class="tr">${escapeHtml(s.tr)}</p></div>` : ''}
               </div>
-              <div class="w-full text-right text-[11px] text-sky-100/80 relative">Öğrendiysen kaydır →</div>
+              <div class="w-full text-right text-[11px] text-sky-100/80 relative">Öğrendiyseniz kaydırın →</div>
             </div>
           </div>
           <div class="fc3d-stamp fc3d-stamp-know" id="fc3d-stamp-know">ÖĞRENDİM</div>
@@ -12794,7 +12794,7 @@ class StepByStepLessonsGame {
         <div class="relative text-center w-full">
           ${q.kind === 'sentence' ? `<p class="ls3d-sent small">${this._filled(q.s)}</p><p class="ls3d-senttr">${escapeHtml(q.s.tr)}</p>` : `<div class="mc3d-back-en">${escapeHtml(w.en)}</div>`}
           <div class="mc3d-back-tr">${q.kind === 'sentence' ? `<b>${escapeHtml(w.en)}</b> = ` : ''}${escapeHtml(w.tr)}</div>
-          ${ok ? '' : `<p class="mc3d-back-hint">Senin seçtiğin: <b>${escapeHtml(cw ? cw.en : o.text)}</b>${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</p>`}
+          ${ok ? '' : `<p class="mc3d-back-hint">Seçtiğiniz: <b>${escapeHtml(cw ? cw.en : o.text)}</b>${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</p>`}
         </div>
         <div class="relative flex items-center gap-2">
           <button id="lesson-back-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
@@ -12853,7 +12853,7 @@ class StepByStepLessonsGame {
     const adv = this.lessonWords.filter(w => WordProgress.stageOf(w) > this.stageBefore.get(WordProgress.key(w)));
     const lv = this.levels[this.level - 1] || { done: 0, total: 0 };
     const need = Math.ceil(this.total * StepByStepLessonsGame.PASS);
-    const title = up ? `Seviye ${res.new_level} açıldı!` : passed ? (this.score === this.total ? 'Kusursuz tırmanış!' : 'Kampa ulaştın!') : 'Biraz daha çalışalım';
+    const title = up ? `Seviye ${res.new_level} açıldı!` : passed ? (this.score === this.total ? 'Kusursuz tırmanış!' : 'Kampa ulaştınız!') : 'Biraz daha çalışalım';
     this._html(this._wrap(`
         <div class="ls3d-view end hidden" id="ls3d-view"></div>
         <h3 class="text-2xl font-bold font-display text-white mt-3 mb-1">${title}</h3>
@@ -12862,7 +12862,7 @@ class StepByStepLessonsGame {
           : `Geçmek için ${need} doğru gerekiyor.`}</p>
         ${res ? '' : `<div class="ls3d-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button id="lesson-resend">Şimdi dene</button></div>`}
         ${adv.length ? `<p class="text-xs text-sky-200 mb-3 text-center">Aşama atlayan ${adv.length} kelime: ${adv.map(w => `${WordProgress.STAGE_ICONS[WordProgress.stageOf(w)]} ${escapeHtml(w.en)}`).join(', ')}</p>` : ''}
-        ${missed.length ? `<div class="ls3d-missed"><h4>Kaçırdıkların (Zorlu listesine eklendi)</h4>${missed.map(w => `<p><b>${escapeHtml(w.en)}</b> ${escapeHtml(w.tr)}</p>`).join('')}</div>` : ''}
+        ${missed.length ? `<div class="ls3d-missed"><h4>Kaçırdıklarınız (Zorlu listesine eklendi)</h4>${missed.map(w => `<p><b>${escapeHtml(w.en)}</b> ${escapeHtml(w.tr)}</p>`).join('')}</div>` : ''}
         <div class="ls3d-actions">
           ${passed ? '<button id="lesson-next-btn" class="ls3d-go">Sonraki Ders</button>' : `<button id="lesson-retry-btn" class="ls3d-go">Kaçırdıklarımı Çalış ve Tekrar Dene</button>`}
           ${passed && missed.length ? '<button id="lesson-study-btn" class="ls3d-sub">Kaçırdıklarımı Çalış</button>' : ''}
@@ -13036,7 +13036,7 @@ class LevelTestGame extends StepByStepLessonsGame {
   }
 
   async init() {
-    setGameHeader('Seviyemi Bul', 'Birkaç dakikada sana uygun başlangıç seviyesi');
+    setGameHeader('Seviyemi Bul', 'Birkaç dakikada size uygun başlangıç seviyesi');
     updateGameScore(0);
     this._load3d();
     this.intro();
@@ -13056,19 +13056,19 @@ class LevelTestGame extends StepByStepLessonsGame {
     this._clearTimers();
     const all = uniqueWords(WordStore.getAllWords().filter(w => w && w.en && w.tr));
     this.sizes = [1, 2, 3, 4, 5].map(L => all.filter(w => (Number(w.ydsLevel) || 1) === L).length);
-    if (all.length < LevelTestGame.SMALL) { this._error('Kelime Az', `Seviyeni ölçebilmek için listende en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).`); return; }
+    if (all.length < LevelTestGame.SMALL) { this._error('Kelime Az', `Seviyenizi ölçebilmek için listenizde en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).`); return; }
     this.bank = LevelTestGame.bank(all);
     const last = LevelTestGame.last(this._uid);
     this._html(this._wrap(`
       <div class="ls3d-quiz lt3d">
         <div class="ls3d-view hidden" id="ls3d-view"></div>
         <div class="ls3d-main lt3d-intro">
-          <h3 class="text-2xl font-bold font-display text-white mb-3">Hangi seviyeden başlamalısın?</h3>
-          <p>Sana İngilizce kelimeler göstereceğim, Türkçe karşılığını seçeceksin. Bildikçe zorlaşır, takıldıkça kolaylaşır.</p>
+          <h3 class="text-2xl font-bold font-display text-white mb-3">Hangi seviyeden başlamalısınız?</h3>
+          <p>Size İngilizce kelimeler göstereceğim, Türkçe karşılığını seçeceksiniz. Bildikçe zorlaşır, takıldıkça kolaylaşır.</p>
           <ul>
             <li>En fazla ${LevelEstimator.MAX} soru, yaklaşık 3 dakika.</li>
-            <li>Bilmediğin kelimede tahmin yürütme, <b>Bilmiyorum</b> de. Sonuç daha doğru çıkar.</li>
-            <li>Bu bir sınav değil: yanlışların Zorlu Kelimeler listesine eklenmez.</li>
+            <li>Bilmediğiniz kelimede tahmin yürütmeyin, <b>Bilmiyorum</b> deyin. Sonuç daha doğru çıkar.</li>
+            <li>Bu bir sınav değil: yanlışlarınız Zorlu Kelimeler listesine eklenmez.</li>
           </ul>
           ${last ? `<p class="lt3d-last">Son sonucun: <b>Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]}</b> (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
           <button id="lt-start" class="ls3d-go">Teste Başla</button>
@@ -13081,7 +13081,7 @@ class LevelTestGame extends StepByStepLessonsGame {
 
   // Bu ekrandan sonrası Kolaydan Zora: harita (level verilmezse) ya da doğrudan o seviyenin dersi
   _lessons(level) {
-    setGameHeader('Kolaydan Zora', 'Kelimeleri öğren, testi geç, zirveye tırman');
+    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin, zirveye tırmanın');
     updateGameScore(0);
     if (level) { this.level = level; this.startLesson(level); } else this.openMap(true);
   }
@@ -13160,7 +13160,7 @@ class LevelTestGame extends StepByStepLessonsGame {
       localStorage.setItem(`level_test_v1_${this._uid}`, JSON.stringify(this.found));
       localStorage.setItem(this._lastKey, String(est.level));          // harita bu seviyeyle açılsın
     } catch (e) { /* yoksay */ }
-    this._loading('Seviyen hesaplanıyor...');
+    this._loading('Seviyeniz hesaplanıyor...');
     this._push({ action: 'set_level', level_number: est.level });
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
@@ -13172,8 +13172,8 @@ class LevelTestGame extends StepByStepLessonsGame {
     this.phase = 'verdict';
     const r = this.found, L = r.level, total = this.sizes.reduce((a, b) => a + b, 0), missed = this.log.filter(x => x.result !== 'ok');
     const why = L === 1 ? 'Temelden sağlam başlayalım: önce en sık kullanılan kelimeler.'
-      : L === 5 && r.known[4] >= 80 ? 'Listenin en zor kelimelerini bile büyük ölçüde biliyorsun. Geriye eksikleri tamamlamak kaldı.'
-      : `Daha kolay seviyelerdeki kelimelerin çoğunu biliyorsun; yeni kelime kazancın en çok burada olur.`;
+      : L === 5 && r.known[4] >= 80 ? 'Listenin en zor kelimelerini bile büyük ölçüde biliyorsunuz. Geriye eksikleri tamamlamak kaldı.'
+      : `Daha kolay seviyelerdeki kelimelerin çoğunu biliyorsunuz; yeni kelime kazancınız en çok burada olur.`;
     this._html(this._wrap(`
         <div class="ls3d-view end lt3d-end hidden" id="ls3d-view"></div>
         <p class="text-sm text-slate-400 mt-3">Başlangıç noktan</p>
@@ -13182,7 +13182,7 @@ class LevelTestGame extends StepByStepLessonsGame {
         <div class="lt3d-levels">
           ${r.known.map((p, i) => (this.sizes[i] ? `<div class="${i === L - 1 ? 'on' : ''}" style="--c:${MountainScene3D.COLORS[i]}"><span class="ls3d-num">${i + 1}</span><b>${StepByStepLessonsGame.LEVELS[i]}</b><span class="ls3d-bar"><i style="width:${p}%"></i></span><small>%${p}</small></div>` : '')).join('')}
         </div>
-        <p class="text-xs text-slate-400 text-center mt-2">Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsun (${r.n} sorudan tahmin). Oyunlarda da yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsin.</p>
+        <p class="text-xs text-slate-400 text-center mt-2">Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). Oyunlarda da yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsin.</p>
         ${saved ? '' : '<div class="ls3d-warn mt-3" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span></div>'}
         <div class="ls3d-actions">
           <button id="lt-go" class="ls3d-go">Seviye ${L} derslerine başla</button>
@@ -13513,10 +13513,10 @@ const AuthStore = {
         body: JSON.stringify({ action: 'verify_email', token: link.token })
       });
       const data = await resp.json().catch(() => null);
-      if (data && data.success) showToast(`E-posta adresin doğrulandı (${data.email}). Artık "Şifremi unuttum" ile şifreni yenileyebilirsin.`, 'success');
+      if (data && data.success) showToast(`E-posta adresiniz doğrulandı (${data.email}). Artık "Şifremi unuttum" ile şifrenizi yenileyebilirsiniz.`, 'success');
       else showToast((data && data.error) || 'E-posta doğrulanamadı.', 'error');
     } catch (e) {
-      showToast('Sunucuya ulaşılamadı. Bağlantıyı daha sonra tekrar aç.', 'error');
+      showToast('Sunucuya ulaşılamadı. Bağlantıyı daha sonra tekrar açın.', 'error');
     }
   },
 
@@ -13545,7 +13545,7 @@ const AuthStore = {
     const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const prefill = (document.getElementById('gate-username') || {}).value || '';
     const { modal } = this.simpleModal('forgot-modal', 'Şifremi Unuttum', `
-      <p class="text-xs text-slate-400 mb-3">Hesabına eklediğin e-posta adresini ya da kullanıcı adını yaz. E-postana <b class="text-slate-200">30 dakika geçerli</b> bir şifre yenileme bağlantısı gönderelim.</p>
+      <p class="text-xs text-slate-400 mb-3">Hesabınıza eklediğiniz e-posta adresini ya da kullanıcı adınızı yazın. E-postanıza <b class="text-slate-200">30 dakika geçerli</b> bir şifre yenileme bağlantısı gönderelim.</p>
       <form id="fg-form" class="space-y-3">
         <input type="text" id="fg-id" required autocomplete="email" autocapitalize="none" placeholder="E-posta veya kullanıcı adı" class="${inputCls}" value="${escapeHtml(prefill)}">
         <p id="fg-msg" class="text-xs hidden"></p>
@@ -13567,7 +13567,7 @@ const AuthStore = {
         if (data && data.success) { show(data.message, true); btn.textContent = 'Tekrar Gönder'; }
         else show((data && data.error) || 'İstek gönderilemedi. Lütfen tekrar deneyin.', false);
       } catch (err) {
-        show('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.', false);
+        show('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', false);
       } finally { btn.disabled = false; }
     });
     const input = modal.querySelector('#fg-id');
@@ -13577,7 +13577,7 @@ const AuthStore = {
   openResetModal(token) {
     const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const { modal, close } = this.simpleModal('reset-modal', 'Yeni Şifre Belirle', `
-      <p class="text-xs text-slate-400 mb-3">E-postandaki bağlantı doğrulandıktan sonra şifren değişir ve oturumun açılır. Diğer cihazlardaki oturumlar kapanır.</p>
+      <p class="text-xs text-slate-400 mb-3">E-postanızdaki bağlantı doğrulandıktan sonra şifreniz değişir ve oturumunuz açılır. Diğer cihazlardaki oturumlar kapanır.</p>
       <form id="rs-form" class="space-y-3">
         <input type="password" id="rs-new" required autocomplete="new-password" placeholder="Yeni şifre (en az 8 karakter, harf + rakam)" class="${inputCls}">
         <input type="password" id="rs-new2" required autocomplete="new-password" placeholder="Yeni şifre (tekrar)" class="${inputCls}">
@@ -13606,12 +13606,12 @@ const AuthStore = {
           WordProgress.reset();
           this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
           localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
-          showToast('Şifren yenilendi, hoş geldin!', 'success');
+          showToast('Şifreniz yenilendi, hoş geldiniz!', 'success');
           this.showApp();
           await this.fetchUserWords();
         } else showErr((data && data.error) || 'Şifre yenilenemedi. Lütfen tekrar deneyin.');
       } catch (err) {
-        showErr('Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.');
+        showErr('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
       } finally { btn.disabled = false; }
     });
   },
@@ -13620,7 +13620,7 @@ const AuthStore = {
   openEmailPromptModal() {
     const inputCls = 'w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500';
     const { modal, close } = this.simpleModal('email-prompt-modal', 'E-posta Adresini Ekle', `
-      <p class="text-xs text-slate-300 mb-3">Şifreni unutursan e-postana yenileme bağlantısı gönderebilmemiz için bir e-posta adresi ekle. Adresini kimse görmez; yalnızca şifre yenilemede kullanılır.</p>
+      <p class="text-xs text-slate-300 mb-3">Şifrenizi unutursanız e-postanıza yenileme bağlantısı gönderebilmemiz için bir e-posta adresi ekleyin. Adresinizi kimse görmez; yalnızca şifre yenilemede kullanılır.</p>
       <form id="ep-form" class="space-y-3">
         <input type="email" id="ep-email" required maxlength="254" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com" class="${inputCls}">
         <p id="ep-msg" class="text-xs hidden"></p>
@@ -13629,7 +13629,7 @@ const AuthStore = {
           <button type="submit" id="ep-save" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm">Kaydet</button>
         </div>
       </form>
-      <p class="text-[11px] text-slate-500 mt-3">Sonradan sağ üstteki anahtar simgesinden (Hesabım) de ekleyebilirsin.</p>`);
+      <p class="text-[11px] text-slate-500 mt-3">Sonradan Ben bölümünden de ekleyebilirsiniz.</p>`);
     modal.querySelector('#ep-later').addEventListener('click', close);
     const msg = modal.querySelector('#ep-msg');
     modal.querySelector('#ep-form').addEventListener('submit', async (e) => {
@@ -13677,7 +13677,7 @@ const AuthStore = {
         const inp = box.querySelector('#cp-email');
         if (inp && !inp.value) inp.value = data.pending_email;
       } else {
-        status.innerHTML = 'Henüz e-posta eklenmedi. Şifreni unutursan yenileyebilmek için ekle.';
+        status.innerHTML = 'Henüz e-posta eklenmedi. Şifrenizi unutursanız yenileyebilmek için ekleyin.';
       }
       if (!data.mail_enabled) status.innerHTML += '<br><span class="text-amber-300">E-posta gönderimi henüz ayarlanmadı (SMTP ayarları eklenince çalışır).</span>';
     } catch (e) {
@@ -13878,7 +13878,7 @@ const AuthStore = {
         text('gate-form-title', isRegisterMode ? 'Yeni hesap' : 'Giriş yap');
         text('gate-auth-btn-text', isRegisterMode ? 'Kayıt ol' : 'Giriş yap');
         text('gate-username-label', isRegisterMode ? 'Kullanıcı adı' : 'Kullanıcı adı ya da e-posta');
-        toggleBtn.textContent = isRegisterMode ? 'Zaten hesabın var mı? Giriş yap' : 'Hesabın yok mu? Ücretsiz kayıt ol';
+        toggleBtn.textContent = isRegisterMode ? 'Zaten hesabınız var mı? Giriş yapın' : 'Hesabınız yok mu? Ücretsiz kayıt olun';
         const user = document.getElementById('gate-username'), email = document.getElementById('gate-email'), pw = document.getElementById('gate-password');
         if (user) user.maxLength = isRegisterMode ? 30 : 254;
         if (email) email.required = isRegisterMode;
@@ -13929,7 +13929,7 @@ const AuthStore = {
               this.openEmailPromptModal();
             }
             if (isRegisterMode && data.email_sent) {
-              showToast('E-postana doğrulama bağlantısı gönderildi. Şifreni unutursan yenileyebilmek için onayla.', 'info');
+              showToast('E-postanıza doğrulama bağlantısı gönderildi. Şifrenizi unutursanız yenileyebilmek için onaylayın.', 'info');
             }
           } else {
             // ÖNEMLİ: Hata durumunda ASLA başka bir hesaba (ör. id=1) düşülmez.
@@ -13968,7 +13968,7 @@ const AuthStore = {
       this._forget(leftUid);
       WordStore.setWords([]);
       this.showGate();
-      if (waiting) showToast('Oturum kapatıldı. Gönderilemeyen çalışmaların bu cihazda saklandı; tekrar giriş yapınca gönderilecek.', 'warning');
+      if (waiting) showToast('Oturum kapatıldı. Gönderilemeyen çalışmalarınız bu cihazda saklandı; tekrar giriş yapınca gönderilecek.', 'warning');
       else showToast('Oturum kapatıldı.', 'info');
     };
 
@@ -14018,7 +14018,7 @@ const AuthStore = {
     if (strip) {
       strip.hidden = !(this.degraded && state === 'hazir');
       const why = { sunucu: 'Sunucuya ulaşılamadı', yavas: 'Bağlantı yavaş' }[this.degraded] || 'İnternet yok';
-      strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsun`;
+      strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsunuz`;
     }
     this._watch();
     if (this.user) HomeScreen.render();   // Bugün'ün önerisi bağlantı durumuna bağlı

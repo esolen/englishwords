@@ -43,7 +43,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   const p1=await page.evaluate(()=>currentGameInstance.timeLeftMs()); await page.waitForTimeout(700);
   ok(await page.evaluate((p1)=>currentGameInstance.timeLeftMs()===p1,p1),'gösterim sırasında sayaç duruyor');
   await page.screenshot({path:OUT+'nc_wrong.png'});
-  await page.waitForTimeout(900); ok(await page.evaluate(()=>currentGameInstance.revealing&&/Senin seçtiğin/.test(document.getElementById('nc-feedback').textContent)),'kurye: yanlışta Devam beklenir'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+  await page.waitForTimeout(900); ok(await page.evaluate(()=>currentGameInstance.revealing&&/Seçtiğiniz/.test(document.getElementById('nc-feedback').textContent)),'kurye: yanlışta Devam beklenir'); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
   ok(await page.evaluate(()=>!currentGameInstance.revealing && currentGameInstance.asked===3 && currentGameInstance.retryQueue.length===1),'Devam sonrası yeni kapı; kaçırılan kelime tekrar kuyruğunda');
   // aynı kelime tekrar yanlış → recordMistake 1 kez
   const rm=await page.evaluate(()=>{let n=0; const orig=WordStore.recordMistake; WordStore.recordMistake=function(){n++;return orig.apply(this,arguments)}; const g=currentGameInstance; const w=[...g.missed.values()][0]; g.q.word=w; g.q.resolved=false; g.obstacles=[]; g.lane=g.q.options.findIndex(o=>!o.correct); g.vis=g.lane; g.resolveGate(); WordStore.recordMistake=orig; return n;});
@@ -69,7 +69,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await page.evaluate(()=>{currentGameInstance.endTime=Date.now()+50;}); await page.waitForTimeout(400);
   const end=await page.evaluate(()=>document.getElementById('game-stage').innerText);
   ok(await page.evaluate(()=>!currentGameInstance.scene3d && !document.querySelector('#game-stage canvas')),'bitişte WebGL sahnesi serbest bırakıldı');
-  ok(/Teslimat Bitti/.test(end)&&end.includes(w.tr)&&/Kaçırdığın kelimeler \(1\)/.test(end),'bitiş: kaçırılanlar tüm anlamlarıyla, kelime başına 1 kez',end.slice(0,250));
+  ok(/Teslimat Bitti/.test(end)&&end.includes(w.tr)&&/Kaçırdığınız kelimeler \(1\)/.test(end),'bitiş: kaçırılanlar tüm anlamlarıyla, kelime başına 1 kez',end.slice(0,250));
   ok(await page.evaluate(()=>{const b=JSON.parse(localStorage.getItem('night_courier_best_v1')||'{}'); return b[60]>0;}),'rekor süre bazlı kaydedildi');
   await page.screenshot({path:OUT+'nc_end.png'});
   await page.click('#nc-change'); await page.waitForTimeout(200);

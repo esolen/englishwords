@@ -104,7 +104,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>!document.querySelector('.st-mix')&&Confused.partner(W)===null),'1 kez karıştırma gösterilmez',pair);
   await G(()=>{miss(); put(W); open10();}); await p.waitForSelector('.st-mix');
   r=await G(()=>({h:document.querySelector('.st-mix h4').textContent,t:[...document.querySelectorAll('.st-pair div')].map(d=>[d.querySelector('b').textContent,d.querySelector('span').textContent].join('|')),want:[W.en+'|'+W.tr,O.en+'|'+O.tr]}));
-  ok(r.h==='Bunu şununla karıştırıyorsun'&&JSON.stringify(r.t)===JSON.stringify(r.want),'2 kezde iki kelime, tüm anlamlarıyla yan yana',r);
+  ok(r.h==='Bunu şununla karıştırıyorsunuz'&&JSON.stringify(r.t)===JSON.stringify(r.want),'2 kezde iki kelime, tüm anlamlarıyla yan yana',r);
   r=await G(()=>{const g=currentGameInstance; let has=0,bad=0; for(let i=0;i<60;i++){const q=g._buildQuestion({word:W,repeat:0}); const en=q.options.map(x=>normEn(x.text)); if(en.includes(normEn(O.en)))has++; const wrong=q.options.filter(x=>!x.correct); if(q.options.length!==4||new Set(en).size!==4||q.options.filter(x=>x.correct).length!==1||wrong.some(x=>meaningsOverlap(meaningSet(x.word.tr),meaningSet(W.tr))))bad++;} return [has,bad];});
   ok(r[0]===60&&r[1]===0,'karıştırılan kelime şıklarda; tekrar ve ortak anlam yok',r);
   r=await G(()=>{const g=currentGameInstance,tr=O.tr; O.tr=W.tr.split(/[,;]/)[0]+', başka'; let has=0; for(let i=0;i<60;i++) if(g._buildQuestion({word:W,repeat:0}).options.some(x=>x.word===O))has++; O.tr=tr; const id=O.id,i=WordStore.words.indexOf(O); WordStore.words.splice(i,1); closeGame(); open10(); return [has,i];});
