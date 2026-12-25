@@ -1,11 +1,11 @@
-# Play Store yol haritası (2. sürüm, ONAY BEKLİYOR)
+# Play Store yol haritası (2. sürüm; kullanıcı karşılamayı beğendi, mantık hatalarının sormadan yapılmasını istedi)
 
-Ayrıntılı sorun listesi: `yeni-kullanici-raporu.md`. Maymun taslağı: `maymun-taslak.svg` (kodla çizildi).
+Ayrıntılı sorun listesi: `yeni-kullanici-raporu.md`. Karakter: `karakter.py` (kodla çizilir, dört duruş). Maymun beğenilmedi; susamurundan türetilen hayali karakter önerildi.
 
 ## Kullanıcının istekleri
 - Uygulama Play Store'a taşınacak (birlikte). Şimdilik sunucu yeri değişmiyor.
 - "Kelime ekle" kullanıcılardan kalkacak; kelimeleri yalnızca yönetici ekler. Eskiden eklenmiş kelimeler silinmez.
-- Giriş ekranı ve uygulama adı değişecek. Üye olunca karşılama + seviye ölçümü; maymun anlatıcı.
+- Giriş ekranı ve uygulama adı değişecek. Üye olunca karşılama + seviye ölçümü; karakter anlatıcı.
 - Oyunlar 2D'ye yakın, her telefonda akıcı, göz yormayan; gereksiz oyunlar ayıklanacak.
 - **SÖZLÜK (sonra, unutma):** TR→EN ve EN→TR ayrıntılı arama; konuşarak arama. Kullanıcı "şu anlık kalsın" dedi. Mikrofon izni ve gizlilik metni gerekir.
 

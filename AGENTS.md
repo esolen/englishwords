@@ -208,6 +208,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `WordStore` iki bağımsız filtre tutar: `useOnlyStudyList` ("Sadece Seçtiğim Kelimelerle Çalış")
   ve `useOnlyDifficult` ("Sadece Zorlu Kelimelerle Çalış"). İkisi **birlikte** açıkken havuz
   **birleşim (union)** olur (ikisi de değilse tüm kelimeler).
+- **Seçimler hesaba özeldir** (`wordplay_filters_v1_<uid>`, `synonym_mode_v1_<uid>`): liste gelince `applyUserFilters()` yükler, çıkışta kapanır. Cihaz geneli anahtar yazmayın.
 - `getWords()` → aktif filtreli havuz (soru/oyun kelimeleri buradan gelir).
 - `getDistractorPool()` → filtrelerden bağımsız tüm geçerli kelimeler (durum güncelleme, kelime arama).
 - `getQuizDistractorPool()` → önce filtreli havuz, yetmezse genel havuzla tamamlanır (çeldirici üretimi).
@@ -248,6 +249,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.
 - Filtreli havuz < 10 kelime ise mini ders; istenen seviye boşsa en yakın dolu seviye (eşitlikte yukarı).
 - Sonuç gönderilemezse `lesson_pending_v1_<uid>`'de bekler, haritada/"Şimdi dene"de gönderilir; kaydedilmeden "seviye açıldı" denmez.
+- Bekleyen sonuçlar yalnızca `LessonQueue` üzerinden gider (tek gönderim, sırayla; açılışta ve bağlantı dönünce de). Sırada bekleyen `set_level`, sunucudaki seviyenin önüne geçer. Test: `tests/oyunlar/hesaba-ozel.js`.
 - `run` sayacı geç gelen yanıtların başka oyunun üstüne yazmasını önler. Ana ekran rozeti `/api/words` → `lesson_level`.
 - 3D: `MountainScene3D` yalnızca çizer (`map/camp/climb/slip/celebrate/attach/detach`); 50 basamak = 5 seviye x 10, 8. basamak altın (geçme
   çizgisi). WebGL yoksa `#ls3d-view` gizli kalır, oyun çalışır. Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez.
@@ -271,6 +273,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   çıkmaz; tekrar zamanı gelenler ve öğrenilmekte olanlar etkilenmez. Yeni oyun `WordProgress.order` kullanırsa kendiliğinden uyar.
 - Seviye bilinmiyorsa (`level_ready` false: test çözülmemiş ve 1. seviyede) çalışmaz, anahtar (`#level-focus-box`) gizlidir. `level_ready` =
   `lesson_progress.level_set` (testle belirlendi; `reset` siler) ya da seviye > 1; `/api/words` ve `/api/lessons` döner.
+- Seviyesi ölçülmemiş ve 100'den az kelime görmüş kullanıcıda (`newcomer`) yeni kelimeler 1. seviyedeymiş gibi dizilir; `current()` 0 kalır.
 - Özel / Zorlu filtresi açıkken devre dışıdır (kullanıcı kelimesini kendi seçmiştir). Anahtar cihazda: `level_focus_v1_<uid>` (varsayılan açık).
 - Kelime Arenası'nın süreyle artan zorluğu bu seviyeden başlar (`(LevelFocus.current() || 1) + floor(t/45)`).
 

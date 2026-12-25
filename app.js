@@ -58,10 +58,13 @@ const WordStore = {
     if (hardEl) this.useOnlyDifficult = hardEl.checked === true;
   },
 
+  // Filtreler HESABA özeldir: aynı telefonda açılan başka hesap öncekinin seçimini almaz.
+  get filterKey() { return `${this.FILTER_STORAGE_KEY}_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },
+
   // Filtre durumunu localStorage'a yazar (çevrimdışı/yeniden yükleme tutarlılığı).
   persistFilters() {
     try {
-      localStorage.setItem(this.FILTER_STORAGE_KEY, JSON.stringify({
+      localStorage.setItem(this.filterKey, JSON.stringify({
         studyList: this.useOnlyStudyList === true,
         difficult: this.useOnlyDifficult === true
       }));
@@ -71,11 +74,38 @@ const WordStore = {
   // localStorage'daki filtre durumunu okur (yoksa null döner).
   loadPersistedFilters() {
     try {
-      const raw = localStorage.getItem(this.FILTER_STORAGE_KEY);
+      const raw = localStorage.getItem(this.filterKey);
       if (!raw) return null;
       const o = JSON.parse(raw);
       return { studyList: o.studyList === true, difficult: o.difficult === true };
     } catch (e) { return null; }
+  },
+
+  // Hesap değişince (keep=false: çıkışta hepsi kapanır, kayıt silinmez) state ve anahtarlar birlikte yenilenir.
+  // Kutular da eşitlenir: syncFiltersFromDOM kutuyu esas alır.
+  applyUserFilters(keep = true) {
+    const f = (keep && this.loadPersistedFilters()) || {};
+    this.useOnlyStudyList = f.studyList === true;
+    this.useOnlyDifficult = f.difficult === true;
+    if (keep) SynonymMode.load(); else SynonymMode.on = false;
+    const set = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
+    set('custom-study-filter-toggle', this.useOnlyStudyList);
+    set('custom-difficult-filter-toggle', this.useOnlyDifficult);
+    set('synonym-mode-toggle', SynonymMode.on);
+    applySynonymModeToDashboard();
+  },
+
+  // Eski sürüm bu ayarları cihaz geneline yazıyordu: açık oturum varsa bir kez ona taşınır, eskisi silinir
+  migrateFilters() {
+    try {
+      const uid = AuthStore.user && AuthStore.user.id;
+      [this.FILTER_STORAGE_KEY, SynonymMode.KEY].forEach(k => {
+        const old = localStorage.getItem(k);
+        if (old === null) return;
+        if (uid && localStorage.getItem(`${k}_${uid}`) === null) localStorage.setItem(`${k}_${uid}`, old);
+        localStorage.removeItem(k);
+      });
+    } catch (e) { /* yoksay */ }
   },
 
   // Tek bir filtreyi ayarlar: state + localStorage senkron güncellenir.
@@ -328,6 +358,11 @@ const LevelFocus = {
   // Oyunların kullanacağı seviye; 0 ise eski düzen (bütün seviyelerden karışık)
   current() { return this.on && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult ? this.level : 0; },
 
+  // Seviyesi ölçülmemiş ve henüz az kelime görmüş kullanıcı: ilk kelimeler en kolaylardan gelsin.
+  // Bu bir seviye bilgisi değildir (current() 0 kalır); 100 kelimeden sonra eski düzen sürer.
+  NEWCOMER: 100,
+  newcomer() { return !this.level && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult && WordProgress.map.size < this.NEWCOMER; },
+
   render() {
     const box = document.getElementById('level-focus-box'), t = document.getElementById('level-focus-toggle'), b = document.getElementById('level-focus-badge');
     if (box) box.classList.toggle('hidden', !this.level);
@@ -337,7 +372,7 @@ const LevelFocus = {
 
   // Karışık listeyi seviyeye göre yeniden dizer. Yakın üç seviye MIX oranında çekilir; onlar bitince diğerleri en yakından başlar.
   arrange(list) {
-    const L = this.current();
+    const L = this.current() || (this.newcomer() ? 1 : 0);
     if (!L) return list;
     const by = [1, 2, 3, 4, 5].map(n => list.filter(w => (Number(w.ydsLevel) || 1) === n));
     const near = Object.keys(this.MIX).map(d => ({ words: by[L + Number(d) - 1] || [], share: this.MIX[d], i: 0 }));
@@ -1010,11 +1045,58 @@ const ListSync = {
   }
 };
 
+// Kolaydan Zora'nın gönderilmeyi bekleyen ders ve seviye sonuçları (cihazda, kullanıcıya özel, sırayla).
+// Açılışta, bağlantı dönünce ve ders ekranlarında gönderilir; aynı anda tek gönderim çalışır (çift çağrı kayıt düşürmesin).
+const LessonQueue = {
+  _job: null, _jobUid: null, _last: null,
+  key: (uid) => `lesson_pending_v1_${uid}`,
+  list(uid) { try { const a = JSON.parse(localStorage.getItem(this.key(uid)) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } },
+  _save(uid, a) { try { if (a.length) localStorage.setItem(this.key(uid), JSON.stringify(a.slice(-20))); else localStorage.removeItem(this.key(uid)); } catch (e) { /* yoksay */ } },
+  push(uid, item) { this._last = null; this._save(uid, [...this.list(uid), item]); },
+
+  // Sırada bekleyen, sunucunun henüz bilmediği seviye (yoksa 0)
+  level(uid) { const a = this.list(uid).filter(x => x && x.action === 'set_level'); return a.length ? Number(a[a.length - 1].level_number) || 0 : 0; },
+
+  // Sıra boşsa ve son gönderim başarılıysa onun yanıtı
+  sentAlready(uid) { return !this.list(uid).length && this._last && this._last.uid === uid ? this._last.data : null; },
+
+  // Hepsi giderse son yanıtı, gitmezse (ya da sıra boşsa) null döndürür
+  async send(uid) {
+    while (this._job) {
+      const same = this._jobUid === uid, res = await this._job;
+      if (same && (res || this.list(uid).length === 0)) return res;
+      if (same) return null;                 // az önce denendi, bağlantı yok
+    }
+    if (!uid || !this.list(uid).length) return null;
+    this._jobUid = uid;
+    this._job = this._run(uid);
+    try { return await this._job; } finally { this._job = null; }
+  },
+
+  async _run(uid) {
+    let last = null;
+    for (let list = this.list(uid); list.length; list = this.list(uid)) {
+      if (!AuthStore.user || AuthStore.user.id !== uid) return null;      // yalnızca sahibinin oturumunda
+      try {
+        const resp = await apiFetch('/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list[0]), signal: requestTimeout(20000) });
+        if (resp.status !== 400) {      // 400: sunucunun hiç kabul etmeyeceği kayıt; sırayı tıkamasın diye atlanır
+          const data = resp.ok ? await resp.json() : null;
+          if (!data || data.success !== true) return null;
+          last = data;
+        }
+      } catch (e) { return null; }
+      this._save(uid, this.list(uid).slice(1));
+    }
+    if (last) this._last = { uid, data: last };
+    return last;
+  }
+};
+
 // Sayfa gizlenirken/kapatılırken bekleyenleri gönder; geri gelince ve bağlantı dönünce yeniden dene
 if (typeof document !== 'undefined') {
   window.addEventListener('pagehide', () => { clearTimeout(AuthStore._retryTimer); AuthStore._retryTimer = null; });
   window.addEventListener('pageshow', () => AuthStore._watch());
-  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); WordProgress.refresh(); AuthStore.reconnect(); DailyGoal.render(); };
+  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); if (AuthStore.user) LessonQueue.send(AuthStore.user.id); WordProgress.refresh(); AuthStore.reconnect(); DailyGoal.render(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') WordProgress.flush(true);
     else resumeSync();
@@ -1460,6 +1542,7 @@ function learnHardWordHandler(btnEl) {
 
 // 7. Modalları Yönetme
 function setupModals() {
+  WordStore.migrateFilters();
   const dbModal = document.getElementById('word-db-modal');
   const openDbBtn = document.getElementById('open-db-modal-btn');
   const closeDbBtn = document.getElementById('close-db-modal-btn');
@@ -1613,8 +1696,6 @@ function setupModals() {
   // kapalıyken eş anlamlılar yalnızca Kelime Kartları'nda görünür.
   const synToggle = document.getElementById('synonym-mode-toggle');
   if (synToggle) {
-    synToggle.checked = SynonymMode.load().on;
-    applySynonymModeToDashboard();
     synToggle.addEventListener('change', (e) => {
       SynonymMode.set(e.target.checked);
       applySynonymModeToDashboard();
@@ -1636,16 +1717,6 @@ function setupModals() {
     showToast(LevelFocus.on ? `Oyunlarda yeni kelimelerin çoğu Seviye ${LevelFocus.level} kelimelerinden gelecek.` : 'Oyunlarda yeni kelimeler bütün seviyelerden karışık gelecek.', 'info');
     AudioService.playSfx('click');
   });
-
-  // Kaydedilmiş filtre durumunu geri yükle (state + checkbox senkron kalır).
-  const savedFilters = WordStore.loadPersistedFilters();
-  if (savedFilters) {
-    WordStore.useOnlyStudyList = savedFilters.studyList === true;
-    WordStore.useOnlyDifficult = savedFilters.difficult === true;
-    if (studyToggle) studyToggle.checked = WordStore.useOnlyStudyList;
-    if (difficultToggle) difficultToggle.checked = WordStore.useOnlyDifficult;
-  }
-
 }
 
 // ============================================================================
@@ -2781,8 +2852,9 @@ const SYN_GAMES = ['flashcards', 'multiple-choice', 'review-center', 'fill-blank
 const SynonymMode = {
   KEY: 'synonym_mode_v1',
   on: false,
-  load() { try { this.on = localStorage.getItem(this.KEY) === '1'; } catch (e) { /* yoksay */ } return this; },
-  set(v) { this.on = !!v; try { localStorage.setItem(this.KEY, this.on ? '1' : '0'); } catch (e) { /* yoksay */ } }
+  get key() { return `${this.KEY}_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },   // hesaba özel
+  load() { try { this.on = localStorage.getItem(this.key) === '1'; } catch (e) { this.on = false; } return this; },
+  set(v) { this.on = !!v; try { localStorage.setItem(this.key, this.on ? '1' : '0'); } catch (e) { /* yoksay */ } }
 };
 
 function synonymsOf(word) {
@@ -12197,26 +12269,8 @@ class StepByStepLessonsGame {
   }
 
   // --- Kaydedilmeyi bekleyen sonuçlar (bağlantı koparsa) ---
-  get _pendingKey() { return `lesson_pending_v1_${this._uid}`; }
-  _pending() { try { const a = JSON.parse(localStorage.getItem(this._pendingKey) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  _setPending(a) { try { if (a.length) localStorage.setItem(this._pendingKey, JSON.stringify(a.slice(-20))); else localStorage.removeItem(this._pendingKey); } catch (e) { /* yoksay */ } }
-
-  // Bekleyen sonuçları sırayla gönderir; hepsi giderse son yanıtı, gitmezse null döndürür
-  async _sync() {
-    let last = null;
-    for (let list = this._pending(); list.length; list = this._pending()) {
-      try {
-        const resp = await apiFetch('/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list[0]) });
-        if (resp.status !== 400) {      // 400: sunucunun hiç kabul etmeyeceği kayıt; sırayı tıkamasın diye atlanır
-          const data = resp.ok ? await resp.json() : null;
-          if (!data || data.success !== true) return null;
-          last = data;
-        }
-      } catch (e) { return null; }
-      this._setPending(this._pending().slice(1));
-    }
-    return last;
-  }
+  _push(item) { LessonQueue.push(this._uid, item); }
+  _sync() { return LessonQueue.send(this._uid); }
 
   async _get(query) {
     const f = `study_only=${WordStore.useOnlyStudyList === true}&difficult_only=${WordStore.useOnlyDifficult === true}`;
@@ -12752,11 +12806,11 @@ class StepByStepLessonsGame {
     const passed = this.score / this.total >= StepByStepLessonsGame.PASS;
     this._clearTimers();
     this._loading('Sonuç kaydediliyor...');
-    this._setPending([...this._pending(), {
+    this._push({
       action: 'complete', level_number: this.level, correct_count: this.score, total_questions: this.total,
       completed_words: passed ? this.known : [],     // yalnızca ilk seferde bilinenler tamamlanır
       study_only: WordStore.useOnlyStudyList === true, difficult_only: WordStore.useOnlyDifficult === true
-    }]);
+    });
     AuthStore.recordStatToBackend('lessons', this.score * 10, []);
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
@@ -12797,7 +12851,7 @@ class StepByStepLessonsGame {
     this._on('lesson-resend', async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
-      const run = this.run, r = await this._sync();
+      const run = this.run, r = await this._sync() || LessonQueue.sentAlready(this._uid);   // arka planda gitmiş olabilir
       if (run !== this.run || this.phase !== 'result') return;
       b.disabled = false;
       if (r) { this._setLevels(r.levels, r.new_level, r.level_ready); this._renderResult(passed, r); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
@@ -13071,7 +13125,7 @@ class LevelTestGame extends StepByStepLessonsGame {
       localStorage.setItem(this._lastKey, String(est.level));          // harita bu seviyeyle açılsın
     } catch (e) { /* yoksay */ }
     this._loading('Seviyen hesaplanıyor...');
-    this._setPending([...this._pending(), { action: 'set_level', level_number: est.level }]);
+    this._push({ action: 'set_level', level_number: est.level });
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
     if (res) this._setLevels(res.levels, res.new_level, true); else LevelFocus.update(est.level, true);
@@ -13714,6 +13768,7 @@ const AuthStore = {
     this._watch();
     WordStore.owner = null;
     WordStore.studyList = new Set();
+    WordStore.applyUserFilters(false);
   },
 
   // Bağlantı döndü / uygulama öne geldi: yalnızca eksik ya da eski veriyle çalışılıyorsa yeniden çek
@@ -13767,7 +13822,7 @@ const AuthStore = {
     }
 
     // 0. Önceki açılışta gönderilememiş yıldız/zorlu işaretleri önce gitsin (bağlantı yavaşsa bekletme)
-    await Promise.race([ListSync.flush().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+    await Promise.race([Promise.all([ListSync.flush().catch(() => {}), LessonQueue.send(uid)]), new Promise(r => setTimeout(r, 3000))]);
     if (!same()) return;
 
     // 1. Kullanıcının Kelimelerini Çek
@@ -13856,12 +13911,14 @@ const AuthStore = {
     words.forEach(w => { if (w.en && wrongSet.has(w.en.toLowerCase())) w.wrongCount = 1; });
 
     this.wordState = 'hazir';
+    if (WordStore.owner !== uid) WordStore.applyUserFilters();
     WordStore.owner = uid;
     WordStore.studyList = list;
     // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları (+ bekleyen kuyruk)
     WordProgress.load(progress, { offline });
-    StepByStepLessonsGame.badge(meta.level);
-    LevelFocus.update(meta.level, meta.ready);
+    const waiting = LessonQueue.level(uid);      // cihazda ölçülmüş, sunucuya henüz ulaşmamış seviye öne geçer
+    StepByStepLessonsGame.badge(waiting || meta.level);
+    LevelFocus.update(waiting || meta.level, waiting ? true : meta.ready);
     WordStore.setWords(words);
   },
 

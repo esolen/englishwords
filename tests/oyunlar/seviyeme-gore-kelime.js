@@ -25,6 +25,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   let p=await page(b,{viewport:{width:1100,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000); p.setDefaultTimeout(6000); const G=(f,a)=>p.evaluate(f,a);
   await G(()=>{window.dist=(l)=>[1,2,3,4,5].map(n=>Math.round(100*l.filter(w=>w.ydsLevel===n).length/l.length));window.avg=(fn,n=60)=>{let a=[];for(let i=0;i<n;i++)a.push(...fn());return dist(a)};window.ord=(o={})=>WordProgress.order(WordStore.getWords(),{gameType:'multiple-choice',limit:15,...o})});
   const all=await G(()=>dist(WordStore.words)); console.log('INFO havuz %'+all);
+  // hiç ölçülmemiş yeni kullanıcı: ilk kelimeler kolaydan; seviye biliniyor sayılmaz; 100 kelimeden sonra eski düzen
+  const y=await G(()=>({d:avg(ord),c:LevelFocus.current(),n:LevelFocus.newcomer()})); ok(y.d[0]+y.d[1]>=90&&y.d[3]+y.d[4]===0&&y.c===0&&y.n,'yeni kullanıcının ilk kelimeleri 1-2. seviyeden',y);
+  ok(await G(()=>{WordStore.useOnlyDifficult=true;const n=LevelFocus.newcomer();WordStore.useOnlyDifficult=false;return !n}),'kelimesini kendi seçene karışılmaz');
+  await G(()=>{for(let i=0;i<100;i++)WordProgress.map.set('gorulmus-'+i,{stage:1,due:9e15,seen:1})});
   let d=await G(()=>avg(ord)); console.log('INFO seviye yok %'+d); ok(d.every((x,i)=>Math.abs(x-all[i])<=6)&&await G(()=>document.getElementById('level-focus-box').classList.contains('hidden')),'seviye bilinmiyorsa eski düzen, anahtar gizli',d);
   // testi çöz -> 1. seviye bile olsa çalışır
   let r=await put({action:'set_level',level_number:1}); ok(r.level_ready===true&&(await W()).level_ready===true&&(await ov()).level_ready===true,'testle 1. seviye çıkan da bilinir'); await put({action:'reset'}); ok((await W()).level_ready===false&&(await ov()).level_ready===false,'sıfırlayınca bilinmez');
