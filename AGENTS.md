@@ -197,6 +197,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
   kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben: aşama sayıları ve 7 günlük görünüm (Bugün'ü kalabalık yapmasın diye burada), seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
+- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez. 20'den az kelime görülmüşken İkizler ve
+  Çark satırında "Birkaç dersten sonra açılır" yazar (`data-text` asıl açıklamadır). Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
   "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
@@ -218,6 +220,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## "Bunu Öğrendim (Zorlu Listesinden Çıkar)" butonu
 
+- **Yalnızca doğru cevapta çıkar** (kartlarda her zaman); yeni yanlış yapılan kelimenin açıklamasına EKLEMEYİN.
 - `hardWordLearnButtonHtml(word)` yalnızca kelime zorlu ise buton HTML'i döner; `isWordInHardList()` kontrol eder.
 - Tıklama → `learnHardWordHandler` → `WordStore.learnHardWord(word)`: yerel `wrongCount=0` +
   `ListSync` kuyruğu → `/api/statistics/remove-wrong`.
@@ -494,7 +497,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.
 - Arka yüz: kelime + anlamların TAMAMI + `SentenceBank` cümlesi (yoksa boş) + eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı kartın içinde yazar.
   Uzun metin `fit()` ile küçülür, sığmazsa kart içinde kayar; kayan alanlarda `touch-action: pan-y` şart (yoksa parmakla kaydırma çalışmaz).
-- **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zirve = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur (aktif havuz + `levelOf`);
+- **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur (aktif havuz + `levelOf`);
   seçili modda kelime yoksa düğme kapalıdır ve "Rastgele" kullanılır. "Zorlandıklarım" destesi moda bakmaz.
 - Ayar ekranı (`FlashcardSettings`, `flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez.
 - "Zorlandım": kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez); tekrarda "Biliyorum" → `practice` + `learned`. **Geri dönüp aynı kararı vermek ikinci kez

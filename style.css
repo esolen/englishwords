@@ -1133,9 +1133,6 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 /* Günlük yeni kelime hedefi ve 7 günlük tekrar çubukları */
 .dg-panel { width: 100%; margin-top: 22px; padding: 12px; border-radius: 14px; background: #0f172a; border: 1px solid #334155; text-align: center; }
 .dg-panel h4 { margin-bottom: 9px; font-size: 13px; font-weight: 700; color: #e2e8f0; }
-.dg-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.dg-opt { min-width: 48px; min-height: 38px; padding: 7px 11px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; }
-.dg-opt.on { color: #fff; background: #5b21b6; border-color: #a78bfa; }
 .dg-today { margin-top: 9px; font-size: 14px; font-weight: 700; color: #fff; }
 .dg-done { margin-top: 3px; font-size: 12px; font-weight: 600; color: #6ee7b7; }
 .dg-note { margin-top: 3px; font-size: 12px; color: #94a3b8; }
@@ -1740,7 +1737,7 @@ body { margin: 0; }
 .hs .hs-seg [aria-pressed="true"] { color: var(--hs-yazi); font-weight: 800; border-bottom-color: var(--hs-yazi); }
 .hs-words { padding: 0; list-style: none; }
 .hs-words li { display: flex; align-items: center; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--hs-cizgi); }
-.hs-words li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hs-words .hs-word { flex: 1; display: block; width: auto; min-width: 0; height: auto; min-height: 46px; border-radius: 8px; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .hs-words b { font-size: 1.125rem; font-weight: 700; }
 .hs-words i { display: none; font-style: normal; font-size: .875rem; color: var(--hs-soluk); }
 .hs-words em { margin-left: 4px; font-style: normal; font-size: .875rem; color: var(--hs-soluk); }
@@ -1749,6 +1746,13 @@ body { margin: 0; }
 .hs-words button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hs .hs-words [aria-pressed="true"] { color: var(--hs-yazi); }
 .hs-words [aria-pressed="true"] svg { fill: currentColor; }
+.hs-word-top { display: flex; align-items: center; gap: 4px; }
+.hs-word-top h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.75rem; }
+.hs-sheet [aria-pressed="true"] { color: var(--hs-yazi); }
+#word-sheet-tr { margin-top: 6px; font-size: 1.125rem; overflow-wrap: anywhere; }
+#word-sheet-sent h3 { margin-top: 20px; font-size: .875rem; font-weight: 600; color: var(--hs-soluk); }
+#word-sheet-sent p { margin-top: 4px; font-size: 1.125rem; }
+#word-sheet-sent .hs-sub { font-size: 1rem; }
 .hs-words .hs-none { padding: 18px 0; border: 0; color: var(--hs-soluk); }
 .hs-more { width: 100%; min-height: 52px; margin-top: 14px; font-weight: 700; }
 .hs button.hs-more { border: 2px solid var(--hs-kenar); border-radius: 14px; }

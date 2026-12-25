@@ -133,4 +133,4 @@ En son, yalnızca metin: `app.js`, `index.html`, kullanıcıya dönen `api/` hat
 - **Hatırlatma, sınav tarihi, haftalık özet:** önce ilk gün düzelsin.
 
 ## Durum
-- [x] 1, 2, 3, 4, 7
+- [x] 1, 2, 3, 4, 7, 9, 10

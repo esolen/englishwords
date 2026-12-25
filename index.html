@@ -25,7 +25,7 @@
   <!-- Lucide Icons CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=9.1">
+  <link rel="stylesheet" href="style.css?v=9.3">
   <script>
     tailwind.config = {
       theme: {
@@ -194,7 +194,7 @@
           <div class="hs-games">
             <div class="game-card hs-card" data-game="step-by-step-lessons"><button type="button" class="hs-tile"><i data-lucide="mountain" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kolaydan Zora</span><small>Seviyene göre 10 kelimelik ders</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
             <div class="game-card hs-card" data-game="flashcards"><button type="button" class="hs-tile"><i data-lucide="layers" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Kartları</span><small>Çevir, anlamına bak</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
-            <div class="game-card hs-card" data-game="twin-bridge" id="twin-bridge-btn"><button type="button" class="hs-tile"><i data-lucide="split" aria-hidden="true"></i><span class="hs-t"><span class="game-name">İkizler Köprüsü</span><small>Benzer yazılanları ayır</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
+            <div class="game-card hs-card" data-game="twin-bridge" id="twin-bridge-btn"><button type="button" class="hs-tile"><i data-lucide="split" aria-hidden="true"></i><span class="hs-t"><span class="game-name">İkizler Köprüsü</span><small data-text="Benzer yazılanları ayır">Benzer yazılanları ayır</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
           </div>
           <h2 class="hs-h">Pekiştir</h2>
           <div class="hs-games">
@@ -205,7 +205,7 @@
           <h2 class="hs-h">Oyna</h2>
           <div class="hs-games">
             <div class="game-card hs-card" data-game="matching"><button type="button" class="hs-tile"><i data-lucide="blocks" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Kulesi</span><small>Kelimeyle anlamını eşleştir</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
-            <div class="game-card hs-card" data-game="word-wheel"><button type="button" class="hs-tile"><i data-lucide="loader" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Çarkı</span><small>Harflerden kelime kur</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
+            <div class="game-card hs-card" data-game="word-wheel"><button type="button" class="hs-tile"><i data-lucide="loader" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Çarkı</span><small data-text="Harflerden kelime kur">Harflerden kelime kur</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
             <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Zamana Karşı</span><small>Süre bitmeden bil</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
             <div class="game-card hs-card" data-game="word-bomb"><button type="button" class="hs-tile"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Bombası</span><small>Fitil yanmadan cevapla</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
             <div class="game-card hs-card" data-game="word-arena"><button type="button" class="hs-tile"><i data-lucide="swords" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Arenası</span><small>Hayatta kal, kelimeyi bil</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
@@ -324,12 +324,24 @@
       </div>
     </dialog>
 
+    <!-- Kelime kartı (Kelimeler bölümünde satıra dokununca) -->
+    <dialog id="word-sheet" class="hs-sheet" aria-labelledby="word-sheet-en">
+      <div>
+        <div class="hs-words hs-word-top"><h2 id="word-sheet-en" lang="en"></h2>
+          <button type="button" data-do="yildiz" aria-label="Seçtiklerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
+          <button type="button" data-do="dinle" aria-label="Dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button></div>
+        <p id="word-sheet-tr"></p>
+        <div id="word-sheet-sent"></div>
+        <button type="button" class="hs-go" id="word-sheet-close">Tamam</button>
+      </div>
+    </dialog>
+
   </div>
 
   <!-- Bildirim / Toast Kapsayıcısı -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=9.2"></script>
+  <script src="app.js?v=9.3"></script>
 </body>
 </html>
