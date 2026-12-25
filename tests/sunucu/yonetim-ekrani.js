@@ -14,11 +14,12 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   const b=await chromium.launch(); await post('register',{username:'yonetici',password:'Yonetim2026',email:'y@x.com'});
   // Normal kullanıcı: buton yok
   await fetch('http://localhost:'+process.env.PORT+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'ayse',password:'Ayse12345',email:'a@x.com'})});
-  let p=await page(b); await login(p,'ayse','Ayse12345');
+  let p=await page(b); await login(p,'ayse','Ayse12345'); await p.click('#app-nav [data-page="ben"]');
+  ok(await p.evaluate(()=>document.getElementById('app-logout-btn').offsetParent!==null),'Ben bölümü açık');
   ok(await p.evaluate(()=>[...document.querySelectorAll('.admin-panel-btn')].every(b=>b.offsetParent===null)),'normal kullanıcıda yönetim butonu görünmez');
   await p.close();
   // Yönetici
-  p=await page(b); await p.setViewportSize({width:1366,height:900}); await login(p,'yonetici','Yonetim2026');
+  p=await page(b); await p.setViewportSize({width:1366,height:900}); await login(p,'yonetici','Yonetim2026'); await p.click('#app-nav [data-page="ben"]');
   ok(await p.evaluate(()=>[...document.querySelectorAll('.admin-panel-btn')].some(b=>b.offsetParent!==null)),'yöneticide yönetim butonu görünür');
   // yenile: kayıtlı oturumla da görünsün
   await p.reload(); await css(p); await p.waitForTimeout(1200);

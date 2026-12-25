@@ -1186,69 +1186,25 @@ function escapeHtml(str) {
 }
 
 
-// 5. ANA EKRAN (HomeScreen): dört bölüm, ana menü, gökyüzü, kelime listesi
-// Yıldız = kelime, parlaklık = hafıza aşaması. Bölümler: bugun / oyunlar / kelimeler / ben.
-const GameGlyph = {
-  // [köşeler, çizgiler, parlak yıldızın sırası], 100x76
-  MAP: {
-    'step-by-step-lessons': [[[4, 68], [30, 30], [42, 44], [62, 10], [96, 68]], '0-1-2-3-4', 3],
-    'flashcards': [[[14, 20], [52, 10], [66, 58], [28, 68], [70, 18], [90, 26], [76, 70], [62, 66]], '0-1-2-3-0 4-5-6-7', 1],
-    'twin-bridge': [[[8, 60], [8, 24], [36, 50], [64, 50], [92, 24], [92, 60]], '0-1-2-3-4-5 0-5', 1],
-    'review-center': [[[70, 14], [46, 6], [22, 18], [14, 42], [28, 64], [54, 70], [78, 58], [86, 36]], '0-1-2-3-4-5-6-7', 0],
-    'multiple-choice': [[[14, 14], [14, 38], [14, 62], [38, 14], [88, 14], [38, 38], [74, 38], [38, 62], [84, 62]], '3-4 5-6 7-8', 1],
-    'fill-blanks': [[[6, 52], [30, 52], [70, 52], [94, 52], [34, 24], [66, 24], [66, 44], [34, 44]], '0-1 2-3 4-5-6-7-4', 4],
-    'matching': [[[28, 70], [72, 70], [68, 48], [32, 48], [64, 28], [36, 28], [50, 6]], '0-1-2-3-0 2-4-5-3 4-6-5', 6],
-    'word-wheel': [[[50, 4], [80, 20], [80, 54], [50, 71], [20, 54], [20, 20], [50, 37]], '0-1-2-3-4-5-0 0-6-2 6-4', 6],
-    'time-attack': [[[26, 6], [74, 6], [54, 38], [74, 70], [26, 70], [46, 38]], '0-1-2-3-4-5-0', 2],
-    'word-bomb': [[[34, 28], [58, 32], [66, 52], [50, 70], [26, 68], [14, 48], [66, 20], [84, 8]], '0-1-2-3-4-5-0 1-6-7', 7],
-    'word-arena': [[[16, 6], [72, 58], [84, 70], [62, 66], [82, 46], [84, 6], [28, 58], [16, 70], [38, 66], [18, 46], [50, 37]], '0-10-1-2 3-1-4 5-10-6-7 8-6-9', 10]
-  },
-
-  // Dört köşeli yıldız yolu
-  star(x, y, R, fill) {
-    const k = R * 0.17, n = (v) => Math.round(v * 10) / 10;
-    return `<path d="M${n(x)} ${n(y - R)}Q${n(x + k)} ${n(y - k)} ${n(x + R)} ${n(y)}Q${n(x + k)} ${n(y + k)} ${n(x)} ${n(y + R)}Q${n(x - k)} ${n(y + k)} ${n(x - R)} ${n(y)}Q${n(x - k)} ${n(y - k)} ${n(x)} ${n(y - R)}Z" fill="${fill}"/>`;
-  },
-
-  svg(id) {
-    const g = this.MAP[id];
-    if (!g) return '';
-    const [pts, lines, bright] = g;
-    return `<svg viewBox="-4 -6 108 86">${lines.split(' ').map(l => `<polyline points="${l.split('-').map(n => pts[n].join()).join(' ')}" fill="none" stroke="#8ea6dc" stroke-width="2" stroke-linejoin="round"/>`).join('')}${pts.map((p, n) => n === bright
-      ? `<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="#fbbf24" opacity=".18"/>${this.star(p[0], p[1], 10, '#fde68a')}`
-      : `<circle cx="${p[0]}" cy="${p[1]}" r="3.6" fill="#dbe6ff"/>`).join('')}</svg>`;
-  }
-};
-
+// 5. ANA EKRAN (HomeScreen): dört bölüm, ana menü, sıradaki iş, kelime listesi
+// Bölümler: bugun / oyunlar / kelimeler / ben. Bugün'de tek ana düğme durur; neyi açacağını durum belirler.
 const HomeScreen = {
   PAGES: ['bugun', 'oyunlar', 'kelimeler', 'ben'],
-  STARS: [['#64748b', 2], ['#8ea6dc', 3.2], ['#dbe6ff', 4.6], ['#fde68a', 7], ['#fbbf24', 10]],   // aşama → renk, büyüklük
-  SKY_MAX: 320,      // çizilen en çok yıldız; fazlasında en parlaklar çizilir, sayı yazıda tam görünür
   LIST_STEP: 60,
   page: 'bugun',
   list: 'hepsi',
   query: '',
   shown: 60,
-  _sky: '',
 
   el(id) { return document.getElementById(id); },
   num(n) { return Number(n).toLocaleString('tr-TR'); },
 
-  starSvg(stage, x, y, k = 1) {
-    const [color, size] = this.STARS[stage], r = size * k;
-    return stage < 3 ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`
-      : `<circle cx="${x}" cy="${y}" r="${r * 1.5}" fill="${color}" opacity=".16"/>${GameGlyph.star(x, y, r * 1.5, color)}`;
-  },
-
   init() {
-    document.querySelectorAll('.hs-glyph').forEach(g => {
-      const card = g.closest('[data-game]');
-      g.innerHTML = GameGlyph.svg(g.dataset.glyph || (card && card.dataset.game));
-    });
     document.querySelectorAll('#app-nav button').forEach(b => b.addEventListener('click', () => this.go(b.dataset.page)));
     const on = (id, fn, type = 'click') => { const e = this.el(id); if (e) e.addEventListener(type, fn); };
-    on('hs-avatar', () => this.go('ben'));
-    on('hs-start', () => launchGame(this.startGame));
+    on('hs-start', () => { if (this.startGame) launchGame(this.startGame); else this.openPool(); });
+    on('hs-cards', () => launchGame('flashcards'));
+    on('hs-bomb', () => launchGame('word-bomb'));
     on('hs-lesson', () => launchGame('step-by-step-lessons'));
     on('hs-find-level', () => launchGame('level-test'));
     on('level-test-btn', () => launchGame('level-test'));
@@ -1275,8 +1231,7 @@ const HomeScreen = {
       const again = [...document.querySelectorAll('#words-list [data-en]')].find(r => r.dataset.en === row.dataset.en);
       if (again) again.querySelector('[data-do="yildiz"]').focus({ preventScroll: true });
     });
-    let size = window.innerWidth;
-    window.addEventListener('resize', () => { if (window.innerWidth !== size) { size = window.innerWidth; this.renderSky(); } });
+    if (window.lucide) window.lucide.createIcons();
     const st = history.state;
     this.show(st && this.PAGES.includes(st.sayfa) ? st.sayfa : 'bugun');
   },
@@ -1337,7 +1292,7 @@ const HomeScreen = {
     set('hs-pool-text', this.poolText());
     const n = SynonymMode.on ? syn : words.length;
     set('pool-now', n ? `Şu an ${this.num(n)} kelimeyle çalışıyorsun.`
-      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Kelimelerim bölümünde yıldıza basarak kelime seçebilirsin.'
+      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Kelimeler bölümünde yıldıza basarak kelime seçebilirsin.'
       : all.length ? 'Eş anlamlısı kayıtlı kelime yok; oyunlar Türkçe anlamı sorar.' : '');
     DailyGoal.render();
     const due = WordProgress.summary(words).due;
@@ -1352,36 +1307,60 @@ const HomeScreen = {
   renderToday(words, all, due) {
     const box = this.el('hs-today');
     if (!box) return;
-    const user = AuthStore.user, avatar = this.el('hs-avatar');
-    if (avatar) avatar.textContent = user ? String(user.username || '').charAt(0).toLocaleUpperCase('tr') : '';
     box.hidden = all.length === 0;         // yükleniyor / ulaşılamadı / boş kütüphane kutuları konuşur
-    this.renderSky();
+    this.el('hs-h1-empty').hidden = !box.hidden;
     if (box.hidden) return;
-    const sum = WordProgress.summary(all), stars = sum.total - sum.fresh, goalLeft = DailyGoal.left() > 0;
-    const lessons = !SynonymMode.on;       // Kolaydan Zora ve seviye testi eş anlamlı sormaz
-    let title, sub, go;
-    if (!stars) {
-      title = 'Gökyüzün seni bekliyor'; sub = 'Öğrendiğin her kelime burada bir yıldız olur, hatırladıkça parlar.';
-      go = 'İlk kelimelerini öğren'; this.startGame = 'flashcards';
+
+    const user = AuthStore.user;
+    this.el('hs-hello').textContent = user ? `Merhaba ${user.username}` : '';
+    const seen = (s => s.total - s.fresh)(WordProgress.summary(all));
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || SynonymMode.on;
+    // Ders eş anlamlı sormaz ve sunucu ister: bu durumlarda Bugün onu önermez
+    const lesson = !SynonymMode.on && !['ag', 'sunucu'].includes(AuthStore.degraded);
+    const pool = WordProgress.summary(words);
+    const goalDone = DailyGoal.left() === 0;
+    const whole = !filtered && pool.total >= 10;      // "10 kelime" yalnızca gerçekten 10 kelime varsa yazılır
+
+    // title yalnızca sabit metin ve sayı içerir (kullanıcı verisi HTML'e girmez)
+    let title, sub, go, start, nextTitle = '', next = [];
+    if (!words.length) {
+      title = 'Bu seçimde kelime yok'; sub = 'Kelime seçimini değiştirince devam edebilirsin.';
+      go = 'Seçimi değiştir'; start = '';
+    } else if (!seen) {
+      title = whole && lesson ? 'İlk 10 kelimeni öğrenelim' : 'İlk kelimelerini öğrenelim';
+      if (lesson) {
+        sub = 'Kartlarla tanış, sonra sorularla dene.'; go = 'İlk dersi başlat'; start = 'step-by-step-lessons';
+        if (whole) sub = 'Kartlarla tanış, sonra 10 soruyla dene.';
+        if (!LevelFocus.level) { nextTitle = 'İstersen önce'; next = ['hs-find-level']; }
+      } else { sub = 'Kartı çevir, anlamına bak.'; go = 'Kartlarla başla'; start = 'flashcards'; }
     } else if (due) {
-      title = `${this.num(due)} kelime seni bekliyor`; sub = `Gökyüzünde ${this.num(stars)} yıldız var. Bekleyenleri unutmadan tekrar et.`;
-      go = 'Tekrara başla'; this.startGame = 'review-center';
+      title = `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`; sub = 'Şimdi tekrar edersen unutmazsın.';
+      go = 'Tekrara başla'; start = 'review-center';
+      nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
+    } else if (!goalDone && pool.fresh) {
+      title = 'Bugünkü tekrarın bitti'; sub = 'Sırada yeni kelimeler var.';
+      go = lesson ? 'Sıradaki derse başla' : 'Yeni kelime öğren'; start = lesson ? 'step-by-step-lessons' : 'flashcards';
+      nextTitle = 'Ya da'; next = lesson ? ['hs-cards', 'hs-bomb'] : ['hs-bomb'];
     } else {
-      title = 'Bekleyen tekrar yok';
-      sub = `Gökyüzünde ${this.num(stars)} yıldız var. ${goalLeft ? 'Bugün yeni kelimeler ekleyebilirsin.' : 'Bugünkü yeni kelime hedefin de tamam.'}`;
-      go = goalLeft ? 'Yeni kelime öğren' : 'Yine de çalış'; this.startGame = goalLeft ? 'flashcards' : 'review-center';
+      title = 'Bugünkü tekrarın bitti'; sub = goalDone ? 'Bugünkü yeni kelime hedefin de tamam.' : 'Dilersen yine de çalışabilirsin.';
+      go = 'Yine de çalış'; start = 'review-center';
+      nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-bomb'];
     }
-    this.el('hs-title').textContent = title;
+    if (!lesson) next = next.filter(id => id !== 'hs-lesson');
+    this.startGame = start;
+    this.el('hs-title').innerHTML = title;
     this.el('hs-sub').textContent = sub;
     this.el('hs-start').textContent = go;
-    const note = this.el('hs-pool-note'), filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || SynonymMode.on;
-    note.hidden = !filtered;
-    note.textContent = filtered ? `Çalıştığın: ${this.poolText()}. Değiştir` : '';
-    this.el('hs-week-box').hidden = !stars;
-    if (stars) this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(words)));
-    this.el('hs-lesson-box').hidden = !lessons;
-    this.el('hs-lesson-title').textContent = stars ? 'Kaldığın ders' : 'Adım adım öğren';
-    this.el('hs-find-level').hidden = !!LevelFocus.level;
+    this.el('hs-next').hidden = !next.length;
+    this.el('hs-next-title').textContent = nextTitle;
+    ['hs-lesson', 'hs-cards', 'hs-bomb', 'hs-find-level'].forEach(id => { this.el(id).hidden = !next.includes(id); });
+    this.el('hs-lesson-tail').textContent = whole ? ', sıradaki 10 kelime' : ', sıradaki ders';
+    const n = DailyGoal.count();
+    this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevir, anlamına bak' : `Bugün ${n} yeni kelime`)
+      : n >= DailyGoal.goal ? 'Bugünkü yeni kelime hedefi tamam' : n ? `Bugün ${n} / ${DailyGoal.goal} yeni kelime` : `Bugünkü hedef ${DailyGoal.goal} yeni kelime`;
+    // Kelime havuzu düğmesi: ilk kez girende yalnızca bir seçim açıksa görünür
+    this.el('hs-pool-note').hidden = !seen && !filtered;
+    this.el('hs-pool-note-text').textContent = this.poolText();
   },
 
   weekHtml(counts) {
@@ -1392,55 +1371,16 @@ const HomeScreen = {
       ${counts.map((_, i) => `<small class="${i ? '' : 'now'}">${i ? day(i, 'short') : 'Bugün'}</small>`).join('')}</div>`;
   },
 
-  // Her kelimenin yeri kendi yazımından hesaplanır: gökyüzü her açılışta aynıdır, yeni kelime yeni yıldız ekler.
-  renderSky() {
-    const svg = this.el('hs-sky');
-    if (!svg || this.page !== 'bugun') return;
-    const w = svg.clientWidth, h = svg.clientHeight;
-    if (!w || !h) return;                  // görünmüyor (giriş ekranı)
-    const by = [[], [], [], [], []], seen = new Set();
-    WordStore.getAllWords().forEach(x => {
-      const k = WordProgress.key(x);
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      by[WordProgress.stageOf(x)].push(k);
-    });
-    const count = seen.size - by[0].length;
-    const pick = [4, 3, 2, 1].flatMap(s => by[s].sort().map(k => [k, s])).slice(0, this.SKY_MAX);
-    pick.push(...by[0].slice(0, Math.max(0, 40 - pick.length)).map(k => [k, 0]));   // öğrenilmemişler: birkaç sönük nokta
-    const sign = `${w}x${h}|${pick.join(';')}`;
-    if (sign === this._sky) return;
-    this._sky = sign;
-    const GAP = [10, 7, 11, 24, 44], SIZE = [0.5, 0.34, 0.38, 0.45, 0.62];
-    const need = pick.reduce((a, p) => a + GAP[p[1]] * GAP[p[1]], 0);
-    const k = Math.min(1, Math.sqrt(w * h * 0.3 / Math.max(1, need)));             // kalabalıkta hepsi birlikte küçülür
-    const big = 1 + Math.max(0, 1 - count / 60);   // ilk yıldızlar da görünsün
-    const put = [];
-    let out = '';
-    pick.forEach(([key, s]) => {
-      let seed = 2166136261;
-      for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619);
-      const r = () => { seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6D2B79F5 | 0; return ((seed ^ (seed >>> 13)) >>> 0) / 4294967296; };
-      for (let t = 0; t < 40; t++) {
-        const x = 14 + r() * (w - 28), band = h * 0.72 - (x / w) * h * 0.5;
-        const y = band + (r() + r() + r() - 1.5) * h * 0.52, d = GAP[s] * k;
-        if (y < 12 || y > h - 14 || (x > w - 76 && y < 74)) continue;   // kenar payı ve hesap düğmesinin yeri
-        if (put.some(p => Math.hypot(p[0] - x, p[1] - y) < (d + p[2]) / 2)) continue;
-        put.push([x, y, d]);
-        out += this.starSvg(s, Math.round(x), Math.round(y), SIZE[s] * Math.max(0.6, k) * (s === 1 || s === 2 ? big : 1));
-        break;
-      }
-    });
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.setAttribute('aria-label', count ? `Gökyüzün: ${this.num(count)} yıldız` : 'Gökyüzün: henüz yıldız yok');
-    svg.innerHTML = out;
-  },
-
   renderMe(all) {
-    const sum = WordProgress.summary(all);
-    this.el('hs-stages').innerHTML = sum.stages.map((n, i) => `<div><svg viewBox="0 0 38 38" aria-hidden="true">${this.starSvg(i, 19, 19, i < 3 ? 1.4 : 1)}</svg><b>${this.num(n)}</b><span>${WordProgress.STAGE_NAMES[i]}</span></div>`).join('');
-    this.el('hs-level').textContent = LevelFocus.level ? `Seviye ${LevelFocus.level}` : 'Henüz ölçülmedi';
-    this.el('level-test-btn').textContent = LevelFocus.level ? 'Seviyemi yeniden ölç' : 'Seviyemi bul';
+    const sum = WordProgress.summary(all), seen = sum.total - sum.fresh;
+    this.el('hs-progress').hidden = !seen;
+    this.el('hs-me-new').hidden = !!seen || !all.length;
+    if (seen) {
+      this.el('hs-stages').innerHTML = sum.stages.map((n, i) => `<div><b>${this.num(n)}</b><span>${WordProgress.STAGE_NAMES[i]}</span></div>`).join('');
+      this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())));
+    }
+    this.el('hs-level').textContent = LevelFocus.level ? `Seviyem: ${LevelFocus.level}` : 'Seviyem: henüz ölçülmedi';
+    this.el('hs-level-sub').textContent = LevelFocus.level ? 'Seviyemi yeniden ölç' : 'Seviyemi bul';
     this.el('hs-goal').innerHTML = DailyGoal.OPTIONS.map(n => `<option value="${n}" ${n === DailyGoal.goal ? 'selected' : ''}>${n || 'Sınırsız'}</option>`).join('');
     this.el('sfx-toggle').checked = AudioService.sfxEnabled;
   },
@@ -1462,8 +1402,7 @@ const HomeScreen = {
     ul.innerHTML = words.length ? words.slice(0, this.shown).map(w => {
       const stage = WordProgress.stageOf(w), fav = WordStore.isInStudyList(w.en), name = escapeHtml(w.en);
       return `<li data-en="${name}">
-        <svg class="hs-stage" viewBox="0 0 30 30" role="img" aria-label="${WordProgress.STAGE_NAMES[stage]}">${this.starSvg(stage, 15, 15, stage < 3 ? 1.5 : 0.9)}</svg>
-        <div><b lang="en">${name}</b>${w.ipa ? ` <i>[${escapeHtml(w.ipa)}]</i>` : ''}<span>${escapeHtml(w.tr)}</span></div>
+        <div><b lang="en">${name}</b>${w.ipa ? ` <i>[${escapeHtml(w.ipa)}]</i>` : ''}${stage ? ` <em>${WordProgress.STAGE_NAMES[stage]}</em>` : ''}<span>${escapeHtml(w.tr)}</span></div>
         <button type="button" data-do="yildiz" aria-pressed="${fav}" aria-label="${name}: seçtiklerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
         <button type="button" data-do="dinle" aria-label="${name}: dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button>
       </li>`;
@@ -13764,6 +13703,7 @@ const AuthStore = {
       strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsun`;
     }
     this._watch();
+    if (this.user) HomeScreen.render();   // Bugün'ün önerisi bağlantı durumuna bağlı
   },
 
   // Çıkış / oturum düşmesi: cihaz kopyası silinir (bekleyen kuyruklar durur), bellekte iz kalmaz

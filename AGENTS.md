@@ -5,12 +5,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Mimari haritası
 
-- `index.html` — tüm görünümler ve modallar (dashboard, `#game-play-view`, `#game-stage`,
+- `index.html` — tüm görünümler ve modallar (ana ekranın dört bölümü `#dashboard-view` + `#app-nav` + `#pool-sheet`, `#game-play-view`, `#game-stage`,
   `#word-db-modal`). Asset cache-busting: `style.css?v=`, `app.js?v=`.
 - `app.js` — tek dosya. Bölümler:
   - `WordStore` — kelime havuzu, `studyList` (yıldızlı), `useOnlyStudyList` filtresi,
     `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
+  - `HomeScreen` — ana ekran ve menü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` + `MountainScene3D` — "Kolaydan Zora" (harita → kartlar → 4 şıklı test).
   - `WordBombGame` (Kelime Bombası) — bağımsız modül; TÜM aktif havuzu kullanır (uzun kelimeler/kalıplar dahil).
@@ -44,7 +45,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   → `/api/words/wrong` + `AuthStore.recordStatToBackend()` → `/api/statistics/update`.
   Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
 - "Ekstra Oyunlar Odası" (arcade) ve "Düşen Kelimeler" **kaldırıldı**; geri eklemeyin.
-  Kelime Bombası artık ana ekranda bağımsız karttır ve **4 şıklı hızlı yarış** mekaniğiyle
+  Kelime Bombası ana ekranda bağımsız bir oyundur ve **4 şıklı hızlı yarış** mekaniğiyle
   çalışır (fitil + 3 can + 2x2 şık paneli). Oyun açılışta **fitil süresi seçim ekranı** gösterir
   (Hızlı 10 sn / Normal 15 sn / Uzun 20 sn / Rahat 25 sn); fitil çubuğu ve sayaç seçilen süreye
   ölçeklenir. Eski harf dizme/kutucuk arayüzünü geri eklemeyin.
@@ -175,11 +176,32 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Dashboard kart düzeni
 
-- `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch).
-- Düzenleme modu kapalıyken kart tıklaması normal çalışır; açıkken `editing` guard tıklamayı engeller.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (10 kart): flashcards, multiple-choice,
-  review-center, fill-blanks, word-bomb, time-attack, step-by-step-lessons, matching, word-arena, word-wheel.
-  `resetLayout()` bu diziye göre sıralar. Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
+- `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch). Kartlar Oyunlar bölümündeki satırlardır
+  (`#game-modules-grid .game-card[data-game]`).
+- Düzenleme modu (Sırala / Bitti) kapalıyken satıra dokunmak oyunu açar; açıkken `editing` guard açmayı engeller, tutamaç ve kilit görünür.
+  Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (11 kart, üç grup):
+  Öğren: step-by-step-lessons, flashcards, twin-bridge · Pekiştir: review-center, multiple-choice, fill-blanks ·
+  Oyna: matching, word-wheel, time-attack, word-bomb, word-arena.
+  Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
+
+## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
+
+- Dört bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Kelimeler / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `ben`). `#app-nav` telefonda altta,
+  900px'ten genişte solda; oyun açıkken gizli (`body.in-game`).
+- **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
+  seçimde kelime yok → paneli aç; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
+  yoksa "Yine de çalış" (tekrar). Ders eş anlamlı sormaz ve sunucu ister: eş anlamlı modunda ve `degraded` `'ag'`/`'sunucu'` iken önerilmez (yerine kartlar).
+  Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
+- Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
+- Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
+  kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben: aşama sayıları ve 7 günlük görünüm (Bugün'ü kalabalık yapmasın diye burada), seviye, günlük hedef,
+  ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
+- Görünüm koyu ve düz (`--hs-*`). Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki "Tekrar dene" ve boş
+  kütüphanedeki "Kelime ekle" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
+- `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
+- **Geri tuşu:** Bugün dışındaki bir bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Bugün'e döner. Oyundan geri, açıldığı bölüme döner.
+- Test: `tests/oyunlar/ana-ekran.js`.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
 
@@ -232,8 +254,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
-- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ayrı dashboard kartı YOK (kart düzeni korunur): Kolaydan Zora kartındaki `#level-test-btn`
-  ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer; sonuçtan sonra aynı nesne harita/ders olarak sürer.
+- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ana ekranda ayrı oyun satırı YOK: Ben bölümündeki `#level-test-btn`,
+  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer; sonuçtan sonra aynı nesne harita/ders olarak sürer.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
   Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
   ±1 ~%99. Sabitleri (`MIN/MAX/SURE/GRID`) değiştirirseniz yeniden ölçün.
@@ -311,8 +333,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca ve Telaffuz **kaldırıldı** (YDS'ye katkısı
   düşük / tekrar eden tanıma sorusu). Sınıfları, `GAMES` kayıtları, kartları, CSS'i ve Tesseract betiği silindi.
-  Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame` hâlâ başlıktaki
-  Zorlu butonlarından açılır.
+  Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame`
+  Kelimeler → Zorlu → "Zorlu kelimeleri çalış" ile açılır.
 
 ## Hafıza motoru (`WordProgress`, aralıklı tekrar)
 
@@ -368,7 +390,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Kelime Çarkı (`word-wheel`, `WheelMaker` + `WordWheelGame`, 3D)
 
-- Harf çarkından kelime kurup küçük çapraz bulmacayı doldurma; ipucu her zaman Türkçe anlamların tamamı (`askTr`). 3 bölüm, bölüm başına 3-5 kelime, süre yok. Kendi kartı var (10. kart).
+- Harf çarkından kelime kurup küçük çapraz bulmacayı doldurma; ipucu her zaman Türkçe anlamların tamamı (`askTr`). 3 bölüm, bölüm başına 3-5 kelime, süre yok. Oyunlar'da kendi satırı var.
 - `WheelMaker.make`: çarkın harfleri bütün kelimelerden (harf kaynağı, sorulmaz); SORULANLAR görülmüş kelimeler. Bölüm başına en çok 2 yeni kelime (seviyeye kadar,
   günlük hedefi aşmadan; ilk harfi açık). Filtre açıkken yalnızca filtredeki kelimeler sorulur. Yalnızca boşluksuz 3-7 harfli kelimeler; tahta en çok 8x6 (telefon).
 - Kayıt: açık ipucunun kelimesi `recall` (yeni kelimede `self`); "Harf aç" ile ya da başka ipucu açıkken bulunan `practice`. Yanlış dizilim hata DEĞİLDİR; yalnızca
@@ -378,7 +400,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
 
-- Yazımı benzeyen kelimeleri ayırma. Ayrı kart yok: Günlük Tekrar kartındaki `#twin-bridge-btn` ve giriş ekranındaki `#review-twin-btn`. Eş anlamlı modunda gizli.
+- Yazımı benzeyen kelimeleri ayırma. Oyunlar'ın Öğren grubunda kendi satırı (`#twin-bridge-btn`) ve Günlük Tekrar giriş ekranında `#review-twin-btn` var. Eş anlamlı modunda gizli.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
 - Çift seçimi `TwinPairs.find`: `Confused` çiftleri → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
   `likeness`: harf farkı 1-2; aynı kökün ekli hâlleri ve İngiliz/Amerikan yazımı ikiz değildir. `clash` (ortak anlam, eş anlam, anlamda ortak sözcük) iki doğru cevabı
@@ -491,7 +513,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yönetici = Vercel ortam değişkeni `ADMIN_USERNAME` (kodda isim YAZMAZ). Kütüphane sahibinden (`LIBRARY_OWNER_USERNAME`)
   ayrı bir hesaptır. Her istek `auth.requireAdmin()` (Bearer + kullanıcı adı = ADMIN_USERNAME) kontrolünden geçer;
   istemcideki `is_admin` yalnızca butonu göstermek içindir, yetki DEĞİLDİR.
-- Giriş aynı ekrandan yapılır; giriş yanıtı ve `action:'account'` `is_admin` döner. Başlıkta `.admin-panel-btn` (kalkan)
+- Giriş aynı ekrandan yapılır; giriş yanıtı ve `action:'account'` `is_admin` döner. Ben bölümünde `.admin-panel-btn`
   yalnızca yöneticide görünür; `AdminPanel.open()` tam ekran panel açar: Kullanıcılar / Kütüphane / İşlem Kaydı.
 - Kullanıcı işlemleri: liste (e-posta, kayıt, son giriş `last_login_at`, kelime/ilerleme sayıları), kişisel ilerleme
   detayı (özel liste, zorlu, `word_progress`, skorlar), şifre belirle (oturumlar kapanır), yenileme maili (yalnızca
@@ -540,9 +562,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
 
-- Ana ekranda "Eş Anlamlılarla Çalış" anahtarı (`#synonym-mode-toggle`, sayaç `#synonym-count-badge`).
+- "Hangi kelimelerle?" panelinde "Eş anlamlısını sor" anahtarı (`#synonym-mode-toggle`, sayaç `#synonym-count-badge`).
 - **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
-- **Açıkken** ana ekranda yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
+- **Açıkken** Oyunlar bölümünde yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).

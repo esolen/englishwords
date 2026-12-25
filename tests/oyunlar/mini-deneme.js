@@ -39,8 +39,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
 
   // 1) seçim ekranı
   await G(()=>{fresh(); bank(60); launchGame('fill-blanks');}); await p.waitForSelector('#fb-exam-btn:not([disabled])');
-  let r=await G(()=>({cls:currentGameInstance.constructor.name,phase:currentGameInstance.phase,a:document.getElementById('fb-practice-btn').textContent,why:document.getElementById('fb-exam-why').textContent,cards:document.querySelectorAll('.game-card[data-game]').length,q:!!document.querySelector('#blank-options-container')}));
-  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırma'&&r.why==='20 soru · 20 dakika'&&r.cards===10&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme, ayrı kart yok',r);
+  let r=await G(()=>({cls:currentGameInstance.constructor.name,phase:currentGameInstance.phase,a:document.getElementById('fb-practice-btn').textContent,why:document.getElementById('fb-exam-why').textContent,cards:document.querySelectorAll('.game-card[data-game]').length,mini:[...document.querySelectorAll('.game-card')].filter(c=>/mini|exam/i.test(c.dataset.game)).length,q:!!document.querySelector('#blank-options-container')}));
+  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırma'&&r.why==='20 soru · 20 dakika'&&r.cards===11&&r.mini===0&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme, ayrı kart yok',r);
   await p.click('.me-seg [data-timed="0"]'); ok(await G(()=>document.getElementById('fb-exam-why').textContent==='20 soru · süre sınırı yok'),'Süresiz seçimi açıklamada');
   await G(()=>key('1')); ok(await G(()=>currentGameInstance.phase==='menu'),'seçim ekranında tuş etkisiz');
   await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(await G(()=>currentGameInstance.queue.length===15&&currentGameInstance.phase==='play'),'Alıştırma: bugünkü 15 soruluk oyun');

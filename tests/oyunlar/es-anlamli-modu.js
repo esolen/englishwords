@@ -75,7 +75,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Kapat
   await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
-  ok((await vis()).length===10&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi');
+  ok((await vis()).length===11&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi',await vis());
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
   await p.evaluate(()=>closeGame());

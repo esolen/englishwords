@@ -8,3 +8,7 @@ eş anlamlı modu şeridi, İnatçı kelimeler, yıldız düğmesi ve silme (Kel
 
 **Durum:** gökyüzü görünümü uygulandı, kullanıcı beğenmedi ("illa mevcut yapıya göre düzenlemeyelim"). Kod dalda saklı, ana dala BİRLEŞTİRİLMEZ; 5 test uyarlanmadı.
 Yeni seçenekler: `arayuz-5-taslak.html` (`?t=1..5&p=1|2`): süreni seç, günün yolu, kelimeyle açılır, renkli pano, sade liste. Kullanıcı seçmeden uygulamaya işlenmez.
+
+## Güncel durum: "Sıradaki iş" (sade taslak A, koyu) uygulandı
+Üç sade taslaktan (`sade-taslak-a/b/c.html`) A seçildi ve koyu renklerle uygulamaya işlendi; gökyüzü görünümü kaldırıldı. Kurallar `AGENTS.md` →
+"Ana ekran ve menü". Yukarıdaki gökyüzü notları tarihçedir. Açık iş: bildirimlerin üst üste yığılması (ayrı madde).
