@@ -10,7 +10,7 @@
 - [x] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
 - [x] B2 İstatistik bölümü (`istatistik-taslak.py`)
 - [x] B3 İlk tanışma hata sayılmaz, birikmiş tekrar korkutmaz, Tailwind/simge yerel, tek üslup "siz" (seviye tablosu ve "Hata bildir" kullanıcı kararında)
-- [ ] B4 Bütün testler, ekranların görüntüsü, son rapor → döngü KAPATILIR
+- [x] B4 Bütün testler, son rapor; ayrıca Çoktan Seçmeli görünümü ana ekrana uyduruldu → döngü KAPANDI (25.12.2026)
 
 ## Onaysız YAPILMAZ (sıra buna gelirse atla, rapora yaz)
 Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · veri silme · oyun kaldırma ya da birleştirme · uygulama adı, simge, para modeli · ücretli ya da yeni dış servis, kurulum · yeni 3D sahne.

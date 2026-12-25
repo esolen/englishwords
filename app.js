@@ -3191,27 +3191,11 @@ class MultipleChoiceGame {
     const stage = document.getElementById('game-stage');
     if (!stage) return false;
     if (!this.root) stage.innerHTML = '<div class="wk mq"><div class="mq-in" id="mq"></div><p class="mq-sr" id="mq-live" aria-live="polite"></p></div>';
-    const root = this.root, before = root.dataset.level;
+    const root = this.root;
     root.dataset.level = level;
     root.innerHTML = html;
     this.on('mq-exit', () => closeGame());
-    // Seviye rengi soru değişince aniden değil, yumuşak geçer
-    const up = root.querySelector('.mq-up');
-    if (up && up.animate && before && before !== String(level) && !this.reducedMotion) {
-      up.animate([{ backgroundColor: MultipleChoiceGame.colorOf(before) }, {}], { duration: 240, easing: 'cubic-bezier(.2,0,0,1)' });
-    }
     return true;
-  }
-
-  static colorOf(level) {
-    const el = document.createElement('i');
-    el.dataset.level = level;
-    const host = document.querySelector('.wk');
-    if (!host) return 'transparent';
-    host.appendChild(el);
-    const c = getComputedStyle(el).getPropertyValue('--c').trim();
-    el.remove();
-    return c || 'transparent';
   }
 
   on(id, fn) {
@@ -3509,7 +3493,7 @@ class MultipleChoiceGame {
         ${wrong.length ? `<h2>Bir daha bakalım</h2>${wrong.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span></div>
             <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
-          ${this.retryOnly ? '' : '<p class="mq-note">Bu kelimeler Zorlu Kelimeler listene eklendi.</p>'}`
+          ${!this.retryOnly && wrong.some(w => isWordInHardList(w)) ? '<p class="mq-note">Zorlandığınız kelimeler Zorlu listenizde.</p>' : ''}`
         : '<p class="mq-note">Hepsini bildiniz.</p>'}
       </div>
       ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}

@@ -128,8 +128,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Çoktan Seçmeli (`multiple-choice`, `.mq-*`, 2D)
 
-- **Tam ekran, ikiye bölünmüş:** üstte seviyenin rengi + soru, altta koyu zeminde ince çizgili dört şık (kullanıcı koyu zemini seçti). Çerçeve ve seviye renkleri
-  Kelime Kartları'nın `.wk` sınıfından gelir. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = satır seviye rengine dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı.
+- **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
+  seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
   Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır). `.mc3d-*` stilleri başka oyunlarındır, SİLMEYİN.
 - Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
