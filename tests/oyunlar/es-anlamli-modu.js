@@ -58,9 +58,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'Zamana Karşı eş anlamlı sorar');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Günlük Tekrar
-  await p.evaluate(()=>launchGame('review-center')); await p.waitForTimeout(300); await p.click('#review-start-btn'); await p.waitForTimeout(500);
+  await p.evaluate(()=>launchGame('review-center')); await p.waitForTimeout(450); await p.click('#review-start-btn'); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>currentGameInstance.q.dir==='syn'&&currentGameInstance.words.every(w=>synonymsOf(w).length)),'Günlük Tekrar eş anlamlı sorar');
-  await p.click('#review-options [data-correct="false"]'); await p.waitForTimeout(800); await p.screenshot({path:OUT+'rv_syn.png'});
+  await p.evaluate(()=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>!o.correct)}"]`).click()); await p.waitForTimeout(1000); await p.screenshot({path:OUT+'rv_syn.png'});
+  ok(await p.evaluate(()=>{const g=currentGameInstance,t=document.getElementById('mq').textContent; return t.includes(synonymExplainText(g.q.syn).split(' ≈ ')[0])&&t.includes('≈')&&!!document.getElementById('review-continue');}),'Günlük Tekrar eş anlamlı açıklaması');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
   await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForTimeout(700);
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');

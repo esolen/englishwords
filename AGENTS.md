@@ -403,14 +403,17 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `GET /api/words?progress=1` ile tazelenir. İlerleme okunamazsa sunucu `progress: null` döner (boş nesne "hepsi yeni" demektir).
 - Skor/istatistik (`/api/statistics/update`) bu kuyruğun dışındadır; toplam arttırdığı için tekrar gönderilmez.
 - **Aralık büyümesi:** Kelime, sorulan becerinin tavanındaysa (ör. "Biliyor" + tanıma) zamanında yapılan her doğruda aralık ikiye
-  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini yalnızca
-  Boşluk Doldurma'nın ipucusuz cümle soruları (Alıştırma ve Mini Deneme) gönderir; "Bağlamda"/"Usta" kutuları oradan dolar.
-- Günlük Tekrar: açılışta plan ekranı (10/20/30 kelime, `review_session_size_v1`); zamanı gelen → zorlu (en çok %30, son 30 dk'da
-  sorulanlar hariç) → order. Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2; `practice` ile kaydedilir, ikinci yanlış
-  sayılmaz). Yanlışta "Devam" beklenir. 3D: `.rv3d-*` + ortak `.mc3d-*`; kart yeni aşamasının hafıza kutusuna uçar.
-  Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca plan ekranı atlanır.
+  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini ipucusuz cümle soruları
+  gönderir: Boşluk Doldurma (Alıştırma, Mini Deneme) ve Günlük Tekrar; "Bağlamda"/"Usta" aşamaları oradan dolar.
+- Günlük Tekrar (`ReviewCenterGame`, `.rv`, 2D, `MqScreen`): giriş ekranı (sayı + tek satır içerik, 10/20/30 `review_session_size_v1`, "Başla",
+  altında İnatçı ve İkizler satırları; raf ve grafik YOK); zamanı gelen → zorlu (en çok %30, son 30 dk'da sorulanlar hariç) → order.
+  "Biliyor"+ ve bankada cümlesi olan kelime boşluklu cümleyle sorulur (bankanın 3 çeldiricisi, ipucu yok, `context`, doğruda da "Devam",
+  `Confused` yazılmaz; eş anlamlı modunda yok; cümle dosyası en çok 3 sn beklenir). Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2;
+  aynı tür, `practice`, ikinci yanlış sayılmaz). Yanlışta açıklama (örnek cümle dahil) ve "Devam". Cevaptan önce DOM'da doğru şık işareti ve aşama adı olmaz.
+  Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca giriş ekranı atlanır. Ortak parçalar `MqScreen`'dedir (`_mark`, `_showSentence`,
+  `_chosenHtml`, `_missHtml`; Kolaydan Zora da kullanır). Test: `tests/oyunlar/gunluk-tekrar.js`.
 
-## Günlük yeni kelime hedefi ve 7 günlük görünüm (`DailyGoal`)
+## Günlük yeni kelime hedefi (`DailyGoal`)
 
 - Hedef 10/20/30/50/sınırsız (`daily_goal_v1_<uid>`, varsayılan 30, Günlük Tekrar girişinde). Bugün ilk kez görülen kelime sayısı
   `daily_new_v1_<uid>` = `{day, count}`; yalnızca `WordProgress.record` artırır (`seen` 0 iken). Cihaz başınadır (iki cihaz ayrı sayar).
@@ -418,15 +421,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Özel / Zorlu filtresinde sınır ve %10 yoktur.
 - `size` = turda gerçekten sorulacak kelime sayısı (vars. `min(limit, 50)`); `limit`'i fazladan isteyen çağıranlar (çoktan seçmeli,
   kule) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
-- Giriş ekranındaki 7 çubuk `due` değerlerinden, yerel güne göre (bugün = gecikenler dahil).
+- Yalnızca Günlük Tekrar'da: hedef dolu ve filtre kapalıyken turda en az 5 görülmüş kelime varsa yeni kelime eklenmez (tur kısa kalır; `_pickSession`).
+- 7 günlük tekrar çubukları İstatistik'tedir (`WordProgress.week`).
 - Test: `tests/oyunlar/gunluk-hedef.js`.
 
 ## İnatçı kelimeler (`WordProgress.isStubborn`, `StubbornReviewGame`)
 
 - İnatçı = `lapses >= 4 && stage < 3 && streak < 3`; tanım yalnızca `isStubborn`'da. Kelime askıya alınmaz/silinmez, diğer oyunların
   seçimi değişmez. Günlük Tekrar girişinde "İnatçı kelimeler (n)" (n=0 ya da eş anlamlı modunda gizli); ayrı kart yok.
-- Tur en çok 10 kelime (lapses çok → uzun süredir görülmeyen), 5'erli grup: öğretme kartları → aynı grubun TR→EN soruları (`recall`,
-  `context` DEĞİL; son kart ilk soru olmaz). Öğretme kartı hiçbir şey kaydetmez. Cümle dosyası en çok 3 sn beklenir.
+- Tur en çok 10 kelime (lapses çok → uzun süredir görülmeyen), 5'erli grup: öğretme kartları (`WkCard`, iki yüz açık; eş/zıt anlamlı yok) → aynı grubun TR→EN soruları (`recall`,
+  `context` DEĞİL; son kart ilk soru olmaz; cümle sorusu yok). Öğretme kartı hiçbir şey kaydetmez.
 - `Confused` (`confused_v1_<uid>`, yalnızca cihazda, en çok 200 çift): şıklı oyunlarda `recordMistake` edilen yerde seçilen yanlış
   KELİME yazılır. Eş anlamlı sorusu, süre dolması, tekrar kartı, Seviyemi Bul, elle yazılmış cümle çeldiricisi ve Kule yazmaz.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
@@ -496,7 +500,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Seçim ve sonuç ekranı deniz mavisidir; vurgu sarısı yalnızca ana düğmede.
   `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
 - **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
-  Kart parçaları (çizim, boy, çevirme, kaydırma) `WkCard`'dadır; Kolaydan Zora'nın öğrenme kartı da onu kullanır, değişiklik ikisini de etkiler.
+  Kart parçaları (çizim, boy, çevirme, kaydırma) `WkCard`'dadır; Kolaydan Zora'nın öğrenme kartı ve İnatçı öğretme kartı da onu kullanır, değişiklik hepsini etkiler.
 - Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
 - **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.

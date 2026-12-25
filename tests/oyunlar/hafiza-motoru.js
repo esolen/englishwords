@@ -48,15 +48,15 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   // --- Tekrar Merkezi turu ---
   await page.evaluate(()=>launchGame('review-center')); await page.waitForTimeout(400);
   await page.screenshot({path:OUT+'mem2_review.png'});
-  await page.click('#review-start-btn'); await page.evaluate(()=>{ReviewCenterGame.CORRECT_DELAY=20;});
+  await page.click('#review-start-btn'); await page.waitForFunction(()=>currentGameInstance.phase==='play'); await page.evaluate(()=>{ReviewCenterGame.CORRECT_DELAY=20;});
   for(let i=0;i<90;i++){ if(await page.evaluate(()=>currentGameInstance.phase==='done')) break; const wr=i<12&&i%3===2; const ix=await page.evaluate(()=>currentGameInstance.index);
-    await page.click('#review-options .game-option-btn'+(wr?'[data-correct="false"]':'[data-correct="true"]')); if(wr) await page.keyboard.press('Enter');
+    await page.evaluate((wr)=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>o.correct!==wr)}"]`).click(),wr); if(wr) await page.waitForSelector('#review-continue'); if(await page.$('#review-continue')) await page.keyboard.press('Enter');
     await page.waitForFunction(n=>currentGameInstance.index>n,ix); }
   await page.screenshot({path:OUT+'mem3_end.png'});
   const endTxt=await page.evaluate(()=>document.getElementById('game-stage').innerText);
-  ok(/Tekrar Turu Bitti/.test(endTxt)&&/Kaçırdıklarımı Tekrar Et/.test(endTxt),'bitiş ekranı + kaçırılanları tekrar et');
+  ok(/Tur bitti/.test(endTxt)&&/Kaçırdıklarımı çalış/.test(endTxt),'bitiş ekranı + kaçırılanları tekrar et');
   const missed=await page.evaluate(()=>currentGameInstance.results.filter(r=>!r.correct).length);
-  await page.click('#review-retry-btn'); await page.waitForTimeout(400);
+  await page.waitForTimeout(450); await page.click('#review-retry-btn'); await page.waitForTimeout(400);
   ok(await page.evaluate(()=>currentGameInstance.words.length)===missed,'"Kaçırdıklarımı tekrar et" yalnızca yanlışları getiriyor');
   await page.evaluate(()=>closeGame());
   // --- kalıcılık: sunucuya yaz, yenile, geri yükle ---
