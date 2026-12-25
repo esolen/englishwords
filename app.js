@@ -13110,6 +13110,7 @@ class LevelTestGame extends StepByStepLessonsGame {
 }
 
 // Karşılama: yeni üyeye bir kez (selam → günlük süre → başlangıç → kısa test → sonuç). Ölçer ve ayarlar; kelime ilerlemesi YAZMAZ.
+// Susamuru (karakter/*.svg) yalnızca burada görünür; test sorularında duruşu sabittir, cevaba tepki vermez.
 // Durum cihazda: welcome_v1_<uid> = {done, step, choice, level, answers:[{level,result}], lessons, asked}
 const Welcome = {
   MIN_WORDS: 40,
@@ -13176,7 +13177,7 @@ const Welcome = {
       <div class="wl">
         <div class="wl-top">${back ? '<button type="button" class="wl-link" id="wl-back">Geri</button>' : '<span></span>'}${skip ? '<button type="button" class="wl-link" id="wl-skip">Şimdilik geç</button>' : ''}</div>
         ${bar ? `<div class="wl-bar" aria-hidden="true"><i style="width:${bar}%"></i></div>` : ''}
-        <div class="wl-say ${big ? 'big' : ''}">${poz ? `<img src="karakter/${poz}.svg" alt="" width="340" height="366">` : ''}<h1 tabindex="-1">${title}</h1></div>
+        <div class="wl-say ${big ? 'big' : ''}">${poz ? `<img src="karakter/${poz}.svg" alt="" width="304" height="327">` : ''}<h1 tabindex="-1">${title}</h1></div>
         ${body}
       </div>`;
     this._on('wl-back', () => this.go(back));
@@ -13194,7 +13195,7 @@ const Welcome = {
 
   selam() {
     this._html({ poz: 'selam', big: true, skip: true, title: `Merhaba ${escapeHtml(AuthStore.user.username)}!`, body: `
-      <p class="wl-text">Ben sana yol göstereceğim. Kelimeleri kartla öğren, cümlede dene, unutmadan tekrar et.</p>
+      <p class="wl-text">Ben yol arkadaşın susamuru. Seviyeni bulana kadar yanındayım: iki kısa sorum var, istersen küçük bir test de çözeriz.</p>
       <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
     this._on('wl-next', () => this.go('sure'));
   },
@@ -13224,7 +13225,7 @@ const Welcome = {
     this.q = LevelTestGame.question(this.bank, this.log);
     if (!this.q) { this.result(LevelEstimator.estimate(this.log).level); return; }
     const n = this.log.length;
-    this._html({ bar: 50 + 45 * n / this.TEST.MAX, back: 'basla', title: `<small>Soru ${n + 1}</small><span lang="en">${escapeHtml(this.q.word.en)}</span>`, body: `
+    this._html({ poz: 'sakin', bar: 50 + 45 * n / this.TEST.MAX, back: 'basla', title: `<small>Soru ${n + 1}</small><span lang="en">${escapeHtml(this.q.word.en)}</span>`, body: `
       <p class="wl-text">${n ? 'Türkçesi hangisi?' : 'Türkçesi hangisi? Bilmiyorsan "Bilmiyorum" de, bu bir sınav değil.'}</p>
       <div class="wl-opts">${this.q.options.map(o => `<button type="button" class="wl-opt wl-ans"><b>${escapeHtml(o.text)}</b></button>`).join('')}</div>
       <button type="button" class="wl-idk" id="wl-idk">Bilmiyorum</button>` });
@@ -13265,7 +13266,7 @@ const Welcome = {
 
   _result(level, online) {
     this._html({ poz: 'kutla', big: true, bar: 100, title: `Başlangıç noktan: <span class="wl-level">Seviye ${level}</span>`, body: `
-      <p class="wl-text">${online ? 'İlk derslerde bunu birlikte netleştireceğiz.' : 'Seviyen kaydedildi, bağlantı gelince ders açılır.'}</p>
+      <p class="wl-text">${online ? 'Benim işim bu kadar, buradan sonrası sende. Bol şans!' : 'Seviyen kaydedildi, bağlantı gelince ders açılır.'}</p>
       ${online ? '<button type="button" class="wl-go" id="wl-lesson">İlk dersi başlat</button><button type="button" class="wl-link wl-mid" id="wl-home">Ana ekrana git</button>' : '<button type="button" class="wl-go" id="wl-home">Ana ekrana git</button>'}` });
     this._on('wl-lesson', () => this.finish(true));
     this._on('wl-home', () => this.finish(false));
@@ -13756,7 +13757,6 @@ const AuthStore = {
           if (data && data.success && data.user && data.token) {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
             localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
-            if (!isRegisterMode) showToast('Giriş başarılı!', 'success');
             this.showApp();
             await this.fetchUserWords();
             if (data.weak_password) {

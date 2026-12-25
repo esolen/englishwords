@@ -277,7 +277,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yeni üyeye bir kez: selam → günlük süre (`DailyGoal`) → başlangıç → kısa test (10-12 soru, `LevelTestGame.bank/question` ortak) → "Başlangıç noktan: Seviye N" → ilk ders. Yüzde/kelime sayısı YAZILMAZ.
 - Yalnızca `GET /api/words` → `fresh_account` true iken (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) ve cihazda iz yokken, en az 40 kelimeyle açılır. Yönetici görmez.
 - Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, choice, level, answers, lessons, asked}`. `history`'ye dokunmaz.
-- Karakter çizimleri `karakter/*.svg` (selam, merak, kitap, kutla; elle çizildi): karakter değişirse yalnızca bu dosyalar değişir.
+- Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
+  **Yalnızca karşılamada görünür** (kullanıcı kararı: sürekli çıkarsa yorar): kendini tanıtır, seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Ders, oyun, ana ekran, bildirim ya da boş ekrana EKLEMEYİN.
+  Test sorularında duruşu hep aynıdır (`sakin`), cevaba tepki vermez. SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
 - Testlerde `sunucu.js` `fresh_account`'u yanıttan çıkarır; açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
 
 ## Yeni Kelimeler Seviyemden (`LevelFocus`)
