@@ -1932,7 +1932,7 @@ const DashboardLayoutUI = {
 
 // Varsayılan kart sırası (data-game kimlikleri, index.html'deki DOM sırasıyla birebir uyumlu)
 const DEFAULT_CARD_ORDER = [
-  'step-by-step-lessons', 'flashcards', 'twin-bridge',
+  'step-by-step-lessons', 'flashcards',
   'review-center', 'multiple-choice', 'fill-blanks',
   'matching', 'word-wheel', 'time-attack', 'word-bomb'
 ];
@@ -6566,7 +6566,7 @@ class BaseScene3D {
 
 // ============================================================================
 // MODÜL: İKİZLER KÖPRÜSÜ (twin-bridge) — yazımı birbirine benzeyen kelimeleri ayırma
-// Ayrı dashboard kartı YOK: Günlük Tekrar kartından ve giriş ekranından açılır.
+// Oyunlar bölümünde satırı YOK: Günlük Tekrar'ın giriş ekranından açılır.
 // ============================================================================
 const TwinPairs = {
   SUFFIX: new Set(('e es s ed d er or ing ion ions ive al ally ly y ity able ible ance ence ant ent ancy ency ic ical ism ist ize ise ous ful '
@@ -7820,7 +7820,7 @@ class ReviewCenterGame {
         </div>
         <button id="review-start-btn" class="rv3d-start">Tura Başla</button>
         ${this._stubbornHtml()}
-        ${SynonymMode.on ? '' : '<button type="button" id="review-twin-btn" class="st-btn tb-entry">İkizler Köprüsü</button><p class="st-hint">Birbirine benzeyen kelimeleri ayırma oyunu (affect / effect gibi).</p>'}
+        ${SynonymMode.on || !this._twinReady() ? '' : '<button type="button" id="review-twin-btn" class="st-btn tb-entry">İkizler Köprüsü</button><p class="st-hint">Birbirine benzeyen kelimeleri ayırma oyunu (affect / effect gibi).</p>'}
         <p class="dg-today">${DailyGoal.text()} kelime</p>
         ${this._weekHtml()}
       </div>`;
@@ -7854,6 +7854,9 @@ class ReviewCenterGame {
     return n ? `<button type="button" id="review-stubborn-btn" class="st-btn">İnatçı kelimeler (${n})</button>
         <p class="st-hint">Sık unuttuğunuz kelimeler: önce hatırlatılır, sonra sorulur.</p>` : '';
   }
+
+  // İkizler Köprüsü görülmüş kelimelerin benzerlerini sorar: ilk derslerden önce düğmesi çıkmaz
+  _twinReady() { const s = WordProgress.summary(this.pool); return s.total - s.fresh >= 20; }
 
   _endNote() { return ''; }
 

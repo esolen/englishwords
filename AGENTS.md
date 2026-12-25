@@ -194,7 +194,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Düzenleme modu (Sırala / Bitti) kapalıyken satıra dokunmak oyunu açar; açıkken `editing` guard açmayı engeller, tutamaç ve kilit görünür.
   Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
 - `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (11 kart, üç grup):
-  Öğren: step-by-step-lessons, flashcards, twin-bridge · Pekiştir: review-center, multiple-choice, fill-blanks ·
+  Öğren: step-by-step-lessons, flashcards · Pekiştir: review-center, multiple-choice, fill-blanks ·
   Oyna: matching, word-wheel, time-attack, word-bomb.
   Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
@@ -211,7 +211,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
   kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben yalnızca ayardır: seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
-- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez. 20'den az kelime görülmüşken İkizler ve
+- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez. 20'den az kelime görülmüşken
   Çark satırında "Birkaç dersten sonra açılır" yazar (`data-text` asıl açıklamadır). Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
   "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
@@ -424,7 +424,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
 
-- Yazımı benzeyen kelimeleri ayırma. Oyunlar'ın Öğren grubunda kendi satırı (`#twin-bridge-btn`) ve Günlük Tekrar giriş ekranında `#review-twin-btn` var. Eş anlamlı modunda gizli.
+- Yazımı benzeyen kelimeleri ayırma. Oyunlar'da kendi satırı YOKTUR (kullanıcı kararı: oyun sayısı azaltıldı); yalnızca Günlük Tekrar giriş ekranındaki `#review-twin-btn` açar. 20'den az kelime görülmüşken ve eş anlamlı modunda düğme çıkmaz.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
 - Çift seçimi `TwinPairs.find`: `Confused` çiftleri → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
   `likeness`: harf farkı 1-2; aynı kökün ekli hâlleri ve İngiliz/Amerikan yazımı ikiz değildir. `clash` (ortak anlam, eş anlam, anlamda ortak sözcük) iki doğru cevabı

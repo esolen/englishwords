@@ -46,7 +46,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await p.reload(); await css(); await hazir(); await G(async()=>{await WordProgress.flush();WordProgress.flush=async()=>{};for(const w of WordStore.getDifficultWords())WordStore.learnHardWord(w);await ListSync.flush();WordProgress.map.clear();localStorage.removeItem('daily_new_v1_'+AuthStore.user.id);localStorage.removeItem('study_days_v1_'+AuthStore.user.id);HomeScreen.render();});
   v=await G(()=>{const u=AuthStore.user.id,k='lesson_open_v1_'+u,w=WordStore.words.slice(0,10).map(x=>x.id),o={at:Date.now(),level:1,filters:'00',phase:'cards',words:w,deck:w.map(i=>[i,0]),card:0,asked:[],missed:[],before:[]},d=(x)=>{localStorage.setItem(k,JSON.stringify({...o,...x}));return !!StepByStepLessonsGame.openLesson();};const s=[d({}),d({at:Date.now()-25*36e5}),d({filters:'10'}),d({words:[...w,'yok']})];localStorage.setItem(k,'{bozuk');s.push(!!StepByStepLessonsGame.openLesson());localStorage.removeItem(k);return s.join();});
   ok(v==='true,false,false,false,false','bir günden eski, başka seçimle, kelimesi silinmiş ya da bozuk ders önerilmez',v);
-  v=await G(()=>[...document.querySelectorAll('.hs-tile small[data-text]')].map(e=>e.textContent).join()); ok(v==='Birkaç dersten sonra açılır,Birkaç dersten sonra açılır','yeni kullanıcıya İkizler ve Çark\'ın ne zaman açılacağı söylenir',v);
+  v=await G(()=>[...document.querySelectorAll('.hs-tile small[data-text]')].map(e=>e.textContent).join()); ok(v==='Birkaç dersten sonra açılır','yeni kullanıcıya Çark\'ın ne zaman açılacağı söylenir',v);
   await p.click('#hs-find-level'); ok(await oyun()==='LevelTestGame','Seviyemi bul satırı testi açar'); await kapat();
   await nav('istatistik'); ok(await G(()=>document.getElementById('hs-progress').hidden&&document.getElementById('hs-past').hidden&&/Hoş geldiniz/.test(document.getElementById('hs-week-text').textContent)),'yeni kullanıcı: İstatistik\'te sayı yerine açıklama'); await nav('bugun');
 
@@ -89,17 +89,17 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await kur();
 
   // oyun ekranı
-  await nav('oyunlar'); v=await G(()=>[...document.querySelectorAll('.game-card')].map(c=>[c.dataset.game,!!c.querySelector('.hs-tile > svg')&&c.querySelector('small').textContent.length>8,!!GAMES[c.dataset.game]])); ok(v.length===10&&v.every(x=>x[1]&&x[2]),'10 oyunun hepsinde simge ve açıklama var, açılabiliyor',v);
+  await nav('oyunlar'); v=await G(()=>[...document.querySelectorAll('.game-card')].map(c=>[c.dataset.game,!!c.querySelector('.hs-tile > svg')&&c.querySelector('small').textContent.length>8,!!GAMES[c.dataset.game]])); ok(v.length===9&&v.every(x=>x[1]&&x[2]),'9 oyunun hepsinde simge ve açıklama var, açılabiliyor',v);
   ok(await t('review-due-count')==='18 tekrar','Günlük Tekrar satırında bekleyen sayısı',await t('review-due-count'));
   ok(await G(()=>DEFAULT_CARD_ORDER.join()===[...document.querySelectorAll('.game-card')].map(c=>c.dataset.game).join()),'varsayılan sıra ekrandakiyle aynı');
   await p.screenshot({path:OUT+'ana-oyunlar.png',fullPage:true});
   // sıralama: bölüm içinde taşınır, bölümler arası taşınmaz, kalıcıdır
   const sira=()=>G(()=>[...document.querySelectorAll('.game-card')].map(c=>c.dataset.game));
-  await p.click('#dashboard-edit-toggle'); await p.dragAndDrop('[data-game="time-attack"]','[data-game="matching"]'); v=await sira(); ok(v[6]==='time-attack','oyun kendi bölümünde sürüklenir',v);
+  await p.click('#dashboard-edit-toggle'); await p.dragAndDrop('[data-game="time-attack"]','[data-game="matching"]'); v=await sira(); ok(v[5]==='time-attack','oyun kendi bölümünde sürüklenir',v);
   await p.dragAndDrop('[data-game="flashcards"]','[data-game="fill-blanks"]'); v=await sira(); ok(v.indexOf('flashcards')===1,'başka bölüme taşınmaz',v);
   await p.click('[data-game="matching"] .card-lock-btn'); ok(await G(()=>DashboardLayout.isLocked('matching')),'kilitlenir'); await p.dragAndDrop('[data-game="word-wheel"]','[data-game="matching"]'); ok((await sira()).join()===v.join(),'kilitli oyunun yeri değişmez');
   ok(await G(()=>!currentGameInstance),'sıralarken oyun açılmaz'); await nav('bugun'); ok(await G(()=>!DashboardLayoutUI.editing),'bölümden çıkınca sıralama biter');
-  await p.reload(); await css(); await hazir(); ok((await sira())[6]==='time-attack','sıra hatırlanır'); await G(()=>{WordProgress.flush=async()=>{};DashboardLayoutUI.resetLayout();}); ok((await sira())[6]==='matching','ilk sıraya döner');
+  await p.reload(); await css(); await hazir(); ok((await sira())[5]==='time-attack','sıra hatırlanır'); await G(()=>{WordProgress.flush=async()=>{};DashboardLayoutUI.resetLayout();}); ok((await sira())[5]==='matching','ilk sıraya döner');
 
   await kur();   // sayfa yenilendiği için bellekteki örnek ilerleme gitti
 
@@ -135,7 +135,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(await t('hs-title')==='Bu seçimde kelime yok'&&await t('hs-start')==='Seçimi değiştir'&&await sonraki()==='','boş seçim',[await t('hs-title'),await sonraki()]);
   await p.click('#hs-start'); ok(await G(()=>document.getElementById('pool-sheet').open&&!currentGameInstance),'düğme paneli açar'); await p.click('#custom-study-filter-toggle'); await p.click('#pool-sheet-close'); await G(()=>{S0.forEach(x=>WordStore.studyList.add(x));HomeScreen.render();});
   // eş anlamlı modu Bugün'de
-  await G(()=>{const e=document.getElementById('synonym-mode-toggle');e.checked=true;e.dispatchEvent(new Event('change'));}); ok(!(await sonraki()).includes('hs-lesson')&&/eş anlamlısıyla/.test(await t('hs-pool-note')),'eş anlamlı modunda ders önerilmez, düğme modu gösterir',await sonraki()); await nav('oyunlar'); await p.click('#synonym-mode-off'); ok(await G(()=>!SynonymMode.on&&document.querySelectorAll('.game-card:not(.syn-hidden)').length===10),'şeritten kapanır'); await nav('bugun'); ok((await sonraki()).includes('hs-lesson'),'ders geri gelir');
+  await G(()=>{const e=document.getElementById('synonym-mode-toggle');e.checked=true;e.dispatchEvent(new Event('change'));}); ok(!(await sonraki()).includes('hs-lesson')&&/eş anlamlısıyla/.test(await t('hs-pool-note')),'eş anlamlı modunda ders önerilmez, düğme modu gösterir',await sonraki()); await nav('oyunlar'); await p.click('#synonym-mode-off'); ok(await G(()=>!SynonymMode.on&&document.querySelectorAll('.game-card:not(.syn-hidden)').length===9),'şeritten kapanır'); await nav('bugun'); ok((await sonraki()).includes('hs-lesson'),'ders geri gelir');
 
   // ben
   await nav('ben'); ok(await t('header-username-display')==='ayse'&&await t('hs-level')==='Seviyem: henüz ölçülmedi'&&await t('hs-level-sub')==='Seviyemi bul','ad ve seviye');
