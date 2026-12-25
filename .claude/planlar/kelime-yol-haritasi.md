@@ -56,7 +56,9 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
-- **DURAKLATILDI (24 Aralık 2026, kullanıcı).** "Devam et" denince: 18. paketin çıktısı (`018-cikti.json`) yazıldı, OKUNMADI; oradan başla, sonra 019-021 (girdileri hazır). İki saatlik kontrol görevi kapalı; yeniden aç.
+- **SÜRÜYOR (25 Aralık 2026).** Kullanıcı 40 kelimelik görünüm raporunu gördü ve iki kuralı onayladı: **bir kelimede en çok 4 anlam** ve **anlamın içinde İngilizce not yok**
+  (kalıp gerekliyse ayrı kelime). Hazır 999 kelimenin 68'i buna göre düzeltildi (`betik/kural4.js`), `denetle.js` ikisini de hata sayar. "spite/consist/behalf" kalıba çevrildi
+  (in spite of, consist of, on behalf of); seçime deal with, figure out, date back to, be supposed to, would rather, attend to eklendi.
 - **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
   Kapsam yalnızca kelime yazma ve denetimdir. Eski kelimeleri silmek, yeni listeyi uygulamaya almak, ana dala birleştirmek ve plan dışı işler için
   yine açık onay gerekir. Kalite kapıları aynen sürer (Opus okuması, tuzaklı kör test, benzer cümle taraması). Aynı anda tek ajan.
@@ -65,7 +67,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **999 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-17. paketler). Seçim 6.396; kalan ~5.400.
+- Kabul edilen: **1.049 kelime** (`kelime/temiz-liste.json`, alfabetik; ilk 150 + 1-18. paketler). Seçim 6.399; kalan ~5.350.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.

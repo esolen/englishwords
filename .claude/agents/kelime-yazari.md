@@ -14,10 +14,12 @@ uygulamaya güveni bozar. Ana ajan her kelimeni tek tek denetler. Hız değil do
 - **Emin değilsen uydurma:** cümleden emin değilsen `cumle`, `cumle_tr`, `cevap` null, `celdirici` [] olsun; anlamdan emin değilsen `suphe` alanına nedenini yaz.
 
 ## Anlam (`tr`)
-- En çok 3-4 anlam; sınavda ve günlük kullanımda en önemli olan başta. Nadir, eskimiş, argo anlam yazma.
+- **En çok 4 anlam** (virgül ve noktalı virgülle ayrılan her karşılık sayılır; ideali 1-3). Sınavda ve günlük kullanımda en önemli olan başta. Nadir, eskimiş, argo anlam yazma.
 - Yakın anlamlar virgülle, farklı anlamlar noktalı virgülle: "edinmek, kazanmak; satın almak".
 - Kelime türünü (isim, fiil) YAZMA. Fiil anlamı -mek/-mak ile biter. Türkçesi doğal olsun, açıklama cümlesi olmasın.
-- Yalnızca belli edatla ya da çoğulda olan anlamı parantezle göster: "(deal with) ele almak". Edat/bağlaç anlamı ekiyle: "-e rağmen".
+- **Anlamın içine İngilizce yazma** (kullanıcı kuralı): "(to)", "(of)", "(deal with)" YOK. Edat Türkçe ekle gösterilir: "rely" → "-e güvenmek", "prior" → "önceki; -den önce".
+  Çoğulda değişen anlam "(çoğul) koşullar" diye yazılır. Anlam yalnızca bir kalıpta varsa (deal with, figure out) buraya yazma; kalıp ayrı kelimedir. Gerekli gördüğün kalıbı raporda söyle.
+  Kısa Türkçe açıklama serbest: "(dergi) sayı".
 - Kolay kelimede (A1-A2) temel anlam yeter; ama başka seviyedeki yaygın anlamı da önemliyse sona ekle.
 
 ## Eş anlamlı (`es`)
