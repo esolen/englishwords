@@ -541,7 +541,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `users`: `email` (yalnızca doğrulanmış), `email_verified`, `pending_email`, `email_prompted`. Tablo `email_tokens`:
   yalnızca SHA-256 özet, tek kullanımlık (`consumeEmailToken` atomik), yeni bağlantı eskisini geçersiz kılar.
 - `POST /api/auth/login` action'ları: `account`, `set_email`, `remove_email`, `verify_email`, `request_reset`, `reset_password`.
-  `request_reset` her durumda AYNI genel mesajı döner (hesap var/yok sızdırılmaz) ve yalnızca DOĞRULANMIŞ e-postaya gönderir.
+  `request_reset` her durumda AYNI genel mesajı döner (hesap var/yok sızdırılmaz) ve doğrulanmış e-postaya gönderir; doğrulanmış adresi HİÇ olmayan hesapta kayıtta yazılan bekleyen adrese
+  gider (kullanıcı kararı). `reset_password` adres hâlâ hesabınsa çalışır ve bekleyen adresi doğrulanmış yapar.
   Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
 - Kayıtta e-posta zorunlu (`emailPolicyError`). E-postası olmayan eski kullanıcılara girişte BİR KEZ sorulur
   (`needs_email`, sonra `email_prompted=TRUE`); "Hesabım" penceresinden sonradan eklenebilir/değiştirilebilir.

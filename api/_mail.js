@@ -49,7 +49,7 @@ function layout(title, intro, buttonText, link, footer) {
       <p style="text-align:center;margin:0 0 20px;">
         <a href="${esc(link)}" style="display:inline-block;background:#7c3aed;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:12px;">${esc(buttonText)}</a>
       </p>
-      <p style="margin:0 0 8px;font-size:12px;color:#94a3b8;">Buton çalışmazsa bu adresi tarayıcına yapıştır:</p>
+      <p style="margin:0 0 8px;font-size:12px;color:#94a3b8;">Buton çalışmazsa bu adresi tarayıcınıza yapıştırın:</p>
       <p style="margin:0 0 16px;font-size:12px;word-break:break-all;"><a href="${esc(link)}" style="color:#a78bfa;">${esc(link)}</a></p>
       <p style="margin:0;font-size:12px;color:#94a3b8;">${footer}</p>
     </div>

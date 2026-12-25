@@ -125,14 +125,19 @@ module.exports = async function handler(req, res) {
       await auth.recordAttempt(pool, 'reset_ip', ip);
       await auth.recordAttempt(pool, 'reset_id', id);
       const users = (await pool.query(
-        `SELECT id, username, email FROM users
-          WHERE email_verified = TRUE AND email IS NOT NULL AND NOT disabled AND (LOWER(email) = $1 OR username = $1)
-          LIMIT 5`, [id])).rows;
+        // Doğrulanmış adresi olan hesapta yalnızca o adres geçerlidir; hiç yoksa kayıtta yazılan (bekleyen) adrese gider.
+        // Doğrulanmışlar önce: başkasının adresini yazıp açılan hesaplar gerçek sahibini 5'lik sınırın dışında bırakamasın.
+        `SELECT id, username, address FROM (
+           SELECT id, username, disabled, (email_verified AND email IS NOT NULL) AS verified,
+                  CASE WHEN email_verified AND email IS NOT NULL THEN email ELSE pending_email END AS address
+             FROM users WHERE username = $1 OR LOWER(email) = $1 OR LOWER(pending_email) = $1) u
+          WHERE address IS NOT NULL AND NOT disabled AND (LOWER(address) = $1 OR username = $1)
+          ORDER BY verified DESC, id LIMIT 5`, [id])).rows;
       for (const u of users) {
         try {
           await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset' AND used_at IS NULL`, [u.id]);
-          const token = await auth.createEmailToken(pool, u.id, 'reset', u.email, 30);
-          await mail.sendPasswordReset(u.email, u.username, token);
+          const token = await auth.createEmailToken(pool, u.id, 'reset', u.address, 30);
+          await mail.sendPasswordReset(u.address, u.username, token);
         } catch (e) {
           console.error('Şifre yenileme e-postası gönderilemedi:', e && e.message);
         }
@@ -140,7 +145,7 @@ module.exports = async function handler(req, res) {
       // Hesap var/yok bilgisi sızdırılmaz: yanıt her durumda aynıdır.
       return res.status(200).json({
         success: true,
-        message: 'Bu bilgilere bağlı doğrulanmış bir e-posta varsa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu (ve spam klasörünü) kontrol edin. Bağlantı 30 dakika geçerlidir.'
+        message: 'Bu bilgilere bağlı bir e-posta varsa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu (ve spam klasörünü) kontrol edin. Bağlantı 30 dakika geçerlidir.'
       });
     }
 
@@ -153,7 +158,14 @@ module.exports = async function handler(req, res) {
       const u = (await pool.query('SELECT id, username, disabled FROM users WHERE id = $1', [row.user_id])).rows[0];
       if (!u) return res.status(400).json({ success: false, error: 'Hesap bulunamadı.' });
       if (u.disabled) return res.status(403).json({ success: false, error: 'Bu hesap yönetici tarafından askıya alındı.' });
-      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(next), u.id]);
+      // Bağlantının gittiği adres hâlâ hesabın adresi olmalı (arada değiştirildiyse ya da kaldırıldıysa eski kutudan şifre değişmesin).
+      // Bağlantıyı açabilen kişi o adrese ulaşıyordur: bekleyen adres böylece doğrulanmış olur.
+      const saved = await pool.query(
+        `UPDATE users SET password_hash = $1, email = $3, email_verified = TRUE, email_prompted = TRUE,
+                pending_email = CASE WHEN email_verified AND email IS NOT NULL THEN pending_email ELSE NULL END
+          WHERE id = $2 AND LOWER(CASE WHEN email_verified AND email IS NOT NULL THEN email ELSE pending_email END) = LOWER($3)`,
+        [await auth.hashPassword(next), u.id, row.email]);
+      if (!saved.rowCount) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.' });
       await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [u.id]);
       await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [u.id]);
       await auth.clearAttempts(pool, 'login_user', u.username);   // kilit varsa kalksın

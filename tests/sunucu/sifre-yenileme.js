@@ -50,9 +50,9 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await p.screenshot({path:OUT+'acc_modal.png'});
   let ms=mails(); const vm=ms[ms.length-1];
   ok(vm&&vm.to.includes('ornek.test@example.com')&&/verify_email=/.test(vm.text),'doğrulama e-postası küçük harfli adrese, bağlantıyla geldi',vm);
-  // doğrulanmadan reset gitmez
-  [s,d]=await post('login',{action:'request_reset',identifier:'ornek.test@example.com'});
-  ok(mails().length===ms.length,'doğrulanmamış e-postaya yenileme bağlantısı gitmez');
+  // doğrulanmış adresi hiç olmayan hesapta bağlantı bekleyen adrese gider (bekletilir; aşağıda doğrulama akışı sürer)
+  [s,d]=await post('login',{action:'request_reset',identifier:'ornek.test@example.com'}); const bek=mails();
+  ok(bek.length===ms.length+1&&/reset=/.test(bek[bek.length-1].text)&&bek[bek.length-1].to.includes('ornek.test@example.com'),'doğrulanmamış kayıt adresine de yenileme bağlantısı gider');
   const vlink=/(http\S+verify_email=[A-Za-z0-9_-]+)/.exec(vm.text)[1];
   await p.goto(vlink); await css(p); await p.waitForTimeout(1000);
   ok(!/verify_email/.test(p.url()),'bağlantı anahtarı adres çubuğundan silindi',p.url());
@@ -104,6 +104,15 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await c.query("DELETE FROM auth_attempts"); for(let i=0;i<8;i++) await giris('iki@x.com','Yanlis11');
   [s]=await giris('iki@x.com','Birinci1'); const [s2]=await giris('iki1','Birinci1'); ok(s===429&&s2===429,'e-postayla yapılan hatalar kullanıcı adını da kilitler',[s,s2]);
   await c.query("DELETE FROM auth_attempts"); await c.query("UPDATE users SET disabled=TRUE WHERE username='iki1'"); [s]=await giris('iki@x.com','Birinci1'); ok(s===403,'dondurulmuş hesap e-postayla da açılmaz');
+  // yenileme: hangi adrese gider, ne zaman geçersizleşir
+  await c.query("DELETE FROM auth_attempts"); await c.query("INSERT INTO users (username,password_hash,email,email_verified,pending_email) VALUES ('yeni1',$1,NULL,FALSE,'yeni1@x.com'),('iki3',$1,'eski@x.com',TRUE,'yenisi@x.com')",[await h('Birinci1')]);
+  const iste=async id=>{await c.query("DELETE FROM auth_attempts"); const n=mails().length, r=await post('login',{action:'request_reset',identifier:id}); return {m:mails().slice(n),t:r[1].message};}, anahtar=m=>/reset=([A-Za-z0-9_-]+)/.exec(m.text)[1], kul=async u=>(await c.query('SELECT * FROM users WHERE username=$1',[u])).rows[0], yenile=(t,s)=>post('login',{action:'reset_password',token:t,new_password:s});
+  let g=await iste('yeni1'); const genel=(await iste('yok2@x.com')); ok(g.m.length===1&&g.m[0].to.includes('yeni1@x.com')&&!genel.m.length&&genel.t===g.t,'kullanıcı adıyla da bekleyen adrese gider; yanıt hesabın varlığını belli etmez',[g,genel]);
+  await c.query("UPDATE users SET pending_email='baska@x.com' WHERE username='yeni1'"); [s]=await yenile(anahtar(g.m[0]),'Yepyeni12'); let k=await kul('yeni1'); ok(s===400&&!k.email_verified&&(await giris('yeni1','Birinci1'))[0]===200,'adres değiştiyse eski kutudaki bağlantı çalışmaz',[s,k.email]);
+  g=await iste('baska@x.com'); [s,d]=await yenile(anahtar(g.m[0]),'Yepyeni12'); k=await kul('yeni1'); ok(s===200&&d.token&&k.email==='baska@x.com'&&k.email_verified&&!k.pending_email,'yenileyince adres doğrulanmış olur',k);
+  g=await iste('yenisi@x.com'); ok(!g.m.length,'doğrulanmış adresi olan hesapta bekleyen adrese gitmez',g.m); g=await iste('eski@x.com'); [s]=await yenile(anahtar(g.m[0]),'Yepyeni34'); k=await kul('iki3'); ok(g.m.length===1&&s===200&&k.email==='eski@x.com'&&k.pending_email==='yenisi@x.com','doğrulanmış adresle yenileme bekleyen adrese dokunmaz',k);
+  for(let i=0;i<6;i++) await c.query("INSERT INTO users (username,password_hash,pending_email) VALUES ($1,'x','kurban@x.com')",['sahte'+i]); await c.query("INSERT INTO users (username,password_hash,email,email_verified) VALUES ('kurban','x','kurban@x.com',TRUE)");
+  g=await iste('kurban@x.com'); ok(g.m.length===5&&/Merhaba kurban,/.test(g.m[0].text),'aynı adresi yazan sahte hesaplar gerçek sahibini engelleyemez',g.m.map(x=>x.text.slice(0,20)));
   // giriş ekranı
   await p.setViewportSize({width:320,height:568}); await p.evaluate(()=>{localStorage.clear();}); await p.goto('http://localhost:'+process.env.PORT+'/'); await p.waitForSelector('#gate-username'); await p.waitForTimeout(300);
   const ekran=()=>p.evaluate(()=>({tasma:document.documentElement.scrollWidth-innerWidth,kural:[...document.querySelectorAll('.gate-new')].map(e=>e.getClientRects().length>0).join(),etiket:document.getElementById('gate-username-label').textContent,kucuk:[...document.querySelectorAll('.gate button,.gate input')].filter(e=>e.offsetHeight&&e.offsetHeight<44).length}));

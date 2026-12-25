@@ -8078,7 +8078,7 @@ const Welcome = {
   selam() {
     this._html({ poz: 'selam', big: true, skip: true, title: 'Hoş geldiniz!', body: `
       <p class="wl-text">Ben susamuru, ilk adımlarınızda size eşlik edeceğim. Birkaç kısa metne birlikte bakalım, size en uygun başlangıcı bulayım.</p>
-      ${this.mailed ? '<p class="wl-note wl-mail">E-postanıza doğrulama bağlantısı gönderdik; onaylarsanız şifrenizi unuttuğunuzda yenileyebilirsiniz.</p>' : ''}
+      ${this.mailed ? '<p class="wl-note wl-mail">E-postanıza doğrulama bağlantısı gönderdik. Uygun olduğunuzda onaylayın.</p>' : ''}
       <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
     this._on('wl-next', () => this.go('cumle'));
   },
@@ -8254,7 +8254,7 @@ const AuthStore = {
         <p id="fg-msg" class="sh-msg" role="status" hidden></p>
         <button type="submit" id="fg-submit" class="hs-go">Yenileme bağlantısı gönder</button>
       </form>
-      <p class="sh-rule">Bağlantı yalnızca doğruladığınız e-postaya gider. Kayıtta gelen doğrulama iletisini onaylamadıysanız önce onu onaylayın.</p>`);
+      <p class="sh-rule">Bağlantı, kayıtta yazdığınız ya da Hesabım bölümünde doğruladığınız adrese gider.</p>`);
     const msg = modal.querySelector('#fg-msg');
     modal.querySelector('#fg-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -8654,7 +8654,7 @@ const AuthStore = {
               this.openEmailPromptModal();
             }
             if (isRegisterMode && data.email_sent && !Welcome.open) {
-              showToast('E-postanıza doğrulama bağlantısı gönderildi. Şifrenizi unutursanız yenileyebilmek için onaylayın.', 'info');
+              showToast('E-postanıza doğrulama bağlantısı gönderildi.', 'info');
             }
           } else {
             // ÖNEMLİ: Hata durumunda ASLA başka bir hesaba (ör. id=1) düşülmez.
