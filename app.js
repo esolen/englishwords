@@ -3102,29 +3102,10 @@ const DashboardLayout = {
 // ============================================================================
 // MODÜL 2: ÇOKTAN SEÇMELİ (MULTIPLE CHOICE)
 // ============================================================================
-// 3D soru kartı: fareyle hafif eğilme (dokunmatikte ve azaltılmış harekette yok)
 // Aynı İngilizce kelimenin iki kaydı (kütüphane + kullanıcının kendi eklediği) turda bir kez sorulsun
 function uniqueWords(list) {
   const seen = new Set();
   return list.filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-}
-
-function attachCardTilt(scene, card, reduced) {
-  if (!scene || !card || reduced) return;
-  scene.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const r = scene.getBoundingClientRect();
-    card.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 10).toFixed(2)}deg`);
-    card.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * 8).toFixed(2)}deg`);
-  });
-  scene.addEventListener('pointerleave', () => { card.style.setProperty('--ry', '0deg'); card.style.setProperty('--rx', '0deg'); });
-}
-
-// Soru kartı ekranın üstünde kaldıysa ona geri kaydır (yapışkan başlığın altında kalacak şekilde)
-function keepSceneVisible(scene, reduced) {
-  if (!scene) return;
-  const top = scene.getBoundingClientRect().top;
-  if (top < 60) window.scrollBy({ top: top - 72, behavior: reduced ? 'auto' : 'smooth' });
 }
 
 // Tam ekran 2D oyun çerçevesi (.mq): Çoktan Seçmeli ve Zamana Karşı ortak kullanır.
@@ -3137,7 +3118,8 @@ class MqScreen {
     bulb: '<path d="M9 17.500h6M10 21h4M12 3a6.500 6.500 0 0 0-3.800 11.800c.6.5.8 1.100.8 1.700v1h6v-1c0-.6.2-1.200.8-1.700A6.500 6.500 0 0 0 12 3z"/>',
     text: '<path d="M4 6.500h16M4 12h16M4 17.500h9"/>',
     eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
-    mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>'
+    mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',
+    flag: '<path d="M6 21V4h12l-3 4.500 3 4.500H6"/>'
   };
 
   // ---------------------------------------------------------------- Çerçeve
@@ -4412,24 +4394,29 @@ const SentenceBank = {
   }
 };
 
-// Boşluk Doldurma: cümle tahtası (3D) + dört kelime bloğu. Seçilen blok boşluğa uçup oturur.
+// Boşluk Doldurma (2D, .mq + .fb): cümle + dört şık; seçim ekranında Alıştırma / Mini deneme.
 //  * Cümlesi olan kelime cümle içinde sorulur ('context': Bağlamda/Usta aşamaları yalnızca buradan açılır);
 //    Türkçe çeviri ipucu alınırsa 'recall' sayılır. Cümlesi olmayan kelime anlamından sorulur ('recall').
 //  * Eş anlamlı modunda cümledeki kelimenin eş anlamlısı sorulur ('recognition').
 //  * Cümle sorusunda çeviri okunabilsin diye doğruda da "Devam" beklenir.
-class FillBlanksGame {
+class FillBlanksGame extends MqScreen {
   static SIZE = 15;
   static REPEAT_GAP = 4;
   static MAX_REPEATS = 2;
+  static CORRECT_DELAY = 1300;
+  static WRONG_DELAY = 650;   // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
 
   constructor(retryWords = null, { practice = false } = {}) {
+    super();
+    this.cls = 'fb';
     this.retryWords = retryWords && retryWords.length ? retryWords : null;
-    this.practice = practice;   // seçim ekranı atlanır ("Yeni Tur")
+    this.practice = practice;   // seçim ekranı atlanır ("Yeni tur")
     this.words = [];
     this.queue = [];
     this.index = 0;
     this.score = 0;
     this.streak = 0;
+    this.bar = 0;               // üst çubuk geri gitmesin (tekrarlar toplamı büyütür)
     this.results = [];
     this.fixed = new Set();
     this.phase = 'loading';
@@ -4437,11 +4424,8 @@ class FillBlanksGame {
     this.awaitingContinue = false;
     this.q = null;
     this.timers = [];
-    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.keyHandler = (e) => this._onKey(e);
   }
-
-  get stage() { return document.getElementById('game-stage'); }
 
   // Eş anlamlı modunda ve belirli kelimelerle açılışta seçim sorulmaz
   init() {
@@ -4449,39 +4433,40 @@ class FillBlanksGame {
     else this._renderMenu();
   }
 
-  // Alıştırma / Mini Deneme seçimi
+  _headHtml(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
+
+  // Alıştırma / Mini deneme seçimi
   _renderMenu() {
     setGameHeader('Boşluk Doldurma', 'Alıştırma ya da mini deneme');
     updateGameScore(0);
     this.phase = 'menu';
     this.timed = true;
-    const st = this.stage;
-    if (!st) return;
-    st.innerHTML = `
-      <div class="me-menu">
-        <section class="me-choice">
-          <h3>Alıştırma</h3>
-          <p>Her cevabın doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur.</p>
-          <button type="button" id="fb-practice-btn" class="me-start">Alıştırma</button>
+    if (!this.frame(2, `${this._headHtml('Boşluk doldurma')}
+      <div class="mq-page fb-menu">
+        <section>
+          <h2>Alıştırma</h2>
+          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur.</p>
+          <button type="button" id="fb-practice-btn" class="mq-main">Alıştırmaya başla</button>
         </section>
-        <section class="me-choice exam">
-          <h3>Mini Deneme</h3>
-          <p>Sınav gibi: cümle soruları art arda; doğrular en sonda gösterilir.</p>
-          <div class="me-seg" role="group" aria-label="Süre">
+        <section>
+          <h2>Mini deneme</h2>
+          <p>Sınav gibi: doğrular en sonda gösterilir.</p>
+          <div class="mq-seg" role="group" aria-label="Süre">
             <button type="button" data-timed="1" class="on" aria-pressed="true">Süreli</button>
             <button type="button" data-timed="0" aria-pressed="false">Süresiz</button>
           </div>
-          <p id="fb-exam-why" class="me-why">Cümleler hazırlanıyor…</p>
-          <button type="button" id="fb-exam-btn" class="me-start" disabled>Mini Deneme</button>
+          <p id="fb-exam-why" class="fb-why">Cümleler hazırlanıyor…</p>
+          <button type="button" id="fb-exam-btn" class="mq-main two" disabled>Denemeye başla</button>
         </section>
-      </div>`;
-    document.getElementById('fb-practice-btn').addEventListener('click', () => this._startPractice());
-    st.querySelectorAll('.me-seg button').forEach(b => b.addEventListener('click', () => {
+      </div>`)) return;
+    this.on('fb-practice-btn', () => this._startPractice());
+    const seg = [...this.root.querySelectorAll('.mq-seg button')];
+    seg.forEach(b => b.addEventListener('click', () => {
       this.timed = b.dataset.timed === '1';
-      st.querySelectorAll('.me-seg button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      seg.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       this._menuNote();
     }));
-    document.getElementById('fb-exam-btn').addEventListener('click', () => {
+    this.on('fb-exam-btn', () => {
       this.destroy();
       currentGameInstance = new MiniExamGame(this.timed);
       currentGameInstance.init();
@@ -4489,7 +4474,7 @@ class FillBlanksGame {
     SentenceBank.load().then(() => { if (this.phase === 'menu') this._menuNote(); });
   }
 
-  // Mini Deneme kaç soruluk olacak; açılamıyorsa nedeni
+  // Mini deneme kaç soruluk olacak; açılamıyorsa nedeni
   _menuNote() {
     const why = document.getElementById('fb-exam-why');
     const btn = document.getElementById('fb-exam-btn');
@@ -4505,14 +4490,16 @@ class FillBlanksGame {
     setGameHeader('Boşluk Doldurma', 'Cümledeki boşluğa uyan kelimeyi yerleştir');
     updateGameScore(0);
     this.phase = 'loading';
-    if (this.stage) this.stage.innerHTML = '<p class="text-slate-400 text-sm p-8">Cümleler hazırlanıyor…</p>';
+    this.frame(2, `${this._headHtml('Boşluk doldurma')}<div class="ls-state"><p>Cümleler hazırlanıyor…</p></div>`);
     window.addEventListener('keydown', this.keyHandler);
     SentenceBank.load().then(() => {
       if (this.phase !== 'loading') return;   // yüklenirken oyundan çıkıldı
       this.words = this._pick();
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
       if (!this.queue.length) {
-        if (this.stage) this.stage.innerHTML = '<p class="text-slate-300 text-sm p-8">Aktif havuzda kelime yok.</p>';
+        this.frame(2, `${this._headHtml('Boşluk doldurma')}<div class="ls-state"><p>Aktif havuzda kelime yok.</p></div>
+          <button type="button" class="mq-main" id="fb-home-btn">Ana ekrana dön</button>`);
+        this.on('fb-home-btn', () => closeGame());
         return;
       }
       this.phase = 'play';
@@ -4520,16 +4507,11 @@ class FillBlanksGame {
     });
   }
 
-  _unique(list) {
-    const seen = new Set();
-    return list.filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
-  }
-
   // Önce cümlesi olan kelimeler; yetmezse kalan yer anlamdan sorularla dolar
   _pick() {
-    if (this.retryWords) return shuffleArray(this._unique(this.retryWords));
+    if (this.retryWords) return shuffleArray(uniqueWords(this.retryWords));
     const active = WordStore.getWords();
-    const pool = this._unique(synonymModeWords(active) || active);
+    const pool = uniqueWords(synonymModeWords(active) || active);
     const size = FillBlanksGame.SIZE;
     const withSentence = [], without = [];
     pool.forEach(w => (SentenceBank.get(w) ? withSentence : without).push(w));
@@ -4559,17 +4541,13 @@ class FillBlanksGame {
     ]) };
   }
 
+  // Sorunun başlığı: boşluklu cümle, anlam ya da eş anlamı sorulan (altı çizili) kelime
   _sentenceHtml(q) {
-    const slot = '<span class="fb3d-slot" id="blank-placeholder" aria-label="boşluk">&nbsp;</span>';
-    if (q.kind === 'meaning') return `<p class="fb3d-text tr">${trHtml(askTr(q.word))}</p><p class="fb3d-text">${slot}</p>`;
-    if (q.kind === 'syn') {
-      if (!q.sentence) return `<p class="fb3d-text"><b class="fb3d-mark">${escapeHtml(q.word.en)}</b> ≈ ${slot}</p>`;
-      const [a, b] = q.sentence.text.split('_');
-      return `<p class="fb3d-text">${escapeHtml(a)}<b class="fb3d-mark">${escapeHtml(this._cased(q.sentence.answer, a))}</b>${escapeHtml(b)}</p>
-        <p class="fb3d-text small"><b class="fb3d-mark">${escapeHtml(q.sentence.answer)}</b> ≈ ${slot}</p>`;
-    }
+    if (q.kind === 'meaning') return `<h1>${trHtml(askTr(q.word))}</h1>`;
+    if (q.kind === 'sentence') return this._blankHtml(q.sentence);
+    if (!q.sentence) return `<h1 lang="en">${escapeHtml(q.word.en)}</h1>`;
     const [a, b] = q.sentence.text.split('_');
-    return `<p class="fb3d-text">${escapeHtml(a)}${slot}${escapeHtml(b)}</p>`;
+    return `<h1 class="ls-sent"><span lang="en">${escapeHtml(a)}<b>${escapeHtml(this._cased(q.sentence.answer, a))}</b>${escapeHtml(b)}</span></h1>`;
   }
 
   // Boşluk cümle başındaysa ilk harf büyür
@@ -4577,72 +4555,70 @@ class FillBlanksGame {
     return /(^|[.!?]\s)$/.test(before) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
 
+  // Üst çubuk: n/toplam
+  _topHtml() {
+    const n = this.index + 1, total = this.queue.length;
+    this.bar = Math.max(this.bar, n / total);
+    return `<div class="mq-top">${this.exitHtml()}
+      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.bar})"></i></div>
+      <span class="mq-no" aria-label="Soru ${n} / ${total}">${n}/${total}</span></div>`;
+  }
+
   render() {
-    const st = this.stage;
-    if (!st) return;
     const q = this.q = this._buildQuestion(this.queue[this.index]);
+    const { word, entry, kind } = q;
     this.locked = false;
+    this.answered = false;
     this.awaitingContinue = false;
     this.hintUsed = false;
-    const p = WordProgress.get(q.word);
-    const stg = WordProgress.stageOf(q.word);
-    const label = q.kind === 'syn' ? 'İşaretli kelimenin eş anlamlısı hangisi?' : q.kind === 'sentence' ? 'Boşluğa hangisi gelmeli?' : 'Bu anlama gelen İngilizce kelime hangisi?';
-    st.innerHTML = `
-      <div class="mc3d fb3d w-full max-w-2xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="w-full flex items-center justify-between text-xs text-slate-400 mb-1.5 px-1">
-          <span>Soru <b class="text-slate-200">${this.index + 1}</b> / ${this.queue.length}</span>
-          <span class="mc3d-streak ${this.streak >= 3 ? 'hot' : ''}">Seri ${this.streak}</span>
+    const p = WordProgress.get(word);
+    const tag = entry.repeat ? 'Bir daha' : (!p || !p.seen) ? 'Yeni kelime' : WordProgress.isDue(p) ? 'Tekrar zamanı' : word.wrongCount > 0 ? 'Zorlu' : 'Pekiştirme';
+    const label = kind === 'syn' ? (q.sentence ? 'İşaretli kelimenin eş anlamlısı hangisi?' : 'Eş anlamlısı hangisi?') : kind === 'sentence' ? 'Boşluğa hangisi gelmeli?' : 'İngilizcesi hangisi?';
+    if (!this.frame(this.levelOf(word), `
+      <div class="mq-up">${this._topHtml()}
+        <div class="mq-word">
+          ${this._sentenceHtml(q)}
+          ${q.sentence ? '<div class="ls-need fb-help" id="fb-help"><button type="button" class="fb-hint" id="fb-hint" title="İpucu (H)">Cümlenin Türkçesi</button></div>' : ''}
+          <div class="mq-ask" id="fb-ask"><span>${tag} · ${label}</span></div>
         </div>
-        <div class="rv3d-bar"><div style="width:${(this.index / this.queue.length) * 100}%;background:#14b8a6"></div></div>
-        <div class="fb3d-scene" id="fb3d-scene">
-          <div class="fb3d-board ${this.reducedMotion ? '' : 'mc3d-enter'}" id="fb3d-board">
-            <div class="flex items-center justify-between gap-2 w-full">
-              <span class="mc3d-tag">${q.entry.repeat ? '🔁 Bir daha' : label}</span>
-              ${p && p.seen ? `<span class="mc3d-tag">${WordProgress.STAGE_ICONS[stg]} ${WordProgress.STAGE_NAMES[stg]}</span>` : '<span class="mc3d-tag">✨ Yeni kelime</span>'}
-            </div>
-            <div class="fb3d-body">${this._sentenceHtml(q)}</div>
-            <div id="fb3d-info">
-              ${q.sentence ? '<button id="fb3d-hint" class="mc3d-listen" title="İpucu (H)"><i data-lucide="lightbulb" class="w-4 h-4"></i> Cümlenin Türkçesi</button>' : ''}
-            </div>
-          </div>
-        </div>
-        <div class="mc3d-options fb3d-options" id="blank-options-container">
-          ${q.options.map((o, i) => `
-            <button class="game-option-btn mc3d-key" data-correct="${o.correct ? 'true' : 'false'}" data-index="${i}">
-              <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${trHtml(o.text)}</span></span>
-            </button>`).join('')}
-        </div>
-        <p class="mc3d-kbd text-[11px] text-slate-500 mt-3 text-center">Klavye: 1-2-3-4 ile seç • H ile ipucu • cevaptan sonra R ile dinle, Enter ile devam</p>
-        <div id="fb3d-hard"></div>
-      </div>`;
-    if (window.lucide) window.lucide.createIcons();
-    st.querySelectorAll('#blank-options-container .game-option-btn').forEach(btn => btn.addEventListener('click', () => this._answer(btn)));
-    const hint = document.getElementById('fb3d-hint');
-    if (hint) hint.addEventListener('click', () => this._hint());
-    attachCardTilt(document.getElementById('fb3d-scene'), document.getElementById('fb3d-board'), this.reducedMotion);
+      </div>
+      <div class="mq-opts" id="blank-options-container">
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span lang="en">${trHtml(o.text)}</span></button>`).join('')}
+      </div>
+      <div id="fb-hard" class="ls-hard"></div>`)) return;
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.i))));
+    this.on('fb-hint', () => this._hint());
+    this.fit();
+    document.getElementById('blank-options-container').classList.add('mq-enter');
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play' && this.q === q && !this.answered) this.fit(); });
   }
 
   _hint() {
     if (this.locked || this.hintUsed || !this.q || !this.q.sentence) return;
     this.hintUsed = true;
-    const info = document.getElementById('fb3d-info');
-    if (info) info.innerHTML = `<p class="fb3d-tr">${escapeHtml(this.q.sentence.tr)}</p>`;
+    const help = document.getElementById('fb-help');
+    if (help) help.innerHTML = `<p class="fb-tr">${escapeHtml(this.q.sentence.tr)}</p>`;
+    this.fit();
   }
 
   _onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey || this.phase !== 'play') return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const key = String(e.key || '').toLowerCase();
+    const enter = key === 'enter' || key === ' ';
+    // Basılı tutulan tuş sonraki soruyu cevaplamasın, açıklamayı atlatmasın
+    if (e.repeat) { if (enter) e.preventDefault(); return; }
     if (this.awaitingContinue) {
-      if (key === 'enter' || key === ' ' || key === 'arrowright') { e.preventDefault(); this._advance(); }
+      const other = e.target && e.target.closest && e.target.closest('button');
+      if (enter && other && other.id !== 'fb-continue') return;   // odaktaki düğme kendi işini yapsın
+      if (enter || key === 'arrowright') { e.preventDefault(); this._advance(); }
       else if (key === 'r') { e.preventDefault(); this._speak(); }
       return;
     }
     if (this.locked) return;
     if (key === 'h') { e.preventDefault(); this._hint(); return; }
     const i = { 1: 0, 2: 1, 3: 2, 4: 3 }[key];
-    const btn = i === undefined ? null : document.querySelectorAll('#blank-options-container .game-option-btn')[i];
-    if (btn) { e.preventDefault(); this._answer(btn); }
+    if (i !== undefined && this.q && this.q.options[i]) { e.preventDefault(); this._answer(i); }
   }
 
   _speak() {
@@ -4652,45 +4628,16 @@ class FillBlanksGame {
 
   _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
 
-  // Blok, tuşundan boşluğa uçar
-  _fly(btn, done) {
-    const slot = document.getElementById('blank-placeholder');
-    const cap = btn && btn.querySelector('.mc3d-text');
-    if (this.reducedMotion || !slot || !cap || !cap.animate) { done(); return; }
-    const a = cap.getBoundingClientRect(), b = slot.getBoundingClientRect();
-    const el = document.createElement('div');
-    el.className = 'fb3d-fly';
-    el.textContent = cap.textContent;
-    el.style.left = `${a.left}px`;
-    el.style.top = `${a.top}px`;
-    document.body.appendChild(el);
-    this.flying = el;
-    const w = el.getBoundingClientRect();
-    const dx = b.left + b.width / 2 - (w.left + w.width / 2), dy = b.top + b.height / 2 - (w.top + w.height / 2);
-    el.animate([
-      { transform: 'none' },
-      { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 36}px) scale(1.18) rotate(-4deg)`, offset: 0.6 },
-      { transform: `translate(${dx}px, ${dy}px) scale(1)` }
-    ], { duration: 380, easing: 'ease-in-out', fill: 'forwards' });
-    this._later(() => { el.remove(); done(); }, 380);
-  }
-
-  _fill(text, cls) {
-    const slot = document.getElementById('blank-placeholder');
-    if (!slot) return;
-    const before = this.q.kind === 'sentence' ? this.q.sentence.text.split('_')[0] : 'x';
-    slot.textContent = this._cased(text, before);
-    slot.className = `fb3d-slot ${cls}`;
-  }
-
-  _answer(btn) {
-    if (this.locked || this.phase !== 'play') return;
+  _answer(i) {
+    const q = this.q, chosen = q && q.options[i];
+    if (this.locked || this.phase !== 'play' || !chosen) return;
     this.locked = true;
-    const { word, entry, kind } = this.q;
-    const correct = btn.getAttribute('data-correct') === 'true';
-    const chosen = this.q.options[Number(btn.getAttribute('data-index'))];
+    this.answered = true;
+    const { word, entry, kind } = q;
+    const correct = !!chosen.correct;
     const skill = kind === 'syn' ? 'recognition' : kind === 'sentence' && !this.hintUsed ? 'context' : 'recall';
     const before = WordProgress.stageOf(word);
+    AudioService.playSfx(correct ? 'correct' : 'wrong');
     if (correct) {
       this.streak++;
       if (entry.repeat) this.fixed.add(WordProgress.key(word));
@@ -4700,8 +4647,9 @@ class FillBlanksGame {
       this.streak = 0;
       if (!entry.repeat) {
         WordStore.recordMistake(word.id, 'fill-blanks', skill);   // turda kelime başına 1 kez
+        q.met = WordStore.firstMiss === WordProgress.key(word);   // ilk tanışma: hata gibi gösterilmez
         // Yalnızca anlam soruları: cümle sorusunun çeldiricileri elle yazılmıştır
-        if (kind === 'meaning' && chosen) Confused.add(word, chosen.word);
+        if (kind === 'meaning') Confused.add(word, chosen.word);
       }
       if (entry.repeat < FillBlanksGame.MAX_REPEATS) {
         this.queue.splice(Math.min(this.queue.length, this.index + FillBlanksGame.REPEAT_GAP), 0, { word, repeat: entry.repeat + 1 });
@@ -4710,103 +4658,114 @@ class FillBlanksGame {
     const after = WordProgress.stageOf(word);
     if (!entry.repeat) this.results.push({ word, correct, before, after });
     updateGameScore(this.score);
-
-    const keys = [...document.querySelectorAll('#blank-options-container .game-option-btn')];
-    keys.forEach(b => { b.disabled = true; if (b !== btn) b.classList.add('dim'); });
-    const right = keys.find(b => b.getAttribute('data-correct') === 'true');
-    const finish = () => {
-      keys.forEach(b => { b.classList.remove('dim'); b.classList.add(b === right ? 'correct' : b === btn ? 'wrong' : 'dim'); });
-      this._fill(this.q.answer, 'ok');
-      this._explain(correct, chosen, before, after);
-    };
-    this._fly(btn, () => {
-      AudioService.playSfx(correct ? 'correct' : 'wrong');
-      if (correct) { finish(); return; }
-      this._fill(chosen.text, 'bad');
-      btn.classList.add('wrong');
-      this._later(() => { this._fill('\u00a0', ''); this._fly(right, finish); }, this.reducedMotion ? 0 : 480);
-    });
+    this._mark('blank-options-container', q.options, i);
+    this.say(correct ? 'Doğru' : q.met ? 'Yeni bir kelime' : 'Yanlış');
+    const move = after > before ? `${WordProgress.STAGE_NAMES[after]} aşamasına geçti`
+      : after < before ? `${WordProgress.STAGE_NAMES[after]} aşamasına döndü` : '';
+    if (!correct) {
+      q.note = [move, entry.repeat < FillBlanksGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
+      this._later(() => this._explain(i), FillBlanksGame.WRONG_DELAY);
+    } else {
+      // Kelimenin kendi anlamı hemen üstte yazar: notta yalnızca eş anlamlısı
+      const syn = q.syn ? trHtml(q.sentence ? `${word.en} ≈ ${q.syn.correct}${q.syn.correctTr ? ` (${q.syn.correctTr})` : ''}` : synonymExplainText(q.syn)) : '';
+      this._right([syn, move, entry.repeat ? 'Bu sefer oldu' : ''].filter(Boolean).join(' · ') || 'Doğru');
+    }
   }
 
-  _explain(correct, chosen, before, after) {
-    const { word, sentence, syn, entry, kind } = this.q;
-    const info = document.getElementById('fb3d-info');
-    const board = document.getElementById('fb3d-board');
-    if (!info || !board) return;
-    board.classList.add(correct ? 'right' : 'bad');
-    const move = after > before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna geçti`
-      : after < before ? `${WordProgress.STAGE_ICONS[after]} ${WordProgress.STAGE_NAMES[after]} kutusuna döndü` : '';
-    const again = !correct && entry.repeat < FillBlanksGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : '';
-    const note = [move, again].filter(Boolean).join(' · ');
-    info.innerHTML = `
-      ${sentence ? `<p class="fb3d-tr">${escapeHtml(sentence.tr)}</p>` : ''}
-      <p class="fb3d-mean">${syn ? trHtml(synonymExplainText(syn)) : `<b>${escapeHtml(word.en)}</b> = ${trHtml(word.tr)}`}</p>
-      ${!correct && chosen.tr ? `<p class="mc3d-back-hint">Seçtiğiniz: <b>${escapeHtml(chosen.text)}</b> = ${trHtml(chosen.tr)}</p>` : ''}
-      ${note ? `<p class="rv3d-note">${note}</p>` : ''}
-      <div class="flex items-center justify-center gap-3 mt-3">
-        <button id="fb3d-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
-        <button id="fb3d-continue" class="mc3d-continue ${correct ? 'ok' : ''}">Devam <span>Enter ↵</span></button>
-      </div>`;
-    if (window.lucide) window.lucide.createIcons();
-    const hard = document.getElementById('fb3d-hard');
-    if (hard) hard.innerHTML = correct ? hardWordLearnButtonHtml(word) : '';   // yeni yanlış yapılan kelimeye "öğrendim" denmez
+  // Doğru: cümle sorusunda cümle tamamlanır ve "Devam" beklenir; anlam sorusu kendiliğinden ilerler
+  _right(note) {
+    const q = this.q, w = q.word;
     this.awaitingContinue = true;
-    document.getElementById('fb3d-listen').addEventListener('click', () => this._speak());
-    const cont = document.getElementById('fb3d-continue');
-    cont.addEventListener('click', () => this._advance());
-    cont.focus({ preventScroll: true });
-    keepSceneVisible(document.getElementById('fb3d-scene'), this.reducedMotion);
-    // Anlamdan sorulan soruda okunacak yeni bir şey yok: doğruda kendiliğinden ilerler
-    if (correct && kind === 'meaning') this._later(() => this._advance(), 1300);
+    const hard = document.getElementById('fb-hard');
+    if (hard) { hard.innerHTML = hardWordLearnButtonHtml(w); TapGuard.arm(hard); if (window.lucide) window.lucide.createIcons(); }
+    const bind = () => this.on('fb-listen', () => this._speak());
+    if (q.sentence) {
+      this._showSentence({ sentence: q.sentence, word: w, listId: 'blank-options-container', askId: 'fb-ask', note, listenId: 'fb-listen', mainId: 'fb-continue',
+        bind: () => { bind(); this._bindContinue(); } });
+      return;
+    }
+    const help = document.getElementById('fb-help');
+    if (help) help.remove();
+    const ask = document.getElementById('fb-ask');
+    if (ask) { ask.innerHTML = `<span>${note}</span>${this._listenHtml('fb-listen')}`; bind(); }
+    if (q.kind === 'meaning') { this.fit(); this._later(() => this._advance(), FillBlanksGame.CORRECT_DELAY); return; }
+    this.root.insertAdjacentHTML('beforeend', '<button type="button" class="mq-main" id="fb-continue">Devam</button>');
+    this._bindContinue();
+    this.fit();
+  }
+
+  _bindContinue() {
+    this.on('fb-continue', () => this._advance());
+    const go = document.getElementById('fb-continue');
+    if (!go) return;
+    TapGuard.arm(go);
+    go.focus({ preventScroll: true });
+  }
+
+  // Yanlıştan sonra: doğrusu (anlamların TAMAMI), cümle ve çevirisi, seçilenin anlamı. "Devam" beklenir.
+  _explain(i) {
+    if (this.phase !== 'play' || !this.answered) return;
+    const q = this.q, w = q.word;
+    const s = q.sentence;
+    this.frame(this.levelOf(w), `
+      <div class="ls-back">
+        <div class="mq-up">${this._topHtml()}
+          <div class="mq-word">
+            ${q.kind === 'meaning' ? '<p class="mq-over">Doğrusu</p>' : ''}
+            <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('fb-listen')}</div>
+            <div class="mq-right">${q.kind === 'meaning' ? '' : '<small>Doğrusu</small>'}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : trHtml(w.tr)}</div>
+          </div>
+        </div>
+        <div class="mq-why" id="fb-why">
+          <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : ''}${s ? this._sentencePair(s) : ''}</div>
+          ${this._chosenHtml(q.options[i], q.met)}
+          ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
+        </div>
+      </div>
+      <button type="button" class="mq-main" id="fb-continue">Devam</button>`);
+    this.awaitingContinue = true;
+    this.on('fb-listen', () => this._speak());
+    this.fit();
+    document.getElementById('fb-why').classList.add('mq-enter');
+    this._bindContinue();
   }
 
   _advance() {
     if (this.phase !== 'play' || !this.awaitingContinue) return;
     this.awaitingContinue = false;
+    this.answered = false;
     this._clearTimers();
     this.index++;
     if (this.index >= this.queue.length) this.renderComplete();
-    else { this.render(); keepSceneVisible(document.getElementById('fb3d-scene'), this.reducedMotion); }
+    else this.render();
   }
 
   renderComplete() {
     this.phase = 'done';
-    const st = this.stage;
-    if (!st) return;
     const total = this.results.length;
     const ok = this.results.filter(r => r.correct).length;
-    const pct = Math.round((ok / Math.max(1, total)) * 100);
+    const up = this.results.filter(r => r.after > r.before).length;
     const missed = this.results.filter(r => !r.correct).map(r => r.word);
-    const ctx = this.results.filter(r => r.after > r.before && r.after >= 3).length;
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('fill-blanks', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
     AudioService.playSfx(ok === total ? 'win' : 'pop');
-    const row = (r) => `
-      <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border ${r.correct ? 'border-slate-800' : 'border-rose-500/30'} text-xs">
-        <span class="font-bold ${r.correct ? 'text-white' : 'text-rose-300'}">${escapeHtml(r.word.en)}</span>
-        <span class="text-slate-400 flex-1 text-center">${trHtml(r.word.tr)}</span>
-        <span class="whitespace-nowrap">${this.fixed.has(WordProgress.key(r.word)) ? '<span class="text-emerald-300">düzeltildi</span> ' : ''}${WordProgress.STAGE_ICONS[r.before]}${r.after !== r.before ? ` → ${WordProgress.STAGE_ICONS[r.after]}` : ''}</span>
-      </div>`;
-    const sorted = [...this.results.filter(r => !r.correct), ...this.results.filter(r => r.correct)];
-    st.innerHTML = `
-      <div class="mc3d fb3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mc3d-medal-scene">
-          <div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
-            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${ok}/${total} doğru</span></div>
-          </div>
-        </div>
-        <h3 class="text-2xl font-extrabold text-white font-display">Boşluklar Doldu</h3>
-        <p class="text-slate-400 text-sm mb-4 text-center">Skor ${this.score}${ctx ? ` · <span class="text-teal-300 font-semibold">${ctx} kelime Bağlamda veya Usta kutusuna geçti</span>` : ''}</p>
-        <div class="w-full space-y-1.5 max-h-72 overflow-y-auto pr-1 mb-5">${sorted.map(row).join('')}</div>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          ${missed.length ? `<button id="blank-retry-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Tekrar Et (${missed.length})</button>` : ''}
-          <button id="blank-new-btn" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm">Yeni Tur</button>
-          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
-    const retry = document.getElementById('blank-retry-btn');
-    if (retry) retry.addEventListener('click', () => this._restart(missed));
-    document.getElementById('blank-new-btn').addEventListener('click', () => this._restart(null));
+    const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
+      r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
+    const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
+    if (!this.frame(2, `${this._headHtml('Tur bitti')}
+      <div class="mq-page">
+        <p class="mq-big" id="fb-score">${ok}/${total}</p>
+        ${up ? `<p class="mq-sum">${up} kelime bir aşama ilerledi.</p>` : ''}
+        ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
+        ${list('Bildikleriniz', this.results.filter(r => r.correct))}
+      </div>
+      <div class="ls-foot">
+        ${missed.length ? '<button type="button" id="blank-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="fb-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="blank-new-btn" class="wk-link">Yeni tur</button></div>'
+          : '<button type="button" id="fb-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="blank-new-btn" class="wk-dark">Yeni tur</button>'}
+      </div>`)) return;
+    this.on('blank-retry-btn', () => this._restart(missed));
+    this.on('blank-new-btn', () => this._restart(null));
+    this.on('fb-home-btn', () => closeGame());
   }
 
   _restart(words) {
@@ -4820,7 +4779,6 @@ class FillBlanksGame {
   destroy() {
     this.phase = 'destroyed';
     this._clearTimers();
-    if (this.flying) this.flying.remove();
     window.removeEventListener('keydown', this.keyHandler);
   }
 }
@@ -4831,7 +4789,7 @@ class FillBlanksGame {
 // Sınav gibi: cümle soruları, 4 şık (cümle bankasındaki elle yazılmış çeldiriciler), doğrular en sonda.
 // Cevaplar _commit() ile TEK SEFERDE ve yalnızca denemeyi başlatan hesaba kaydedilir: bitişte,
 // yarıda çıkışta ve sayfa kapanırken. Boş soru kaydedilmez. Doğru şık DOM'a işaretlenmez.
-class MiniExamGame {
+class MiniExamGame extends MqScreen {
   static SIZE = 20;
   static MIN = 5;
   static MINUTE = 60000;   // süreli denemede soru başına
@@ -4841,6 +4799,8 @@ class MiniExamGame {
   static pool() { return uniqueWords(WordStore.getWords()).filter(w => SentenceBank.get(w)); }
 
   constructor(timed = true) {
+    super();
+    this.cls = 'me';
     this.timed = timed;
     this.uid = AuthStore.user && AuthStore.user.id;
     this.questions = [];
@@ -4853,7 +4813,7 @@ class MiniExamGame {
     this.endTime = 0;
     this.usedMs = 0;
     this.ticker = null;
-    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.warned = false;
     this.keyHandler = (e) => this._onKey(e);
     this.tickHandler = () => this._tick();
     this.hideHandler = (e) => {
@@ -4863,12 +4823,12 @@ class MiniExamGame {
     };
   }
 
-  get stage() { return document.getElementById('game-stage'); }
+  _headHtml(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
 
   init() {
     setGameHeader('Mini Deneme', 'Doğrular ve yanlışlar deneme bitince gösterilir');
     updateGameScore(0);
-    if (this.stage) this.stage.innerHTML = '<p class="text-slate-400 text-sm p-8">Cümleler hazırlanıyor…</p>';
+    this.frame(2, `${this._headHtml('Mini deneme')}<div class="ls-state"><p>Cümleler hazırlanıyor…</p></div>`);
     SentenceBank.load().then(() => { if (this.phase === 'loading') this._start(); });
   }
 
@@ -4876,7 +4836,9 @@ class MiniExamGame {
     if (!this._owner()) { closeGame(); return; }   // yüklenirken oturum değişti
     const pool = MiniExamGame.pool();
     if (pool.length < MiniExamGame.MIN) {
-      if (this.stage) this.stage.innerHTML = '<div class="text-center p-6"><p class="text-slate-300 mb-4">Deneme için yeterli cümleli kelime yok.</p><button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>';
+      this.frame(2, `${this._headHtml('Mini deneme')}<div class="ls-state"><p>Deneme için yeterli cümleli kelime yok.</p></div>
+        <button type="button" class="mq-main" id="me-home-btn">Ana ekrana dön</button>`);
+      this.on('me-home-btn', () => closeGame());
       return;
     }
     this.questions = WordProgress.order(pool, { gameType: 'fill-blanks', skill: 'context', limit: MiniExamGame.SIZE })
@@ -4905,51 +4867,43 @@ class MiniExamGame {
     if (el) el.style.display = on ? '' : 'none';
   }
 
+  // Çerçeve deneme boyunca bir kez kurulur: gezinirken çift dokunuş koruması yeniden başlamaz
   _frame() {
-    const st = this.stage;
-    if (!st) return;
-    st.innerHTML = `
-      <div class="mc3d fb3d me w-full max-w-2xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="me-top">
-          <span>Soru <b id="me-no">1</b> / ${this.questions.length}</span>
-          <span id="me-warn" class="me-warn" role="status" hidden>⚠ Son 1 dakika</span>
-          <span id="me-timer" class="me-timer">${this.timed ? '' : 'Süresiz'}</span>
+    if (!this.frame(2, `
+      <div class="me-top">
+        ${this.exitHtml()}
+        <div class="me-clock"><b id="me-timer" class="me-timer"></b><span id="me-warn" class="me-warn" hidden>Son 1 dakika</span></div>
+        <span class="mq-no" id="me-no"></span>
+        <button type="button" id="me-finish" class="me-finish">Bitir</button>
+      </div>
+      <div class="me-map" id="me-map" role="group" aria-label="Soru haritası">
+        ${this.questions.map((q, i) => `<button type="button" data-q="${i}"><span>${i + 1}</span>${this.icon('flag')}</button>`).join('')}
+      </div>
+      <p class="me-legend" id="me-legend">Dolu kutu: cevaplandı · boş çerçeve: cevapsız · bayrak: sonra bak</p>
+      <div class="mq-up"><div class="mq-word"><h1 class="ls-sent" id="me-sentence"></h1></div></div>
+      <div class="mq-opts" id="me-options"></div>
+      <div class="me-nav">
+        <button type="button" id="me-prev" class="wk-dark">Önceki</button>
+        <button type="button" id="me-flag" class="wk-dark" aria-pressed="false">Sonra bak</button>
+        <button type="button" id="me-next" class="wk-main">Sonraki</button>
+      </div>
+      <div id="me-confirm" class="me-confirm" role="dialog" aria-modal="true" aria-labelledby="me-confirm-text" hidden>
+        <div>
+          <p id="me-confirm-text"></p>
+          <button type="button" id="me-yes" class="wk-main">Evet, bitir</button>
+          <button type="button" id="me-cancel" class="wk-dark">Vazgeç</button>
         </div>
-        <div class="fb3d-scene" id="me-scene">
-          <div class="fb3d-board" id="me-board"><div class="fb3d-body"><p class="fb3d-text" id="me-sentence"></p></div></div>
-        </div>
-        <div class="mc3d-options fb3d-options" id="me-options"></div>
-        <div class="me-nav">
-          <button type="button" id="me-prev">← Önceki</button>
-          <button type="button" id="me-flag" aria-pressed="false">⚑ Sonra bak</button>
-          <button type="button" id="me-next">Sonraki →</button>
-        </div>
-        <div class="me-map" id="me-map" role="group" aria-label="Soru haritası">
-          ${this.questions.map((q, i) => `<button type="button" data-q="${i}">${i + 1}</button>`).join('')}
-        </div>
-        <p class="me-legend">Dolu kutu: cevaplandı · kesik çizgili: boş · ⚑: sonra bak</p>
-        <button type="button" id="me-finish" class="me-start">Bitir</button>
-        <p class="mc3d-kbd text-[11px] text-slate-500 mt-3 text-center">Klavye: 1-2-3-4 ile seç • ← → ile gez • M ile işaretle</p>
-        <div id="me-confirm" class="me-confirm" role="dialog" aria-modal="true" aria-labelledby="me-confirm-text" hidden>
-          <div>
-            <p id="me-confirm-text"></p>
-            <button type="button" id="me-cancel">Vazgeç</button>
-            <button type="button" id="me-yes">Evet, bitir</button>
-          </div>
-        </div>
-      </div>`;
-    const on = (id, fn) => document.getElementById(id).addEventListener('click', fn);
-    on('me-prev', () => this._go(this.index - 1));
-    on('me-next', () => this._go(this.index + 1));
-    on('me-flag', () => this._flag());
-    on('me-finish', () => this._ask());
-    on('me-cancel', () => this._closeAsk());
-    on('me-yes', () => this._finish());
-    st.querySelectorAll('#me-map button').forEach(b => b.addEventListener('click', () => {
+      </div>`)) return;
+    this.on('me-prev', () => this._go(this.index - 1));
+    this.on('me-next', () => (this.index === this.questions.length - 1 ? this._ask() : this._go(this.index + 1)));
+    this.on('me-flag', () => this._flag());
+    this.on('me-finish', () => this._ask());
+    this.on('me-cancel', () => this._closeAsk());
+    this.on('me-yes', () => this._finish());
+    this.root.querySelectorAll('#me-map button').forEach(b => b.addEventListener('click', (e) => {
+      if (e.detail) b.blur();
       this._go(Number(b.dataset.q));
-      keepSceneVisible(document.getElementById('me-scene'), this.reducedMotion);
     }));
-    attachCardTilt(document.getElementById('me-scene'), document.getElementById('me-board'), this.reducedMotion);
     this._tick();
   }
 
@@ -4958,22 +4912,36 @@ class MiniExamGame {
     const q = this.questions[this.index];
     const box = document.getElementById('me-options');
     if (!box) return;
-    document.getElementById('me-no').textContent = this.index + 1;
     box.innerHTML = q.options.map((text, i) => `
-      <button type="button" class="game-option-btn mc3d-key" data-index="${i}">
-        <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">${trHtml(text)}</span></span>
-      </button>`).join('');
-    box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => this._choose(Number(b.dataset.index))));
+      <button type="button" class="mq-opt" data-index="${i}"><em>${i + 1}</em><span lang="en">${trHtml(text)}</span></button>`).join('');
+    box.querySelectorAll('button').forEach(b => b.addEventListener('click', (e) => {
+      if (e.detail) b.blur();
+      this._choose(Number(b.dataset.index));
+    }));
+    const no = document.getElementById('me-no');
+    no.textContent = `${this.index + 1}/${this.questions.length}`;
+    no.setAttribute('aria-label', `Soru ${this.index + 1} / ${this.questions.length}`);
     document.getElementById('me-prev').disabled = this.index === 0;
-    document.getElementById('me-next').disabled = this.index === this.questions.length - 1;
+    document.getElementById('me-next').textContent = this.index === this.questions.length - 1 ? 'Denemeyi bitir' : 'Sonraki';
+    document.getElementById('me-legend').hidden = this.index !== 0;
     this._marks();
+    this._fitQuestion();
+    // Haritada şu anki soru görünür alana gelir
+    const map = document.getElementById('me-map'), now = map.children[this.index];
+    map.scrollLeft = now.offsetLeft - (map.clientWidth - now.offsetWidth) / 2;
+  }
+
+  _fitQuestion() {
+    const box = document.getElementById('me-options');
+    box.style.fontSize = '';   // önceki sorunun küçültmesi kalmasın
+    this.fit();
   }
 
   // Seçim, işaret ve harita (tuşlar yeniden kurulmaz: odak kalır)
   _marks() {
     const q = this.questions[this.index];
     const picked = q.choice === null ? '' : q.options[q.choice];
-    document.getElementById('me-sentence').innerHTML = `${escapeHtml(q.before)}<span class="fb3d-slot ${picked ? 'me-filled' : ''}" id="me-slot" ${picked ? '' : 'aria-label="boşluk"'}>${picked ? escapeHtml(FillBlanksGame.prototype._cased(picked, q.before)) : '&nbsp;'}</span>${escapeHtml(q.after)}`;
+    document.getElementById('me-sentence').innerHTML = `<span lang="en">${escapeHtml(q.before)}<span class="ls-gap ${picked ? 'me-filled' : ''}" id="me-slot" ${picked ? '' : 'role="img" aria-label="boşluk"'}>${picked ? escapeHtml(FillBlanksGame.prototype._cased(picked, q.before)) : ''}</span>${escapeHtml(q.after)}</span>`;
     document.querySelectorAll('#me-options button').forEach((b, i) => {
       b.classList.toggle('me-picked', i === q.choice);
       b.setAttribute('aria-pressed', i === q.choice);
@@ -5001,8 +4969,10 @@ class MiniExamGame {
     const sec = Math.ceil(left / 1000);
     const timer = document.getElementById('me-timer');
     const warn = document.getElementById('me-warn');
-    if (timer) { timer.textContent = `⏱ ${this._clock(sec)}`; timer.classList.toggle('low', left <= MiniExamGame.WARN_MS); }
-    if (warn) warn.hidden = left > MiniExamGame.WARN_MS;
+    const low = left <= MiniExamGame.WARN_MS;
+    if (timer) { timer.textContent = this._clock(sec); timer.classList.toggle('low', low); }
+    if (warn) warn.hidden = !low;
+    if (low && !this.warned && this.root) { this.warned = true; this.say('Son 1 dakika'); }
     return false;
   }
 
@@ -5014,6 +4984,7 @@ class MiniExamGame {
     if (i < 0 || i >= q.options.length) return;
     q.choice = q.choice === i ? null : i;   // aynı şıkka basınca boşalır
     this._marks();
+    this._fitQuestion();   // seçilen kelime cümleyi uzatabilir
   }
 
   _go(i) {
@@ -5036,14 +5007,23 @@ class MiniExamGame {
     const parts = [blank ? `${blank} boş` : '', flagged ? `${flagged} işaretli` : ''].filter(Boolean).join(', ');
     document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorunuz var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
     this.confirming = true;
-    document.getElementById('me-confirm').hidden = false;
+    const box = document.getElementById('me-confirm');
+    this._inert(true);
+    box.hidden = false;
+    TapGuard.arm(box);   // "Bitir"e çift dokunuş onayı atlatmasın
     document.getElementById('me-cancel').focus({ preventScroll: true });
   }
 
   _closeAsk() {
     this.confirming = false;
+    this._inert(false);
     const box = document.getElementById('me-confirm');
     if (box) box.hidden = true;
+  }
+
+  // Onay açıkken arkadaki düğmeler kullanılamaz
+  _inert(on) {
+    if (this.root) [...this.root.children].forEach(el => { if (el.id !== 'me-confirm') el.inert = on; });
   }
 
   _onKey(e) {
@@ -5106,51 +5086,41 @@ class MiniExamGame {
     this._renderResult(timeUp);
   }
 
+  // Önce yanlış ve boş sorular, sonra doğrular; soru numarası yazılı kalır
   _renderResult(timeUp) {
-    const st = this.stage;
-    if (!st) return;
     const total = this.questions.length;
     const right = this.questions.filter(q => this._right(q)).length;
     const blank = this.questions.filter(q => q.choice === null).length;
-    const pct = Math.round((right / total) * 100);
     const missed = this.questions.filter(q => !this._right(q)).map(q => q.word);
     const byEn = new Map(WordStore.getAllWords().map(w => [WordProgress.key(w), w]));
-    const row = (q, i) => {
+    const row = ({ q, i }) => {
       const kind = q.choice === null ? 'blank' : this._right(q) ? 'ok' : 'bad';
       const chosen = kind === 'bad' ? q.options[q.choice] : '';
       const mean = chosen && byEn.get(chosen);
-      return `<li class="me-res ${kind}">
-        <p class="me-res-head"><span>Soru ${i + 1}</span><b>${kind === 'ok' ? '✓ Doğru' : kind === 'bad' ? '✗ Yanlış' : '○ Boş'}</b></p>
-        <p class="me-res-sent">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
+      return `<li class="me-res ${kind}" data-q="${i}">
+        <p class="me-res-head">${kind === 'ok' ? this.icon('ok') : kind === 'bad' ? this.icon('x') : ''}<b>${kind === 'ok' ? 'Doğru' : kind === 'bad' ? 'Yanlış' : 'Boş'}</b><span>Soru ${i + 1}</span></p>
+        <p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
         <p class="me-res-tr">${escapeHtml(q.tr)}</p>
-        <p class="me-res-mean"><b>${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>
-        ${chosen ? `<p class="me-res-mine">Seçtiğiniz: <b>${escapeHtml(chosen)}</b>${mean ? ` = ${trHtml(mean.tr)}` : ''}</p>` : ''}
+        <p class="me-res-mean"><b lang="en">${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>
+        ${chosen ? `<p class="me-res-mine">Seçtiğiniz: <b lang="en">${escapeHtml(chosen)}</b>${mean ? ` = ${trHtml(mean.tr)}` : ''}</p>` : ''}
       </li>`;
     };
-    const stat = (label, n) => `<div class="mc3d-stat"><p>${label}</p><b class="text-white">${n}</b></div>`;
+    const rows = this.questions.map((q, i) => ({ q, i })).sort((a, b) => this._right(a.q) - this._right(b.q));
     AudioService.playSfx(right === total ? 'win' : 'pop');
-    st.innerHTML = `
-      <div class="mc3d fb3d me w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mc3d-medal-scene">
-          <div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
-            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${right}/${total} doğru</span></div>
-          </div>
-        </div>
-        <h3 class="text-2xl font-extrabold text-white font-display">${timeUp ? 'Süre Doldu' : 'Deneme Bitti'}</h3>
-        <p class="text-slate-400 text-sm mb-3">Kullanılan süre: <b class="text-slate-200">${this._clock(Math.round(this.usedMs / 1000))}</b></p>
-        <div class="w-full grid grid-cols-3 gap-2.5 mb-5">${stat('Doğru', right)}${stat('Yanlış', total - right - blank)}${stat('Boş', blank)}</div>
-        <ol class="me-list">${this.questions.map(row).join('')}</ol>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          ${missed.length ? `<button id="me-study-btn" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış (${missed.length})</button>` : ''}
-          <button id="me-again-btn" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold text-sm">Yeni Deneme</button>
-          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
-    const open = (game) => { this.destroy(); currentGameInstance = game; game.init(); window.scrollTo(0, 0); };
-    const study = document.getElementById('me-study-btn');
-    if (study) study.addEventListener('click', () => open(new FillBlanksGame(missed)));
-    document.getElementById('me-again-btn').addEventListener('click', () => open(new MiniExamGame(this.timed)));
-    window.scrollTo(0, 0);
+    if (!this.frame(2, `${this._headHtml(timeUp ? 'Süre doldu' : 'Deneme bitti')}
+      <div class="mq-page">
+        <p class="mq-big" id="me-score">${right}/${total}</p>
+        <p class="mq-sum" id="me-sum">${total - right - blank} yanlış · ${blank} boş · ${this._clock(Math.round(this.usedMs / 1000))}</p>
+        <ol class="me-list">${rows.map(row).join('')}</ol>
+      </div>
+      <div class="ls-foot">
+        ${missed.length ? '<button type="button" id="me-study-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="me-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="me-again-btn" class="wk-link">Yeni deneme</button></div>'
+          : '<button type="button" id="me-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="me-again-btn" class="wk-dark">Yeni deneme</button>'}
+      </div>`)) return;
+    const open = (game) => { this.destroy(); currentGameInstance = game; game.init(); };
+    this.on('me-study-btn', () => open(new FillBlanksGame(missed)));
+    this.on('me-again-btn', () => open(new MiniExamGame(this.timed)));
+    this.on('me-home-btn', () => closeGame());
   }
 
   destroy() {

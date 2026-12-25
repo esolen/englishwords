@@ -24,6 +24,6 @@ Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi
 - [x] 1.4 Kolaydan Zora 2D
 - [x] 1.5 Seviyemi Bul 2D
 - [x] 1.6 Günlük Tekrar + İnatçı 2D, sade giriş, yanlışta cümle, cümle sorusu, hedef dolunca kısa tur
-- [ ] 1.7 Boşluk Doldurma + Mini Deneme 2D (yanlışta "Yanlış" yazar)
+- [x] 1.7 Boşluk Doldurma + Mini Deneme 2D (yanlışta "Yanlış" yazar)
 - [ ] 1.8 İkizler + Zorlu Kelimeler 2D
 - [ ] Tur 1 · Kapat: bütün testler, AGENTS.md, özet → Tur 2 incelemesi

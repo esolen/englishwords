@@ -143,7 +143,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
   seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
-  Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır). `.mc3d-*` stilleri başka oyunlarındır, SİLMEYİN.
+  Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır). Kalan `.mc3d-*` stilleri İkizler Köprüsü'nündür, SİLMEYİN.
 - Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
@@ -154,10 +154,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `fit()` yazıyı sığana kadar küçültür (kesilmez). Ölçüm `mq-enter` giriş hareketi EKLENMEDEN yapılır; yoksa taşmış sanıp her kelimeyi küçültür.
 - Puan: `10 * (1 + min(4, floor(seri/3)))`, sonuç ekranında gösterilir. Test: `tests/oyunlar/coktan-secmeli.js`.
 
-## Boşluk Doldurma 3D (`fill-blanks`) ve cümle bankası
+## Boşluk Doldurma (`fill-blanks`, `.mq.fb`, 2D) ve cümle bankası
 
 - Açılışta seçim ekranı: **Alıştırma** / **Mini Deneme** (aşağıda). Belirli kelimelerle açılış (`new FillBlanksGame(missed)`), "Yeni Tur"
   (`{practice:true}`) ve Eş Anlamlılarla Çalış modu ekranı atlayıp doğrudan alıştırmaya girer.
+- Tam ekran, `MqScreen` çerçevesi (Günlük Tekrar'ın cümle sorusuyla aynı aile). Sarı yalnızca ana düğmede; DOM'da cevaptan önce doğru şık işareti YOKTUR.
 - `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …]}`, boşluk `_`. Özgün cümleler
   (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.
   Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.
@@ -170,12 +171,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Cümlede çeldirici olarak `pickDistractorWords` KULLANMAYIN: rastgele kelime cümleye uyabilir (iki doğru şık).
 - Alıştırma turu 15 soru: önce cümlesi olan kelimeler (`order`, skill `context`), yetmezse anlamdan (TR→EN, `recall`). Cümle
   yüklenemezse hepsi anlamdan sorulur. İpucu (cümlenin Türkçesi) alınırsa soru `recall` sayılır.
-- Cümle sorusunda doğruda da "Devam" beklenir. Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki
-  işaretli kelimenin eş anlamlısı sorulur. 3D: `.fb3d-*`; seçilen blok boşluğa uçar. `destroy()` zamanlayıcıları temizler.
+- Cümle (ve eş anlamlı) sorusunda doğruda da "Devam" beklenir; anlamdan sorulan doğru 1,3 sn sonra ilerler. Yanlışta 0,65 sn sonra açıklama + "Devam"; ilk tanışmada "Yeni bir kelime".
+  Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki altı çizili kelimenin eş anlamlısı sorulur. Sonuç ekranı Günlük Tekrar'ınki gibidir. `destroy()` zamanlayıcıları temizler.
 
 ## YDS Mini Deneme (`MiniExamGame`, Boşluk Doldurma seçim ekranından)
 
-- Ayrı kart yok. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
+- Ayrı kart yok. `.mq.me`: üstte çıkış, kalan süre, "Bitir"; altında yatay kayan soru haritası; son soruda "Sonraki"nin yerini "Denemeyi bitir" alır. Onay ekran içi paneldir (arkası `inert`).
+  Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
   1 dk) ya da süresiz. 5'ten az cümleli kelime ya da cümle dosyası yoksa düğme pasif, nedeni yazılı.
 - 4 şık = cevap + elle yazılmış 3 çeldirici; 5. şık eklemeyin, `pickDistractorWords` KULLANMAYIN (iki doğru şık). Cümle ve şık sırası soru başına bir kez.
 - **Sınav:** bitene kadar doğru/yanlış, aşama, ipucu, çeviri, dinle, skor gösterilmez; DOM'da `data-correct` benzeri işaret OLMAZ.
@@ -184,7 +186,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kayıt yalnızca `_commit()` ile, bir kez: bitiş, yarıda çıkış (`destroy`; `handleLogout` da önce oyunu kapatır), `pagehide` (`persisted` değilse). Doğru `recordSuccess`, yanlış
   `recordMistake` (ikisi de `context`), boş kayıtsız; `Confused.add` yok. Denemeyi başlatan uid oturumda değilse HİÇBİR ŞEY yazılmaz.
   Skor (`recordStatToBackend`, doğru başına 15) yalnızca bitişte.
-- Test: `tests/oyunlar/mini-deneme.js`.
+- Test: `tests/oyunlar/mini-deneme.js`, `bosluk-doldurma.js`.
 
 ## Kelime Kulesi (`matching`, eski Eşleştirme, `.mt`, 2D)
 

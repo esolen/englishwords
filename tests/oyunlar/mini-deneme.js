@@ -32,35 +32,35 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     window.gor=w=>{const k=WordProgress.key(w);if(!WordProgress.map.has(k))WordProgress.map.set(k,Object.assign(WordProgress._blank(),{seen:1}));}; window.choose=(right)=>{const g=currentGameInstance,q=g.questions[g.index]; if(!right) gor(q.word); const i=q.options.findIndex(o=>(o===q.answer)===right); document.querySelector('#me-options [data-index="'+i+'"]').click(); return q.word.en;};
   };
   await G(helpers);
-  const exam=async(timed=true)=>{await G(()=>launchGame('fill-blanks')); await p.waitForSelector('#fb-exam-btn:not([disabled])'); if(!timed) await p.click('.me-seg [data-timed="0"]'); await p.click('#fb-exam-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam');};
+  const exam=async(timed=true)=>{await G(()=>launchGame('fill-blanks')); await p.waitForSelector('#fb-exam-btn:not([disabled])'); await p.waitForTimeout(450); if(!timed) await p.click('.mq-seg [data-timed="0"]'); await p.click('#fb-exam-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam'); await p.waitForTimeout(450);};
   const logs=()=>G(()=>({log:LOG.splice(0),stats:STATS.splice(0)}));
 
   // 1) seçim ekranı
   await G(()=>{fresh(); bank(60); launchGame('fill-blanks');}); await p.waitForSelector('#fb-exam-btn:not([disabled])');
   let r=await G(()=>({cls:currentGameInstance.constructor.name,phase:currentGameInstance.phase,a:document.getElementById('fb-practice-btn').textContent,why:document.getElementById('fb-exam-why').textContent,cards:document.querySelectorAll('.game-card[data-game]').length,mini:[...document.querySelectorAll('.game-card')].filter(c=>/mini|exam/i.test(c.dataset.game)).length,q:!!document.querySelector('#blank-options-container')}));
-  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırma'&&r.why==='20 soru · 20 dakika'&&r.cards===8&&r.mini===0&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme, ayrı kart yok',r);
-  await p.click('.me-seg [data-timed="0"]'); ok(await G(()=>document.getElementById('fb-exam-why').textContent==='20 soru · süre sınırı yok'),'Süresiz seçimi açıklamada');
+  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırmaya başla'&&r.why==='20 soru · 20 dakika'&&r.cards===8&&r.mini===0&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme, ayrı kart yok',r);
+  await p.waitForTimeout(450); await p.click('.mq-seg [data-timed="0"]'); ok(await G(()=>document.getElementById('fb-exam-why').textContent==='20 soru · süre sınırı yok'),'Süresiz seçimi açıklamada');
   await G(()=>key('1')); ok(await G(()=>currentGameInstance.phase==='menu'),'seçim ekranında tuş etkisiz');
-  await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(await G(()=>currentGameInstance.queue.length===15&&currentGameInstance.phase==='play'),'Alıştırma: bugünkü 15 soruluk oyun');
-  await G(()=>currentGameInstance._restart(null)); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(await G(()=>!document.getElementById('fb-practice-btn')),'Yeni Tur seçim ekranını atlar');
-  await G(()=>{currentGameInstance.destroy(); currentGameInstance=new FillBlanksGame(U().slice(0,2)); currentGameInstance.init();}); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(await G(()=>currentGameInstance.queue.length===2),'belirli kelimelerle açılış seçim sormaz');
-  await G(()=>{closeGame(); SynonymMode.on=true; launchGame('fill-blanks');}); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(await G(()=>!document.getElementById('fb-exam-btn')&&currentGameInstance.q.kind==='syn'),'eş anlamlı modunda seçim ekranı yok'); await G(()=>{closeGame(); SynonymMode.on=false; LOG.length=0; STATS.length=0;});
+  await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .mq-opt'); ok(await G(()=>currentGameInstance.queue.length===15&&currentGameInstance.phase==='play'),'Alıştırma: bugünkü 15 soruluk oyun');
+  await G(()=>currentGameInstance._restart(null)); await p.waitForSelector('#blank-options-container .mq-opt'); ok(await G(()=>!document.getElementById('fb-practice-btn')),'Yeni Tur seçim ekranını atlar');
+  await G(()=>{currentGameInstance.destroy(); currentGameInstance=new FillBlanksGame(U().slice(0,2)); currentGameInstance.init();}); await p.waitForSelector('#blank-options-container .mq-opt'); ok(await G(()=>currentGameInstance.queue.length===2),'belirli kelimelerle açılış seçim sormaz');
+  await G(()=>{closeGame(); SynonymMode.on=true; launchGame('fill-blanks');}); await p.waitForSelector('#blank-options-container .mq-opt'); ok(await G(()=>!document.getElementById('fb-exam-btn')&&currentGameInstance.q.kind==='syn'),'eş anlamlı modunda seçim ekranı yok'); await G(()=>{closeGame(); SynonymMode.on=false; LOG.length=0; STATS.length=0;});
 
   // 2) sorular
   await G(()=>fresh()); await exam();
   r=await G(()=>{const g=currentGameInstance,bad=[]; g.questions.forEach(q=>{if(q.options.length!==4||new Set(q.options).size!==4||q.options.filter(o=>o===q.answer).length!==1) bad.push(q.word.en);}); return {n:g.questions.length,uniq:new Set(g.questions.map(q=>q.word.en)).size,bank:g.questions.every(q=>PICK.includes(q.word)),bad,left:g.endTime-g.startTime};});
   ok(r.n===20&&r.uniq===20&&r.bank&&!r.bad.length&&r.left===20*60000,'20 farklı cümleli kelime, 4 farklı şık, 1 doğru, 20 dk',r);
-  r=await G(()=>{const st=document.getElementById('game-stage'); return {html:/data-correct|correct|rv3d|hard|fb3d-hint|fb3d-listen|fb3d-tr|mc3d-tag/.test(st.innerHTML),tr:/boyandı/.test(st.textContent),score:getComputedStyle(document.getElementById('game-score-container')).display,attrs:[...st.querySelectorAll('#me-options button')].map(b=>b.getAttributeNames().sort().join()+'|'+b.className)};});
+  r=await G(()=>{const st=document.getElementById('game-stage'); return {html:/data-correct|correct|wrong|dim|learned-hard|fb-hint|fb-listen|fb-tr|ls-tr/.test(st.innerHTML),tr:/boyandı/.test(st.textContent),score:getComputedStyle(document.getElementById('game-score-container')).display,attrs:[...st.querySelectorAll('#me-options button')].map(b=>b.getAttributeNames().sort().join()+'|'+b.className)};});
   ok(!r.html&&!r.tr&&r.score==='none'&&new Set(r.attrs).size===1,'DOM\'da cevap sızıntısı, çeviri, ipucu, skor yok',r);
   // seç / değiştir / boşalt
   r=await G(()=>{const g=currentGameInstance,q=g.questions[0],b=[...document.querySelectorAll('#me-options button')],slot=()=>document.getElementById('me-slot').textContent; const out=[]; b[0].click(); out.push(q.choice,slot()===q.options[0],g.index); b[1].click(); out.push(q.choice,slot()===q.options[1],b[0].getAttribute('aria-pressed'),b[1].getAttribute('aria-pressed')); b[1].click(); out.push(q.choice,slot().trim()); return out;});
   ok(JSON.stringify(r)==='[0,true,0,1,true,"false","true",null,""]','seç, değiştir, aynı şıkla boşalt; soru kendiliğinden geçmez',r);
   // gezinince sabit
-  r=await G(()=>{const snap=()=>document.getElementById('me-sentence').textContent+'|'+[...document.querySelectorAll('#me-options .mc3d-text')].map(x=>x.textContent).join(); const prev=document.getElementById('me-prev'); const out={p0:prev.disabled}; choose(true); const s0=snap(); document.getElementById('me-next').click(); const s1=snap(); choose(false); document.getElementById('me-next').click(); document.getElementById('me-prev').click(); document.getElementById('me-prev').click(); out.s0=snap()===s0; document.getElementById('me-next').click(); out.s1=snap()!==s0; out.picked=document.querySelector('#me-options .me-picked')?.dataset.index; out.c=currentGameInstance.questions[1].choice; currentGameInstance._go(19); out.last=document.getElementById('me-next').disabled; return out;});
-  ok(r.p0&&r.s0&&r.s1&&String(r.c)===r.picked&&r.last,'ileri/geri: cümle, şık sırası ve cevap sabit',r);
+  r=await G(()=>{const snap=()=>document.getElementById('me-sentence').textContent+'|'+[...document.querySelectorAll('#me-options span')].map(x=>x.textContent).join(); const prev=document.getElementById('me-prev'); const out={p0:prev.disabled}; choose(true); const s0=snap(); document.getElementById('me-next').click(); const s1=snap(); choose(false); document.getElementById('me-next').click(); document.getElementById('me-prev').click(); document.getElementById('me-prev').click(); out.s0=snap()===s0; document.getElementById('me-next').click(); out.s1=snap()!==s0; out.picked=document.querySelector('#me-options .me-picked')?.dataset.index; out.c=currentGameInstance.questions[1].choice; currentGameInstance._go(19); const nx=document.getElementById('me-next'); out.last=nx.textContent; nx.click(); out.ask=!document.getElementById('me-confirm').hidden&&[...document.getElementById('mq').children].every(e=>e.id==='me-confirm'||e.inert); document.getElementById('me-cancel').click(); out.back=[...document.getElementById('mq').children].every(e=>!e.inert); return out;});
+  ok(r.p0&&r.s0&&r.s1&&String(r.c)===r.picked&&r.last==='Denemeyi bitir'&&r.ask&&r.back,'ileri/geri sabit; son soruda Denemeyi bitir onayı açar, alttakiler inert',r);
   // işaret ve harita
-  r=await G(()=>{const g=currentGameInstance; g._go(2); document.getElementById('me-flag').click(); g._go(1); document.getElementById('me-flag').click(); g._go(4); const m=[...document.querySelectorAll('#me-map button')]; const o={n:m.length,cls:m.slice(0,5).map(b=>b.className),l2:m[1].getAttribute('aria-label'),l3:m[2].getAttribute('aria-label'),cur:m[4].getAttribute('aria-current'),style:[0,3].map(i=>getComputedStyle(m[i]).borderStyle)}; m[2].click(); o.jump=g.index; o.pressed=document.getElementById('me-flag').getAttribute('aria-pressed'); return o;});
-  ok(r.n===20&&JSON.stringify(r.cls)==='["done","done flag","flag","","now"]'&&r.l2==='Soru 2: cevaplandı, sonra bak'&&r.l3==='Soru 3: boş, sonra bak'&&r.cur==='step'&&r.style[0]==='solid'&&r.style[1]==='dashed'&&r.jump===2&&r.pressed==='true','harita: dolu/boş/işaretli/şu anki (şekil + aria), numaraya atlar',r);
+  r=await G(()=>{const g=currentGameInstance; g._go(2); document.getElementById('me-flag').click(); g._go(1); document.getElementById('me-flag').click(); g._go(4); const m=[...document.querySelectorAll('#me-map button')]; const o={n:m.length,cls:m.slice(0,5).map(b=>b.className),l2:m[1].getAttribute('aria-label'),l3:m[2].getAttribute('aria-label'),cur:m[4].getAttribute('aria-current'),style:[0,3].map(i=>getComputedStyle(m[i]).backgroundColor==='rgba(0, 0, 0, 0)'), flag:[1,0].map(i=>getComputedStyle(m[i].querySelector('svg')).display)}; m[2].click(); o.jump=g.index; o.pressed=document.getElementById('me-flag').getAttribute('aria-pressed'); return o;});
+  ok(r.n===20&&JSON.stringify(r.cls)==='["done","done flag","flag","","now"]'&&r.l2==='Soru 2: cevaplandı, sonra bak'&&r.l3==='Soru 3: boş, sonra bak'&&r.cur==='step'&&!r.style[0]&&r.style[1]&&r.flag[0]!=='none'&&r.flag[1]==='none'&&r.jump===2&&r.pressed==='true','harita: dolu/boş/işaretli/şu anki (şekil + aria), numaraya atlar',r);
   // klavye
   r=await G(()=>{const g=currentGameInstance; g._go(5); const q=g.questions[5]; const o=[]; key('3'); o.push(q.choice); key('1',{ctrlKey:true}); key('1',{metaKey:true}); key('1',{altKey:true}); key('1',{repeat:true}); o.push(q.choice); key('ArrowRight'); o.push(g.index); key('ArrowRight',{repeat:true}); o.push(g.index); key('ArrowLeft'); o.push(g.index); key('m'); o.push(q.flag); key('M'); o.push(q.flag); key('3'); o.push(q.choice); return o;});
   ok(JSON.stringify(r)==='[2,2,6,6,5,true,false,null]','klavye: 1-4, oklar, M; Ctrl/Cmd/Alt ve basılı tuş yok sayılır',r);
@@ -69,27 +69,30 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{const g=currentGameInstance,t=document.getElementById('me-confirm-text').textContent; const i=g.index; key('1'); key('ArrowRight'); const still=g.index===i&&g.questions[i].choice===null; key('Escape'); return [t,still,document.getElementById('me-confirm').hidden];});
   ok(r[0]==='18 boş, 2 işaretli sorunuz var. Bitirilsin mi?'&&r[1]&&r[2],'onay: boş ve işaretli sayısı; açıkken seçim yok, Esc kapatır',r);
   await G(()=>{const g=currentGameInstance; g.questions.forEach(q=>q.flag=false);}); await p.click('#me-finish'); ok(await G(()=>document.getElementById('me-confirm-text').textContent==='18 boş sorunuz var. Bitirilsin mi?'),'onay: yalnız boş');
-  await p.click('#me-cancel'); ok(await G(()=>currentGameInstance.phase==='exam'&&document.getElementById('me-confirm').hidden&&!LOG.length),'Vazgeç: deneme sürer, kayıt yok');
+  await p.waitForTimeout(450); await p.click('#me-cancel'); ok(await G(()=>currentGameInstance.phase==='exam'&&document.getElementById('me-confirm').hidden&&!LOG.length),'Vazgeç: deneme sürer, kayıt yok');
   await G(()=>{currentGameInstance.questions.forEach(q=>{if(q.choice===null)q.choice=0;});}); await p.click('#me-finish'); ok(await G(()=>document.getElementById('me-confirm-text').textContent==='Bütün soruları cevapladınız. Bitirilsin mi?'),'onay: boş ve işaret yoksa kısa onay');
   await G(()=>{closeGame(); LOG.length=0; STATS.length=0;});
 
   // 3) bitiş: kayıtlar ve sonuç
   await G(()=>fresh()); await exam();
-  const words=await G(()=>{const g=currentGameInstance,o={ok:[],bad:[]}; for(let i=0;i<5;i++){g._go(i); o.ok.push(choose(true));} for(let i=5;i<8;i++){g._go(i); o.bad.push(choose(false));} o.blank=g.questions.slice(8).map(q=>q.word.en); window.CHOSEN=g.questions[5].options[g.questions[5].choice]; OFF+=125000; return o;});
+  const words=await G(()=>{const g=currentGameInstance,o={ok:[],bad:[]}; for(let i=0;i<5;i++){g._go(i); o.ok.push(choose(true));} for(let i=5;i<8;i++){g._go(i); o.bad.push(choose(false));} o.blank=g.questions.slice(8).map(q=>q.word.en); window.CHOSEN=g.questions[5].options[g.questions[5].choice]; OFF+=125000-(Date.now()-g.startTime); return o;});
   ok(!(await logs()).log.length,'bitirmeden hiçbir kayıt yok');
-  await p.click('#me-finish'); await p.click('#me-yes'); await p.waitForSelector('#me-again-btn');
+  // süre ölçümü kaymasın diye bekleme yok: element.click çift dokunuş korumasına takılmaz
+  await p.click('#me-finish'); await G(()=>document.getElementById('me-yes').click()); await p.waitForSelector('#me-again-btn');
   let l=await logs();
   const want=words.ok.map(w=>[w,true,'fill-blanks','context']).concat(words.bad.map(w=>[w,false,'fill-blanks','context']));
   ok(JSON.stringify(l.log)===JSON.stringify(want),'doğru recordSuccess, yanlış recordMistake (context), boş kayıtsız',l.log);
   ok(JSON.stringify(l.stats.filter(s=>!s[2]))==='[["fill-blanks",75,0]]'&&l.stats.filter(s=>s[2]).length===3&&await G(()=>!CONF.length),'skor bir kez; Confused yazılmaz',l.stats);
   await p.waitForTimeout(1200);
-  r=await G(()=>{const st=document.getElementById('game-stage'),li=[...st.querySelectorAll('.me-res')]; const byEn=new Map(WordStore.getAllWords().map(w=>[WordProgress.key(w),w])); const q=currentGameInstance.questions[5];
-    return {stats:[...st.querySelectorAll('.mc3d-stat b')].map(x=>+x.textContent),time:/Kullanılan süre: 2:05/.test(st.textContent),medal:st.querySelector('.mc3d-medal-sub').textContent,kinds:li.map(x=>x.className.split(' ')[1]).join(),sent:li[0].querySelector('.me-res-sent').textContent.includes(currentGameInstance.questions[0].answer)&&!li[0].textContent.includes('_'),tr:li.every(x=>/boyandı/.test(x.querySelector('.me-res-tr').textContent)),mean:li.every((x,i)=>{const w=currentGameInstance.questions[i].word; return x.querySelector('.me-res-mean').textContent===w.en+' = '+w.tr;}),mine:li[5].querySelector('.me-res-mine').textContent==='Seçtiğiniz: '+CHOSEN+' = '+byEn.get(CHOSEN).tr,nomine:!li[0].querySelector('.me-res-mine')&&!li[10].querySelector('.me-res-mine'),study:document.getElementById('me-study-btn').textContent,syn:li.some(x=>[...x.children].some(c=>!/^me-res-(head|sent|tr|mean|mine)$/.test(c.className))),score:getComputedStyle(document.getElementById('game-score-container')).display,sc:document.getElementById('game-score-display').textContent,yds:/YDS puan/i.test(st.textContent)};});
-  ok(JSON.stringify(r.stats)==='[5,3,12]'&&r.time&&r.medal==='5/20 doğru'&&r.kinds===['ok,ok,ok,ok,ok,bad,bad,bad',...Array(12).fill('blank')].join(),'sonuç: sayılar, süre, madalya, sorular sırayla',r);
-  ok(r.sent&&r.tr&&r.mean&&r.mine&&r.nomine&&!r.syn&&!r.yds&&r.score!=='none'&&r.sc==='75'&&r.study==='Kaçırdıklarımı Çalış (15)','sonuç: dolu cümle, çeviri, tüm anlamlar, seçtiğin şık; skor görünür',r);
+  r=await G(()=>{const st=document.getElementById('game-stage'),li=[...st.querySelectorAll('.me-res')]; const at=i=>st.querySelector('.me-res[data-q="'+i+'"]'); const byEn=new Map(WordStore.getAllWords().map(w=>[WordProgress.key(w),w]));
+    return {score:document.getElementById('me-score').textContent,sum:document.getElementById('me-sum').textContent,order:li.map(x=>+x.dataset.q).join(),kinds:li.map(x=>x.classList[1]).join(),head:at(5).querySelector('.me-res-head').textContent.trim(),
+      sent:at(0).querySelector('.me-res-sent').textContent.includes(currentGameInstance.questions[0].answer)&&!at(0).textContent.includes('_'),tr:li.every(x=>/boyandı/.test(x.querySelector('.me-res-tr').textContent)),mean:li.every(x=>{const w=currentGameInstance.questions[+x.dataset.q].word; return x.querySelector('.me-res-mean').textContent===w.en+' = '+w.tr;}),mine:at(5).querySelector('.me-res-mine').textContent==='Seçtiğiniz: '+CHOSEN+' = '+byEn.get(CHOSEN).tr,nomine:!at(0).querySelector('.me-res-mine')&&!at(10).querySelector('.me-res-mine'),study:document.getElementById('me-study-btn').textContent,home:!!document.getElementById('me-home-btn'),syn:li.some(x=>[...x.children].some(c=>!/^me-res-(head|sent|tr|mean|mine)$/.test(c.className))),sc:document.getElementById('game-score-display').textContent,yds:/YDS puan/i.test(st.textContent)};});
+  const sira=[...Array(15)].map((_,i)=>i+5).concat([0,1,2,3,4]).join();
+  ok(r.score==='5/20'&&r.sum==='3 yanlış · 12 boş · 2:05'&&r.order===sira&&r.kinds===['bad,bad,bad',...Array(12).fill('blank'),...Array(5).fill('ok')].join()&&r.head==='YanlışSoru 6','sonuç: sayılar, süre, önce yanlış ve boşlar, soru numarası yazılı',r);
+  ok(r.sent&&r.tr&&r.mean&&r.mine&&r.nomine&&!r.syn&&!r.yds&&r.sc==='75'&&r.home&&r.study==='Kaçırdıklarımı çalış','sonuç: dolu cümle, çeviri, tüm anlamlar, seçtiğin şık',r);
   await p.screenshot({path:OUT+'deneme_sonuc_genis.png'});
   await G(()=>{currentGameInstance._finish(); currentGameInstance._commit(); window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}));});
-  await p.click('#me-study-btn'); await p.waitForSelector('#blank-options-container .game-option-btn');
+  await p.waitForTimeout(450); await p.click('#me-study-btn'); await p.waitForSelector('#blank-options-container .mq-opt');
   r=await G((want)=>{const g=currentGameInstance; return [g.constructor.name,g.queue.length,g.queue.every(e=>want.includes(e.word.en)),LOG.length];},words.bad.concat(words.blank));
   ok(JSON.stringify(r)==='["FillBlanksGame",15,true,0]','Kaçırdıklarımı Çalış: yanlış + boş ile alıştırma; çift kayıt yok',r);
   await G(()=>{closeGame(); LOG.length=0; STATS.length=0;});
@@ -97,8 +100,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(async(w)=>{await WordProgress.flush(); await new Promise(x=>setTimeout(x,300)); const j=await (await apiFetch('/api/words?progress=1')).json(); return [j.progress[w.ok[0]].correct,j.progress[w.bad[0]].wrong,!!j.progress[w.blank[0]]];},words);
   ok(JSON.stringify(r)==='[1,1,false]','sunucuda: doğru 1, yanlış 1, boş yok',r);
   // Yeni Deneme aynı süre seçimiyle
-  await exam(false); await p.click('#me-finish'); await p.click('#me-yes'); await p.click('#me-again-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam');
-  ok(await G(()=>currentGameInstance.timed===false&&currentGameInstance.endTime===0&&document.getElementById('me-timer').textContent==='Süresiz'),'süresiz: sayaç yok; Yeni Deneme aynı seçimle');
+  await exam(false); await p.click('#me-finish'); await p.waitForTimeout(450); await p.click('#me-yes'); await p.waitForTimeout(450); await p.click('#me-again-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam');
+  ok(await G(()=>currentGameInstance.timed===false&&currentGameInstance.endTime===0&&document.getElementById('me-timer').textContent===''&&document.getElementById('me-warn').hidden),'süresiz: sayaç yok; Yeni Deneme aynı seçimle');
   r=await G(()=>{const g=currentGameInstance; OFF+=3*3600000; g._tick(); const a=g.phase; g._finish(); return [a,g.usedMs>=3*3600000];});
   ok(r[0]==='exam'&&r[1],'süresiz deneme süreden bitmez, geçen süre tutulur',r);
   await G(()=>{closeGame(); LOG.length=0; STATS.length=0;});
@@ -106,10 +109,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // 4) süre
   await G(()=>fresh()); await exam();
   await G(()=>{OFF+=20*60000-59000; currentGameInstance._tick();});
-  ok(await G(()=>!document.getElementById('me-warn').hidden&&/Son 1 dakika/.test(document.getElementById('me-warn').textContent)&&/^⏱ 0:5\d$/.test(document.getElementById('me-timer').textContent)),'son 1 dakikada yazılı uyarı');
+  ok(await G(()=>!document.getElementById('me-warn').hidden&&/Son 1 dakika/.test(document.getElementById('me-warn').textContent)&&/^0:5\d$/.test(document.getElementById('me-timer').textContent)&&document.getElementById('me-timer').classList.contains('low')&&document.getElementById('mq-live').textContent==='Son 1 dakika'),'son 1 dakikada yazılı uyarı');
   const w1=await G(()=>choose(true)); await G(()=>document.getElementById('me-finish').click()); await G(()=>{OFF+=60000;}); await p.waitForSelector('#me-again-btn',{timeout:3000});
-  r=await G(()=>({h:document.querySelector('#game-stage h3').textContent,u:currentGameInstance.usedMs,c:!!document.getElementById('me-confirm'),log:LOG.splice(0)}));
-  ok(r.h==='Süre Doldu'&&r.u===20*60000&&!r.c&&r.log.length===1&&r.log[0][0]===w1,'süre dolunca (onay açıkken de) biter, cevaplar kaydedilir',r);
+  r=await G(()=>({h:document.querySelector('.mq-top h1').textContent,u:currentGameInstance.usedMs,c:!!document.getElementById('me-confirm'),log:LOG.splice(0)}));
+  ok(r.h==='Süre doldu'&&r.u===20*60000&&!r.c&&r.log.length===1&&r.log[0][0]===w1,'süre dolunca (onay açıkken de) biter, cevaplar kaydedilir',r);
   await G(()=>{closeGame(); STATS.length=0;}); await exam();
   r=await G(()=>{const g=currentGameInstance; Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'}); document.dispatchEvent(new Event('visibilitychange')); const e=g.endTime; OFF+=5*60000; const left=g.endTime-Date.now(); clearInterval(g.ticker); Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'visible'}); document.dispatchEvent(new Event('visibilitychange')); const a=[e===g.endTime,left<=15*60000,g.phase,document.getElementById('me-timer').textContent]; OFF+=16*60000; document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; return [...a,g.phase];});
   ok(r[0]&&r[1]&&r[2]==='exam'&&/1[45]:\d\d/.test(r[3])&&r[4]==='done','arkadayken süre akar; dönünce süre geçmişse hemen biter',r);
@@ -147,7 +150,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(JSON.stringify(r)==='["destroyed",false]','geç gelen cümle yanıtı başka oyunun üstüne yazmaz',r);
   await p.route('**/sentences.json',x=>x.abort()); await G(()=>{SentenceBank.map=null;SentenceBank.loading=null; launchGame('fill-blanks');}); await p.waitForFunction(()=>/indirilemedi/.test(document.getElementById('fb-exam-why').textContent));
   ok(await G(()=>document.getElementById('fb-exam-btn').disabled),'cümle dosyası inmezse Mini Deneme pasif, nedeni yazılı');
-  await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .game-option-btn'); ok(true,'Alıştırma yine açılır'); await p.unroute('**/sentences.json');
+  await p.waitForTimeout(450); await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .mq-opt'); ok(true,'Alıştırma yine açılır'); await p.unroute('**/sentences.json');
 
   // 6b) deneme ortasında "Çıkış": cevap oturum kapanmadan yazılır ve sunucuya ulaşır
   await G(()=>{fresh(); bank(60); LOG.length=0;}); await exam(); const last=await G(()=>choose(true)); const sent=[]; p.on('request',q=>{if(q.method()==='POST'&&/api\/words$/.test(q.url())&&/"progress"/.test(q.postData()||''))sent.push(q.postData());});
@@ -171,18 +174,51 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
 
   // 8) telefon
   const m=await page(b,{...devices['iPhone 13'],serviceWorkers:'block'}); await login(m,'ayse','Ayse12345'); await m.waitForFunction(()=>WordStore.words.length>3000); m.setDefaultTimeout(8000); await m.evaluate(helpers);
-  const wide=()=>m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#game-stage *')].every(e=>{const r=e.getBoundingClientRect(); return !r.width||r.right<=innerWidth+1;}));
+  const wide=()=>m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('#game-stage *')].filter(e=>!e.closest('.me-map button')).every(e=>{const r=e.getBoundingClientRect(); return !r.width||r.right<=innerWidth+1;}));
   await m.evaluate(()=>{bank(60); launchGame('fill-blanks');}); await m.waitForSelector('#fb-exam-btn:not([disabled])'); await m.waitForTimeout(700); await m.screenshot({path:OUT+'deneme_secim.png'});
   ok(await wide()&&await m.evaluate(()=>document.getElementById('fb-exam-btn').getBoundingClientRect().bottom<=innerHeight),'telefonda seçim ekranı sığar');
-  await m.tap('#fb-exam-btn'); await m.waitForFunction(()=>currentGameInstance.phase==='exam');
+  await m.tap('#fb-exam-btn'); await m.waitForFunction(()=>currentGameInstance.phase==='exam'); await m.waitForTimeout(450);
+  // çift dokunuş koruması hızlı gezinmeyi engellemez
+  for(let i=0;i<3;i++) await m.tap('#me-next'); ok(await m.evaluate(()=>currentGameInstance.index===3),'Sonraki\'ye art arda dokunmak her seferinde ilerler');
   await m.evaluate(()=>{const g=currentGameInstance; const q=g.questions[2]; q.before='Although the committee had postponed the meeting twice, nobody managed to '; q.after=' the final report before Friday.'; g.questions[0].choice=1; g.questions[1].flag=true; g._go(2); choose(false); g.questions[2].flag=true; g._marks(); window.scrollTo(0,0);}); await m.waitForTimeout(900); await m.screenshot({path:OUT+'deneme_soru.png'});
   r=await m.evaluate(()=>({nav:Math.round(document.querySelector('.me-nav').getBoundingClientRect().bottom),opt:Math.round([...document.querySelectorAll('#me-options button')].pop().getBoundingClientRect().bottom),h:innerHeight,y:scrollY}));
   ok(r.nav<=r.h&&r.opt<=r.h&&r.y===0&&await wide(),'telefonda soru + 4 şık + ileri/geri kaydırmadan görünür, taşma yok',r);
-  await m.tap('#me-finish'); await m.waitForTimeout(300); await m.screenshot({path:OUT+'deneme_onay.png'});
+  const fin=await m.evaluate(()=>{const r=document.getElementById('me-finish').getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];});
+  await m.touchscreen.tap(...fin); await m.waitForTimeout(100);
+  const yes=await m.evaluate(()=>{const r=document.getElementById('me-yes').getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];});
+  await m.touchscreen.tap(...yes); ok(await m.evaluate(()=>currentGameInstance.phase==='exam'),'onay açılır açılmaz gelen dokunuş bitirmez');
+  await m.waitForTimeout(450); await m.screenshot({path:OUT+'deneme_onay.png'});
   ok(await m.evaluate(()=>{const r=document.getElementById('me-yes').getBoundingClientRect(); return r.top>0&&r.bottom<innerHeight&&document.elementFromPoint(r.left+5,r.top+5).id==='me-yes';}),'telefonda onay penceresi ekranda');
-  await m.tap('#me-yes'); await m.waitForSelector('#me-again-btn'); await m.waitForTimeout(1300); await m.screenshot({path:OUT+'deneme_sonuc.png'});
+  await m.tap('#me-yes'); await m.waitForSelector('#me-again-btn'); await m.waitForTimeout(500); await m.screenshot({path:OUT+'deneme_sonuc.png'});
   ok(await wide()&&await m.evaluate(()=>[...document.querySelectorAll('.me-res p')].every(e=>e.scrollWidth<=e.clientWidth+1)),'telefonda sonuç: taşma ve kesilme yok');
-  await m.screenshot({path:OUT+'deneme_sonuc_tam.png',fullPage:true});
+
+  // yerleşim ölçümü: yatay taşma, kesilme, üst üste binme, 44px'ten küçük ya da ekran dışındaki sabit düğme
+  const olc=pg=>pg.evaluate(()=>{const out=[],root=document.getElementById('mq'); const conf=document.getElementById('me-confirm'),scope=conf&&!conf.hidden?conf:root;
+    const vis=e=>{const r=e.getBoundingClientRect(); return r.width&&r.height&&getComputedStyle(e).visibility!=='hidden';};
+    for(const e of scope.querySelectorAll('*')){ if(!vis(e)||e.closest('svg,.me-map')) continue; const r=e.getBoundingClientRect(),n=(e.id||e.className||e.tagName);
+      if(r.right>innerWidth+1||r.left<-1) out.push('taşma '+n);
+      // yuvarlak düğme satır sonunda bilerek 10px dışarı taşar (.mq-ask, .mq-line)
+      if(!/^(SPAN|B|EM|I)$/.test(e.tagName)&&!e.matches('.mq-ask,.mq-line')&&e.clientWidth&&e.scrollWidth>e.clientWidth+1) out.push('kesilme '+n);
+      if(e.tagName==='BUTTON'&&(r.width<43.5||r.height<43.5)) out.push('küçük '+n+' '+Math.round(r.width)+'x'+Math.round(r.height)); }
+    for(const e of document.querySelectorAll('#me-map button')){const r=e.getBoundingClientRect(); if(r.width<43.5||r.height<43.5) out.push('küçük harita');}
+    const fixed=[...scope.querySelectorAll('button')].filter(b=>vis(b)&&!b.closest('.mq-page,.mq-word,.mq-why,.mq-opts,.me-map'));
+    for(const b of fixed){const r=b.getBoundingClientRect(); if(r.top<-1||r.bottom>innerHeight+1) out.push('ekran dışı '+(b.id||b.textContent));}
+    const box=[...fixed,...[...scope.querySelectorAll('.mq-word,.mq-why,.mq-opts,.mq-page,.me-map,.me-top,.me-legend,.me-nav,.ls-foot')].filter(vis)];
+    box.forEach((a,i)=>box.slice(i+1).forEach(c=>{ if(a.contains(c)||c.contains(a)) return; const x=a.getBoundingClientRect(),y=c.getBoundingClientRect(); if(Math.min(x.right,y.right)-Math.max(x.left,y.left)>1&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>1) out.push('üst üste '+(a.id||a.className)+' / '+(c.id||c.className)); }));
+    return out;});
+  const BOYUT=[[320,568,0],[360,640,0],[390,780,0],[320,568,21],[390,780,21]];
+  const boyutla=async(pg,[w,h,f])=>{await pg.setViewportSize({width:w,height:h}); await pg.evaluate(f=>{document.documentElement.style.fontSize=f?f+'px':''; const g=currentGameInstance; if(g&&g.root){const l=document.getElementById('me-options'); if(l) g._fitQuestion(); else g.fit();}},f); await pg.waitForTimeout(350);};
+  // boyutlar: ilk / orta / son soru, son 1 dakika, onay, sonuç
+  for(const s of BOYUT){ const ad=s.join('x');
+    await m.evaluate(()=>{closeGame(); bank(60); launchGame('fill-blanks');}); await m.waitForSelector('#fb-exam-btn:not([disabled])'); await boyutla(m,s);
+    await m.evaluate(()=>document.getElementById('fb-exam-btn').click()); await m.waitForFunction(()=>currentGameInstance.phase==='exam'); await boyutla(m,s);
+    for(const i of [0,9,19]){ await m.evaluate(i=>{const g=currentGameInstance; g.questions[i].before='Although the committee had postponed the meeting twice, nobody managed to '; g.questions[i].after=' the final report before Friday, so the members agreed to meet again.'; g.questions[i].choice=1; g.questions[i].flag=true; g._go(i);},i);
+      const r=await olc(m); const v=await m.evaluate(()=>{const a=document.querySelector('#me-map .now').getBoundingClientRect(),b=document.getElementById('me-map').getBoundingClientRect(),f=document.getElementById('me-finish').getBoundingClientRect(); return [a.left>=b.left-1&&a.right<=b.right+1,f.right<=innerWidth&&f.top>=0];});
+      ok(!r.length&&v[0]&&v[1],ad+' soru '+(i+1)+': düzgün, geçerli soru haritada görünür, Bitir görünür',[r,v]); }
+    await m.screenshot({path:OUT+'deneme_'+ad+'.png'});
+    await m.evaluate(()=>{const g=currentGameInstance; g.endTime=Date.now()+59000; g._tick();}); let r=await olc(m); ok(!r.length,ad+' son 1 dakika',r);
+    await m.evaluate(()=>currentGameInstance._ask()); r=await olc(m); ok(!r.length,ad+' onay',r);
+    await m.evaluate(()=>currentGameInstance._finish()); r=await olc(m); ok(!r.length,ad+' sonuç',r); }
   ok(m.errs.length===0,'telefonda sayfa hatası yok',m.errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

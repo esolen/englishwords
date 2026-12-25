@@ -20,9 +20,9 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(await page.evaluate(()=>{const s=meaningSet('yeterli, bol; geniş (alan)');return s.size===3&&s.has('geniş')&&s.has('bol');}),'anlam ayrıştırma: virgül, noktalı virgül, parantez');
 
   // 3) Boşluk Doldurma
-  await page.evaluate(()=>launchGame('fill-blanks')); await page.click('#fb-practice-btn'); await page.waitForTimeout(300);
-  const fb=await page.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>!SentenceBank.get(x)); if(!w) return null; g.queue[0]={word:w,repeat:0}; g.render(); return {tr:w.tr,en:w.en,txt:document.getElementById('game-stage').innerText,opts:g.q.options.map(o=>o.text),slot:document.getElementById('blank-placeholder').textContent.trim()};});
-  ok(fb&&fb.txt.includes(fb.tr)&&fb.opts.length===4&&fb.opts.includes(fb.en)&&fb.slot==='','Boşluk Doldurma: cümlesi olmayan kelime tüm anlamıyla sorulur, boşluk ipucu vermez',fb);
+  await page.evaluate(()=>launchGame('fill-blanks')); await page.waitForTimeout(450); await page.click('#fb-practice-btn'); await page.waitForTimeout(300);
+  const fb=await page.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>!SentenceBank.get(x)); if(!w) return null; g.queue[0]={word:w,repeat:0}; g.render(); return {tr:w.tr,en:w.en,txt:document.getElementById('game-stage').innerText,opts:g.q.options.map(o=>o.text),slot:!!document.querySelector('#game-stage .ls-gap, #blank-placeholder')};});
+  ok(fb&&fb.txt.includes(fb.tr)&&fb.opts.length===4&&fb.opts.includes(fb.en)&&!fb.slot,'Boşluk Doldurma: cümlesi olmayan kelime tüm anlamıyla sorulur, boşluk ipucu vermez',fb);
   await page.screenshot({path:OUT+'g_fill.png'});
   await page.evaluate(()=>closeGame());
 
