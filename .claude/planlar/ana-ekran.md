@@ -12,3 +12,9 @@ Yeni seçenekler: `arayuz-5-taslak.html` (`?t=1..5&p=1|2`): süreni seç, günü
 ## Güncel durum: "Sıradaki iş" (sade taslak A, koyu) uygulandı
 Üç sade taslaktan (`sade-taslak-a/b/c.html`) A seçildi ve koyu renklerle uygulamaya işlendi; gökyüzü görünümü kaldırıldı. Kurallar `AGENTS.md` →
 "Ana ekran ve menü". Yukarıdaki gökyüzü notları tarihçedir. Açık iş: bildirimlerin üst üste yığılması (ayrı madde).
+
+**Renk seçenekleri** (kullanıcı yerleşimi beğendi, koyu zemini "karartıcı" buldu; seçim bekleniyor). Sıra: zemin, yüzey, yazı, soluk, vurgu, çizgi, kenar, odak (`--hs-*`). Hepsi axe karşıtlık denetiminden geçti.
+1 Şimdiki `17202e 212c3d f4f6fa b7c2d4 ffc453 313d52 7383a0 9ec5ff` · 2 Deniz mavisi `1f4468 2a547c ffffff cfdeee ffd062 3b6690 8fb2d4 a9d3ff`
+3 Petrol yeşili `1c4b4d 275d5f ffffff cbe2e0 ffd062 37706f 86b5b2 a6e3da` · 4 Mürdüm `46365f 554575 ffffff ddd3ec ffc08a 675688 a996c9 d6c1ff`
+5 Aydınlık mavi `f2f6fc ffffff 16233b 4a5a74 2355c4 d3dcea 7787a3 2355c4` · 6 Aydınlık yeşil `eef6f0 ffffff 12291f 465e52 13694a cfe0d5 6f8a7c 13694a`
+Seçilince: `.hs-go:active` rengi, `theme-color`, `manifest.json`, `?v=` ve `CACHE_VERSION` de güncellenir.
