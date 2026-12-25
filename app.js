@@ -2038,8 +2038,6 @@ function launchGame(gameId, opts) {
   HomeScreen.closePool();
 
   updateGameScore(0);
-  const timerContainer = document.getElementById('game-timer-container');
-  if (timerContainer) timerContainer.classList.add('hidden');
 
   if (currentGameInstance && typeof currentGameInstance.destroy === 'function') {
     currentGameInstance.destroy();
@@ -3023,20 +3021,79 @@ function keepSceneVisible(scene, reduced) {
   if (top < 60) window.scrollBy({ top: top - 72, behavior: reduced ? 'auto' : 'smooth' });
 }
 
-// Çoktan Seçmeli (2D, tam ekran): üst yarı seviyenin rengi + soru, alt yarı koyu zeminde dört şık.
-//  * Doğruda satır seviye rengine dolar, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
-//  * Doğru/yanlış renkle değil işaret + yazıyla anlatılır (kırmızı/yeşil seviye renkleriyle karışır).
-class MultipleChoiceGame {
-  static OPTION_COUNT = 4;
-  static CORRECT_DELAY = 1250;      // doğru cevapta dolan satır bu kadar görünür
-  static SYN_CORRECT_DELAY = 1900;  // eş anlamlı modunda açıklamayı okumaya zaman
-  static WRONG_DELAY = 650;         // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
+// Tam ekran 2D oyun çerçevesi (.mq): Çoktan Seçmeli ve Zamana Karşı ortak kullanır.
+// Alt sınıf isterse this.cls (ek sınıf) ve this.back (kalıcı arka katman) verir.
+class MqScreen {
   static ICONS = {
     ok: '<path d="M4 12.500l5.500 5.500L20 7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
 
+  // ---------------------------------------------------------------- Çerçeve
+  get root() { return document.getElementById('mq'); }
+
+  icon(name) {
+    const d = MqScreen.ICONS[name] || FlashcardsGame.ICONS[name];
+    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  }
+
+  levelOf(word) { return Math.min(5, Math.max(1, Number(word && word.ydsLevel) || 1)); }
+
+  // Çerçeve bir kez kurulur, yalnızca içi değişir (ekran okuyucunun canlı bölgesi kalıcı olmalı)
+  frame(level, html) {
+    const stage = document.getElementById('game-stage');
+    if (!stage) return false;
+    // Önceki oyunun çerçevesi sahnede kalmış olabilir: yalnızca kendi kurduğumuz kullanılır
+    if (!this._root || this._root !== this.root) {
+      stage.innerHTML = `<div class="wk mq ${this.cls || ''}">${this.back || ''}<div class="mq-in" id="mq"></div><p class="mq-sr" id="mq-live" aria-live="polite"></p></div>`;
+      this._root = this.root;
+    }
+    const root = this.root;
+    root.dataset.level = level;
+    root.innerHTML = html;
+    this.on('mq-exit', () => closeGame());
+    return true;
+  }
+
+  on(id, fn) {
+    const el = document.getElementById(id);
+    // Fareyle/dokunarak basılan düğmede odak kalmasın: Enter yine "Devam" desin
+    if (el) el.addEventListener('click', (e) => { if (e.detail) el.blur(); fn(e); });
+  }
+
+  say(text) { const el = document.getElementById('mq-live'); if (el) el.textContent = text; }
+
+  exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" aria-label="Menüye dön">${this.icon('back')}</button>`; }
+
+  // Yazılar sığana kadar küçülür: önce soru, sonra alttaki metin. Kesilmez; en küçükte de sığmazsa kendi içinde kayar.
+  fit() {
+    const root = this.root, h = root && root.querySelector('.mq-word h1');
+    if (!h) return;
+    const word = root.querySelector('.mq-word'), low = root.querySelector('.mq-opts, .mq-why');
+    if (low) low.classList.remove('mq-enter');   // giriş hareketi ölçümü bozar (satırlar aşağıdayken taşmış görünür)
+    const n = h.textContent.length;
+    const wide = () => h.scrollWidth > h.clientWidth + 1;
+    const over = () => wide() || word.scrollHeight > word.clientHeight + 1 || (low && low.scrollHeight > low.clientHeight + 1);
+    let f = h.lang ? (n > 14 ? 46 : 60) : (n > 90 ? 26 : n > 40 ? 30 : 38);
+    let t = low ? parseFloat(getComputedStyle(low).fontSize) : 0;
+    const set = () => { h.style.fontSize = `${f}px`; if (low) low.style.fontSize = `${t}px`; };
+    set();
+    while (over() && (f > 26 || (wide() && f > 14))) { f -= 2; set(); }
+    while (low && over() && t > 15) { t -= 1; set(); }
+    while (over() && f > 18) { f -= 1; set(); }
+  }
+}
+
+// Çoktan Seçmeli (2D, tam ekran): üst yarı seviyenin rengi + soru, alt yarı koyu zeminde dört şık.
+//  * Doğruda satır seviye rengine dolar, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
+//  * Doğru/yanlış renkle değil işaret + yazıyla anlatılır (kırmızı/yeşil seviye renkleriyle karışır).
+class MultipleChoiceGame extends MqScreen {
+  static OPTION_COUNT = 4;
+  static CORRECT_DELAY = 1250;      // doğru cevapta dolan satır bu kadar görünür
+  static SYN_CORRECT_DELAY = 1900;  // eş anlamlı modunda açıklamayı okumaya zaman
+  static WRONG_DELAY = 650;         // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
   constructor() {
+    super();
     this.settings = QuizSettings.load();
     const all = WordStore.getWords();
     // Eş Anlamlılarla Çalış: yalnızca eş anlamlısı olan kelimeler, soru "≈ ?" biçiminde
@@ -3167,48 +3224,6 @@ class MultipleChoiceGame {
     return { word, isEnToTr, options };
   }
 
-  // Soru YALNIZCA burada üretilir. render() mevcut soruyu çizer; yıldız/ayar değişikliği şıkları değiştirmez.
-  _ensureQuestion() {
-    const word = this.words[this.currentIndex];
-    if (!this.currentQuestion || this.currentQuestion.word !== word) {
-      this.currentQuestion = this._buildQuestion(word);
-      this.answered = null;
-    }
-    return this.currentQuestion;
-  }
-
-  // ---------------------------------------------------------------- Çerçeve
-  get root() { return document.getElementById('mq'); }
-
-  icon(name) {
-    const d = MultipleChoiceGame.ICONS[name] || FlashcardsGame.ICONS[name];
-    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  }
-
-  levelOf(word) { return Math.min(5, Math.max(1, Number(word && word.ydsLevel) || 1)); }
-
-  // Çerçeve bir kez kurulur, yalnızca içi değişir (ekran okuyucunun canlı bölgesi kalıcı olmalı)
-  frame(level, html) {
-    const stage = document.getElementById('game-stage');
-    if (!stage) return false;
-    if (!this.root) stage.innerHTML = '<div class="wk mq"><div class="mq-in" id="mq"></div><p class="mq-sr" id="mq-live" aria-live="polite"></p></div>';
-    const root = this.root;
-    root.dataset.level = level;
-    root.innerHTML = html;
-    this.on('mq-exit', () => closeGame());
-    return true;
-  }
-
-  on(id, fn) {
-    const el = document.getElementById(id);
-    // Fareyle/dokunarak basılan düğmede odak kalmasın: Enter yine "Devam" desin
-    if (el) el.addEventListener('click', (e) => { if (e.detail) el.blur(); fn(e); });
-  }
-
-  say(text) { const el = document.getElementById('mq-live'); if (el) el.textContent = text; }
-
-  exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" aria-label="Menüye dön">${this.icon('back')}</button>`; }
-
   // ------------------------------------------------------------- Ayar ekranı
   modeWords(mode) { return this.pool.filter(w => mode.levels.includes(this.levelOf(w))); }
 
@@ -3319,24 +3334,6 @@ class MultipleChoiceGame {
       paint();   // yalnızca yıldız güncellenir: soru ve şıklar AYNI kalır
     });
     this.on('quiz-listen-btn', () => this.speakCurrent());
-  }
-
-  // Yazılar sığana kadar küçülür: önce soru, sonra alttaki metin. Kesilmez; en küçükte de sığmazsa kendi içinde kayar.
-  fit() {
-    const root = this.root, h = root && root.querySelector('.mq-word h1');
-    if (!h) return;
-    const word = root.querySelector('.mq-word'), low = root.querySelector('.mq-opts, .mq-why');
-    if (low) low.classList.remove('mq-enter');   // giriş hareketi ölçümü bozar (satırlar aşağıdayken taşmış görünür)
-    const n = h.textContent.length;
-    const wide = () => h.scrollWidth > h.clientWidth + 1;
-    const over = () => wide() || word.scrollHeight > word.clientHeight + 1 || (low && low.scrollHeight > low.clientHeight + 1);
-    let f = h.lang ? (n > 14 ? 46 : 60) : (n > 90 ? 26 : n > 40 ? 30 : 38);
-    let t = low ? parseFloat(getComputedStyle(low).fontSize) : 0;
-    const set = () => { h.style.fontSize = `${f}px`; if (low) low.style.fontSize = `${t}px`; };
-    set();
-    while (over() && (f > 26 || (wide() && f > 14))) { f -= 2; set(); }
-    while (low && over() && t > 15) { t -= 1; set(); }
-    while (over() && f > 18) { f -= 1; set(); }
   }
 
   speakCurrent() {
@@ -7190,234 +7187,33 @@ class StubbornReviewGame extends ReviewCenterGame {
 }
 
 // ============================================================================
-// ZAMANA KARŞI — 3D KUM SAATİ (Three.js, vendor/three-bundle.min.js, yalnızca bu oyunda yüklenir)
-// Yalnızca kalan süreyi çizer: set(oran, sn) / flow(akıyor mu) / burst('gain' | 'loss') / flip().
-// Oyun mantığı TimeAttackGame'de; WebGL yoksa süre çubuğu tek başına yeterlidir.
-// ============================================================================
-class HourglassScene3D {
-  static H = 1.32;                                     // bir haznenin yüksekliği
-
-  // Camın iç yarıçapı (y: boyundan uzaklık)
-  static radius(y) {
-    const t = Math.min(1, Math.abs(y) / HourglassScene3D.H);
-    return 0.055 + 0.68 * Math.pow(Math.sin(Math.min(1, t * 1.25) * Math.PI / 2), 1.5);
-  }
-
-  constructor(T, wrap, reducedMotion) {
-    this.T = T;
-    this.wrap = wrap;
-    this.still = !!reducedMotion;
-    this.disposables = [];
-    this.target = this.shown = 1;
-    this.sec = 99;
-    this.flowing = false;
-    this.flipT = 1;
-    this.shake = 0;
-    this.pulse = 0;
-    this.t = 0;
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    r.toneMapping = T.ACESFilmicToneMapping;
-    r.outputColorSpace = T.SRGBColorSpace;
-    r.domElement.className = 'ta3d-canvas';
-    this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(30, 0.6, 0.1, 40);
-    this._light();
-    this._build();
-    wrap.appendChild(r.domElement);
-    this.onResize = () => this.resize();
-    window.addEventListener('resize', this.onResize);
-    this.resize();
-    this._sand();
-    this.last = performance.now();
-    const loop = (now) => {
-      this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.last = now;
-      this.update(dt);
-      r.render(this.scene, this.camera);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  _keep(o) { this.disposables.push(o); return o; }
-  _mesh(geo, mat, x = 0, y = 0, z = 0) {
-    const m = new this.T.Mesh(this._keep(geo), mat);
-    m.position.set(x, y, z);
-    this.glass.add(m);
-    return m;
-  }
-
-  _light() {
-    const T = this.T, env = new T.Scene();
-    env.background = new T.Color(0x475569);
-    const geo = new T.BoxGeometry(1, 1, 1), mats = [];
-    [[0xffffff, 8, [0, 7, 3], [6, 0.2, 3]], [0xbfdbfe, 5, [-7, 1, 3], [0.2, 6, 2]], [0xfed7aa, 5, [7, 1, 2], [0.2, 6, 2]]].forEach(([c, k, p, s]) => {
-      const m = new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
-      mats.push(m);
-      const b = new T.Mesh(geo, m);
-      b.position.set(...p); b.scale.set(...s);
-      env.add(b);
-    });
-    const pm = new T.PMREMGenerator(this.renderer);
-    this.scene.environment = this._keep(pm.fromScene(env, 0.03)).texture;
-    pm.dispose(); geo.dispose(); mats.forEach(m => m.dispose());
-    const key = new T.DirectionalLight(0xffffff, 1.6);
-    key.position.set(-2, 4, 6);
-    this.scene.add(key);
-  }
-
-  _build() {
-    const T = this.T, H = HourglassScene3D.H;
-    this.glass = new T.Group();
-    this.scene.add(this.glass);
-    const brass = this._keep(new T.MeshStandardMaterial({ color: 0xd9a441, metalness: 1, roughness: 0.27 }));
-    [1, -1].forEach(s => {
-      this._mesh(new T.CylinderGeometry(0.98, 0.98, 0.16, 48), brass, 0, s * (H + 0.12), 0);
-      this._mesh(new T.CylinderGeometry(0.82, 0.82, 0.1, 48), brass, 0, s * (H + 0.24), 0);
-    });
-    for (let i = 0; i < 3; i++) {
-      const a = Math.PI / 2 + Math.PI + (i / 3) * Math.PI * 2;
-      this._mesh(new T.CylinderGeometry(0.055, 0.055, H * 2 + 0.2, 14), brass, Math.cos(a) * 0.86, 0, Math.sin(a) * 0.86);
-      this._mesh(new T.SphereGeometry(0.1, 16, 12), brass, Math.cos(a) * 0.86, 0, Math.sin(a) * 0.86);
-    }
-    const pts = [];
-    for (let i = 0; i <= 48; i++) { const y = -H + (i / 48) * 2 * H; pts.push(new T.Vector2(HourglassScene3D.radius(y) + 0.03, y)); }
-    const glassMat = this._keep(new T.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide }));
-    this._mesh(new T.LatheGeometry(pts, 48), glassMat).renderOrder = 3;
-    this.sandMat = this._keep(new T.MeshStandardMaterial({ color: 0xf5b638, roughness: 0.95, metalness: 0, emissive: 0xb45309, emissiveIntensity: 0.35, side: T.DoubleSide }));
-    this.top = new T.Mesh(new T.BufferGeometry(), this.sandMat);
-    this.bottom = new T.Mesh(new T.BufferGeometry(), this.sandMat);
-    this.stream = this._mesh(new T.CylinderGeometry(0.028, 0.04, 1, 8), this.sandMat);
-    this.glass.add(this.top, this.bottom);
-    // Saçılan kum taneleri
-    const N = this.N = 60;
-    this.p = { pos: new Float32Array(N * 3).fill(99), vel: new Float32Array(N * 3), life: new Float32Array(N) };
-    const g = this._keep(new T.BufferGeometry());
-    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3));
-    this.grainMat = this._keep(new T.PointsMaterial({ size: 0.09, color: 0xfcd34d, transparent: true, depthWrite: false }));
-    this.grains = new T.Points(g, this.grainMat);
-    this.grains.frustumCulled = false;
-    this.scene.add(this.grains);
-  }
-
-  // Kum yüzeylerini orana göre yeniden kurar
-  _sand() {
-    const T = this.T, H = HourglassScene3D.H, R = HourglassScene3D.radius;
-    const q = Math.max(0, Math.min(1, this.shown));
-    this.drawn = q;
-    const lathe = (list) => new T.LatheGeometry(list.map(([x, y]) => new T.Vector2(Math.max(0, x), y)), 36);
-    const N = 14;
-    // Üst hazne: boyundan yüzeye; ortası hafif çukur
-    const lv = Math.pow(q, 0.62) * (H - 0.22), up = [[0, 0]];
-    for (let i = 0; i <= N; i++) { const y = (i / N) * lv; up.push([R(y) - 0.015, y]); }
-    up.push([0, Math.max(0, lv - 0.16)]);
-    this.top.geometry.dispose();
-    this.top.geometry = lathe(up);
-    this.top.visible = q > 0.004;
-    // Alt hazne: tabandan yığına
-    const e = 1 - q, surf = -H + Math.pow(e, 1.25) * (H - 0.42), down = [[0, -H]];
-    for (let i = 0; i <= N; i++) { const y = -H + (i / N) * (surf + H); down.push([R(y) - 0.015, y]); }
-    this.peak = surf + Math.min(0.24, e * 1.6);
-    down.push([0, this.peak]);
-    this.bottom.geometry.dispose();
-    this.bottom.geometry = lathe(down);
-    this.bottom.visible = e > 0.004;
-    const len = -this.peak;
-    this.stream.scale.y = Math.max(0.01, len);
-    this.stream.position.y = -len / 2;
-  }
-
-  resize() {
-    const w = this.wrap.clientWidth || 100, h = this.wrap.clientHeight || 160;
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    this.camera.position.set(0, 0.55, Math.max(3.35 / 2 / half, 2.15 / 2 / half / this.camera.aspect) + 0.9);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.updateProjectionMatrix();
-  }
-
-  set(ratio, sec, warn = 10) { this.target = ratio; this.sec = sec; this.warn = warn; }
-  flow(on) { this.flowing = !!on; }
-  flip() { this.flipT = this.still ? 1 : 0; this.shown = this.target = 1; }
-
-  burst(kind) {
-    if (this.still) return;
-    const gain = kind === 'gain';
-    this.pulse = gain ? 1 : 0;
-    this.shake = gain ? 0 : 1;
-    this.grainMat.color.set(gain ? 0xfde68a : 0xfb7185);
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3, a = Math.random() * Math.PI * 2, s = 0.8 + Math.random() * 1.8;
-      this.p.pos[j] = Math.cos(a) * 0.5; this.p.pos[j + 1] = gain ? -0.8 : 0.5; this.p.pos[j + 2] = Math.sin(a) * 0.5 + 0.4;
-      this.p.vel[j] = Math.cos(a) * s * 0.7; this.p.vel[j + 1] = gain ? 2 + Math.random() * 2 : (Math.random() - 0.2) * 2; this.p.vel[j + 2] = Math.sin(a) * s * 0.5;
-      this.p.life[i] = 0.5 + Math.random() * 0.5;
-    }
-  }
-
-  update(dt) {
-    this.t += dt;
-    const k = 1 - Math.pow(0.004, dt);
-    this.shown += (this.target - this.shown) * k;
-    if (Math.abs(this.shown - this.drawn) > 0.003) this._sand();
-    this.flipT = Math.min(1, this.flipT + dt / 0.9);
-    const f = 1 - Math.pow(1 - this.flipT, 3);
-    this.shake = Math.max(0, this.shake - dt * 2.4);
-    this.pulse = Math.max(0, this.pulse - dt * 2);
-    this.glass.rotation.z = (1 - f) * Math.PI + Math.sin(this.t * 38) * this.shake * 0.09;
-    this.glass.rotation.y = this.still ? 0.3 : 0.3 + Math.sin(this.t * 0.5) * 0.25;
-    this.glass.scale.setScalar(1 + Math.sin(this.pulse * Math.PI) * 0.07);
-    this.stream.visible = this.flowing && this.shown > 0.004 && this.flipT >= 1;
-    const low = this.sec <= (this.warn || 10);
-    this.sandMat.color.set(low ? 0xf4511e : 0xf5b638);
-    this.sandMat.emissive.set(low ? 0xdc2626 : 0xb45309);
-    this.sandMat.emissiveIntensity = low && this.flowing && !this.still ? 0.55 + Math.sin(this.t * 9) * 0.35 : 0.35;
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3;
-      if (this.p.life[i] <= 0) { this.p.pos[j] = 99; continue; }
-      this.p.life[i] -= dt;
-      this.p.vel[j + 1] -= 5 * dt;
-      for (let c = 0; c < 3; c++) this.p.pos[j + c] += this.p.vel[j + c] * dt;
-    }
-    this.grains.geometry.attributes.position.needsUpdate = true;
-  }
-
-  dispose() {
-    cancelAnimationFrame(this.raf);
-    window.removeEventListener('resize', this.onResize);
-    this.top.geometry.dispose();
-    this.bottom.geometry.dispose();
-    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
-  }
-}
-
-// ============================================================================
-// MODÜL: ZAMANA KARŞI (geliştirilmiş)
-//  * 30 / 60 / 90 / 120 sn süre seçimi, 3-2-1 geri sayım, Date.now() bazlı sayaç.
-//  * Kelimeler hafıza motorundan (WordProgress.order): önce tekrar zamanı gelenler.
-//  * Yön: yeni kelimeler İngilizce→Türkçe; "Biliyor" ve üstü kelimeler bazen Türkçe→İngilizce.
-//  * Şıklar güvenli: doğru kelimeyle ortak anlamı olan kelime çeldirici olmaz; anlamların TAMAMI görünür.
-//  * Seri çarpanı (x1-x4) ve her 5'li seride +2 sn. Yanlışta -3 sn; açıklama "Devam" denene kadar
-//    kalır ve bu sırada sayaç durur. Kaçırılan kelime aynı turda birkaç soru sonra tekrar sorulur.
+// MODÜL: ZAMANA KARŞI (2D, .mq + .ta)
+//  * İki tür: süreyle (30-120 sn) ve 3 canla (soru başına 10-25 sn). Sayaç Date.now() bazlı.
+//  * Kalan süre arkadaki su seviyesidir; sayı da her zaman yazılıdır.
+//  * Kelimeler WordProgress.order'dan; "Biliyor" ve üstü bazen Türkçe→İngilizce sorulur.
+//  * Yanlışta süre durur, doğrusu "Devam" denene kadar kalır; kelime aynı turda yeniden sorulur.
 //  * Yanlış kelime turda yalnızca 1 kez "Zorlu Kelimeler"e yazılır. Rekor: time_attack_best_v1.
 // ============================================================================
-class TimeAttackGame {
+class TimeAttackGame extends MqScreen {
+  static BEST_KEY = 'time_attack_best_v1';     // süre → puan; 3 canlı turda anahtar 'can15' gibidir
+  static MODE_KEY = 'time_attack_mode_v1';
+  static SEC_KEY = 'time_attack_sec_v1';       // { sure: 60, can: 15 }: son seçilen süreler
+  static LIVES = 3;
+  static DURATIONS = { sure: [30, 60, 90, 120], can: [10, 15, 20, 25] };
+
   constructor() {
-    this.durations = [30, 60, 90, 120];
-    this.duration = 60;
+    super();
+    this.cls = 'ta';
+    this.back = '<div class="ta-water" id="ta-water" aria-hidden="true" style="transform:translateY(100%)"></div>';
     this.mode = 'sure';          // 'sure': toplam süre · 'can': 3 can, süre her soruda yeniden başlar
+    this.secs = { sure: 60, can: 15 };
+    this.duration = 60;
     this.lives = 0;
     this.endTime = 0;
     this.pausedLeft = null;
     this.tick = null;
     this.timers = [];
-    this.scene3d = null;
     this.awaitingContinue = false;
-    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.keyHandler = (e) => this.onKey(e);
     // Sekme/uygulama arka plana geçince süre durur, dönünce kaldığı yerden akar
     this.visibilityHandler = () => {
@@ -7427,13 +7223,6 @@ class TimeAttackGame {
     };
   }
 
-  static BEST_KEY = 'time_attack_best_v1';     // süre → puan; 3 canlı turda anahtar 'can15' gibidir
-  static MODE_KEY = 'time_attack_mode_v1';
-  static LIVES = 3;
-  static CAN_DURATIONS = [10, 15, 20, 25];
-
-  get stage() { return document.getElementById('game-stage'); }
-
   get can() { return this.mode === 'can'; }
   bestKey(sec = this.duration) { return this.can ? 'can' + sec : sec; }
 
@@ -7442,78 +7231,76 @@ class TimeAttackGame {
   }
 
   init() {
-    setGameHeader('Zamana Karşı', 'Süreyi seçin, seriyi koruyun, olabildiğince çok kelime bilin!');
-    this.toggleTimer(false);
+    setGameHeader('Zamana Karşı', 'Süre bitmeden bilin');
     window.addEventListener('keydown', this.keyHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
-    loadThree();   // süre seçilirken 3D kum saati insin
+    try {
+      this.mode = localStorage.getItem(TimeAttackGame.MODE_KEY) === 'can' ? 'can' : 'sure';
+      const old = JSON.parse(localStorage.getItem(TimeAttackGame.SEC_KEY) || '{}') || {};
+      for (const m of ['sure', 'can']) if (TimeAttackGame.DURATIONS[m].includes(old[m])) this.secs[m] = old[m];
+    } catch (e) { /* depolama kapalı */ }
     if (WordStore.getWords().length === 0 || WordStore.getAllWords().length < 4) {
-      this.stage.innerHTML = `<div class="text-center p-6 text-slate-300">Bu oyun için en az 4 kelime gerekli.
-        <div class="mt-4"><button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div></div>`;
+      this.phase = 'empty';
+      this.frame(1, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zamana Karşı</h1></div></div>
+        <div class="mq-page"><p class="mq-note">Bu oyun için en az 4 kelime gerekli.</p></div>`);
       return;
     }
-    try { this.mode = localStorage.getItem(TimeAttackGame.MODE_KEY) === 'can' ? 'can' : 'sure'; } catch (e) { /* depolama kapalı */ }
-    this.renderDurationSelect();
+    this.renderSetup();
   }
 
-  toggleTimer(show) {
-    const c = document.getElementById('game-timer-container');
-    if (c) c.classList.toggle('hidden', !show);
-  }
-
-  renderDurationSelect() {
+  // ------------------------------------------------------------- Ayar ekranı
+  renderSetup() {
     this.phase = 'select';
-    const synOn = !!synonymModeWords(WordStore.getWords());
-    const best = this.loadBest();
-    const desc = this.can ? { 10: 'Hızlı', 15: 'Normal', 20: 'Uzun', 25: 'Rahat' } : { 30: 'Hızlı tur', 60: 'Klasik', 90: 'Uzun tur', 120: 'Maraton' };
-    const modeBtn = (id, label) => `<button type="button" class="ta3d-mode" data-mode="${id}" aria-pressed="${this.mode === id}">${label}</button>`;
-    this.stage.innerHTML = `
-      <div class="w-full max-w-xl flex flex-col items-center text-center animate-pop">
-        <div class="w-16 h-16 rounded-2xl bg-red-500/20 text-red-400 mx-auto flex items-center justify-center mb-4">
-          <i data-lucide="timer" class="w-8 h-8"></i>
+    this.water(0);
+    const can = this.can, sec = this.secs[this.mode], best = this.loadBest()[this.bestKey(sec)];
+    const opt = (cls, data, label, on, extra = '') => `<button type="button" class="${cls} ${on ? 'on' : ''}" aria-pressed="${on}" ${data}>${label}${extra}</button>`;
+    if (!this.frame(1, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zamana Karşı</h1></div></div>
+      <div class="mq-page">
+        <h2>Nasıl oynayalım?</h2>
+        <div class="mq-modes">
+          ${opt('ta-mode', 'data-mode="sure"', 'Süreyle', !can, '<span>Tek toplam süre</span>')}
+          ${opt('ta-mode', 'data-mode="can"', '3 canla', can, '<span>Her soruya ayrı süre</span>')}
         </div>
-        <h3 class="text-2xl font-bold font-display text-white mb-3">Süre Seç</h3>
-        <div class="ta3d-modes" role="group" aria-label="Oyun türü">${modeBtn('sure', 'Süreyle')}${modeBtn('can', '3 canla')}</div>
-        ${synOn ? '<div class="syn-mode-chip mb-3">⇄ Eş anlamlı modu: kelimenin eş anlamlısını bulun</div>' : ''}
-        <p class="text-slate-400 text-sm mb-6">${this.can
-          ? 'Süre her soruda yeniden başlar. Yanlış cevapta ya da süre dolunca bir can gider; üç can bitince tur biter.'
-          : 'Kum bitmeden bilebildiğiniz kadar kelime bilin. Her 5 doğruda +2 sn; yanlışta −3 sn, ama siz doğru cevabı okurken süre durur.'}</p>
-        <div class="w-full grid grid-cols-2 gap-3 sm:gap-4">
-          ${(this.can ? TimeAttackGame.CAN_DURATIONS : this.durations).map(sec => `
-            <button class="ta-dur ta3d-dur group" data-duration="${sec}">
-              <span class="text-3xl font-extrabold font-display text-white group-hover:text-red-300 transition">${sec}</span>
-              <span class="text-xs font-semibold uppercase tracking-widest text-red-400">${this.can ? 'Saniye / soru' : 'Saniye'}</span>
-              <span class="text-[11px] text-slate-400 mt-1">${desc[sec]}${best[this.bestKey(sec)] ? ` · Rekor ${best[this.bestKey(sec)]}` : ''}</span>
-            </button>`).join('')}
-        </div>
-        <button onclick="closeGame()" class="mt-6 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
-      </div>`;
-    if (window.lucide) window.lucide.createIcons();
-    this.stage.querySelectorAll('.ta3d-mode').forEach(btn => btn.addEventListener('click', () => {
-      if (this.mode === btn.dataset.mode) return;
-      this.mode = btn.dataset.mode;
-      try { localStorage.setItem(TimeAttackGame.MODE_KEY, this.mode); } catch (e) { /* yoksay */ }
+        <h2>${can ? 'Soru başına saniye' : 'Kaç saniye?'}</h2>
+        <div class="mq-seg">${TimeAttackGame.DURATIONS[this.mode].map(n => opt('ta-dur', `data-duration="${n}"`, n, n === sec)).join('')}</div>
+        <p class="mq-note">${can
+          ? 'Yanlış cevapta ya da süre dolunca bir can gider. Üç can bitince tur biter.'
+          : 'Arka arkaya her 5 doğru 2 saniye kazandırır, yanlış cevap 3 saniye götürür.'} Doğrusunu okurken süre durur.</p>
+        ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
+        ${best ? `<p class="mq-note" id="ta-best">Bu seçimdeki rekorunuz ${best} puan.</p>` : ''}
+      </div>
+      <button type="button" class="mq-main" id="ta-start">Başla</button>`)) return;
+    const pick = (sel, fn) => this.root.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => {
+      fn(b);
+      try {
+        localStorage.setItem(TimeAttackGame.MODE_KEY, this.mode);
+        localStorage.setItem(TimeAttackGame.SEC_KEY, JSON.stringify(this.secs));
+      } catch (e) { /* yoksay */ }
       AudioService.playSfx('click');
-      this.renderDurationSelect();
-      const on = this.stage.querySelector('.ta3d-mode[aria-pressed="true"]');
+      this.renderSetup();
+      const on = this.root.querySelector(sel + '.on');
       if (on) on.focus({ preventScroll: true });
     }));
-    this.stage.querySelectorAll('.ta-dur').forEach(btn => btn.addEventListener('click', () => {
-      AudioService.playSfx('click');
-      const sec = parseInt(btn.dataset.duration, 10);
-      this.countdown(sec);
-    }));
+    pick('.ta-mode', b => { this.mode = b.dataset.mode; });
+    pick('.ta-dur', b => { this.secs[this.mode] = Number(b.dataset.duration); });
+    this.on('ta-start', () => this.countdown(this.secs[this.mode]));
   }
 
+  // 3-2-1: su yükselir, tur dolu ekranla başlar
   countdown(seconds) {
     this.phase = 'countdown';
     this._clearTimers();
-    this._frame(seconds);
+    this.water(0);
     let n = 3;
+    this.frame(1, `
+      <div class="mq-up"><div class="mq-top">${this.exitHtml()}</div><p class="ta-count" id="ta-count">${n}</p></div>`);
     const show = () => {
       if (this.phase !== 'countdown') return;
       if (n === 0) { this.startRound(seconds); return; }
-      this._roll(`<span class="ta3d-count">${n}</span>`);
+      const c = document.getElementById('ta-count');
+      if (c) c.textContent = n;
+      this.water((4 - n) / 3);
       AudioService.playSfx('click');
       n--;
       this._later(show, 600);
@@ -7529,11 +7316,11 @@ class TimeAttackGame {
     this.wrongCount = 0;
     this.combo = 0;
     this.maxCombo = 0;
-    this.bonusTime = 0;
     this.lives = TimeAttackGame.LIVES;
     this.missed = new Map();      // kelime anahtarı → kelime (turda yanlış yapılanlar)
     this.fixed = new Set();       // kaçırılıp aynı turda doğru bilinenler
     this.saved = null;
+    this.delta = null;
     this.awaitingContinue = false;
     this.autoPaused = false;
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
@@ -7543,45 +7330,37 @@ class TimeAttackGame {
     this.endTime = Date.now() + seconds * 1000;
     this.pausedLeft = null;
     if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
-    if (this.scene3d) { this.scene3d.flip(); this.scene3d.flow(true); }
-    this.toggleTimer(true);
     clearInterval(this.tick);
     this.tick = setInterval(() => this.updateClock(), 100);
     this.nextQuestion();
   }
 
+  // ------------------------------------------------------------------- Süre
   timeLeftMs() {
     return this.pausedLeft != null ? this.pausedLeft : Math.max(0, this.endTime - Date.now());
   }
-
-  pauseClock() {
-    if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs();
-    if (this.scene3d) this.scene3d.flow(false);
-  }
-  resumeClock() {
-    if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; }
-    if (this.scene3d) this.scene3d.flow(true);
-  }
+  pauseClock() { if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs(); }
+  resumeClock() { if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; } }
   addTime(ms) {
-    if (ms > 0) this.bonusTime += ms / 1000;
     if (this.pausedLeft != null) this.pausedLeft = Math.max(0, this.pausedLeft + ms);
     else this.endTime += ms;
     this.updateClock();
   }
 
+  // Kalan süre = arkadaki su seviyesi (0..1). Çerçevede kalıcı durur, soru değişince yeniden kurulmaz.
+  water(r) {
+    const el = document.getElementById('ta-water');
+    if (el) el.style.transform = `translateY(${((1 - r) * 100).toFixed(2)}%)`;
+  }
+
+  _ratio() { return Math.min(1, this.timeLeftMs() / (this.duration * 1000)); }
+
   updateClock() {
     if (this.phase !== 'play') return;
-    const left = this.timeLeftMs();
-    const sec = Math.ceil(left / 1000);
-    const disp = document.getElementById('game-timer-display');
-    if (disp) disp.textContent = sec;
-    const lbl = document.getElementById('ta-label');
-    if (lbl) lbl.textContent = sec + ' sn';
-    const bar = document.getElementById('ta-bar');
-    if (bar) bar.style.width = Math.min(100, left / (this.duration * 1000) * 100) + '%';
-    const root = document.getElementById('ta-scene');
-    if (root) root.parentElement.classList.toggle('low', sec <= (this.can ? 3 : 10));
-    if (this.scene3d) this.scene3d.set(Math.min(1, left / (this.duration * 1000)), sec, this.can ? 3 : 10);
+    const left = this.timeLeftMs(), sec = Math.ceil(left / 1000);
+    const lbl = document.getElementById('ta-sec');
+    if (lbl) { lbl.textContent = sec; lbl.classList.toggle('low', sec <= (this.can ? 3 : 10)); }
+    this.water(this._ratio());
     if (left <= 0 && this.pausedLeft == null) this._timeUp();
   }
 
@@ -7597,11 +7376,12 @@ class TimeAttackGame {
   _refill() {
     this.endTime = Date.now() + this.duration * 1000;
     this.pausedLeft = null;
-    if (document.hidden) { this.autoPaused = true; this.pauseClock(); } else if (this.scene3d) this.scene3d.flow(true);
+    if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
   }
 
   multiplier() { return Math.min(4, 1 + Math.floor(this.combo / 3)); }
 
+  // ------------------------------------------------------------------- Soru
   pickWord() {
     // Önce zamanı gelmiş tekrarlar (kaçırılan kelimeler 3 soru sonra geri gelir)
     const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
@@ -7625,7 +7405,7 @@ class TimeAttackGame {
       const sq = buildSynonymQuestion(word, 4);
       if (sq) { this.q = { word, dir: 'syn', syn: sq, options: sq.options, locked: false }; this.render(); return; }
     }
-    const stage = WordProgress.stageOf ? WordProgress.stageOf(word) : 0;
+    const stage = WordProgress.stageOf(word);
     const dir = stage >= 2 && Math.random() < 0.5 ? 'tr-to-en' : 'en-to-tr';
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
@@ -7637,119 +7417,45 @@ class TimeAttackGame {
     this.render();
   }
 
-  // Sahne geri sayımda bir kez kurulur; sorular aynı bloğun yeni yüzüne yazılır
-  _frame(seconds) {
-    this._dispose3D();
-    this.angle = 0;
-    this.face = 0;
-    this.stage.innerHTML = `
-      <div class="mc3d ta3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}" data-heat="1">
-        <div class="ta3d-hud">
-          <span class="ta3d-time"><i data-lucide="timer" class="w-4 h-4"></i> <span id="ta-label">${seconds} sn</span> <span id="ta-delta" class="ta3d-delta"></span></span>
-          ${this.can ? '<span id="ta-lives" class="ta3d-lives" role="img"></span>' : ''}
-          <span class="ta3d-streak">Seri <b id="ta-combo">0</b> <em id="ta-mult">x1</em></span>
-        </div>
-        <div class="ta3d-track"><div id="ta-bar" style="width:100%"></div></div>
-        <div id="ta-scene" class="ta3d-scene">
-          <div id="ta-glass" class="ta3d-glass" aria-hidden="true"></div>
-          <div class="ta3d-stage">
-            <div id="ta-tilt" class="ta3d-tilt">
-              <div id="ta-block" class="ta3d-block">
-                ${[0, 1, 2, 3].map(i => `<div class="ta3d-face" data-f="${i}" style="--a:${i * 90}deg"></div>`).join('')}
-                <div class="ta3d-side l"></div><div class="ta3d-side r"></div>
-              </div>
-            </div>
-          </div>
-          <div id="ta-explain" class="ta3d-explain hidden"></div>
-        </div>
-        <div class="mc3d-options" id="ta-options">
-          ${[0, 1, 2, 3].map(i => `<button class="game-option-btn mc3d-key" data-i="${i}" disabled>
-            <span class="mc3d-cap"><span class="mc3d-letter">${i + 1}</span><span class="mc3d-text">&nbsp;</span></span></button>`).join('')}
-        </div>
-        <p class="mc3d-kbd mt-3 text-[11px] text-slate-500">Klavye: 1-2-3-4 ile seç • yanlıştan sonra R ile dinle, Enter ile devam</p>
-      </div>`;
-    if (window.lucide) window.lucide.createIcons();
-    this.stage.querySelectorAll('#ta-options .game-option-btn').forEach(btn =>
-      btn.addEventListener('click', () => this.answer(parseInt(btn.dataset.i, 10))));
-    attachCardTilt(document.getElementById('ta-scene'), document.getElementById('ta-tilt'), this.reducedMotion);
-    const wrap = document.getElementById('ta-glass');
-    loadThree().then(T => {
-      if (!wrap || !wrap.isConnected || this.scene3d || (this.phase !== 'countdown' && this.phase !== 'play')) return;
-      if (!T) { wrap.classList.add('hidden'); return; }
-      try {
-        this.scene3d = new HourglassScene3D(T, wrap, this.reducedMotion);
-        if (this.phase === 'play') { this.updateClock(); this.scene3d.flow(this.pausedLeft == null); }
-      } catch (e) { console.warn('3D kum saati açılamadı:', e); this.scene3d = null; wrap.classList.add('hidden'); }
-    });
+  _topHtml() {
+    const lives = `<span class="ta-lives" id="ta-lives" role="img" aria-label="Kalan can: ${this.lives}">${Array.from({ length: TimeAttackGame.LIVES }, (_, i) => this.heart(i < this.lives)).join('')}</span>`;
+    return `<div class="mq-top">${this.exitHtml()}
+        <span class="ta-time"><b id="ta-sec">${Math.ceil(this.timeLeftMs() / 1000)}</b> sn</span>
+        <span class="ta-delta" id="ta-delta">${this._deltaText()}</span>
+        ${this.can ? lives : ''}<span class="ta-score"><b id="ta-score">${this.score}</b> puan</span></div>`;
   }
 
-  _dispose3D() { if (this.scene3d) { this.scene3d.dispose(); this.scene3d = null; } }
-
-  // Bloğu bir çeyrek yuvarlayıp yeni yüze yazar. Uzun anlam için blok büyür; metin kesilmez.
-  _roll(html) {
-    const block = document.getElementById('ta-block');
-    const scene = document.getElementById('ta-scene');
-    if (!block || !scene) return;
-    const prev = this.face;
-    this.face = (this.face + 1) % 4;
-    // Üstte kalan eski yüzün yazısı dönüş bitince silinir
-    this._later(() => { const o = block.querySelector(`[data-f="${prev}"]`); if (o && this.face !== prev) o.innerHTML = ''; }, 430);
-    const f = block.querySelector(`[data-f="${this.face}"]`);
-    f.innerHTML = `<div class="ta3d-inner">${html}</div>`;
-    const base = parseFloat(getComputedStyle(scene).getPropertyValue('--base')) || 180;
-    scene.style.setProperty('--h', Math.max(base, f.firstElementChild.offsetHeight + 22) + 'px');
-    this.angle -= 90;
-    block.style.transform = `translateZ(calc(var(--h) / -2)) rotateX(${this.angle}deg)`;
-    block.querySelectorAll('.ta3d-face').forEach(x => x.setAttribute('aria-hidden', x === f ? 'false' : 'true'));
+  heart(full) {
+    return `<svg class="${full ? 'full' : ''}" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.200-8.500 11.200-8.500 11.200z"/></svg>`;
   }
 
   render() {
-    const { word, dir, options } = this.q;
-    if (!document.getElementById('ta-block')) this._frame(this.duration);
-    const text = dir === 'tr-to-en' ? askTr(word) : word.en;
-    const st = WordProgress.stageOf(word);
-    const len = Math.max(6, ...String(text || '').split(/\s+/).map(x => x.length));
-    this._roll(`
-      <span class="ta3d-ask">${dir === 'syn' ? 'Eş anlamlısı hangisi?' : dir === 'en-to-tr' ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?'}</span>
-      <h2 class="ta3d-word ${dir === 'tr-to-en' ? 'tr' : ''}" style="--len:${len}">${escapeHtml(text)}</h2>
-      <span class="ta3d-stagename">${WordProgress.STAGE_ICONS[st]} ${WordProgress.STAGE_NAMES[st]}</span>`);
-    this.stage.querySelectorAll('#ta-options .game-option-btn').forEach((b, i) => {
-      const o = options[i];
-      b.className = 'game-option-btn mc3d-key';
-      b.disabled = !o;
-      b.classList.toggle('hidden', !o);
-      if (o) b.querySelector('.mc3d-text').textContent = o.text;
-    });
-    const ex = document.getElementById('ta-explain');
-    if (ex) { ex.classList.add('hidden'); ex.innerHTML = ''; }
-    this._hud();
+    const { word, dir, options } = this.q, en = dir !== 'tr-to-en', mult = this.multiplier();
+    const ask = dir === 'syn' ? 'Eş anlamlısı hangisi?' : en ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
+    if (!this.frame(1, `
+      <div class="mq-up">${this._topHtml()}
+        <div class="mq-word">
+          <h1 id="ta-word" ${en ? 'lang="en"' : ''}>${escapeHtml(en ? word.en : askTr(word))}</h1>
+          <div class="mq-ask"><span>${ask}</span><span class="ta-mult" id="ta-mult">${mult > 1 ? `${mult} kat puan` : ''}</span></div>
+        </div>
+      </div>
+      <div class="mq-opts" id="ta-options">
+        ${options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${dir === 'en-to-tr' ? '' : 'lang="en"'}>${escapeHtml(o.text)}</span></button>`).join('')}
+      </div>`)) return;
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
+    this.fit();
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play') this.fit(); });
+    updateGameScore(this.score);
     this.updateClock();
   }
 
-  _hud() {
-    updateGameScore(this.score);
-    const mult = this.multiplier();
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('ta-combo', this.combo);
-    set('ta-mult', 'x' + mult);
-    const hearts = document.getElementById('ta-lives');
-    if (hearts) {
-      hearts.innerHTML = Array.from({ length: TimeAttackGame.LIVES }, (_, i) => `<b class="${i < this.lives ? '' : 'off'}">${i < this.lives ? '♥' : '♡'}</b>`).join('');
-      hearts.setAttribute('aria-label', `Kalan can: ${this.lives}`);
-    }
-    const root = this.stage && this.stage.querySelector('.ta3d');
-    if (root) root.dataset.heat = mult;     // seri arttıkça blok ısınır
-  }
-
-  // Soru değişse de yazı görünür kalır (eskiden 0,26 sn'de siliniyordu)
-  flashDelta(text, good) {
-    const el = document.getElementById('ta-delta');
-    if (!el) return;
-    el.textContent = text;
-    el.className = 'ta3d-delta';
-    void el.offsetWidth;
-    el.className = `ta3d-delta show ${good ? 'good' : 'bad'}`;
-    if (this.scene3d) this.scene3d.burst(good ? 'gain' : 'loss');
+  // Kazanılan / kaybedilen süre yazısı soru değişse de kısa süre görünür kalır
+  _deltaText() { return this.delta && Date.now() < this.delta.until ? this.delta.text : ''; }
+  flashDelta(text) {
+    this.delta = { text, until: Date.now() + 1400 };
+    const paint = () => { const el = document.getElementById('ta-delta'); if (el) el.textContent = this._deltaText(); };
+    paint();
+    this._later(paint, 1450);
   }
 
   answer(i) {
@@ -7757,32 +7463,31 @@ class TimeAttackGame {
     if (this.timeLeftMs() <= 0) { this._timeUp(); return; }
     this.q.locked = true;
     const { word, dir, options } = this.q;
-    const skill = dir === 'tr-to-en' ? 'recall' : 'recognition';
     const key = WordProgress.key(word);
     this._mark(i);
-    if (options[i].correct) {
-      this.combo++;
-      this.maxCombo = Math.max(this.maxCombo, this.combo);
-      this.correctCount++;
-      this.score += 10 * this.multiplier();
-      AudioService.playSfx('correct');
-      if (this.missed.has(key)) this.fixed.add(key);
-      // Bu turda kaçırılmış kelimenin cevabı az önce görüldü: hafızayı ilerletmez
-      WordStore.recordSuccess(word.id, 'time-attack', this.missed.has(key) ? 'practice' : skill);
-      if (this.can) this.pauseClock();
-      else if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn', true); }
-      this._hud();
-      this._later(() => this.nextQuestion(), 260);
-      return;
-    }
-    this._miss(options[i]);
+    if (!options[i].correct) { this._miss(options[i]); return; }
+    this.combo++;
+    this.maxCombo = Math.max(this.maxCombo, this.combo);
+    this.correctCount++;
+    this.score += 10 * this.multiplier();
+    AudioService.playSfx('correct');
+    this.say('Doğru');
+    if (this.missed.has(key)) this.fixed.add(key);
+    // Bu turda kaçırılmış kelimenin cevabı az önce görüldü: hafızayı ilerletmez
+    WordStore.recordSuccess(word.id, 'time-attack', this.missed.has(key) ? 'practice' : dir === 'tr-to-en' ? 'recall' : 'recognition');
+    if (this.can) this.pauseClock();
+    else if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn'); }
+    const sc = document.getElementById('ta-score');
+    if (sc) sc.textContent = this.score;
+    updateGameScore(this.score);
+    this._later(() => this.nextQuestion(), 260);
   }
 
   _mark(i) {
-    const { options } = this.q;
-    this.stage.querySelectorAll('#ta-options .game-option-btn').forEach((b, k) => {
-      b.disabled = true;
-      b.classList.add(options[k] && options[k].correct ? 'correct' : k === i ? 'wrong' : 'dim');
+    this.root.querySelectorAll('.mq-opt').forEach((b, k) => {
+      const right = this.q.options[k].correct;
+      b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
+      if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
     });
   }
 
@@ -7800,39 +7505,40 @@ class TimeAttackGame {
     }
     this.retryQueue.push({ word, dueAt: this.asked + 3 });
     this.pauseClock();                       // öğrenme anı: "Devam" denene kadar sayaç durur
-    if (this.can) { this.lives--; this.flashDelta('−1 can', false); }
-    else { this.addTime(-3000); this.flashDelta('−3 sn', false); }   // önce durdur: son 3 sn'de de açıklama görünsün
-    this._hud();
-    this._later(() => this._explain(chosen), this.reducedMotion ? 0 : 380);
+    if (this.can) { this.lives--; }
+    else { this.addTime(-3000); this.flashDelta('−3 sn'); }   // önce durdur: son 3 sn'de de açıklama görünsün
+    this._later(() => this._explain(chosen), 550);
   }
 
   _over() { return this.can ? this.lives <= 0 : this.timeLeftMs() <= 0; }
 
   _explain(chosen) {
-    const el = document.getElementById('ta-explain');
-    if (!el || !this.q) return;
-    const { word, syn } = this.q;
-    const cw = chosen && chosen.word;
-    const last = this._over();
+    if (!this.q || this.phase !== 'play') return;
+    const { word, syn } = this.q, cw = chosen && chosen.word, last = this._over();
     const note = this.can
-      ? `${chosen ? 'Yanlış cevap' : 'Süre doldu'} · ${last ? 'canınız bitti' : `${this.lives} canınız kaldı`}`
-      : `Süre durdu${last ? ' · bu son soruydu' : ' · kelime birazdan geri gelecek'}`;
-    el.innerHTML = `
-      <p class="ta3d-explain-top">${note}</p>
-      <p class="ta3d-explain-main">${syn ? escapeHtml(synonymExplainText(syn)) : `<b>${escapeHtml(word.en)}</b> = ${escapeHtml(word.tr)}`}</p>
-      ${cw ? `<p class="ta3d-explain-sub">Seçtiğiniz: <b>${escapeHtml(cw.en)}</b> = ${escapeHtml(cw.tr)}</p>` : ''}
-      <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
-        <button id="ta-listen" class="mc3d-listen" title="Dinle (R)"><i data-lucide="volume-2" class="w-4 h-4"></i> Dinle</button>
-        <button id="ta-continue" class="mc3d-continue">${last ? 'Sonucu Gör' : 'Devam'} <span>Enter ↵</span></button>
-      </div>`;
-    el.classList.remove('hidden');
-    if (window.lucide) window.lucide.createIcons();
+      ? (last ? 'Canınız bitti.' : `${this.lives} canınız kaldı.`)
+      : (last ? 'Süre bitti, bu son soruydu.' : 'Süre durdu.');
+    this.frame(1, `
+      <div class="mq-up">${this._topHtml()}
+        <div class="mq-word">
+          <p class="mq-over">Doğrusu</p>
+          <div class="mq-line"><h1 lang="en">${escapeHtml(word.en)}</h1><button type="button" class="mq-round" id="ta-listen" aria-label="Dinle">${this.icon('sound')}</button></div>
+          <div class="mq-right">${syn ? `<span lang="en">${escapeHtml(syn.correct)}</span>` : escapeHtml(word.tr)}</div>
+        </div>
+      </div>
+      <div class="mq-why" id="ta-explain">
+        ${syn ? `<p>${escapeHtml(synonymExplainText(syn))}</p>` : ''}
+        ${chosen ? `<div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${escapeHtml(cw.tr)}` : ''}</span></div></div>` : '<p><strong>Süre doldu.</strong></p>'}
+        <p class="ta-note">${note}${last ? '' : ' Bu kelime birazdan yine sorulacak.'}</p>
+      </div>
+      <button type="button" class="mq-main" id="ta-continue">${last ? 'Sonucu gör' : 'Devam'}</button>`);
+    this.fit();
+    this.updateClock();
     this.awaitingContinue = true;
-    document.getElementById('ta-listen').addEventListener('click', () => AudioService.speak(word.en));
-    const c = document.getElementById('ta-continue');
-    c.addEventListener('click', () => this._continue());
-    c.focus({ preventScroll: true });
-    keepSceneVisible(document.getElementById('ta-scene'), this.reducedMotion);
+    this.say(`${chosen ? 'Yanlış' : 'Süre doldu'}. Doğrusu: ${word.en}, ${syn ? syn.correct : word.tr}. ${note}`);
+    this.on('ta-listen', () => AudioService.speak(word.en));
+    this.on('ta-continue', () => this._continue());
+    document.getElementById('ta-continue').focus({ preventScroll: true });
   }
 
   _continue() {
@@ -7848,9 +7554,13 @@ class TimeAttackGame {
 
   onKey(e) {
     // e.repeat: tuşa basılı tutmak sonraki soruları kendiliğinden cevaplamasın
-    if (this.phase !== 'play' || !this.q || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.phase !== 'play' || !this.q || e.ctrlKey || e.metaKey || e.altKey) return;
+    const enter = e.key === 'Enter' || e.key === ' ';
+    if (e.repeat) { if (enter) e.preventDefault(); return; }
     if (this.awaitingContinue) {
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); this._continue(); }
+      const other = e.target && e.target.closest && e.target.closest('button');
+      if (enter && other && other.id !== 'ta-continue') return;   // odaktaki düğme (dinle, geri) kendi işini yapsın
+      if (enter || e.key === 'ArrowRight') { e.preventDefault(); this._continue(); }
       else if (String(e.key).toLowerCase() === 'r') { e.preventDefault(); AudioService.speak(this.q.word.en); }
       return;
     }
@@ -7874,50 +7584,36 @@ class TimeAttackGame {
     return this.saved;
   }
 
+  // ------------------------------------------------------------------- Sonuç
   finish() {
     if (this.phase !== 'play') return;
     this.phase = 'over';
     this.awaitingContinue = false;
     clearInterval(this.tick);
     this._clearTimers();
-    this._dispose3D();
-    this.toggleTimer(false);
     AudioService.playSfx('win');
+    this.water(0);
     const { prev, isRecord } = this._save();
-    const total = this.correctCount + this.wrongCount;
-    const acc = total ? Math.round(this.correctCount / total * 100) : 0;
     const missed = Array.from(this.missed.values());
-    const stat = (label, val, cls) => `<div class="mc3d-stat"><p>${label}</p><b class="${cls}">${val}</b></div>`;
-    this.stage.innerHTML = `
-      <div class="mc3d text-center w-full max-w-lg mx-auto flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mc3d-medal-scene">
-          <div class="mc3d-medal ${isRecord ? 'gold' : acc >= 70 ? 'silver' : ''}" style="--pct:${acc}">
-            <div class="mc3d-medal-face"><span class="mc3d-medal-pct">${this.score}</span><span class="mc3d-medal-sub">${isRecord ? 'yeni rekor' : 'puan'}</span></div>
-          </div>
-        </div>
-        <h3 class="text-2xl font-bold font-display text-white mb-1">${this.can ? 'Tur bitti' : 'Süre Doldu!'}</h3>
-        <p class="text-slate-400 text-sm mb-4">${this.can ? `Üç canla ${this.correctCount} doğru.` : `${this.duration} saniyede ${this.correctCount} doğru.`}${isRecord ? (prev ? ` Eski rekorunuz ${prev}.` : '') : ` Rekorunuz ${prev}.`}</p>
-        <div class="w-full grid grid-cols-4 gap-2.5 mb-6">
-          ${stat('Başarı', '%' + acc, 'text-white')}${stat('Yanlış', this.wrongCount, 'text-rose-300')}
-          ${stat('En iyi seri', this.maxCombo, 'text-amber-300')}${this.can ? stat('Soru', total, 'text-emerald-300') : stat('Kazanılan', '+' + this.bonusTime + ' sn', 'text-emerald-300')}
-        </div>
-        ${missed.length ? `
-          <p class="w-full text-xs text-slate-400 text-left mb-1.5">Kaçırdığınız kelimeler (${missed.length})</p>
-          <div class="w-full space-y-1.5 max-h-56 overflow-y-auto mb-4 text-left">
-            ${missed.map(w => `<div class="px-3 py-2 rounded-lg bg-slate-900/70 border border-rose-500/30 text-sm">
-              <b class="text-rose-300">${escapeHtml(w.en)}</b> <span class="text-slate-300">— ${escapeHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? ' <span class="text-emerald-300 text-xs">düzeltildi</span>' : ''}</div>`).join('')}
-          </div>` : total ? '<p class="text-sm text-emerald-300 mb-4">Hiç kaçırdığınız kelime yok!</p>' : ''}
-        <div class="flex items-center justify-center gap-2 flex-wrap">
-          ${missed.length ? '<button id="ta-study" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Kaçırdıklarımı Çalış</button>' : ''}
-          <button id="ta-replay" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-semibold text-sm">Tekrar Dene</button>
-          <button id="ta-change" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm">Türü Değiştir</button>
-          <button onclick="closeGame()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
-    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    on('ta-replay', () => this.countdown(this.duration));
-    on('ta-change', () => this.renderDurationSelect());
-    on('ta-study', () => {
+    const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${prev} puandı` : 'İlk rekorunuz') : prev ? `Rekorunuz ${prev} puan` : '';
+    if (!this.frame(1, `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.can ? 'Tur bitti' : 'Süre doldu'}</h1></div>
+        <div class="mq-word"><p class="mq-big">${this.score}<small> puan</small></p>
+          <p class="mq-sum">${record ? record + '<br>' : ''}${this.correctCount} doğru, ${this.wrongCount} ${this.can ? 'kaçan' : 'yanlış'}${this.maxCombo > 1 ? `<br>En uzun seri ${this.maxCombo}` : ''}</p></div>
+      </div>
+      <div class="mq-page">
+        ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
+          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${escapeHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? '<small>Sonra doğru bildiniz</small>' : ''}</div>
+            <button type="button" class="mq-round ta-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}`
+        : this.correctCount ? '<p class="mq-note">Hepsini bildiniz.</p>' : ''}
+        <button type="button" class="ta-link" id="ta-change">Süreyi ya da türü değiştir</button>
+      </div>
+      ${missed.length ? '<button type="button" class="mq-main two" id="ta-study">Kaçırdıklarımı çalış</button>' : ''}
+      <button type="button" class="mq-main" id="ta-replay">Yeniden oyna</button>`)) return;
+    this.root.querySelectorAll('.ta-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
+    this.on('ta-replay', () => this.countdown(this.duration));
+    this.on('ta-change', () => this.renderSetup());
+    this.on('ta-study', () => {
       this.destroy();
       currentGameInstance = new ReviewCenterGame(missed);
       currentGameInstance.init();
@@ -7929,10 +7625,8 @@ class TimeAttackGame {
     this.phase = 'destroyed';
     clearInterval(this.tick);
     this._clearTimers();
-    this._dispose3D();
     window.removeEventListener('keydown', this.keyHandler);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
-    this.toggleTimer(false);
   }
 }
 

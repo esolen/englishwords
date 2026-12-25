@@ -692,7 +692,7 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 @media (prefers-reduced-motion: reduce) { .wk-next, .wk-card, .wk-flip { transition: none; } }
 
 /* ============================================================================
-   ÇOKTAN SEÇMELİ (.mq) — 2D, ana ekranla aynı deniz mavisi (--hs-*); çerçeveli şıklar
+   TAM EKRAN 2D OYUN ÇERÇEVESİ (.mq): Çoktan Seçmeli, Zamana Karşı — 2D, ana ekranla aynı deniz mavisi (--hs-*); çerçeveli şıklar
    Tam ekran çerçevesi .wk'den gelir. Gölge, derinlik, kırmızı/yeşil YOK. Vurgu rengi yalnızca ana düğmede.
    ============================================================================ */
 .wk.mq { --ease: cubic-bezier(.05,.7,.1,1); padding: 0; background: var(--hs-zemin); font-family: Inter, system-ui, sans-serif; }
@@ -791,6 +791,33 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
   .mq-big { font-size: 60px; }
 }
 @media (prefers-reduced-motion: reduce) { .mq *, .mq *::after { animation-duration: .01ms !important; animation-delay: 0s !important; } }
+
+/* ============================================================================
+   ZAMANA KARŞI (.ta) — .mq çerçevesi; kalan süre arkada alçalan sudur (tek renk, desen ve dalga yok)
+   ============================================================================ */
+.ta .mq-in { position: relative; z-index: 1; background: none; }   /* yazılar suyun önünde */
+.ta-water { position: absolute; inset: 0; background: var(--hs-yuzey); border-top: 2px solid var(--hs-cizgi); pointer-events: none; transition: transform .2s linear; }
+.ta .mq-round:active, .ta .mq-opts button:active { background: var(--hs-cizgi); }
+.ta .mq-top { flex-wrap: nowrap; gap: 10px; }
+.ta-time { font-size: 17px; font-weight: 600; white-space: nowrap; }
+.ta-time b { display: inline-block; min-width: 1.9em; padding: 1px 6px; border-radius: 10px; text-align: center; font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ta-time b.low { background: #fff; color: var(--hs-zemin); }
+.ta-delta { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.ta-score { font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 6px; }
+.ta-lives { display: flex; gap: 2px; }
+.ta-lives svg { fill: none; color: var(--hs-kenar); }
+.ta-lives svg.full { fill: currentColor; color: #fff; }
+.ta-mult { font-weight: 700; white-space: nowrap; }
+.ta-count { margin: auto; font-family: Outfit, Inter, system-ui, sans-serif; font-size: 140px; font-weight: 700; line-height: 1; }
+.ta .ta-count { margin: auto; }
+.ta .mq-modes span { text-align: right; }
+.ta .ta-note { padding-top: 14px; }
+.ta-link { min-height: 48px; margin-top: 8px; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: inherit; }
+.ta .mq-big small { font-size: 24px; }
+.mq-miss small { display: block; font-size: 15px; color: var(--hs-soluk); }
+.ta .mq-main.two { background: var(--hs-zemin); }
+@media (max-width: 350px) { .ta .mq-top { gap: 6px; } .ta-time b { font-size: 24px; } .ta-lives svg { width: 18px; } }
+@media (prefers-reduced-motion: reduce) { .ta-water { transition: none; } }
 
 /* Yönetim paneli: sözlük içe aktarma */
 .admin-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .78rem; color: #cbd5e1; cursor: pointer; }
@@ -1123,69 +1150,6 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
   .me .fb3d-board { min-height: 118px; padding: 10px 12px 12px; }
 }
 
-/* === Zamana Karşı 3D === (kum saati: HourglassScene3D; soru: yuvarlanan dört yüzlü blok) */
-.ta3d-explain { z-index: 3; align-self: center; margin: 6px 0; padding: 14px 16px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 8px 0 #4c0519, 0 22px 30px rgba(0,0,0,.5); animation: ta3dExplain .3s cubic-bezier(.2,.9,.3,1.2); }
-.ta3d-explain.hidden { display: none; }
-@keyframes ta3dExplain { from { transform: translateY(18px) scale(.9); opacity: 0; } }
-.ta3d-explain-top { font-size: .8rem; font-weight: 600; color: #fecdd3; }
-.ta3d-explain-main { margin-top: 5px; font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
-.ta3d-explain-sub { margin-top: 6px; font-size: .85rem; line-height: 1.4; color: #fecdd3; overflow-wrap: anywhere; }
-.ta3d-lives { font-size: 1.15rem; letter-spacing: 3px; color: #fb7185; }
-.ta3d-lives b.off { color: #94a3b8; }
-.ta3d-modes { display: flex; gap: 6px; width: 100%; max-width: 340px; margin: 0 auto 14px; padding: 4px; border-radius: 14px; background: #1e293b; border: 1px solid #475569; }
-.ta3d-mode { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; color: #cbd5e1; font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
-.ta3d-mode[aria-pressed="true"] { background: #f1f5f9; color: #0f172a; }
-.ta3d-mode:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .ta3d-explain { animation: none; } }
-.ta3d { --c1: #475569; --c2: #1e293b; --c3: #0f172a; }
-.ta3d[data-heat="2"] { --c1: #b45309; --c2: #78350f; --c3: #451a03; }
-.ta3d[data-heat="3"] { --c1: #c2410c; --c2: #7c2d12; --c3: #431407; }
-.ta3d[data-heat="4"] { --c1: #be185d; --c2: #831843; --c3: #4a044e; }
-.ta3d-hud { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 14px; font-weight: 700; color: #cbd5e1; }
-.ta3d-time { display: inline-flex; align-items: center; gap: 6px; color: #fcd34d; font-variant-numeric: tabular-nums; }
-.ta3d.low .ta3d-time { color: #fca5a5; }
-.ta3d-streak b { color: #fcd34d; }
-.ta3d-streak em { font-style: normal; margin-left: 4px; padding: 2px 8px; border-radius: 7px; color: #fff; background: var(--c1); transition: background .3s; }
-.ta3d-delta { opacity: 0; font-weight: 800; }
-.ta3d-delta.good { color: #6ee7b7; }
-.ta3d-delta.bad { color: #fda4af; }
-.ta3d-delta.show { animation: ta3dDelta 1.5s ease-out; }
-.mc3d-still .ta3d-delta.show { opacity: 1; }
-@keyframes ta3dDelta { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.ta3d-track { width: 100%; height: 8px; border-radius: 5px; overflow: hidden; background: #1e293b; margin-bottom: 22px; }
-#ta-bar { height: 100%; border-radius: 5px; background: linear-gradient(90deg, #f59e0b, #fcd34d); }
-.ta3d.low #ta-bar { background: linear-gradient(90deg, #dc2626, #fb7185); }
-.ta3d-scene { --base: 190; --h: 190px; width: 100%; display: grid; grid-template-columns: 124px 1fr; align-items: center; gap: 14px; margin-bottom: 34px; }
-.ta3d-glass { grid-area: 1 / 1; height: 200px; min-width: 0; }
-.ta3d-glass.hidden + .ta3d-stage { grid-column: 1 / -1; }
-.ta3d-canvas { width: 100%; height: 100%; display: block; }
-.ta3d-stage { grid-area: 1 / 2; min-width: 0; padding-right: 12px; perspective: 900px; perspective-origin: 50% 20%; }
-.ta3d-tilt { --rx: 0deg; --ry: 0deg; height: var(--h); transform-style: preserve-3d; transform: rotateX(calc(var(--rx) - 6deg)) rotateY(calc(var(--ry) - 6deg)); transition: transform .25s ease-out, height .25s; }
-.ta3d-block { position: relative; height: 100%; transform-style: preserve-3d; transform: translateZ(calc(var(--h) / -2)); transition: transform .42s cubic-bezier(.25,1.2,.45,1); }
-.ta3d-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 1px solid rgba(255,255,255,.2); background: linear-gradient(160deg, var(--c1), var(--c2) 55%, var(--c3)); transform: rotateX(var(--a)) translateZ(calc(var(--h) / 2)); -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
-.ta3d-side { position: absolute; top: 0; left: 50%; width: var(--h); height: 100%; margin-left: calc(var(--h) / -2); background: linear-gradient(180deg, var(--c2), var(--c3)); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; }
-.ta3d-side.l { left: 0; transform: rotateY(-90deg); }
-.ta3d-side.r { left: 100%; transform: rotateY(90deg); }
-.ta3d-inner { width: 100%; padding: 0 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.ta3d-ask { font-size: 13px; font-weight: 600; color: #e2e8f0; }
-.ta3d-word { max-width: 100%; font-size: min(2.5rem, calc((min(100vw, 576px) - 190px) / (var(--len, 8) * .6))); font-weight: 800; line-height: 1.12; color: #fff; overflow-wrap: anywhere; }
-.ta3d-word.tr { font-size: clamp(1.05rem, 4.6vw, 1.5rem); line-height: 1.28; }
-.ta3d-stagename { font-size: 12px; color: #e2e8f0; }
-.ta3d-count { font-size: 5.5rem; font-weight: 800; line-height: 1; color: #fcd34d; }
-.ta3d-explain { grid-area: 1 / 1 / 2 / 3; width: 100%; }
-.ta3d .mc3d-key:disabled .mc3d-cap { opacity: 1; }
-.ta3d .mc3d-key.dim .mc3d-cap { opacity: .5; }
-.ta3d-dur { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 18px 12px; border-radius: 18px; border: 1px solid #475569; background: linear-gradient(180deg, #334155, #1e293b); box-shadow: 0 8px 0 #0b1220; transition: transform .12s ease, box-shadow .12s ease, border-color .2s; }
-.ta3d-dur:hover { border-color: #f87171; transform: translateY(-2px); box-shadow: 0 10px 0 #0b1220; }
-.ta3d-dur:active { transform: translateY(6px); box-shadow: 0 2px 0 #0b1220; }
-@media (max-width: 639px) {
-  .ta3d-scene { --base: 146; --h: 146px; grid-template-columns: 88px 1fr; gap: 10px; margin-bottom: 26px; }
-  .ta3d-glass { height: 152px; }
-  .ta3d-track { margin-bottom: 16px; }
-  .ta3d-word { font-size: min(2rem, calc((100vw - 196px) / (var(--len, 8) * .6))); }
-  .ta3d-count { font-size: 4.5rem; }
-}
-
 /* === Kelime Kulesi (Eşleştirme) 3D === (kule: TowerScene3D; kartlar .mc3d-key ile ortak) */
 .mt3d-levels { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .mt3d .mt3d-level { flex-direction: column; justify-content: flex-end; gap: 2px; padding: 14px 8px; text-align: center; }
@@ -1202,7 +1166,8 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .mt3d-info .mt3d-time b { color: #fcd34d; font-size: 1.1rem; }
 .mt3d-best { color: #94a3b8; }
 .mt3d-time em { font-style: normal; font-weight: 800; color: #fda4af; opacity: 0; }
-.mt3d-time em.show { animation: ta3dDelta 1.5s ease-out; }
+@keyframes mt3dDelta { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.mt3d-time em.show { animation: mt3dDelta 1.5s ease-out; }
 .mt3d-tools { display: flex; gap: 8px; font-size: 12px; }
 .mt3d-canvas { width: 100%; height: 100%; display: block; }
 .mt3d-play { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 214px; perspective: 1300px; }

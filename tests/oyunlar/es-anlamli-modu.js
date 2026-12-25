@@ -53,8 +53,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Zamana Karşı
   await p.evaluate(()=>launchGame('time-attack')); await p.waitForTimeout(500);
-  ok(!!(await p.$('.syn-mode-chip')),'Zamana Karşı: eş anlamlı modu yazılır');
-  await p.click('.ta-dur[data-duration="30"]'); await p.waitForTimeout(2600);
+  ok(!!(await p.$('#ta-syn-note')),'Zamana Karşı: eş anlamlı modu yazılır');
+  await p.click('.ta-dur[data-duration="30"]'); await p.click('#ta-start'); await p.waitForTimeout(2600);
   ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'Zamana Karşı eş anlamlı sorar');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Günlük Tekrar

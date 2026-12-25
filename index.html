@@ -21,11 +21,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
-  <script src="vendor/ikonlar.js?v=10.2"></script>
+  <script src="vendor/ikonlar.js?v=10.3"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=10.2">
+  <link rel="stylesheet" href="style.css?v=10.3">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
-  <link rel="stylesheet" href="vendor/tailwind.css?v=10.2">
+  <link rel="stylesheet" href="vendor/tailwind.css?v=10.3">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
@@ -203,10 +203,6 @@
 
           <!-- Oyun Bilgi Göstergeleri (Skor, Can, Sayaç vs.) -->
           <div class="flex items-center space-x-2 sm:space-x-4">
-            <div id="game-timer-container" class="hidden items-center space-x-1.5 px-3 py-1 bg-slate-900 rounded-lg border border-slate-700 text-amber-400 text-sm font-mono font-bold">
-              <i data-lucide="clock" class="w-4 h-4"></i>
-              <span id="game-timer-display">60</span>s
-            </div>
             <div id="game-score-container" class="flex items-center space-x-1.5 px-3 py-1 bg-brand-500/20 rounded-lg border border-brand-500/40 text-brand-300 text-sm font-bold">
               <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
               <span>Skor:</span>
@@ -265,6 +261,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=10.2"></script>
+  <script src="app.js?v=10.3"></script>
 </body>
 </html>

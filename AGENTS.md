@@ -442,23 +442,22 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 
-## Zamana Karşı (`time-attack`, 3D kum saati)
+## Zamana Karşı (`time-attack`, `.ta`, 2D)
 
-- Seçim ekranında iki tür (`time_attack_mode_v1`): **Süreyle** (`sure`, aşağıdaki kurallar) ve **3 canla** (`can`; kaldırılan Kelime Bombası'nın yerine). Tanınmayan eski değer `sure` sayılır.
+- Tam ekran, Çoktan Seçmeli ile aynı çerçeve: ortak sınıf `MqScreen` (`frame`, `fit`, `icon`, `on`, `say`), stiller `.mq-*`. 3D, kırmızı/yeşil, desen, dalga YOK.
+- **Kalan süre = arkadaki su seviyesi** (`#ta-water`, `water(oran)`); sayı her zaman üstte yazar, son 10 sn'de (3 canla: 3 sn) sayı beyaz kutuya girer. Su `this.back` ile
+  çerçevede kalıcıdır, soru değişince yeniden kurulmaz. `.ta .mq-in` `z-index: 1` kalmalı, yoksa telefonda su yazıları örter.
+- Seçim ekranı: tür (`time_attack_mode_v1`), süre (`time_attack_sec_v1`), sonra "Başla". Türler: **Süreyle** (`sure`) ve **3 canla** (`can`; kaldırılan Kelime Bombası'nın yerine). Tanınmayan eski değer `sure` sayılır.
 - **3 canla:** soru başına 10/15/20/25 sn, her soruda dolu başlar (`_refill`). Yanlışta ya da süre dolunca (`_timeUp`) bir can gider, açıklama ve "Devam" aynıdır; can bitince tur biter. +2 / −3 sn yoktur, doğrudan sonra
   süre durur. Süre dolması `Confused`'a yazılmaz. Rekor aynı kayıtta `can15` gibi ayrı anahtarla durur. Test: `tests/oyunlar/zamana-karsi-can.js`.
-- 30/60/90/120 sn seçimi + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
+- 30/60/90/120 sn + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
 - Kelimeler `WordProgress.order(uniqueWords(...))`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
-- Seri çarpanı `1 + floor(seri/3)` (en çok x4), her 5'li seride +2 sn. Yanlış: −3 sn, sayaç durur ve `#ta-explain` (tüm anlamlar +
-  seçilen yanlış kelimenin anlamı) **"Devam" denene kadar** kalır; kelime 3 soru sonra aynı turda tekrar (`practice`).
-  Sıra önemli: önce `pauseClock()`, sonra `addTime(-3000)`; tersi olursa son 3 saniyede açıklama görünmeden tur biter.
-- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1` (süre bazlı); skor/rekor `_save()` ile bir kez,
-  yarıda çıkılırsa da yazılır. Bitişte "Kaçırdıklarımı Çalış" → `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer;
-  `e.repeat` yok sayılır (basılı tuş sonraki soruları cevaplamasın). Sekme arka plana geçince süre durur.
-- 3D: `HourglassScene3D` (Three.js; yalnızca çizer: `set/flow/burst/flip`; `dispose()` şart) + CSS 3D dört yüzlü blok (`.ta3d-*`).
-  Sahne `_frame()` ile turda bir kez kurulur; yeni soru `_roll()` ile sonraki yüze yazılır, uzun anlamda blok büyür (metin kesilmez).
-  `data-heat` = çarpan (renk). WebGL yoksa kum saati gizlenir, blok tam genişlik olur; süre çubuğu her zaman vardır.
+- Seri çarpanı `1 + floor(seri/3)` (en çok 4 kat), her 5'li seride +2 sn. Yanlış: −3 sn, sayaç durur, 0,55 sn sonra `_explain()` (tüm anlamlar + seçilen yanlış kelimenin anlamı)
+  **"Devam" denene kadar** kalır; kelime 3 soru sonra aynı turda tekrar (`practice`). Sıra önemli: önce `pauseClock()`, sonra `addTime(-3000)`; tersi olursa son 3 saniyede açıklama görünmeden tur biter.
+- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1`; skor/rekor `_save()` ile bir kez, yarıda çıkılırsa da yazılır. Bitişte "Kaçırdıklarımı çalış" →
+  `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer; `e.repeat` yok sayılır. Sekme arka plana geçince süre durur.
 - `uniqueWords(list)`: aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) turda bir kez sorulsun; oyun havuzlarında kullanın.
+- Test: `tests/oyunlar/zamana-karsi.js`.
 
 ## Kelime Kartları (`flashcards`, `.wk-*`)
 
