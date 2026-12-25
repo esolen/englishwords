@@ -78,8 +78,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{full(); launchGame('matching'); currentGameInstance.startGame(); let l=[]; for(let i=0;i<20;i++) l.push(...currentGameInstance._pickPairs(14).map(c=>c.word)); return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Kulesi',r);
   await G(()=>{full(); launchGame('time-attack');}); await p.waitForTimeout(450); await p.click('.ta-dur[data-duration="60"]'); await p.click('#ta-start'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance; const q=[g.q.word,...g.queue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===400,'Zamana Karşı (400 kuyruk)',r);
-  await G(()=>{window._lt=loadThree; loadThree=()=>Promise.resolve(null);});
-  await G(()=>{closeGame(); loadThree=window._lt;});
+  await G(()=>closeGame());
 
   // 10) giriş ekranı: seçici, tahmin, 7 çubuk
   r=await G(()=>{clean(30,30); const u=U(); const d=new Date(); const at=(i,ms)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+i).getTime()+ms; const P=WordProgress;

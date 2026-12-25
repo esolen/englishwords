@@ -35,7 +35,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Yalnızca ücretsiz (kullanıcı kuralı):** ücretli servis, abonelik, kredi ya da sonradan ücret çıkaran araç/model önerilmez, eklenmez.
 - **Ticari kullanıma uygun olmalı:** uygulama Android'de para kazanmak için yayımlanacak. Dışarıdan kod, veri, görsel ya da ses eklenmeden önce lisansı
   okunur; lisansı olmayan, "ticari olmaz" (NC) diyen ya da kaynağı belirsiz olan kullanılmaz. Önce rapor, sonra kullanıcı onayı, en son ekleme.
-- **Yeni tasarımlar 2D (kullanıcı kararı):** yeni 3D sahne ya da 3D efekt EKLENMEZ. Aşağıda anlatılan mevcut 3D sahneler, oyun sırası gelip kullanıcı onaylayana kadar olduğu gibi durur.
+- **Tasarımlar 2D (kullanıcı kararı):** yeni 3D sahne ya da 3D efekt EKLENMEZ. Uygulamada 3D sahne ve Three.js KALMADI; geri eklemeyin.
   Yeni ekranda `.claude/skills/` içindeki `frontend-design` (özgün görünüm), `motion-design` (hareket) ve `accessibility` (okunaklılık) becerilerine uyun; çelişkide bu dosyanın kuralları geçerlidir.
 - **"İncele / araştır / eksiği var mı" (kullanıcı isteği):** yalnızca kod okunmaz, uygulama açılıp GÖRÜLEREK incelenir: `node tests/araclar/gez-sunucusu.js`, sonra `ui-ux-audit` (ölçme), `adversarial-ux-test` (kullanıcı gibi gezme),
   `improve-retention` (ilk gün, geri dönüş), `game-changing-features` (15-20 fikir, en iyi 5'i ayrıntılı). Ajan modu kapalıyken bunları ana ajan yapar. Skill seçimlerinin nedeni: `.claude/planlar/skill-kararlari.md`.
@@ -143,7 +143,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
   seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
-  Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır). Kalan `.mc3d-*` stilleri İkizler Köprüsü'nündür, SİLMEYİN.
+  Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır).
 - Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
@@ -258,6 +258,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `ListSync` kuyruğu → `/api/statistics/remove-wrong`.
 - Tüm oyunlara ve `StepByStepLessonsGame` (kart + test aşaması) enjekte edilmiştir. DifficultWordsGame'in
   kendi butonu (`#diff-mastered-btn`) da `learnHardWord` kullanır.
+
+## Zorlu Kelimeler (`difficult-words`, `DifficultWordsGame`, `.dg`, 2D)
+
+- Kelimeler → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → anlamların tamamı + cümle (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
+- **İlerleme kaydı YAZMAZ;** yalnızca "Listeden çıkar" (`#diff-mastered-btn`, `learnHardWord`) listeyi değiştirir, bildirim kelimenin adını yazmaz. Tur açılıştaki listeyle döner (`deck`; `words` adını vermeyin, `resetModuleCaches` ezer).
+- Bitiş: "Hepsine baktınız." / "Zorlu listeniz boş." → "Günlük tekrara geç". Test: `tests/oyunlar/zorlu-kelimeler.js`.
 
 ## Zorluk seviyeleri (`api/_levels.js`)
 
@@ -450,7 +456,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `MqScreen.on(id, fn)` düğme içindir; pencere/çark olayları `_listen` ile bağlanır.
 - Eş anlamlı moduna uygun değil (`SYN_GAMES`'te yok). Test: `tests/oyunlar/kelime-carki.js`.
 
-## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
+## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, `.tb`, 2D)
 
 - Yazımı benzeyen kelimeleri ayırma. Oyunlar'da kendi satırı YOKTUR (kullanıcı kararı: oyun sayısı azaltıldı); yalnızca Günlük Tekrar giriş ekranındaki `#review-twin-btn` açar. 20'den az kelime görülmüşken ve eş anlamlı modunda düğme çıkmaz.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
@@ -459,7 +465,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   engeller, KALDIRMAYIN. Kodda sabit çift listesi yoktur.
 - Beceri `self` (iki şıkta şans %50: en çok Tanıdık), "Biliyor"+ kelimede `practice`. Yanlış: turda bir `recordMistake` + `Confused.add`; 4 soru sonra tekrar (`practice`).
   Çiftin ikisi de ilk seferde bilinirse `Confused.ease` sayıyı bir azaltır.
-- `TwinBridgeScene3D` (`BaseScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). `BaseScene3D` yalnızca İkizler'de kaldı.
+- Tam ekran, `MqScreen` çerçevesi (`.mq.tb`). Üst çubuğun yerinde küçük bir SVG köprü (`_bridgeHtml`, `aria-hidden`): kelime başına bir tahta; dolu = ilk seferde bilindi, boş çerçeve = kaçtı, çizgili = aynı turda düzeltildi; sayı yanında yazılıdır. Farklı harfler altı çizili ve kalın (renk tek işaret değil). Tanıtım ve yanlış açıklaması aynı sayfa düzenidir, "Devam" hep görünür. Kırmızı/yeşil, madalya YOK.
 - Test: `tests/oyunlar/ikizler-koprusu.js`.
 
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
@@ -620,5 +626,5 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
 - SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
 - `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).
-- İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası ve Three.js yalnızca daha önce açıldıysa.
+- İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası yalnızca daha önce açıldıysa.
 - Test: `tests/oyunlar/internetsiz.js`.

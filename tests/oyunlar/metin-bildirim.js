@@ -97,11 +97,11 @@ function tara(){
   const sev=await G(()=>{const all=[...Array(60)].map((_,i)=>({id:i,en:i<10?'b. c'+i:'word'+i,tr:'anlam '+i,ydsLevel:1}));
     return LevelTestGame.bank(all)[0].all.some(w=>w.en.includes('.'));});
   ok(sev===false,'seviye testinde noktalı kayıt sorulmaz');
-  const sonuc=(count)=>G(count=>{loadThree=()=>Promise.resolve(null); launchGame('level-test'); const g=currentGameInstance; g.sizes=[200,200,200,200,200]; g.log=[]; g.found={level:1,known:[0,0,0,0,0],count,n:20}; g._renderVerdict(true); const t=document.getElementById('game-stage').textContent; closeGame(); return t;},count);
+  const sonuc=(count)=>G(count=>{launchGame('level-test'); const g=currentGameInstance; g.sizes=[200,200,200,200,200]; g.log=[]; g.found={level:1,known:[0,0,0,0,0],count,n:20}; g._renderVerdict(true); const t=document.getElementById('game-stage').textContent; closeGame(); return t;},count);
   const az=await sonuc(0), cok=await sonuc(400);
   ok(!/tanesini tanıyorsunuz/.test(az)&&/en kolay kelimelerden başlıyoruz/.test(az)&&/Başlangıç noktanız/.test(az),'listenin %5\'inden azında tahmin cümlesi yazılmaz',az);
   ok(/yaklaşık 400 tanesini tanıyorsunuz/.test(cok),'yeterince bilinince yazılır');
-  ok(await G(()=>{loadThree=()=>Promise.resolve(null); launchGame('level-test'); const t=document.getElementById('game-stage').textContent; closeGame(); return !/dakika/.test(t)&&/En fazla \d+ soru\./.test(t);}),'ölçülmemiş süre yazılmaz');
+  ok(await G(()=>{launchGame('level-test'); const t=document.getElementById('game-stage').textContent; closeGame(); return !/dakika/.test(t)&&/En fazla \d+ soru\./.test(t);}),'ölçülmemiş süre yazılmaz');
   await G(()=>{HomeScreen.go('kelimeler'); const w=WordStore.words[0]; WordStore.recordMistake(w.id,'multiple-choice',undefined,{taught:true}); HomeScreen.showList('zorlu');}); await bekle(200);
   const z=await G(()=>{const e=document.getElementById('nav-difficult-btn'),c=getComputedStyle(e);return {h:e.getBoundingClientRect().height,k:parseFloat(c.borderTopWidth),g:!e.hidden}});
   ok(z.g&&z.h>=44&&z.k>0,'"Zorlu kelimeleri çalış" düğme gibi görünür',z); await p.screenshot({path:OUT+'metin-zorlu.png'});

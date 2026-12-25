@@ -1941,16 +1941,6 @@ const DEFAULT_CARD_ORDER = [
 // 8. Oyun Yöneticisi (Game Manager)
 const GAMES = {};
 
-// Three.js yalnızca 3D sahneli oyunlarda, ilk açılışta yüklenir (≈200 KB gzip). Yüklenemezse null döner, oyun düz görünümle sürer.
-let _threeP = null;
-function loadThree() {
-  if (!_threeP) {
-    _threeP = import('/vendor/three-bundle.min.js?v=r188')
-      .then(m => (m && m.WebGLRenderer ? m : null))
-      .catch(() => { _threeP = null; return null; });
-  }
-  return _threeP;
-}
 let currentGameInstance = null;
 
 // Aktif filtre anahtarı değiştiğinde çağrılır: modül içi soru kuyruklarını ve
@@ -3654,207 +3644,102 @@ class MultipleChoiceGame extends MqScreen {
 // ============================================================================
 // MODÜL 3: ZORLU KELİMELER (DIFFICULT WORDS SPECIAL FILTER)
 // ============================================================================
-class DifficultWordsGame {
+// Kelime Kartları'nın kartı (.wk): önce İngilizce, "Anlamını gör" ile anlamların tamamı ve örnek cümle. İlerleme YAZMAZ;
+// yalnızca "Listeden çıkar" (learnHardWord) listeyi değiştirir. Tur açılıştaki listeyle döner, çıkarılan kelime desteden düşer.
+class DifficultWordsGame extends MqScreen {
   constructor() {
-    this.words = WordStore.getDifficultWords();
+    super();
+    this.cls = 'rv dg';
+    this.deck = WordStore.getDifficultWords().slice();   // "words" değil: resetModuleCaches havuzla ezmesin
     this.currentIndex = 0;
     this.isFlipped = false;
+    this.onResize = () => { if (this.root && document.getElementById('wk-card')) WkCard.size(this.isFlipped); };
   }
 
   init() {
-    setGameHeader('Zorlu Kelimeler Modu', 'Zorlandığınız kelimeler burada toplanır');
+    setGameHeader('Zorlu Kelimeler', 'Zorlandığınız kelimeler burada toplanır');
+    window.addEventListener('resize', this.onResize);
+    SentenceBank.load().then(() => this._sentence());   // cümle dosyası inmezse kart cümlesiz çalışır
     this.render();
   }
 
+  get word() { return this.deck[this.currentIndex]; }
+
   render() {
-    const stage = document.getElementById('game-stage');
-    if (!stage) return;
-    this.words = WordStore.getDifficultWords();
-
-    if (this.words.length === 0) {
-      stage.innerHTML = `
-        <div class="text-center p-8 max-w-md animate-pop">
-          <div class="w-20 h-20 rounded-3xl bg-emerald-500/20 text-emerald-400 mx-auto flex items-center justify-center mb-4 border border-emerald-500/30 shadow-lg shadow-emerald-500/20">
-            <i data-lucide="party-popper" class="w-10 h-10"></i>
-          </div>
-          <h3 class="text-2xl font-bold font-display text-white mb-2">Harika! Tüm zorlu kelimeleri öğrendiniz. 🎉</h3>
-          <p class="text-slate-400 text-sm mb-6">Zorlu kelimeler havuzunuzdaki tüm kelimeleri başarıyla tamamladınız. Artık yeni oyunlar oynayarak kelime dağarcığınızı pekiştirebilirsiniz.</p>
-          <button onclick="closeGame()" class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-sm shadow-lg shadow-brand-600/30 transition transform active:scale-95">
-            Oyunlar Menüsüne Dön
-          </button>
-        </div>
-      `;
-      if (window.lucide) window.lucide.createIcons();
-      return;
-    }
-
-    if (this.currentIndex >= this.words.length) {
-      this.currentIndex = 0;
-    }
-
-    const word = this.words[this.currentIndex];
-
-    stage.innerHTML = `
-      <div class="w-full max-w-lg flex flex-col items-center">
-        <!-- Uyarı Bannerı -->
-        <div class="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between mb-4">
-          <div class="flex items-center gap-2 text-rose-400 text-xs font-semibold">
-            <i data-lucide="flame" class="w-4 h-4"></i>
-            <span>Zorlu Kelime (${this.currentIndex + 1} / ${this.words.length})</span>
-          </div>
-          <span class="text-[11px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded-full font-mono">${word.wrongCount} Yanlış Yapıldı</span>
-        </div>
-
-        <!-- 3D Kırmızı Kart -->
-        <div class="flashcard-wrapper transition-all duration-300 ${this.isFlipped ? 'flipped' : ''}" id="diff-card-element">
-          <div class="flashcard-inner">
-            <!-- Ön Yüz: Flexbox Düzeni -->
-            <div class="flashcard-face bg-gradient-to-br from-slate-900 via-rose-950/40 to-slate-900 border-rose-500/40 flex flex-col justify-between items-center p-6 w-full h-full">
-              <!-- Üst Başlık & Tip Rozeti -->
-              <div class="w-full flex items-center justify-between pb-2 border-b border-rose-500/20">
-                <span class="text-xs uppercase tracking-widest text-rose-400 font-bold flex items-center gap-1">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> İngilizce
-                </span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">Zorlu</span>
-              </div>
-
-              <!-- Orta İçerik: Kelime & Okunuş -->
-              <div class="my-auto text-center py-4">
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-2 font-display tracking-tight">${escapeHtml(word.en)}</h2>
-                <p class="text-base font-mono text-slate-400">${word.ipa ? `[${word.ipa}]` : ''}</p>
-              </div>
-
-              <!-- Alt Kısım: Ses & Çevir İpucu -->
-              <div class="w-full pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-                <button id="diff-listen-btn" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 transition flex items-center gap-1.5 font-medium" title="Sesli Oku">
-                  <i data-lucide="volume-2" class="w-4 h-4 text-rose-400"></i> Dinle
-                </button>
-                <span class="text-slate-400 flex items-center gap-1">
-                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Çevirmek için dokunun
-                </span>
-              </div>
-            </div>
-
-            <!-- Arka Yüz: Flexbox Düzeni (Türkçe Anlam) -->
-            <div class="flashcard-face bg-gradient-to-br from-rose-950 via-rose-900 to-red-950 border-rose-400/60 flex flex-col justify-between items-center p-6 w-full h-full" style="transform: rotateY(180deg)">
-              <!-- Üst Başlık -->
-              <div class="w-full flex items-center justify-between pb-2 border-b border-rose-400/20">
-                <span class="text-xs uppercase tracking-widest text-rose-200 font-bold flex items-center gap-1">
-                  <i data-lucide="languages" class="w-3.5 h-3.5"></i> Türkçe Karşılığı
-                </span>
-                <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-900/60 text-rose-200 border border-rose-400/30">Anlam</span>
-              </div>
-
-              <!-- Orta İçerik: Türkçe Anlam -->
-              <div class="my-auto text-center py-6 px-3">
-                <h2 class="text-3xl sm:text-4xl font-extrabold text-white font-display leading-tight">${trHtml(word.tr)}</h2>
-              </div>
-
-              <!-- Alt Kısım: Geri Çevir İpucu -->
-              <div class="w-full pt-3 border-t border-rose-800/60 flex items-center justify-between text-xs text-rose-200">
-                <span class="flex items-center gap-1 text-rose-300">
-                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Geri çevir
-                </span>
-                <span class="text-[11px] text-rose-200/80">Aşağıdan listeden çıkarabilirsiniz</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1. Bağımsız Satır: Öğrendim / Listeden Çıkar Butonu (Metinlerin Altında Bağımsız Blok) -->
-        <div class="w-full max-w-md mt-6 flex justify-center">
-          <button id="diff-mastered-btn" class="w-full py-3 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold shadow-xl shadow-emerald-600/30 transition transform active:scale-95 flex items-center justify-center gap-2 border border-emerald-400/40">
-            <i data-lucide="check-circle-2" class="w-5 h-5 text-white"></i>
-            <span>Öğrendim / Listeden Çıkar</span>
-          </button>
-        </div>
-
-        <!-- 2. Bağımsız Satır: Sabit ve Temiz Alt Gezinme Çubuğu (< Önceki, > Sonraki) -->
-        <div class="w-full max-w-md flex items-center justify-between gap-4 mt-4 pt-3 border-t border-slate-800/90">
-          <button id="diff-prev-btn" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition border border-slate-700 flex items-center gap-2 shadow-sm" ${this.currentIndex === 0 ? 'disabled style="opacity: 0.4"' : ''}>
-            <i data-lucide="chevron-left" class="w-4 h-4"></i> Önceki
-          </button>
-
-          <span class="text-xs text-slate-400 font-mono font-medium">${this.currentIndex + 1} / ${this.words.length}</span>
-
-          <button id="diff-next-btn" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold transition border border-slate-700 flex items-center gap-2 shadow-sm" ${this.currentIndex === this.words.length - 1 ? 'disabled style="opacity: 0.4"' : ''}>
-            Sonraki <i data-lucide="chevron-right" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-    `;
-
-    if (window.lucide) window.lucide.createIcons();
-    this.bindEvents(word);
+    if (!this.deck.length) { this._renderEnd('Zorlu listeniz boş.'); return; }
+    if (this.currentIndex >= this.deck.length) { this._renderEnd('Hepsine baktınız.'); return; }
+    this.isFlipped = false;
+    const word = this.word, n = this.currentIndex + 1, total = this.deck.length;
+    const listen = `<button type="button" class="wk-sound dg-listen" aria-label="Dinle" title="Dinle">${this.icon('sound')}</button>`;
+    const next = [this.deck[n], this.deck[n + 1]];
+    if (!this.frame(this.levelOf(word), `
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}
+        <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${n / total})"></i></div>
+        <span class="mq-no" aria-label="Kart ${n} / ${total}">${n}/${total}</span></div></div>
+      ${WkCard.html({ word, next, front: WkCard.wordFront(word, listen), back: WkCard.back(word, listen, ''), know: '', hard: '' })}
+      <div class="dg-nav">
+        <button type="button" class="wk-dark" id="diff-prev-btn" ${this.currentIndex ? '' : 'disabled'}>Önceki</button>
+        <button type="button" class="wk-dark" id="diff-mastered-btn">Listeden çıkar</button>
+        <button type="button" class="wk-main" id="diff-main-btn">Anlamını gör</button>
+      </div>`)) return;
+    this._sentence();
+    WkCard.size(false);
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.word === word && document.getElementById('wk-card')) WkCard.size(this.isFlipped); });
+    this.root.querySelectorAll('.dg-listen').forEach(b => b.addEventListener('click', () => AudioService.speak(word.en)));
+    document.getElementById('wk-card').addEventListener('click', (e) => { if (!e.target.closest('button')) this._flip(); });
+    this.on('diff-main-btn', () => (this.isFlipped ? this._go(1) : this._flip()));
+    this.on('diff-prev-btn', () => this._go(-1));
+    this.on('diff-mastered-btn', () => this._remove());
   }
 
-  bindEvents(word) {
-    const card = document.getElementById('diff-card-element');
-    const listenBtn = document.getElementById('diff-listen-btn');
-    const prevBtn = document.getElementById('diff-prev-btn');
-    const nextBtn = document.getElementById('diff-next-btn');
-    const masteredBtn = document.getElementById('diff-mastered-btn');
-
-    if (card) {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('#diff-listen-btn')) return;
-        this.isFlipped = !this.isFlipped;
-        card.classList.toggle('flipped', this.isFlipped);
-        AudioService.playSfx('click');
-      });
-    }
-
-    if (listenBtn) {
-      listenBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        AudioService.speak(word.en);
-      });
-    }
-
-    if (prevBtn && this.currentIndex > 0) {
-      prevBtn.addEventListener('click', () => {
-        this.currentIndex--;
-        this.isFlipped = false;
-        AudioService.playSfx('click');
-        this.render();
-      });
-    }
-
-    if (nextBtn && this.currentIndex < this.words.length - 1) {
-      nextBtn.addEventListener('click', () => {
-        this.currentIndex++;
-        this.isFlipped = false;
-        AudioService.playSfx('click');
-        this.render();
-      });
-    }
-
-    const handleLearnWord = async (e) => {
-      if (e) e.stopPropagation();
-      // 1. Şık kaybolma efekti (fade-out animasyonu)
-      if (card) {
-        card.style.opacity = '0';
-        card.style.transform = 'scale(0.9)';
-      }
-
-      AudioService.playSfx('win');
-      // 2. Neon PostgreSQL'den, yerel durumdan ve localStorage yedeğinden anlık sil
-      WordStore.learnHardWord(word);
-      showToast(`"${word.en}" zorlu kelimelerden silindi! 🎉`, 'success');
-      updateHeaderBadges();
-
-      setTimeout(() => {
-        this.isFlipped = false;
-        this.render();
-      }, 350);
-    };
-
-    if (masteredBtn) {
-      masteredBtn.addEventListener('click', handleLearnWord);
+  _sentence() {
+    if (this.root && document.getElementById('wk-card') && this.word) {
+      WkCard.sentence(SentenceBank.get(this.word));
+      WkCard.size(this.isFlipped);
     }
   }
 
-  destroy() {}
+  _flip() {
+    const main = document.getElementById('diff-main-btn');
+    if (!main) return;
+    this.isFlipped = !this.isFlipped;
+    WkCard.turn(this.isFlipped);
+    WkCard.size(this.isFlipped);
+    main.textContent = this.isFlipped ? 'Sonraki' : 'Anlamını gör';
+    TapGuard.arm(main);   // çift dokunuş "Sonraki"ye geçip kartı atlatmasın
+    AudioService.playSfx('click');
+  }
+
+  _go(step) {
+    this.currentIndex = Math.max(0, this.currentIndex + step);
+    AudioService.playSfx('click');
+    this.render();
+  }
+
+  _remove() {
+    const word = this.word;
+    if (!word) return;
+    AudioService.playSfx('win');
+    WordStore.learnHardWord(word);
+    this.deck.splice(this.currentIndex, 1);
+    showToast('Kelime zorlu listenizden çıkarıldı.', 'success');   // kelimenin adı yazılmaz
+    updateHeaderBadges();
+    this.render();
+  }
+
+  _renderEnd(title) {
+    if (!this.frame(2, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zorlu kelimeler</h1></div></div>
+      <div class="ls-state"><h2>${title}</h2></div>
+      <div class="ls-foot">
+        <button type="button" class="wk-main" id="diff-review-btn">Günlük tekrara geç</button>
+        <button type="button" class="wk-dark" id="diff-home-btn">Ana ekrana dön</button>
+      </div>`)) return;
+    this.say(title);
+    this.on('diff-review-btn', () => launchGame('review-center'));
+    this.on('diff-home-btn', () => closeGame());
+  }
+
+  destroy() { window.removeEventListener('resize', this.onResize); }
 }
 
 
@@ -5132,235 +5017,6 @@ class MiniExamGame extends MqScreen {
 GAMES['matching'] = MatchingGame;
 GAMES['fill-blanks'] = FillBlanksGame;
 
-
-
-
-
-// ============================================================================
-// ORTAK 3D SAHNE — İkizler Köprüsü ve Kelime Çarkı'nın çizim araçları: ışık, biçim birleştirme, çoklu çizim, kâşif, parçacık.
-// Yalnızca çizer. Dışarıdan model ya da doku alınmaz, biçimler kodla üretilir. Alt sınıf `_world()` ve `render()` yazar.
-// ============================================================================
-class BaseScene3D {
-  constructor(T, wrap, game) {
-    this.T = T; this.game = game; this.wrap = wrap;
-    this.t = 0; this.frames = []; this.warm = 0; this.low = false; this.disposables = [];
-    this.mobile = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
-    const r = this.renderer = new T.WebGLRenderer({ antialias: !this.mobile, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.mobile ? 1.5 : 2));
-    r.toneMapping = T.ACESFilmicToneMapping;
-    r.toneMappingExposure = 1.02;
-    r.outputColorSpace = T.SRGBColorSpace;
-    r.shadowMap.enabled = true;
-    this.canvas = r.domElement;
-    this.canvas.className = 's3d-canvas';
-    this.onLost = (e) => { e.preventDefault(); this.lost = true; game.sceneLost(); };
-    this.canvas.addEventListener('webglcontextlost', this.onLost);
-    wrap.insertBefore(this.canvas, wrap.firstChild);
-    this.scene = new T.Scene();
-    this.scene.background = new T.Color(0x3d5a86);
-    this.camera = new T.PerspectiveCamera(38, 1, 0.1, 160);
-    this.m = new T.Matrix4(); this.q = new T.Quaternion(); this.v = new T.Vector3(); this.s = new T.Vector3();
-    this.e = new T.Euler(); this.c = new T.Color();
-    this._light();
-    this._world();
-    this._hero();
-    this._effects();
-    try {
-      // Bilgisayarda kenar yumuşatma ışıma katmanında da sürsün
-      this.composer = new T.EffectComposer(r, this.mobile ? undefined : new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, samples: 4 }));
-      this.composer.addPass(new T.RenderPass(this.scene, this.camera));
-      this.bloom = new T.UnrealBloomPass(new T.Vector2(256, 256), 0.22, 0.5, 1);
-      this.composer.addPass(this.bloom);
-      this.composer.addPass(new T.OutputPass());
-    } catch (e) { this.composer = null; }
-  }
-
-  _keep(o) { this.disposables.push(o); return o; }
-
-  _tex(w, h, draw) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    draw(c.getContext('2d'), w, h);
-    const t = this._keep(new this.T.CanvasTexture(c));
-    t.colorSpace = this.T.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  }
-
-  // Her açılışta aynı manzara: sabit tohumlu rastgele
-  _rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
-
-  _light() {
-    const T = this.T, sc = this.scene;
-    sc.add(new T.HemisphereLight(0xbfd2ff, 0x6b6a45, 1.15));
-    const sun = this.sun = new T.DirectionalLight(0xffd9a0, 2.9);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(this.mobile ? 1024 : 2048, this.mobile ? 1024 : 2048);
-    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
-    sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
-    sc.add(sun, sun.target);
-    // Küçük gökyüzü yansıması: kristal ve metaller düz plastik görünmesin
-    const env = new T.Scene(), g = new T.SphereGeometry(10, 16, 12), p = g.attributes.position, col = [];
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; this.c.set(y > 0 ? 0xffe9c9 : 0x5a6b52).lerp(new T.Color(y > 0 ? 0x86a9e8 : 0x2b3547), Math.abs(y)); col.push(this.c.r, this.c.g, this.c.b); }
-    g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }), pm = new T.PMREMGenerator(this.renderer);
-    env.add(new T.Mesh(g, mat));
-    const rt = this._keep(pm.fromScene(env, 0.04));
-    sc.environment = rt.texture; sc.environmentIntensity = 0.45;
-    pm.dispose(); g.dispose(); mat.dispose();
-  }
-
-  // --- Biçim araçları -------------------------------------------------------
-  _rock(r, seed, detail = 1, rough = 0.22) {
-    const g = new this.T.IcosahedronGeometry(r, detail), p = g.attributes.position;
-    const h = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.72 + seed * 9.17) * 43758.5453; return s - Math.floor(s); };
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (h(Math.round(x * 50), Math.round(y * 50), Math.round(z * 50)) - 0.5) * 2 * rough;
-      p.setXYZ(i, x * k, y * k, z * k);
-    }
-    g.userData.flat = true;
-    return g;
-  }
-  _lathe(pts, seg = 16) { return new this.T.LatheGeometry(pts.map(p => new this.T.Vector2(p[0], p[1])), seg); }
-  _box(w, h, d, b) {
-    const T = this.T, s = new T.Shape(), x = w / 2 - b, z = d / 2 - b;
-    s.moveTo(-x, -z); s.lineTo(x, -z); s.lineTo(x, z); s.lineTo(-x, z); s.closePath();
-    const g = new T.ExtrudeGeometry(s, { depth: h - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, steps: 1 });
-    g.rotateX(-Math.PI / 2); g.translate(0, b - h / 2, 0);
-    return g;
-  }
-
-  // Parçaları tek geometride birleştirir: renk köşelerde durur, alt kısımlar hafif koyulaşır (dip gölgesi).
-  // parça = [geometri, renk, konum, ölçek, dönüş, { ao }]
-  _merge(parts) {
-    const T = this.T, pos = [], nor = [], col = [];
-    for (const [geo, color, at = [0, 0, 0], sc = 1, rot, o = {}] of parts) {
-      const g = geo.index ? geo.toNonIndexed() : geo;
-      if (geo.userData.flat) g.computeVertexNormals();
-      g.computeBoundingBox();
-      const y0 = g.boundingBox.min.y, yh = Math.max(1e-4, g.boundingBox.max.y - y0), src = g.attributes.position.array.slice();
-      this.m.compose(this.v.set(...at), this.q.setFromEuler(this.e.set(...(rot || [0, 0, 0]))), this.s.set(...(Array.isArray(sc) ? sc : [sc, sc, sc])));
-      g.applyMatrix4(this.m);
-      const c = Array.isArray(color) ? color : this.c.set(color).toArray(), ao = o.ao == null ? 0.38 : o.ao;
-      const p = g.attributes.position.array, n = g.attributes.normal.array;
-      for (let i = 0; i < p.length; i += 3) {
-        const k = 1 - ao * (1 - Math.min(1, (src[i + 1] - y0) / yh * 1.3));
-        pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c[0] * k, c[1] * k, c[2] * k);
-      }
-      g.dispose(); geo.dispose();
-    }
-    const out = this._keep(new T.BufferGeometry());
-    out.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
-    out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    return out;
-  }
-
-  _inst(geo, mat, n, shadow) {
-    const m = new this.T.InstancedMesh(geo, mat, n);
-    m.instanceMatrix.setUsage(this.T.DynamicDrawUsage);
-    m.setColorAt(0, this.c.set(0xffffff));
-    m.count = 0;
-    m.frustumCulled = false;
-    m.castShadow = !!shadow;
-    this.scene.add(m);
-    return m;
-  }
-  _set(mesh, i, x, y, z, ry, sx, sy, light, sz = sx, rx = 0) {
-    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(this.e.set(rx, ry, 0, 'YXZ')), this.s.set(sx, sy, sz));
-    mesh.setMatrixAt(i, this.m);
-    mesh.setColorAt(i, light == null ? this.c.setRGB(1, 1, 1) : typeof light === 'number' ? this.c.setRGB(light, light, light) : this.c.set(light));
-  }
-  _flush(mesh, n) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
-
-  _hero() {
-    const T = this.T, h = this.hero = new T.Group(), S = (r, a = 20, b = 14) => new T.SphereGeometry(r, a, b), N = { ao: 0 };
-    const cloth = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, side: T.DoubleSide }));
-    const part = (parts, y = 0) => { const m = new T.Mesh(this._merge(parts), cloth); m.castShadow = true; m.position.y = y; return m; };
-    const blue = '#2f6fd0', deep = '#1f4a96', gold = '#e8b44c', skin = '#f3c8a0', coat = '#efe6d2';
-    this.bodyG = new T.Group();
-    const torso = part([
-      [this._lathe([[0, 0.34], [0.36, 0.34], [0.4, 0.42], [0.34, 0.7], [0.27, 0.95], [0.18, 1.04], [0, 1.05]], 18), coat],
-      [this._lathe([[0.37, 0], [0.385, 0.03], [0.37, 0.1], [0.34, 0.12]], 18), '#7a4a2a', [0, 0.52, 0]], [this._box(0.15, 0.13, 0.08, 0.02), gold, [0, 0.58, 0.37], 1, null, N],
-      ...[-1, 1].flatMap(k => [[new T.CapsuleGeometry(0.095, 0.24, 4, 8), coat, [k * 0.37, 0.82, 0.08], 1, [-0.5, 0, k * 0.5]], [S(0.105, 10, 8), '#7a4a2a', [k * 0.47, 0.68, 0.2]]])]);
-    const head = this.head = part([
-      [S(0.38), skin, [0, 0, 0.05], [1, 0.95, 0.92], null, { ao: 0.2 }],
-      [this._lathe([[0.36, -0.32], [0.45, -0.18], [0.47, 0.04], [0.4, 0.26], [0.24, 0.42], [0.1, 0.52], [0, 0.55]], 20), blue, [0, 0.02, -0.11], [1.02, 1, 1.02], [-0.78, 0, 0], { ao: 0.25 }],
-      [new T.ConeGeometry(0.17, 0.5, 10), blue, [0, 0.3, -0.58], 1, [-1.7, 0, 0]], [S(0.075, 10, 8), gold, [0, 0.27, -0.84], 1, null, N],
-      [new T.TorusGeometry(0.36, 0.05, 8, 26), gold, [0, 0.1, 0.1], [1.06, 1.06, 1], [-0.62, 0, 0], N],
-      ...[-1, 1].flatMap(k => [[S(0.058, 10, 8), '#2a1a16', [k * 0.13, 0.09, 0.35], [1.15, 1.5, 0.6], null, N], [S(0.05, 8, 6), '#f09a86', [k * 0.23, -0.05, 0.33], [1.2, 0.7, 0.4], null, N]]),
-      [S(0.2, 10, 8), '#6b3f22', [0.03, 0.27, 0.2], [1.3, 0.5, 0.62], [-0.5, 0, 0.12], N]], 1.32);
-    const cw = 14, ch = 5, cg = new T.PlaneGeometry(1, 1, cw, ch), cp = cg.attributes.position;
-    for (let i = 0; i < cp.count; i++) { const u = cp.getX(i) + 0.5, v = 0.5 - cp.getY(i), a = Math.PI * (0.94 + u * 1.12), r = 0.27 + v * 0.36 + Math.sin(u * Math.PI * 5) * 0.03 * v; cp.setXYZ(i, Math.cos(a) * r, -v * 0.88, Math.sin(a) * r * 0.92); }
-    cg.computeVertexNormals();
-    this.cape = part([[cg, blue, [0, 0, 0], 1, null, { ao: 0.45 }], [new T.TorusGeometry(0.28, 0.09, 8, 22), '#e8694a', [0, 0.02, 0.03], [1, 0.95, 1], [Math.PI / 2, 0, 0], N]], 1.04);
-    const sc = new T.BoxGeometry(0.17, 0.045, 0.62, 1, 1, 4); sc.translate(0, 0, -0.31);
-    this.scarf = part([[sc, '#e8694a', [0.14, 0, -0.2], 1, [0.35, 0.25, 0], N]], 1.06);
-    this.legs = [-1, 1].map(k => { const m = part([[new T.CapsuleGeometry(0.1, 0.16, 4, 8), deep, [0, -0.12, 0]], [S(0.135, 12, 8), '#6b3f22', [0, -0.29, 0.05], [1, 0.72, 1.4]]], 0.4); m.position.x = k * 0.16; return m; });
-    this.bodyG.add(torso, head, this.cape, this.scarf, ...this.legs);
-    this.gun = new T.Group();
-    const staff = part([[new T.CylinderGeometry(0.035, 0.05, 1.5, 8), '#7a5230', [0, 0, 0], 1, null, { ao: 0.2 }], [new T.TorusGeometry(0.15, 0.032, 8, 18, 4.6), gold, [0, 0.9, 0], 1, [0, 0, -0.75], N], [this._lathe([[0.05, 0], [0.075, 0.04], [0.05, 0.1]], 10), gold, [0, 0.68, 0], 1, null, N]]);
-    const cr = this._lathe([[0.001, -0.17], [0.1, 0], [0.001, 0.19]], 6); cr.userData.flat = true;
-    this.tip = new T.Mesh(this._merge([[cr, [1, 1, 1], [0, 0, 0], 1, null, N]]), this._keep(new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.5, 0.75) })));
-    this.tip.position.y = 0.92; staff.add(this.tip);
-    staff.position.set(0.5, 0.86, 0.26); staff.rotation.x = 0.42;
-    this.gun.add(staff);
-    h.add(this.bodyG, this.gun);
-    this.scene.add(h);
-    h.scale.setScalar(1.12);
-  }
-
-  _effects() {
-    const T = this.T;
-    const N = this.N = 420;
-    this.p = { pos: new Float32Array(N * 3).fill(-99), vel: new Float32Array(N * 3), col: new Float32Array(N * 3), life: new Float32Array(N), i: 0 };
-    const g = this._keep(new T.BufferGeometry());
-    g.setAttribute('position', new T.BufferAttribute(this.p.pos, 3)); g.setAttribute('color', new T.BufferAttribute(this.p.col, 3));
-    const dot = this._tex(64, 64, (c, w) => { const q = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); q.addColorStop(0, '#fff'); q.addColorStop(0.45, 'rgba(255,255,255,.9)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, w, w); });
-    this.pts = new T.Points(g, this._keep(new T.PointsMaterial({ map: dot, size: 0.3, vertexColors: true, transparent: true, depthWrite: false })));
-    this.pts.frustumCulled = false; this.scene.add(this.pts);
-  }
-
-  burst(x, z, color, n, speed = 5) {
-    const P = this.p;
-    this.c.set(color);
-    for (let k = 0; k < (this.game.reducedMotion ? Math.ceil(n / 3) : n); k++) {
-      const i = P.i = (P.i + 1) % this.N, j = i * 3, a = Math.random() * 6.283, s = speed * (0.3 + Math.random() * 0.8);
-      P.pos[j] = x; P.pos[j + 1] = 0.7; P.pos[j + 2] = z;
-      P.vel[j] = Math.cos(a) * s; P.vel[j + 1] = 1.5 + Math.random() * speed * 0.7; P.vel[j + 2] = Math.sin(a) * s;
-      P.col[j] = this.c.r; P.col[j + 1] = this.c.g; P.col[j + 2] = this.c.b;
-      P.life[i] = 0.4 + Math.random() * 0.45;
-    }
-  }
-
-  goLow() {
-    const T = this.T;
-    this.low = true;
-    if (this.composer) { this.composer.dispose(); this.composer = null; }
-    this.sun.castShadow = false;
-    const tex = this._tex(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(18,28,26,.6)'); g.addColorStop(1, 'rgba(18,28,26,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
-    const geo = this._keep(new T.PlaneGeometry(2.4, 2.4)); geo.rotateX(-Math.PI / 2);
-    this.blobs = this._inst(geo, this._keep(new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })), 2);
-    this.renderer.setPixelRatio(1);
-    this.resize(this.W, this.H);
-  }
-
-  resize(w, h) {
-    this.W = w; this.H = h; this.renderer.setSize(w, h, false); this.canvas.style.height = h + 'px'; this.camera.aspect = w / h;
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
-  }
-
-  dispose() {
-    this.canvas.removeEventListener('webglcontextlost', this.onLost);
-    this.disposables.forEach(o => { try { o.dispose(); } catch (e) { /* yoksay */ } });
-    this.scene.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
-    if (this.composer) this.composer.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.canvas.remove();
-  }
-}
-
 // ============================================================================
 // MODÜL: İKİZLER KÖPRÜSÜ (twin-bridge) — yazımı birbirine benzeyen kelimeleri ayırma
 // Oyunlar bölümünde satırı YOK: Günlük Tekrar'ın giriş ekranından açılır.
@@ -5477,19 +5133,22 @@ const TwinPairs = {
   }
 };
 
-// Akış: 4 çiftin tanıtım kartları (kayıt YAZMAZ) → aynı çiftlerin 8 kelimesi karışık sorulur (Türkçe anlam → iki köprü).
+// Akış: 4 çiftin tanıtım kartları (kayıt YAZMAZ) → aynı çiftlerin 8 kelimesi karışık sorulur (Türkçe anlam → iki şık).
 // İki şıkta şans %50 olduğundan beceri düşük tutulur: 'self' (en çok Tanıdık), "Biliyor" ve üstünde 'practice'.
-class TwinBridgeGame {
+// Ekran .mq ailesindendir (2D). Üstteki küçük köprüde kelime başına bir tahta vardır.
+class TwinBridgeGame extends MqScreen {
   static PAIRS = 8;
   static GROUP = 4;
   static MIN_PAIRS = 2;
   static REPEAT_GAP = 4;
   static MAX_REPEATS = 2;
-  static CORRECT_DELAY = 1900;
+  static CORRECT_DELAY = 1200;
+  static WRONG_DELAY = 650;   // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
   static BANK_WAIT = 3000;
-  static COLORS = ['#38bdf8', '#fbbf24'];
 
   constructor(pairs = null) {
+    super();
+    this.cls = 'tb';
     this.given = pairs;
     this.pairs = [];
     this.queue = [];
@@ -5497,49 +5156,48 @@ class TwinBridgeGame {
     this.score = 0; this.streak = 0;
     this.asked = 0;
     this.first = new Map();      // kelime → ilk cevap doğru mu
+    this.planks = [];            // sorulma sırasıyla: 'on' | 'miss' | 'fixed'
+    this.plankOf = new Map();    // kelime → tahta sırası
     this.phase = 'loading';
-    this.q = null; this.scene = null;
+    this.q = null;
     this.timers = new Set();
     this.listeners = [];
     this.saved = false;
-    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
-  get stage() { return document.getElementById('game-stage'); }
-  $(id) { return document.getElementById(id); }
-  on(t, type, fn) { t.addEventListener(type, fn); this.listeners.push(() => t.removeEventListener(type, fn)); }
+  _listen(t, type, fn) { t.addEventListener(type, fn); this.listeners.push(() => t.removeEventListener(type, fn)); }
   _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
 
   init() {
-    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırın, doğru köprüden geçin');
+    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırın');
     updateGameScore(0);
     this.pairs = this.given || TwinPairs.find(WordStore.getWords(), TwinBridgeGame.PAIRS);
     if (this.pairs.length < (this.given ? 1 : TwinBridgeGame.MIN_PAIRS)) { this._renderEmpty(); return; }
     this.queue = this._buildQueue(this.pairs);
     this.total = this.pairs.length * 2;
-    this._frame();
-    const wait = new Promise(r => this._later(r, TwinBridgeGame.BANK_WAIT));
-    const three = loadThree().then(T => {
-      if (this.phase === 'destroyed' || !T) return;
-      try { this.scene = new TwinBridgeScene3D(T, this.$('tb-view'), this); this._resize(); } catch (e) {
-        console.warn('3D köprü açılamadı:', e);
-        this.sceneLost();
-      }
-    });
-    Promise.race([Promise.all([SentenceBank.load(), three]), wait]).then(() => {
-      if (this.phase !== 'loading') return;
+    this._listen(window, 'keydown', (e) => this._onKey(e));
+    const start = () => {
+      if (this.phase !== 'loading') return;   // beklerken oyundan çıkıldı
       this.phase = 'play';
       this._next();
-    });
+    };
+    if (SentenceBank.map) { start(); return; }
+    this.frame(2, `${this._headHtml('İkizler Köprüsü')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
+    Promise.race([SentenceBank.load(), new Promise(r => this._later(r, TwinBridgeGame.BANK_WAIT))]).then(start);
   }
+
+  _headHtml(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
 
   _renderEmpty() {
     this.phase = 'empty';
-    this.stage.innerHTML = `<div class="text-center p-6 max-w-md"><p class="text-white font-bold text-lg mb-2">Henüz yeterli ikiz kelime yok</p>
-      <p class="text-slate-300 text-sm mb-5">Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.</p>
-      <button id="tb-review" class="mc3d-continue ok">Derse başla</button>
-      <button onclick="closeGame()" class="ml-2 px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-sm border border-slate-700">Menüye Dön</button></div>`;
-    this.$('tb-review').addEventListener('click', () => launchGame('step-by-step-lessons', { lesson: true }));
+    if (!this.frame(2, `${this._headHtml('İkizler Köprüsü')}
+      <div class="ls-state"><h2>Henüz yeterli ikiz kelime yok</h2><p>Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.</p></div>
+      <div class="ls-foot">
+        <button type="button" class="wk-main" id="tb-review">Derse başla</button>
+        <button type="button" class="wk-dark" id="tb-home">Ana ekrana dön</button>
+      </div>`)) return;
+    this.on('tb-review', () => launchGame('step-by-step-lessons', { lesson: true }));
+    this.on('tb-home', () => closeGame());
   }
 
   _buildQueue(pairs) {
@@ -5559,32 +5217,23 @@ class TwinBridgeGame {
   }
 
   // --- Ekran ----------------------------------------------------------------
-  _frame() {
-    this.stage.innerHTML = `
-      <div id="tb-wrap" class="mc3d tb ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="tb-top"><span id="tb-count">Köprüler hazırlanıyor…</span><div class="tb-bar"><i id="tb-bar"></i></div></div>
-        <div id="tb-ask" class="tb-ask" aria-live="polite"></div>
-        <div id="tb-view" class="tb-view"><div id="tb-mist" class="tb-mist"></div></div>
-        <div id="tb-options" class="tb-options"></div>
-        <div id="tb-over" class="tb-over hidden"></div>
-      </div>`;
-    this.on(window, 'keydown', (e) => this._onKey(e));
-    this.on(window, 'resize', () => this._resize());
-    this.on(this.$('tb-view'), 'click', (e) => {      // köprünün kendisine dokunmak da cevaptır
-      const r = this.$('tb-view').getBoundingClientRect();
-      this._answer(e.clientX - r.left < r.width / 2 ? 0 : 1);
-    });
-    this._resize();
+  // Köprü: kelime başına bir tahta. Dolu = ilk seferde bilindi, boş çerçeve = kaçtı, çizgili = sonra düzeltildi (renk tek bilgi değil)
+  _bridgeHtml() {
+    const n = this.total, w = n * 10 + 12;
+    const planks = Array.from({ length: n }, (_, i) => {
+      const x = 7 + i * 10, st = this.planks[i] || '';
+      return `<g class="tb-plank ${st}" data-i="${i}"><rect x="${x}" y="17" width="7" height="9"/>${st === 'fixed' ? `<path d="M${x} 26L${x + 7} 17"/>` : ''}</g>`;
+    }).join('');
+    return `<svg class="tb-bridge" viewBox="0 0 ${w} 30" preserveAspectRatio="none" aria-hidden="true">
+      <path class="tb-rope" d="M3 4Q${w / 2} 24 ${w - 3} 4M3 2V28M${w - 3} 2V28"/>${planks}</svg>`;
   }
 
-  _resize() {
-    const wrap = this.$('tb-wrap'), view = this.$('tb-view');
-    if (!wrap || !view) return;
-    const top = wrap.getBoundingClientRect().top + window.scrollY;
-    wrap.style.minHeight = Math.max(460, Math.min(760, window.innerHeight - Math.min(top, 170) - 14)) + 'px';
-    if (this.scene && view.clientHeight) this.scene.resize(view.clientWidth, view.clientHeight);
+  _topHtml(n) {
+    return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}${this._bridgeHtml()}
+      <span class="mq-no" id="tb-count" aria-label="Kelime ${n} / ${this.total}">${n}/${this.total}</span></div></div>`;
   }
 
+  // Yazımda farklı kalan harfler altı çizili ve kalın
   _marked(word, other) {
     const a = String(word.en || ''), b = String(other.en || '');
     const [p, s] = TwinPairs.edges(a.toLowerCase(), b.toLowerCase());
@@ -5593,35 +5242,28 @@ class TwinBridgeGame {
     return mid ? `${escapeHtml(a.slice(0, p))}<mark>${escapeHtml(mid)}</mark>${escapeHtml(a.slice(a.length - s))}` : escapeHtml(a);
   }
 
-  _sideHtml(word, other, cls = '') {
+  // Büyük İngilizce yazı: en uzun sözcük satıra sığsın, ortasından bölünmesin
+  _fontFor(words, room, max) {
+    const len = Math.max(...words.flatMap(w => String(w.en).split(/[\s-]+/).map(t => t.length)), 1);
+    return Math.max(16, Math.min(max, Math.floor((Math.min(window.innerWidth, 460) - room) / (len * 0.6))));
+  }
+
+  _sideHtml(word, other, label = '') {
     const s = SentenceBank.get(word);
-    let sentence = '';
-    if (s) {
-      const [x, y = ''] = s.text.split('_');
-      sentence = `<p class="tb-sent">${escapeHtml(x)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, x))}</b>${escapeHtml(y)}</p>`;
-    }
-    return `<div class="tb-side ${cls}">
-      <div class="tb-word"><b>${this._marked(word, other)}</b><button type="button" class="tb-say" data-say="${escapeHtml(word.en)}" aria-label="${escapeHtml(word.en)} dinle"><i data-lucide="volume-2" class="w-4 h-4"></i></button></div>
-      <p class="tb-tr">${trHtml(word.tr)}</p>${sentence}</div>`;
+    return `<div class="tb-side">
+      ${label}
+      <div class="mq-line"><h3 lang="en" style="font-size:${this._fontFor([word, other], 100, 32)}px">${this._marked(word, other)}</h3><button type="button" class="mq-round tb-say" data-say="${escapeHtml(word.en)}" aria-label="${escapeHtml(word.en)}: dinle">${this.icon('sound')}</button></div>
+      <p class="tb-tr">${trHtml(word.tr)}</p>${s ? `<p class="tb-sent" lang="en">${SentenceBank.filled(s)}</p>` : ''}</div>`;
   }
 
-  _over(html, then) {
-    const o = this.$('tb-over');
-    o.innerHTML = `<div class="tb-card">${html}<button type="button" id="tb-continue" class="mc3d-continue">Devam <span>Enter ↵</span></button></div>`;
-    o.classList.remove('hidden');
-    o.scrollTop = 0;
-    if (window.lucide) window.lucide.createIcons();
-    o.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.say)));
-    this.$('tb-continue').addEventListener('click', () => {
-      o.classList.add('hidden');
-      o.innerHTML = '';
-      then();
-    }, { once: true });
-  }
-
-  _progress(text) {
-    this.$('tb-count').innerHTML = text;
-    this.$('tb-bar').style.width = `${this.asked / this.total * 100}%`;
+  // Tanıtım ve açıklama: aynı sayfa düzeni, altta her zaman görünen "Devam"
+  _page(title, sides, then) {
+    if (!this.frame(2, `${this._topHtml(this.asked)}
+      <div class="mq-page"><h2>${title}</h2>${sides}</div>
+      <button type="button" class="mq-main" id="tb-continue">Devam</button>`)) return;
+    this.root.querySelectorAll('.tb-say').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.say)));
+    this.on('tb-continue', then);
+    document.getElementById('tb-continue').focus({ preventScroll: true });
   }
 
   _next() {
@@ -5631,39 +5273,50 @@ class TwinBridgeGame {
     if (e.teach) this._teach(e.pair); else this._ask(e);
   }
 
+  _advance() { this.index++; this._next(); }
+
   _teach(pair) {
     this.phase = 'teach';
     this.q = null;
-    this.$('tb-ask').innerHTML = '';
-    this.$('tb-options').innerHTML = '';
-    this._progress('Farkı görün, sonra köprüde sorulacak');
-    this._over(`<h3 class="tb-title">Bu ikisini ayırın</h3><div class="tb-pair">${this._sideHtml(pair[0], pair[1])}${this._sideHtml(pair[1], pair[0])}</div>`,
-      () => { this.index++; this._next(); });
+    this._page('Bu ikisini ayırın', this._sideHtml(pair[0], pair[1]) + this._sideHtml(pair[1], pair[0]), () => this._advance());
   }
 
   _ask(e) {
     this.phase = 'ask';
     const sides = shuffleArray([...e.pair]);
     this.q = { ...e, sides, right: sides.indexOf(e.word) };
-    this._progress(e.repeat ? 'Bir daha dene' : `Soru <b>${this.asked + 1}</b> / ${this.total}`);
-    this.$('tb-ask').innerHTML = `<p class="tb-mean">${trHtml(askTr(e.word))}</p><p class="tb-hint">Hangi köprü sizi karşıya geçirir?</p>`;
-    this.$('tb-options').innerHTML = sides.map((w, i) => `
-      <button type="button" class="mc3d-key tb-opt" data-side="${i}" style="--c:${TwinBridgeGame.COLORS[i]}"><span class="mc3d-cap"><span>${this._marked(w, sides[1 - i])}</span></span></button>`).join('');
-    this.$('tb-options').querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.side))));
-    this._resize();
-    if (this.scene) this.scene.ready();
+    const size = this._fontFor(sides, 122, 30);
+    if (!this.frame(2, `${this._topHtml(e.repeat ? this.asked : this.asked + 1)}
+      <div class="mq-up">
+        <div class="mq-word">
+          <h1>${trHtml(askTr(e.word))}</h1>
+          <div class="mq-ask" id="tb-ask"><span>${e.repeat ? 'Bir daha · ' : ''}Hangisi?</span></div>
+        </div>
+      </div>
+      <div class="mq-opts" id="tb-options" style="font-size:${size}px">
+        ${sides.map((w, i) => `<button type="button" class="mq-opt" data-side="${i}"><em>${i + 1}</em><span lang="en">${this._marked(w, sides[1 - i])}</span></button>`).join('')}
+      </div>`)) return;
+    this.root.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.side))));
+    this.fit();
+    document.getElementById('tb-options').classList.add('mq-enter');
+    const q = this.q;
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'ask' && this.q === q) this.fit(); });
   }
 
   _answer(i) {
     if (this.phase !== 'ask') return;
     this.phase = 'locked';
     const { word, pair, repeat, sides, right } = this.q, ok = i === right, k = WordProgress.key(word);
-    this.$('tb-options').querySelectorAll('[data-side]').forEach((b, j) => {
-      b.disabled = true;
-      b.classList.add(j === right ? 'correct' : j === i ? 'wrong' : 'dim');
-    });
+    this._mark('tb-options', sides.map((w, j) => ({ ok: j === right })), i);
     AudioService.playSfx(ok ? 'correct' : 'wrong');
-    if (!repeat) { this.first.set(k, ok); this.asked++; this.$('tb-bar').style.width = `${this.asked / this.total * 100}%`; }
+    this.say(ok ? 'Doğru' : 'Yanlış');
+    if (!repeat) {
+      this.first.set(k, ok);
+      this.plankOf.set(k, this.asked);
+      this.planks[this.asked++] = ok ? 'on' : 'miss';
+    } else if (ok) this.planks[this.plankOf.get(k)] = 'fixed';
+    const bridge = this.root.querySelector('.tb-bridge');
+    if (bridge) bridge.outerHTML = this._bridgeHtml();
     if (ok) {
       WordStore.recordSuccess(word.id, 'twin-bridge', repeat || WordProgress.stageOf(word) >= 2 ? 'practice' : undefined);
       if (!repeat) {
@@ -5672,8 +5325,9 @@ class TwinBridgeGame {
         updateGameScore(this.score);
         if (pair.every(w => this.first.get(WordProgress.key(w)))) Confused.ease(pair[0], pair[1]);
       }
-      if (this.scene) this.scene.cross(i);
-      this._later(() => { this.index++; this._mist(() => this._next()); }, TwinBridgeGame.CORRECT_DELAY);
+      const ask = document.getElementById('tb-ask');
+      if (ask) ask.innerHTML = '<span>Doğru</span>';
+      this._later(() => this._advance(), TwinBridgeGame.CORRECT_DELAY);
       return;
     }
     this.streak = 0;
@@ -5684,38 +5338,27 @@ class TwinBridgeGame {
     if (repeat < TwinBridgeGame.MAX_REPEATS) {
       this.queue.splice(Math.min(this.queue.length, this.index + 1 + TwinBridgeGame.REPEAT_GAP), 0, { word, pair, repeat: repeat + 1 });
     }
-    if (this.scene) this.scene.fall(i);
     this._later(() => {
       this.phase = 'explain';
-      this._over(`<h3 class="tb-title">Doğru köprü: ${escapeHtml(word.en)}</h3><div class="tb-pair">${this._sideHtml(word, sides[i], 'ok')}${this._sideHtml(sides[i], word, 'no')}</div>`,
-        () => { this.index++; this._next(); });
-    }, this.scene && !this.reducedMotion ? 1100 : 350);
-  }
-
-  // Karşıya geçince kısa bir sis: sahne başa alınırken sıçrama görünmesin
-  _mist(then) {
-    const m = this.$('tb-mist');
-    if (!this.scene || this.reducedMotion || !m) { then(); return; }
-    m.classList.add('on');
-    this._later(() => { then(); if (this.$('tb-mist')) m.classList.remove('on'); }, 260);
+      this._page('Farkına bir daha bakın',
+        this._sideHtml(word, sides[i], `<p class="tb-label">${this.icon('ok')}Doğrusu</p>`)
+        + this._sideHtml(sides[i], word, `<p class="tb-label">${this.icon('x')}Seçtiğiniz</p>`), () => this._advance());
+    }, TwinBridgeGame.WRONG_DELAY);
   }
 
   _onKey(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    const go = this.$('tb-continue');
-    if (e.key === 'Enter' || e.key === ' ') {
-      if (go) { e.preventDefault(); go.click(); }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const enter = e.key === 'Enter' || e.key === ' ';
+    // Basılı tutulan tuş açıklamayı atlatmasın, sonraki soruyu cevaplamasın
+    if (e.repeat) { if (enter) e.preventDefault(); return; }
+    const go = document.getElementById('tb-continue');
+    if (enter) {
+      const other = e.target && e.target.closest && e.target.closest('button');
+      if (go && !(other && other !== go)) { e.preventDefault(); go.click(); }   // odaktaki başka düğme kendi işini yapsın
       return;
     }
     const side = { 1: 0, 2: 1, ArrowLeft: 0, ArrowRight: 1 }[e.key];
     if (side !== undefined && this.phase === 'ask') { e.preventDefault(); this._answer(side); }
-  }
-
-  // 3D açılamazsa / telefon belleği geri alırsa oyun köprü resmi olmadan sürer
-  sceneLost() {
-    if (this.scene) { const s = this.scene; this.scene = null; s.dispose(); }
-    const v = this.$('tb-view');
-    if (v) { v.querySelectorAll('canvas').forEach(c => c.remove()); v.classList.add('off'); }
   }
 
   // --- Bitiş ----------------------------------------------------------------
@@ -5731,32 +5374,32 @@ class TwinBridgeGame {
     this._cleanup();
     WordProgress.flush();
     const okOf = (w) => this.first.get(WordProgress.key(w)) === true;
-    const right = this.pairs.flat().filter(okOf).length, clean = this.pairs.filter(p => p.every(okOf)).length;
-    const missed = this.pairs.filter(p => !p.every(okOf)), pct = Math.round(right / this.total * 100);
+    const right = this.pairs.flat().filter(okOf).length;
+    const missed = this.pairs.filter(p => !p.every(okOf)), clean = this.pairs.filter(p => p.every(okOf));
     AudioService.playSfx(missed.length ? 'pop' : 'win');
-    const row = (p) => `<div class="tb-row ${p.every(okOf) ? '' : 'bad'}">${p.map((w, i) => `<div><b>${this._marked(w, p[1 - i])}</b><span>${trHtml(w.tr)}</span></div>`).join('')}</div>`;
-    this.stage.innerHTML = `
-      <div class="mc3d w-full max-w-xl flex flex-col items-center ${this.reducedMotion ? 'mc3d-still' : ''}">
-        <div class="mc3d-medal-scene"><div class="mc3d-medal ${pct === 100 ? 'gold' : pct >= 70 ? 'silver' : ''}" style="--pct:${pct}">
-          <div class="mc3d-medal-face"><span class="mc3d-medal-pct">%${pct}</span><span class="mc3d-medal-sub">${right}/${this.total} doğru</span></div></div></div>
-        <h3 class="text-2xl font-extrabold text-white font-display">${missed.length ? 'Köprüler geçildi' : 'Hiçbir ikiz sizi kandıramadı'}</h3>
-        <p class="text-slate-300 text-sm mb-4 text-center">${this.pairs.length} çiftin ${clean} tanesini hatasız ayırdınız.</p>
-        <div class="w-full space-y-2 max-h-72 overflow-y-auto pr-1 mb-5">${[...missed, ...this.pairs.filter(p => p.every(okOf))].map(row).join('')}</div>
-        <div class="flex flex-wrap items-center justify-center gap-3">
-          ${missed.length ? `<button id="tb-retry" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Kaçırdıklarımı Tekrar Et (${missed.length})</button>` : ''}
-          <button id="tb-new" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Yeni Tur</button>
-          <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700">Menüye Dön</button>
-        </div>
-      </div>`;
+    const row = (p) => `<div class="tb-row ${p.every(okOf) ? '' : 'bad'}">${p.map((w, i) => `<div><b lang="en">${this._marked(w, p[1 - i])}</b><span>${trHtml(w.tr)}</span></div>`).join('')}</div>`;
+    const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
+    if (!this.frame(2, `${this._headHtml('Tur bitti')}
+      <div class="mq-page">
+        <p class="mq-big" id="tb-score">${right}/${this.total}</p>
+        <p class="mq-sum">${this.pairs.length} çiftin ${clean.length} tanesini hatasız ayırdınız.</p>
+        ${this._bridgeHtml()}
+        ${list('Bir daha bakalım', missed)}
+        ${list('Ayırdıklarınız', clean)}
+      </div>
+      <div class="ls-foot">
+        ${missed.length ? '<button type="button" id="tb-retry" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="tb-home" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="tb-new" class="wk-link">Yeni tur</button></div>'
+          : '<button type="button" id="tb-home" class="wk-main">Ana ekrana dön</button><button type="button" id="tb-new" class="wk-dark">Yeni tur</button>'}
+      </div>`)) return;
     const start = (pairs) => { this.destroy(); currentGameInstance = new TwinBridgeGame(pairs); currentGameInstance.init(); };
-    if (missed.length) this.$('tb-retry').addEventListener('click', () => start(missed));
-    this.$('tb-new').addEventListener('click', () => start(null));
+    this.on('tb-retry', () => start(missed));
+    this.on('tb-new', () => start(null));
+    this.on('tb-home', () => closeGame());
   }
 
   _cleanup() {
     this.timers.forEach(clearTimeout); this.timers.clear();
     this.listeners.forEach(off => off()); this.listeners = [];
-    if (this.scene) { this.scene.dispose(); this.scene = null; }
   }
 
   destroy() {
@@ -5764,137 +5407,6 @@ class TwinBridgeGame {
     this.phase = 'destroyed';
     this._cleanup();
   }
-}
-
-// Yalnızca çizer: ready() / cross(i) / fall(i). Kâşif ve biçim araçları BaseScene3D'dedir.
-// Sahne dururken yeniden çizilmez (pil): kareler yalnızca bir hareket sürerken istenir.
-class TwinBridgeScene3D extends BaseScene3D {
-  _path(k, t) { return [k * (1.6 + Math.sin(t * Math.PI) * 0.9), 0.1 - Math.sin(t * Math.PI) * 0.75, 2 - t * 8]; }
-
-  _world() {
-    const T = this.T, P = [], PI = Math.PI;
-    this.scene.background.set(0x8fb4dd);
-    this.scene.fog = new T.Fog(0x8fb4dd, 26, 48);
-    const isle = (z, r, sx) => {
-      const wob = (g, a) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + a * (Math.sin(q * 5) + 0.7 * Math.sin(q * 11 + p.getY(i) * 3)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.userData.flat = true; return g; };
-      P.push([wob(new T.CylinderGeometry(r, r * 1.01, 0.45, 40), 0.012), '#6a9a55', [0, -0.22, z], [sx, 1, 1], null, { ao: 0.15 }],
-        [wob(new T.CylinderGeometry(r * 0.99, r * 0.25, r * 1.2, 30, 4), 0.05), '#8a776c', [0, -0.45 - r * 0.6, z], [sx, 1, 1]]);
-    };
-    const tree = (x, z, s, c, i) => P.push([new T.CylinderGeometry(0.12 * s, 0.2 * s, 1.4 * s, 7), '#7a5638', [x, 0.7 * s, z]],
-      ...[[0.95, 0, 2, 0], [0.6, 0.55, 1.7, 0.2], [0.6, -0.5, 1.75, 0.2]].map(([r, dx, y, dz], j) => [this._rock(r * s, i + j * 3, 2, 0.1), c, [x + dx * s, y * s, z + dz * s], 1, null, { ao: 0.5 }]));
-    isle(5.6, 4.2, 1.15); isle(-9.5, 4.6, 1.35);
-    for (const k of [-1, 1]) {
-      for (let i = 0; i <= 12; i++) {       // ip korkuluk
-        const [x, y, z] = this._path(k, i / 12);
-        for (const s of [-1, 1]) {
-          if (i < 12) { const [x2, y2, z2] = this._path(k, (i + 1) / 12); P.push([new T.TubeGeometry(new T.LineCurve3(new T.Vector3(x + s * 0.68, y + 0.75, z), new T.Vector3(x2 + s * 0.68, y2 + 0.75, z2)), 1, 0.035, 5), '#e2cc98']); }
-          if (i % 3 === 0) P.push([new T.CylinderGeometry(0.03, 0.03, 0.75, 5), '#e2cc98', [x + s * 0.68, y + 0.38, z]]);
-        }
-      }
-      for (const z of [2.25, -6.3]) {
-        for (const s of [-1, 1]) P.push([this._lathe([[0.2, 0], [0.17, 0.1], [0.13, 0.3], [0.13, 1.9], [0.2, 2], [0, 2.15]], 10), '#c4bdab', [k * 1.6 + s * 0.85, 0, z]]);
-        P.push([this._box(2.1, 0.24, 0.3, 0.05), '#b3ad9c', [k * 1.6, 2.15, z]]);
-      }
-      P.push([this._box(0.9, 0.95, 0.05, 0.02), TwinBridgeGame.COLORS[k < 0 ? 0 : 1], [k * 1.6, 1.56, 2.27], 1, null, { ao: 0 }]);
-    }
-    tree(-3.9, -10.4, 1, '#5f9e54', 1); tree(3.8, -10.6, 1.1, '#e2a24a', 2); tree(1.7, -12, 1, '#4b8a57', 8); tree(-4.2, 5, 0.8, '#74ae58', 3); tree(4.3, 5.2, 0.8, '#4b8a57', 5);
-    const lid = new T.CylinderGeometry(0.43, 0.43, 1.3, 16, 1, false, 0, PI); lid.rotateZ(PI / 2);
-    P.push([this._box(1.3, 0.7, 0.85, 0.08), '#9a5f2e', [0, 0.35, -9.3]], [lid, '#b27238', [0, 0.7, -9.3]], [this._box(0.24, 0.34, 0.1, 0.03), '#f0be55', [0, 0.62, -8.86]]);
-    const mat = this._keep(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide }));
-    const land = new T.Mesh(this._merge(P), mat);
-    land.castShadow = land.receiveShadow = true;
-    const C = [], r = this._rng(5);          // bulut denizi
-    for (let i = 0; i < 30; i++) { const x = (r() - 0.5) * 40, z = -20 + r() * 28, y = -8 - r() * 4; for (let k = 0; k < 3; k++) C.push([this._rock(1.3 + r() * 1.2, i * 3 + k, 1, 0.05), '#e4ecfa', [x + k * 1.5 - 1.5, y + (k === 1 ? 0.5 : 0), z], [1.3, 0.6, 1], null, { ao: 0.25 }]); }
-    this.scene.add(land, new T.Mesh(this._merge(C), mat));
-    this.clouds = [];
-    this.planks = this._inst(this._merge([[this._box(1.35, 0.12, 0.5, 0.03), '#a9763f', [0, 0, 0]]]), mat, 26, true);
-    this.planks.receiveShadow = true;
-  }
-
-  ready() { this.act = null; this.cam = 0; this._wake(this.game.reducedMotion || this.drawn ? 0 : 0.5); this.drawn = true; }
-  cross(i) { this._play('cross', i, 1.75); }
-  fall(i) { this._play('fall', i, 1.05); }
-  _play(type, i, dur) {
-    this.act = { type, k: i ? 1 : -1, dur, t: this.game.reducedMotion ? dur : 0 };
-    this._wake(dur + (type === 'cross' ? 0.6 : 0.2));
-  }
-
-  _wake(sec) {
-    this.until = performance.now() + sec * 1000;
-    if (this.raf) return;
-    this.last = performance.now();
-    const loop = (now) => {
-      this.raf = 0;
-      if (this.gone) return;
-      const raw = Math.max(0, (now - this.last) / 1000);
-      this.last = now;
-      this.render(Math.min(0.05, raw), raw);
-      if (now < this.until || (this.act && this.act.t < this.act.dur)) this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  render(dt, raw = dt) {
-    const still = this.game.reducedMotion, a = this.act, h = this.hero;
-    this.t += dt;
-    let x = 0, y = 0, z = 4.3, face = Math.PI, run = 0, drop = 0;
-    if (a) {
-      a.t = Math.min(a.dur, a.t + dt);
-      const u = a.t / a.dur, on = (v) => {        // 0-0,2 kapıya, 0,2-0,85 köprüde, sonra karşı ada
-        if (v < 0.2) { const s = v / 0.2; return [a.k * 1.6 * s, 0, 4.3 - s * 2.1]; }
-        if (v < 0.85) return this._path(a.k, (v - 0.2) / 0.65);
-        const s = (v - 0.85) / 0.15; return [a.k * (1.6 - s * 0.4), 0, -6 - s * 1.6];
-      };
-      const v = a.type === 'cross' ? u : u < 0.5 ? u / 0.5 * 0.4 : 0.4 * (1 - (u - 0.5) / 0.5);
-      [x, y, z] = on(v);
-      const back = a.type === 'fall' && u >= 0.5, n = on(Math.min(1, v + 0.02));
-      face = Math.atan2(n[0] - x, n[2] - z);
-      run = u < 1 ? 1 : 0;
-      if (a.type === 'fall') { drop = Math.max(0, u - 0.42) * a.dur; if (back) y += still ? 0 : Math.sin((u - 0.5) * 2 * Math.PI) * 0.7; }
-      if (u === 1) { face = a.type === 'cross' ? 0 : Math.PI; if (a.type === 'cross' && !a.done) { a.done = true; this.burst(x, z, '#fde68a', 34, 5); } }
-    }
-    h.position.set(x, y, z);
-    this.bodyG.rotation.y = face; this.gun.rotation.y = face;
-    const st = Math.sin(this.t * 13) * run;
-    this.legs[0].rotation.x = st * 0.8; this.legs[1].rotation.x = -st * 0.8;
-    this.bodyG.position.y = still ? 0 : Math.abs(Math.cos(this.t * 13)) * 0.07 * run;
-    this.cape.rotation.x = 0.4 * run; this.scarf.rotation.x = -0.3 * run;
-    for (let b = 0; b < 2; b++) for (let i = 0; i < 13; i++) {
-      const k = b ? 1 : -1, [px, py, pz] = this._path(k, i / 12), gone = drop && a.k === k && i >= 4 && i <= 7 ? drop : 0;
-      this._set(this.planks, b * 13 + i, px, py - gone * gone * 14, pz, (i * 13 % 5 - 2) * 0.02, 1, 1, i % 2 ? 1 : 0.84, 1, gone * 2.5);
-    }
-    this._flush(this.planks, 26);
-    const P = this.p;
-    for (let i = 0; i < this.N; i++) {
-      const j = i * 3;
-      if (P.life[i] <= 0) { P.pos[j + 1] = -99; continue; }
-      P.life[i] -= dt; P.vel[j + 1] -= 13 * dt;
-      for (let c = 0; c < 3; c++) P.pos[j + c] += P.vel[j + c] * dt;
-    }
-    this.pts.geometry.attributes.position.needsUpdate = this.pts.geometry.attributes.color.needsUpdate = true;
-    if (this.blobs) { this._set(this.blobs, 0, x, y + 0.03, z, 0, 0.5, 1); this._flush(this.blobs, 1); }
-    const want = a && a.type === 'cross' && !still ? Math.max(0, 4.3 - z) * 0.35 : 0, cam = this.camera;
-    this.cam = (this.cam || 0) + (want - (this.cam || 0)) * Math.min(1, dt * 5);
-    cam.position.set(0, this.camY - this.cam * 0.25, this.camZ - this.cam); cam.lookAt(0, -0.3, -2.4 - this.cam * 0.6); cam.updateMatrixWorld();
-    this.sun.position.set(-8, 15, 5); this.sun.target.position.set(0, 0, -2);
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
-    if (!this.low && dt > 0 && raw < 0.25 && ++this.warm > 20) {
-      this.frames.push(raw);
-      if (this.frames.length === 40) { const avg = this.frames.reduce((s, f) => s + f, 0) / 40; this.frames = []; if (avg > 0.03) this.goLow(); }
-    }
-  }
-
-  resize(w, h) {
-    if (w === this.W && h === this.H && !this.low) return;
-    super.resize(w, h);
-    this.canvas.style.height = '100%';
-    const f = Math.max(1, 1.02 / (w / h));      // dar ve uzun alanda iki köprü de sığsın
-    this.camY = 7.6 * f; this.camZ = -2.4 + 16.2 * f;
-    this.camera.updateProjectionMatrix();
-    this._wake(0);
-  }
-
-  dispose() { this.gone = true; cancelAnimationFrame(this.raf); super.dispose(); }
 }
 
 GAMES['twin-bridge'] = TwinBridgeGame;
