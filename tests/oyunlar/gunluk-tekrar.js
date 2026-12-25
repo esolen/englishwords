@@ -33,7 +33,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   const w0=await G(()=>({w:currentGameInstance.q.word,c:currentGameInstance.q.word.wrongCount||0}));
   await p.click('#review-options [data-correct="false"]'); await p.waitForTimeout(900); await p.screenshot({path:OUT+'rv_wrong.png'});
   const bt=await p.textContent('#rv3d-back'); ok(bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Seçtiğiniz/.test(bt),'yanlışta tüm anlam + seçilenin anlamı',bt);
-  ok(await G(()=>currentGameInstance.queue.length===11&&currentGameInstance.queue[4].repeat===1&&currentGameInstance.queue[4].word===currentGameInstance.q.word),'yanlış kelime 4 kart sonra tekrar gelir');
+  ok(await G(()=>currentGameInstance.queue.length===10&&currentGameInstance.queue[4].repeat===1&&currentGameInstance.queue[4].word===currentGameInstance.q.word),'yanlış kelime 4 kart sonra tekrar gelir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(1000); ok(await G(()=>currentGameInstance.index===1),'Enter tek kart ilerletir');
   const bx=await G(()=>({s:WordProgress.stageOf(currentGameInstance.q.word),st:[...currentGameInstance.stages]}));
   await p.click('#review-options [data-correct="true"]'); await p.waitForTimeout(700); await p.screenshot({path:OUT+'rv_right.png'}); await p.waitForTimeout(850); await p.screenshot({path:OUT+'rv_fly.png'}); await p.waitForFunction(()=>currentGameInstance.index===2);

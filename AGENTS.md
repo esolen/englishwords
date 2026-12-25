@@ -195,7 +195,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
 - `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (11 kart, üç grup):
   Öğren: step-by-step-lessons, flashcards, twin-bridge · Pekiştir: review-center, multiple-choice, fill-blanks ·
-  Oyna: matching, word-wheel, time-attack, word-bomb, word-arena.
+  Oyna: matching, word-wheel, time-attack, word-bomb.
   Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
@@ -316,29 +316,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `lesson_progress.level_set` (testle belirlendi; `reset` siler) ya da seviye > 1; `/api/words` ve `/api/lessons` döner.
 - Seviyesi ölçülmemiş ve 100'den az kelime görmüş kullanıcıda (`newcomer`) yeni kelimeler 1. seviyedeymiş gibi dizilir; `current()` 0 kalır.
 - Özel / Zorlu filtresi açıkken devre dışıdır (kullanıcı kelimesini kendi seçmiştir). Anahtar cihazda: `level_focus_v1_<uid>` (varsayılan açık).
-- Kelime Arenası'nın süreyle artan zorluğu bu seviyeden başlar (`(LevelFocus.current() || 1) + floor(t/45)`).
-
-## Kelime Arenası (`word-arena`, 3D hayatta kalma)
-
-- `WordArenaGame` = mantık (dünya birimi, ada yarıçapı `R=17`); `ArenaScene3D` (Three.js, InstancedMesh düşmanlar) yalnızca durumu okuyup
-  çizer, olaylar `fx(type, d)`. WebGL yoksa `ArenaScene2D` (kuş bakışı) aynı oyunu çizer. Yavaş cihazda ışıma/gölge kendiliğinden kapanır.
-- **Kelime anı** (`wave`): üstte kelime + renkli şıklar, adada aynı renk/numarada daireler; düşmanlar %32 hıza iner. Cevap dairede `HOLD`
-  (0,6 sn) DURARAK verilir; üstünden geçmek cevap SAYILMAZ (eski hata). Şıkka dokunmak / 1-4 karakteri oraya yürütür (`walkTo`).
-- Yanlış / süre dolması: oyun durur, tüm anlamlar + "Devam"; −15 can (tek başına öldürmez); kelime 3 soru sonra tekrar (en çok 2).
-  Turda ikinci kez sorulan kelime `practice`. `recordMistake` kelime başına turda bir kez.
-- Seviye atlama kelime anıyla üst üste binmez. Önce güç seçilir, SONRA kelime sorulur (kartta kelime gösterilmez). "Biliyor"+ kelimelerde yarı
-  yarıya TR→EN (`recall`). Eş anlamlı modunda tüm sorular "≈ ?".
-- Her duraklamadan dönüşte `resume()`: yakın düşmanlar itilir, 1,6 sn koruma. Temas hasarı saniyede en çok 42.
-- Hedef YDS seviyesi süreyle artar (45 sn'de bir; başlangıç için `LevelFocus`). Denge (simülasyon): orta oyuncu ~2,5-3,5 dk; sayıları değiştirirseniz yeniden ölçün.
-- **Görünüm:** gökyüzü adası (taş meydan, ağaçlar, fenerler, bulut denizi), kâşif ve dört düşman türü. Bütün biçimler kodla çizilir; dışarıdan model/doku
-  alınmaz. Ada parçaları `_merge` ile tek geometride (köşe rengi + dip gölgesi), düşmanlar InstancedMesh; kanat/kol hareketi `limb` özniteliğiyle ekran
-  kartında. Sınır: telefonda ≤150 çizim, ≤300 bin üçgen (şu an ~70 / ~170 bin). Parlama düşük, renkler yumuşak kalsın (göz rahatlığı).
-- "Animasyonları azalt" (`arena_calm_v1`, giriş ve duraklatma ekranında): sallanma/sarsıntı durur, oyunun hızı DEĞİŞMEZ.
-- Dururken sahne yeniden çizilmez (pil). Yavaşlık tur boyunca ölçülür (`goLow`: ışıma/gölge kapanır, leke gölge). WebGL bağlamı kaybolursa oyun durur,
-  `rebuildScene` sahneyi yeniden kurar; ilerleme `WordArenaGame`'de olduğundan kaybolmaz.
-- Kural tuzakları (testi var): duraklatma koruması 10 sn'de bir; yanlış cevap canı artıramaz; doğru cevaptan sonra güç ekranı 1,4 sn bekler (`levelAt`);
-  güç sorusundan sonra kelime anı en az 2,5 sn sonra; aynı kelime arka arkaya sorulmaz (`lastKey`, tekrarlar dahil); bitişte her kelime bir kez sayılır.
-- Skor/rekor `_save()` ile bir kez (yarıda çıkılırsa da); rekor `word_arena_best_v1` tam saniye. `cleanupRun()` sahne, dinleyici, zamanlayıcıyı temizler.
 
 ## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)
 
@@ -421,7 +398,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Özel / Zorlu filtresinde sınır ve %10 yoktur.
 - `size` = turda gerçekten sorulacak kelime sayısı (vars. `min(limit, 50)`); `limit`'i fazladan isteyen çağıranlar (çoktan seçmeli,
   kule) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
-- Kuyruktan sırayla almayan seçim (Arena'nın seviye süzgeci) hedef doluyken sondaki yeni kelimelere atlamamalı.
 - Giriş ekranındaki 7 çubuk `due` değerlerinden, yerel güne göre (bugün = gecikenler dahil).
 - Test: `tests/oyunlar/gunluk-hedef.js`.
 
@@ -455,7 +431,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   engeller, KALDIRMAYIN. Kodda sabit çift listesi yoktur.
 - Beceri `self` (iki şıkta şans %50: en çok Tanıdık), "Biliyor"+ kelimede `practice`. Yanlış: turda bir `recordMistake` + `Confused.add`; 4 soru sonra tekrar (`practice`).
   Çiftin ikisi de ilk seferde bilinirse `Confused.ease` sayıyı bir azaltır.
-- `TwinBridgeScene3D` (`ArenaScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). Arena sahnesinin ortak araçları değişirse bunu da deneyin.
+- `TwinBridgeScene3D` (`BaseScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). `BaseScene3D` (İkizler ve Çark'ın ortak çizim araçları) değişirse ikisini de deneyin.
 - Test: `tests/oyunlar/ikizler-koprusu.js`.
 
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)
@@ -600,7 +576,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, word-bomb, matching, word-arena, word-wheel.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, word-bomb, matching.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.

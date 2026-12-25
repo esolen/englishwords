@@ -81,11 +81,6 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{full(); launchGame('time-attack');}); await p.click('.ta-dur[data-duration="60"]'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance; const q=[g.q.word,...g.queue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===400,'Zamana Karşı (400 kuyruk)',r);
   await G(()=>{window._lt=loadThree; loadThree=()=>Promise.resolve(null);});
-  await G(()=>{full(); launchGame('word-arena');}); await p.click('#arena-start-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000});
-  r=await G(()=>{const g=currentGameInstance; const l=[]; for(let i=0;i<120;i++){g.t=i*2; l.push(g.pickWord());} return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Arenası',r);
-  // Arena seviye süzgeci: görülmüşler zor seviyede, kolay yeniler sonda
-  r=await G(()=>{closeGame(); clean(30,30); const hard=U().filter(w=>w.ydsLevel===5).slice(0,60); seed(hard); LevelFocus.level=0; const f=Object.create(WordArenaGame.prototype); Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:0}); const l=[]; for(let i=0;i<40;i++) l.push(f.pickWord()); return {n:l.length,new:news(l),easy:U().filter(w=>w.ydsLevel===1).length};});
-  ok(bad(r)&&r.easy>0,'Arena: seviye süzgeci hedefi delmiyor',r);
   await G(()=>{closeGame(); loadThree=window._lt;});
 
   // 10) giriş ekranı: seçici, tahmin, 7 çubuk

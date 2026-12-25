@@ -1384,89 +1384,6 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 }
 @media (prefers-reduced-motion: reduce) { .mt3d-time em.show { opacity: 1; } }
 
-/* === Kelime Arenası 3D === (sahne: ArenaScene3D; panel ve kartlar .mc3d-* ile ortak) */
-.ar3d-tip { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: linear-gradient(180deg, #334155, #1e293b); border: 1px solid #475569; box-shadow: 0 5px 0 #0b1220; }
-.ar3d-tip > span { font-size: 1.5rem; }
-.ar3d-tip b { color: #fff; font-size: .95rem; }
-.ar3d-tip p { color: #cbd5e1; font-size: .83rem; line-height: 1.4; }
-.ar3d-calm { display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; min-height: 40px; font-size: 14px; color: #cbd5e1; cursor: pointer; }
-.ar3d-calm input { width: 18px; height: 18px; accent-color: #f59e0b; }
-.ar3d-wrap { position: relative; width: 100%; overflow: hidden; border-radius: 16px; background: #3d5a86; user-select: none; -webkit-user-select: none; min-height: 420px; }
-.ar3d-canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
-.ar3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 600; }
-.ar3d-hud { position: absolute; inset: 0 0 auto; padding: 10px; pointer-events: none; }
-.ar3d-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; color: #fff; }
-.ar3d-hp { position: relative; flex: 1; max-width: 230px; height: 20px; border-radius: 10px; overflow: hidden; background: rgba(2,6,23,.75); border: 1px solid rgba(255,255,255,.25); }
-.ar3d-hp i, .ar3d-xp i, .ar3d-boss i, .ar3d-left i { position: absolute; inset: 0; transform-origin: 0 50%; }
-.ar3d-hp i { background: linear-gradient(180deg, #fb7185, #e11d48); transition: transform .15s; }
-.ar3d-hp b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
-.ar3d-time { flex: 1; text-align: center; font-size: 1.15rem; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px #000; }
-.ar3d-gold { padding: 3px 10px; border-radius: 9px; background: rgba(2,6,23,.75); color: #fcd34d; font-size: 13px; white-space: nowrap; }
-.ar3d-pause { pointer-events: auto; width: 34px; height: 30px; border-radius: 9px; background: rgba(2,6,23,.75); border: 1px solid #64748b; font-weight: 800; font-size: 12px; }
-.ar3d-lv { font-size: 12px; font-weight: 700; color: #67e8f9; text-shadow: 0 1px 3px #000; }
-.ar3d-xp { position: relative; flex: 1; height: 7px; border-radius: 4px; overflow: hidden; background: rgba(2,6,23,.75); }
-.ar3d-xp i { background: #22d3ee; transform: scaleX(0); }
-.ar3d-boss { position: relative; height: 9px; max-width: 420px; margin: 2px auto 6px; border-radius: 5px; overflow: hidden; background: rgba(2,6,23,.8); border: 1px solid #fb7185; }
-.ar3d-boss i { background: #e11d48; }
-.ar3d-q { position: relative; max-width: 760px; margin: 2px auto 0; padding: 8px 10px 10px; border-radius: 14px; background: rgba(12,18,38,.92); border: 1px solid #d9b46a; box-shadow: 0 10px 24px rgba(0,0,0,.45); animation: mc3d-in .3s ease-out; }
-.ar3d-boss.hidden, .ar3d-q.hidden, .ar3d-notice.hidden, .ar3d-overlay.hidden, .ar3d-joy.hidden { display: none; }
-.ar3d-word { text-align: center; color: #fff; font-weight: 800; font-size: 1.45rem; line-height: 1.2; overflow-wrap: anywhere; }
-.ar3d-word em { font-style: normal; color: #a5b4fc; }
-.ar3d-opts { display: grid; gap: 8px; margin: 7px 0 8px; }
-.ar3d-opts.n3 { grid-template-columns: repeat(3, 1fr); }
-.ar3d-opts.n4, .ar3d-opts.n2 { grid-template-columns: 1fr 1fr; }
-.ar3d-opts button { pointer-events: auto; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 11px; text-align: left; color: #f8fafc; font-size: 14px; font-weight: 600; line-height: 1.25; background: color-mix(in srgb, var(--c) 20%, #0f172a); border: 2px solid var(--c); }
-.ar3d-opts button.go { background: color-mix(in srgb, var(--c) 48%, #0f172a); }
-.ar3d-opts b, .ar3d-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c); color: #0b1020; font-size: 13px; font-weight: 800; }
-.ar3d-opts span { min-width: 0; overflow-wrap: anywhere; }
-.ar3d-left { position: relative; height: 5px; border-radius: 3px; overflow: hidden; background: #1e293b; }
-.ar3d-left i { background: #fbbf24; }
-.ar3d-mark { position: absolute; left: 0; top: 0; width: 32px; height: 32px; font-size: 16px; border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.5); pointer-events: none; }
-.ar3d-mark.edge { width: 26px; height: 26px; font-size: 13px; opacity: .9; }
-.ar3d-joy { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
-.ar3d-joy::before { content: ''; position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.06); }
-.ar3d-joy i { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.4); }
-.ar3d-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; box-shadow: inset 0 0 70px 14px #e11d48; border-radius: inherit; }
-.ar3d-hurt.on { opacity: .5; }
-.ar3d-notice { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; text-align: center; pointer-events: none; background: rgba(8,10,35,.9); border: 1px solid #22d3ee; color: #cffafe; }
-.ar3d-notice.green { border-color: #34d399; color: #d1fae5; }
-.ar3d-notice.rose { border-color: #fb7185; color: #ffe4e6; }
-.ar3d-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 14px; overflow-y: auto; background: rgba(5,7,25,.74); }
-.ar3d-box { width: min(460px, 100%); padding: 18px 20px 20px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #d9b46a; background: linear-gradient(160deg, #26375a, #121b33 70%); box-shadow: 0 8px 0 #0b1122, 0 24px 40px rgba(0,0,0,.55); animation: mc3d-in .3s ease-out; }
-.ar3d-box.bad { border-color: #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 8px 0 #4c0519, 0 24px 40px rgba(0,0,0,.55); }
-.ar3d-top { font-size: .85rem; font-weight: 600; color: #fecdd3; }
-.ar3d-main { margin: 6px 0; font-size: 1.15rem; line-height: 1.45; overflow-wrap: anywhere; }
-.ar3d-sub { font-size: .9rem; line-height: 1.4; color: #fecdd3; overflow-wrap: anywhere; }
-.ar3d-box .mc3d-continue { margin-top: 12px; }
-.ar3d-level { width: min(640px, 100%); text-align: center; }
-.ar3d-level h3 { color: #fff; font-size: 1.35rem; font-weight: 800; margin-bottom: 18px; }
-.ar3d-level .ar3d-ask { font-size: 1.7rem; line-height: 1.25; overflow-wrap: anywhere; }
-.ar3d-for { color: #fcd34d; font-weight: 700; font-size: .95rem; margin-bottom: 4px; }
-.ar3d-level > .mc3d-kbd { margin-top: 12px; font-size: 12px; color: #94a3b8; }
-.ar3d-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.ar3d-cards .mc3d-cap { flex-direction: column; padding: 18px 12px; text-align: center; background: linear-gradient(180deg, #2f4a7d, #18264a); border-color: #d9b46a; }
-.ar3d-cards i { font-style: normal; font-size: 2.3rem; line-height: 1.1; }
-.ar3d-cards b, .ar3d-cards em { display: block; }
-.ar3d-cards b { color: #fff; }
-.ar3d-cards small { color: #fcd34d; font-weight: 600; }
-.ar3d-cards em { margin-top: 3px; font-style: normal; font-size: .82rem; color: #c7d2fe; line-height: 1.35; }
-#arena-result { margin-top: 16px; display: grid; place-items: center; }
-.ar3d-won { color: #6ee7b7; font-weight: 800; font-size: 1.1rem; }
-@media (max-width: 640px) {
-  .ar3d-hud { padding: 7px; }
-  .ar3d-row { gap: 7px; margin-bottom: 4px; }
-  .ar3d-word { font-size: 1.2rem; }
-  .ar3d-opts, .ar3d-opts.n3, .ar3d-opts.n4 { grid-template-columns: 1fr; gap: 5px; margin: 5px 0 6px; }
-  .ar3d-opts button { padding: 4px 8px; font-size: 13px; min-height: 34px; }
-  .ar3d-q { padding: 5px 7px 7px; }
-  .ar3d-cards { grid-template-columns: 1fr; gap: 13px; }
-  .ar3d-cards .mc3d-cap { flex-direction: row; text-align: left; padding: 11px 14px; }
-  .ar3d-cards i { font-size: 1.8rem; }
-  .ar3d-level .mc3d-options { gap: 11px; }
-  .ar3d-level .mc3d-cap { min-height: 46px; padding: 7px 12px; }
-  .ar3d-level .ar3d-ask { font-size: 1.4rem; margin-bottom: 14px; }
-}
-
 /* === Kolaydan Zora · Zirve Tırmanışı 3D === (dağ: MountainScene3D; kart .fc3d-*, test .mc3d-* ile ortak) */
 .ls3d-canvas { width: 100%; height: 100%; display: block; }
 .ls3d-view { position: relative; width: 100%; overflow: hidden; border-radius: 20px; border: 1px solid rgba(148,163,184,.25); background: linear-gradient(180deg, #1e3a8a 0%, #6366f1 45%, #f0abfc 78%, #fed7aa 100%); }
@@ -1576,6 +1493,9 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .words-state { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 20px; border-radius: 16px; border: 1px solid #334155; background: rgba(30, 41, 59, .8); color: #e2e8f0; font-weight: 600; text-align: center; }
 .words-state button { padding: 8px 16px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 700; }
 .offline-strip[hidden], .words-state[hidden], .words-state button[hidden] { display: none; }
+
+/* Ortak 3D sahne tuvali (BaseScene3D) */
+.s3d-canvas { display: block; width: 100%; touch-action: none; }
 
 /* === İkizler Köprüsü === (sahne: TwinBridgeScene3D; tuşlar .mc3d-key ile ortak) */
 .tb-entry { color: #e0f2fe; background: #0c4a6e; border-color: #38bdf8; }

@@ -44,7 +44,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 
   // 5) Zamana Karşı
   const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
-  ok(cards.length===11&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 11 oyun, Zamana Karşı geri geldi',cards);
+  ok(cards.length===10&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 10 oyun, Zamana Karşı geri geldi',cards);
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
   await page.click('.ta-dur[data-duration="30"]'); await page.waitForTimeout(2200);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});
@@ -78,10 +78,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(await page.evaluate(()=>currentGameInstance instanceof ReviewCenterGame && currentGameInstance.words.length===1),'"Kaçırdıklarımı Çalış" Tekrar Merkezini yalnızca kaçırılanlarla açtı');
   await page.evaluate(()=>closeGame());
 
-  // 6) Arena: para etiketleri kesilmiyor
   await page.evaluate(()=>{});
-  const arena=await page.evaluate(()=>{const all=WordStore.getAllWords(); const g=new WordArenaGame(); g.t=0;g.asked=0;g.repeats=[]; g.pickWord=()=>all.find(w=>w.tr==='sonuç olarak, bu nedenle, dolayısıyla'); return g.makeQuestion(3,false).options.map(o=>o.text);});
-  ok(Array.isArray(arena)&&arena.includes('sonuç olarak, bu nedenle, dolayısıyla'),'Arena: para etiketinde anlamın tamamı',arena);
 
   // 7) Tüm oyunlar hatasız açılıyor
   for(const g of cards){ await page.evaluate(g=>launchGame(g),g); await page.waitForTimeout(g==='step-by-step-lessons'?1200:300); await page.evaluate(()=>closeGame()); }

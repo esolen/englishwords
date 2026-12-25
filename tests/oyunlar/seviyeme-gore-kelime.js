@@ -41,10 +41,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // tekrar zamanı gelenler korunur (seviyesi ne olursa olsun)
   ok(await G(()=>{const five=WordStore.words.filter(w=>w.ydsLevel===5).slice(0,30);five.forEach(w=>WordProgress.map.set(WordProgress.key(w),{stage:1,due:Date.now()-1e6,seen:Date.now()-9e8,right:1,wrong:0,streak:1,interval:1}));const o=ord({limit:20});const n=o.filter(w=>five.includes(w)).length;five.forEach(w=>WordProgress.map.delete(WordProgress.key(w)));return n>=12}),'tekrar zamanı gelen 5. seviye kelimeler yine gelir');
   // oyunların içinde
-  const first={flashcards:'g=>g.queue.map(c=>c.word)','multiple-choice':'g=>[g.currentQuestion?.word||g.current?.word||g.q?.word]','word-arena':'g=>g.queue','time-attack':'g=>g.queue'};
+  const first={flashcards:'g=>g.queue.map(c=>c.word)','multiple-choice':'g=>[g.currentQuestion?.word||g.current?.word||g.q?.word]','time-attack':'g=>g.queue'};
   d=await G(()=>avg(()=>{launchGame('flashcards');currentGameInstance.startDeck();const q=currentGameInstance.queue.map(c=>c.word);closeGame();return q},15)); ok(d[2]>58,'Kelime Kartları destesi',d);
-  d=await G(()=>{const a=[];for(let i=0;i<150;i++){const f=Object.create(WordArenaGame.prototype);Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:0});a.push(f.pickWord())}return dist(a)}); ok(d[2]>70&&!d[3]&&!d[4],'Arena ilk soruları seviyeden başlar, üstü sonra açılır',d);
-  d=await G(()=>{const a=[];for(let i=0;i<150;i++){const f=Object.create(WordArenaGame.prototype);Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:50});a.push(f.pickWord())}return dist(a)}); ok(d[3]>5,'Arena 45 sn sonra üst seviye',d);
   // filtreler
   ok(await G(()=>{WordStore.useOnlyDifficult=true;const a=LevelFocus.current();WordStore.useOnlyDifficult=false;WordStore.useOnlyStudyList=true;const b=LevelFocus.current();WordStore.useOnlyStudyList=false;return a===0&&b===0&&LevelFocus.current()===3}),'Özel/Zorlu filtresi açıkken karışmaz');
   // anahtar

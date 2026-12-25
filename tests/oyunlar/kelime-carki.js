@@ -60,7 +60,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await start(); r=await G(async()=>{const s=currentGameInstance.scene; await new Promise(f=>setTimeout(f,1500)); let n=0; const o=s.render; s.render=function(...a){n++;return o.apply(this,a);}; await new Promise(f=>setTimeout(f,500)); s.render=o; const inf=s.renderer.info.render; const g=currentGameInstance; closeGame(); return [n,g.phase,inf.calls];});
   ok(r[0]===0&&r[1]==='destroyed','dururken sahne yeniden çizilmez (pil); çıkışta kapanır',r);
   r=await G(async()=>{const o=_threeP; _threeP=Promise.resolve(null); launchGame('word-wheel'); await new Promise(f=>setTimeout(f,200)); const g=currentGameInstance,s=g.slot; T(s.en); const x=[s.done,document.getElementById('ww').classList.contains('gl')]; _threeP=o; closeGame(); const c=[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game); return x.concat(JSON.stringify(c)===JSON.stringify(DEFAULT_CARD_ORDER),c.length);});
-  ok(r[0]&&!r[1]&&r[2]&&r[3]===11,'3D yoksa oyun sürer; kart sırası varsayılan düzenle aynı',r);
+  ok(r[0]&&!r[1]&&r[2]&&r[3]===10,'3D yoksa oyun sürer; kart sırası varsayılan düzenle aynı',r);
   ok(!p.errs.length,'sayfa hatası yok',p.errs);
   // Telefon
   p=await page(b,Object.assign({},devices['iPhone 13'],{serviceWorkers:'block'})); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
