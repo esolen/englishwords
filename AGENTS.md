@@ -407,14 +407,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
-## Kelime Çarkı (`word-wheel`, `WheelMaker` + `WordWheelGame`, 3D)
+## Kelime Çarkı (`word-wheel`, `WheelMaker` + `WordWheelGame`, `.ww`, 2D)
 
 - Harf çarkından kelime kurup küçük çapraz bulmacayı doldurma; ipucu her zaman Türkçe anlamların tamamı (`askTr`). 3 bölüm, bölüm başına 3-5 kelime, süre yok. Oyunlar'da kendi satırı var.
 - `WheelMaker.make`: çarkın harfleri bütün kelimelerden (harf kaynağı, sorulmaz); SORULANLAR görülmüş kelimeler. Bölüm başına en çok 2 yeni kelime (seviyeye kadar,
   günlük hedefi aşmadan; ilk harfi açık). Filtre açıkken yalnızca filtredeki kelimeler sorulur. Yalnızca boşluksuz 3-7 harfli kelimeler; tahta en çok 8x6 (telefon).
 - Kayıt: açık ipucunun kelimesi `recall` (yeni kelimede `self`); "Harf aç" ile ya da başka ipucu açıkken bulunan `practice`. Yanlış dizilim hata DEĞİLDİR; yalnızca
   "Göster" `recordMistake` yazar ("Devam" beklenir). Havuzdaki başka kelime bonustur (5 puan, kayıtsız). `Confused` yazılmaz.
-- `WordWheelScene3D` (`TwinBridgeScene3D`'den) yalnızca çizer; z=0 düzlemi piksellerle çakışır, harfler HTML'dir. Yerleşim tek yerde: `_layout()`. WebGL yoksa düz görünüm.
+- Tam ekran, `MqScreen` çerçevesi; tuval, kırmızı/yeşil yok. Yerleşim tek yerde: `_layout()`. Çarkın boyu ipucuna bağlı DEĞİLDİR (ipucu değişince çark yerinden oynamaz), yalnızca tahta uyum sağlar.
+  Kurulan harfler çarkın üstünde yazar (`#ww-word`; parmak kapatmaz), o sırada not (`#ww-note`) gizlenir. Çerçeveli kareler = açık ipucu, dolu kareler = bulunan harfler.
+- `MqScreen.on(id, fn)` düğme içindir; pencere/çark olayları `_listen` ile bağlanır.
 - Eş anlamlı moduna uygun değil (`SYN_GAMES`'te yok). Test: `tests/oyunlar/kelime-carki.js`.
 
 ## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, 3D)
@@ -426,7 +428,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   engeller, KALDIRMAYIN. Kodda sabit çift listesi yoktur.
 - Beceri `self` (iki şıkta şans %50: en çok Tanıdık), "Biliyor"+ kelimede `practice`. Yanlış: turda bir `recordMistake` + `Confused.add`; 4 soru sonra tekrar (`practice`).
   Çiftin ikisi de ilk seferde bilinirse `Confused.ease` sayıyı bir azaltır.
-- `TwinBridgeScene3D` (`BaseScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). `BaseScene3D` (İkizler ve Çark'ın ortak çizim araçları) değişirse ikisini de deneyin.
+- `TwinBridgeScene3D` (`BaseScene3D`'den türer) yalnızca çizer: `ready/cross/fall`; dururken kare istemez (pil). `BaseScene3D` yalnızca İkizler'de kaldı.
 - Test: `tests/oyunlar/ikizler-koprusu.js`.
 
 ## Çok anlamlı kelimeler ve şık güvenliği (ZORUNLU)

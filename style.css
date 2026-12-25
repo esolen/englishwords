@@ -877,6 +877,43 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 @media (max-height: 640px) { .mt-levels .mt-tower i { height: 5px; } .mt-explain .mq-miss { padding: 12px 0; } }
 @media (prefers-reduced-motion: reduce) { .mt-tower i.on::after, .mt-tower.done .mt-flag { transition: none; } .mt .mt-card.correct { animation: none; } }
 
+/* ============================================================================
+   KELİME ÇARKI (.ww) — .mq çerçevesi; üstte ipucu, ortada bulmaca, altta harf çarkı. Yerleşim: WordWheelGame._layout
+   ============================================================================ */
+.ww-area { position: relative; flex: 1; min-height: 0; }
+.ww-main { height: 100%; display: flex; flex-direction: column; }
+.ww-clue { flex: none; max-height: 34%; overflow-y: auto; touch-action: pan-y; padding: 6px 20px 10px; }
+.ww-mean { font-weight: 700; line-height: 1.24; overflow-wrap: anywhere; }
+.ww-hint { padding-top: 3px; font-size: 16px; color: var(--hs-soluk); }
+.ww-play { position: relative; flex: 1; min-height: 0; }
+.ww-board { position: absolute; inset: 0; }
+.ww-cell { position: absolute; display: grid; place-items: center; padding: 0; line-height: 1; font-weight: 700; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; color: var(--hs-zemin); border-radius: 7px; background: var(--hs-yuzey); }
+.ww-cell.on { background: var(--hs-zemin); box-shadow: inset 0 0 0 2.5px #fff; z-index: 1; }
+.ww-cell.open { background: var(--hs-soluk); }
+.ww-cell.open.on { background: #fff; }
+.ww-cell.pop { animation: ww-pop .24s cubic-bezier(.05,.7,.1,1) var(--d, 0ms) backwards; }
+@keyframes ww-pop { from { transform: scale(.55); opacity: 0; } }
+.ww-note { position: absolute; left: 0; right: 0; z-index: 2; width: fit-content; max-width: calc(100% - 24px); min-height: 44px; margin: 0 auto !important; padding: 9px 16px; border-radius: 14px; display: block; text-align: center; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; background: var(--hs-yuzey); cursor: pointer; }
+.ww-note:empty, .ww-note.away { display: none; }
+.ww-word { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border-radius: 14px; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: .05em; color: #fff; pointer-events: none; }
+.ww-word.ready { pointer-events: auto; background: #fff; color: var(--hs-zemin); }
+.ww-wheel { position: absolute; border-radius: 50%; touch-action: none; cursor: pointer; background: var(--hs-yuzey); }
+.ww-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ww-letter { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); border-radius: 50%; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; font-weight: 700; line-height: 1; color: #fff; pointer-events: none; }
+.ww-letter.on { color: var(--hs-zemin); background: #fff; }
+.ww-tool { position: absolute; width: 66px; height: 58px; display: grid; justify-items: center; align-content: center; gap: 2px; border-radius: 14px; font-size: 14px; font-weight: 600; color: inherit; }
+.ww-tool:active { background: var(--hs-yuzey); }
+.ww-wheel.shake { animation: ww-shake .32s; }
+@keyframes ww-shake { 25% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
+.ww-over { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--hs-zemin); }
+.ww-over.hidden { display: none; }
+.ww-over .mq-page h2 { font-size: 20px; }
+.ww-one .mq-miss b { font-size: 34px; line-height: 1.2; }
+.ww-one .mq-miss span { font-size: 21px; padding-top: 4px; }
+.ww-sent { padding: 6px 0 12px; font-size: 19px; line-height: 1.45; }
+.ww-sent b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .ww-cell.pop, .ww-wheel.shake { animation: none; } }
+
 /* Yönetim paneli: sözlük içe aktarma */
 .admin-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .78rem; color: #cbd5e1; cursor: pointer; }
 .admin-check input { margin-top: .15rem; accent-color: #8b5cf6; }
@@ -1358,37 +1395,6 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
 .tb-row b { display: block; font-size: 15px; color: #fff; }
 .tb-row span { color: #cbd5e1; }
 @media (min-width: 640px) { .tb-pair { grid-template-columns: 1fr 1fr; } }
-
-/* === Kelime Çarkı === (sahne: WordWheelScene3D; .gl = 3D açık, taşlar ve çark tuvalde çizilir) */
-.ww { position: relative; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 640px; }
-.ww-play { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: linear-gradient(#9cc6ea, #6aa257 70%); user-select: none; -webkit-user-select: none; }
-.ww-play canvas { position: absolute; inset: 0; cursor: default; }
-.ww-board, .ww-wheel { position: absolute; }
-.ww-board { inset: 0; }
-.ww-cell { position: absolute; display: grid; place-items: center; padding: 0; line-height: 1; font-weight: 800; color: #33240f; border-radius: 8px; background: #4f7ea6; box-shadow: 0 3px 0 #2d4d69; }
-.ww-cell.open { background: #fbf1d9; box-shadow: 0 3px 0 #cbb88c; }
-.ww-cell.on { background: #f0b13c; }
-.ww-cell.open.on { background: #ffdf8c; }
-.ww.gl .ww-cell { background: none; box-shadow: none; }
-.ww-note { position: absolute; left: 8px; right: 8px; z-index: 1; min-height: 26px; margin: 0 auto; width: fit-content; max-width: calc(100% - 16px); padding: 4px 12px; border-radius: 12px; text-align: center; font-size: 13.5px; line-height: 1.35; color: #fff; background: rgba(12, 20, 40, .86); }
-.ww-note:empty { display: none; }
-.ww-note b { color: #fde68a; }
-.ww-wheel { border-radius: 50%; touch-action: none; cursor: pointer; background: #e9d3a4; box-shadow: 0 0 0 6px #b98d45, 0 10px 0 6px #7a4f26; }
-.ww.gl .ww-wheel { background: none; box-shadow: none; }
-.ww-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.ww-letter { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); border-radius: 50%; font-weight: 800; line-height: 1; color: #2b2a33; background: #fffaf0; pointer-events: none; }
-.ww-letter.on { color: #fff; background: #f59e0b; }
-.ww-word { white-space: nowrap; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 34%; min-height: 34%; border-radius: 50%; font-size: 17px; font-weight: 800; letter-spacing: .04em; color: #6b430c; pointer-events: none; }
-.ww-word.ready { pointer-events: auto; padding: 0 10px; min-height: 44px; border-radius: 14px; color: #fff; background: #0f766e; box-shadow: 0 3px 0 #064e3b; }
-.ww-tool { position: absolute; display: grid; justify-items: center; align-content: center; gap: 3px; width: 62px; height: 54px; border-radius: 14px; font-size: 11.5px; font-weight: 700; color: #fff; background: rgba(12, 20, 40, .86); border: 1px solid rgba(255, 255, 255, .25); box-shadow: 0 4px 0 rgba(12, 20, 40, .55); }
-.ww-tool:active { transform: translateY(3px); box-shadow: none; }
-.ww-tool svg { width: 18px; height: 18px; }
-.ww-wheel.shake { animation: ww-shake .32s; }
-@keyframes ww-shake { 25% { transform: translateX(-7px); } 60% { transform: translateX(6px); } }
-.ww .tb-pair.one, .tb-row.one { grid-template-columns: 1fr; }
-.ww-list .tb-word { font-size: 1.15rem; }
-.ww-list .tb-side { padding: 9px 12px; }
-.ww-list .tb-tr { font-size: .95rem; }
 
 /* Oyun üst çubuğu telefonda: yalnızca ok kalır, oyun adı tek satıra sığar */
 @media (max-width: 480px) { .geri-yazi { display: none; } #exit-game-btn { min-width: 44px; min-height: 44px; justify-content: center; } }
