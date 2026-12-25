@@ -17,7 +17,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
     P.record(w,true,'multiple-choice','',t0); out.push(P.get(w).stage);           // 0→1
     P.record(w,true,'multiple-choice','',t0+60000); out.push(P.get(w).stage);     // aynı gün: 1
     P.record(w,true,'multiple-choice','',t0+D); out.push(P.get(w).stage);         // ertesi gün: 2
-    P.record(w,true,'word-bomb','',t0+2*D); out.push(P.get(w).stage);             // tanıma sınırı: 2
+    P.record(w,true,'time-attack','',t0+2*D); out.push(P.get(w).stage);             // tanıma sınırı: 2
     P.record(w,true,'x','context',t0+3*D); out.push(P.get(w).stage);              // bağlam: 3
     P.record(w,false,'x','context',t0+3*D+1000); out.push(P.get(w).stage, Math.round((P.get(w).due-(t0+3*D+1000))/60000)); // yanlış: 2, 10 dk
     P.record(w,true,'x','context',t0+3*D+5000); out.push(P.get(w).stage);         // aynı gün geri alınamaz: 2
@@ -36,7 +36,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(ord,'zamanı gelen tekrar oturuma ilk sırada alınıyor');
   // --- ana ekran ---
   const cards=await page.evaluate(()=>Array.from(document.querySelectorAll('.game-card[data-game]')).map(c=>c.getAttribute('data-game')));
-  ok(cards.length===9 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'9 oyun; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
+  ok(cards.length===8 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','difficult-words'].includes(c)),'8 oyun; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
   await page.evaluate(()=>updateHeaderBadges());
   const due=await page.evaluate(()=>document.getElementById('review-due-count').textContent);
   ok(/^\d+ tekrar$/.test(due),'Günlük Tekrar kartında sayaç: '+due,due);

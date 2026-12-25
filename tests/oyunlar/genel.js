@@ -18,17 +18,6 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(r1.nbad===0&&r1.short===0,'çeldiriciler: ortak anlamlı / aynı kelime yok, şık eksik yok (400 soru)',r1);
   ok(await page.evaluate(()=>{const s=meaningSet('yeterli, bol; geniş (alan)');return s.size===3&&s.has('geniş')&&s.has('bol');}),'anlam ayrıştırma: virgül, noktalı virgül, parantez');
 
-  // 2) Kelime Bombası
-  await page.evaluate(()=>launchGame('word-bomb')); await page.waitForTimeout(300);
-  const pool=await page.evaluate(()=>currentGameInstance.pool.map(w=>w.en));
-  ok(pool.includes('consequently')&&pool.includes('carry out'),'Bomba: uzun kelimeler ve kalıplar artık havuzda');
-  let bombBad=[];
-  for(let i=0;i<60;i++){ const q=await page.evaluate(()=>{const q=currentGameInstance.buildQuestion(); return {en:q.word.en,tr:q.word.tr,correct:q.correct,opts:q.options.map(o=>o.text)};});
-    if(q.correct!==q.tr) bombBad.push('kesik:'+q.en); if(q.opts.length!==4) bombBad.push('eksik:'+q.en);
-    const amb=await page.evaluate((q)=>q.opts.filter(t=>t!==q.correct).some(t=>meaningsOverlap(meaningSet(t),meaningSet(q.tr))),q); if(amb) bombBad.push('çakışma:'+q.en);}
-  ok(bombBad.length===0,'Bomba: 60 soruda tüm anlamlar tam, 4 şık, çakışma yok',bombBad);
-  await page.evaluate(()=>closeGame());
-
   // 3) Boşluk Doldurma
   await page.evaluate(()=>launchGame('fill-blanks')); await page.click('#fb-practice-btn'); await page.waitForTimeout(300);
   const fb=await page.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>!SentenceBank.get(x)); if(!w) return null; g.queue[0]={word:w,repeat:0}; g.render(); return {tr:w.tr,en:w.en,txt:document.getElementById('game-stage').innerText,opts:g.q.options.map(o=>o.text),slot:document.getElementById('blank-placeholder').textContent.trim()};});
@@ -44,7 +33,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 
   // 5) Zamana Karşı
   const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
-  ok(cards.length===9&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 9 oyun, Zamana Karşı geri geldi',cards);
+  ok(cards.length===8&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 8 oyun, Zamana Karşı geri geldi',cards);
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
   await page.click('.ta-dur[data-duration="30"]'); await page.waitForTimeout(2200);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});

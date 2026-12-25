@@ -21,11 +21,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
-  <script src="vendor/ikonlar.js?v=10.1"></script>
+  <script src="vendor/ikonlar.js?v=10.2"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=10.1">
+  <link rel="stylesheet" href="style.css?v=10.2">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
-  <link rel="stylesheet" href="vendor/tailwind.css?v=10.1">
+  <link rel="stylesheet" href="vendor/tailwind.css?v=10.2">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
@@ -105,7 +105,7 @@
               <button type="button" class="hs-item" id="hs-review"><i data-lucide="repeat" aria-hidden="true"></i><span class="hs-t"><b>Günlük Tekrar</b><small id="hs-review-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-lesson"><i data-lucide="mountain" aria-hidden="true"></i><span class="hs-t"><b>Kolaydan Zora</b><small><span id="user-current-level-badge">Seviye 1</span><span id="hs-lesson-tail">, sıradaki 10 kelime</span></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-cards"><i data-lucide="layers" aria-hidden="true"></i><span class="hs-t"><b>Kelime Kartları</b><small id="hs-cards-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
-              <button type="button" class="hs-item" id="hs-bomb"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><b>Kelime Bombası</b><small>Kısa bir oyunla pekiştirin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
+              <button type="button" class="hs-item" id="hs-quick"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><b>Zamana Karşı</b><small>Kısa bir oyunla pekiştirin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-find-level"><i data-lucide="mountain" aria-hidden="true"></i><span class="hs-t"><b>Seviyemi bul</b><small>Kolay kelimelerle vakit kaybetmeyin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
             </div>
             <button type="button" class="hs-pool" id="hs-pool-note" aria-haspopup="dialog"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="hs-pool-note-text">Bütün kelimelerim</span><b>Değiştir</b></button>
@@ -138,8 +138,7 @@
           <div class="hs-games">
             <div class="game-card hs-card" data-game="matching"><button type="button" class="hs-tile"><i data-lucide="blocks" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Kulesi</span><small>Kelimeyle anlamını eşleştirin</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
             <div class="game-card hs-card" data-game="word-wheel"><button type="button" class="hs-tile"><i data-lucide="loader" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Çarkı</span><small data-text="Harflerden kelime kurun">Harflerden kelime kurun</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
-            <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Zamana Karşı</span><small>Süre bitmeden bilin</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
-            <div class="game-card hs-card" data-game="word-bomb"><button type="button" class="hs-tile"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Bombası</span><small>Fitil yanmadan cevaplayın</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
+            <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Zamana Karşı</span><small>Süreyle ya da 3 canla yarışın</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
           </div>
           </div>
         </div>
@@ -208,10 +207,6 @@
               <i data-lucide="clock" class="w-4 h-4"></i>
               <span id="game-timer-display">60</span>s
             </div>
-            <div id="game-lives-container" class="hidden items-center space-x-1 px-3 py-1 bg-slate-900 rounded-lg border border-slate-700 text-rose-400 text-sm font-bold">
-              <i data-lucide="heart" class="w-4 h-4 fill-rose-500"></i>
-              <span id="game-lives-display">5</span>
-            </div>
             <div id="game-score-container" class="flex items-center space-x-1.5 px-3 py-1 bg-brand-500/20 rounded-lg border border-brand-500/40 text-brand-300 text-sm font-bold">
               <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
               <span>Skor:</span>
@@ -220,18 +215,6 @@
           </div>
         </div>
 
-        <!-- Kelime Bombası: Üst bar Fitil / Süre Çubuğu (yalnızca bu modülde görünür) -->
-        <div id="game-fuse-container" class="hidden mb-2 sm:mb-4 px-2.5 sm:px-4">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] font-bold text-amber-400 flex items-center gap-1">
-              <i data-lucide="flame" class="w-3.5 h-3.5"></i> FİTİL
-            </span>
-            <span class="text-[11px] font-mono font-bold text-slate-300"><span id="game-fuse-label">15</span>s</span>
-          </div>
-          <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-rose-500/30">
-            <div id="game-fuse-bar" class="h-full bg-gradient-to-r from-amber-500 to-rose-500" style="width: 100%;"></div>
-          </div>
-        </div>
 
         <!-- Dinamik Oyun Alanı (app.js içinden buraya render edilir) -->
       <div id="game-stage" class="min-h-[380px] sm:min-h-[460px] bg-slate-800/40 border border-slate-800 rounded-2xl p-2.5 sm:p-6 flex flex-col items-center justify-center relative overflow-hidden">
@@ -282,6 +265,6 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=10.1"></script>
+  <script src="app.js?v=10.2"></script>
 </body>
 </html>

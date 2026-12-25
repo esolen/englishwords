@@ -17,9 +17,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
   let p=await page(b,{viewport:{width:1200,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
   const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#game-modules-grid .game-card')].filter(c=>c.offsetParent!==null).map(c=>c.dataset.game));
-  ok((await p.evaluate(()=>HomeScreen.go('oyunlar')),await vis()).length===9,'mod kapalı: 9 oyun',await vis());
+  ok((await p.evaluate(()=>HomeScreen.go('oyunlar')),await vis()).length===8,'mod kapalı: 8 oyun',await vis());
   await p.click('#hs-pool'); await p.click('#synonym-mode-toggle'); await p.click('#pool-sheet-close'); await p.waitForTimeout(500);
-  const v1=await vis(); ok(v1.length===7&&['matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack','word-bomb'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 7 oyun',v1);
+  const v1=await vis(); ok(v1.length===6&&['matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 6 oyun',v1);
   ok(!!(await p.$('#synonym-mode-banner')),'bilgi şeridi görünür');
   ok(Number(await p.textContent('#synonym-count-badge'))>2000,'eş anlamlı kelime sayacı',await p.textContent('#synonym-count-badge'));
   await p.screenshot({path:OUT+'syn_dash.png'});
@@ -65,15 +65,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForTimeout(700);
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');
   await p.screenshot({path:OUT+'fb_syn.png'}); await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
-  // Kelime Bombası
-  await p.evaluate(()=>launchGame('word-bomb')); await p.waitForTimeout(500);
-  await p.evaluate(()=>{const b=document.querySelector('.bomb-duration-btn'); if(b) b.click();}); await p.waitForTimeout(800);
-  ok(await p.evaluate(()=>currentGameInstance.question&&!!currentGameInstance.question.syn),'Kelime Bombası eş anlamlı sorar');
-  await p.screenshot({path:OUT+'syn_bomb.png'});
-  await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Kapat
   await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
-  ok((await vis()).length===9&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi',await vis());
+  ok((await vis()).length===8&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi',await vis());
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
   await p.evaluate(()=>closeGame());

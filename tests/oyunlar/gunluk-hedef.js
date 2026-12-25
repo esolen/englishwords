@@ -60,7 +60,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(r[0]===6&&r[1]===15&&r[2]===15&&r[3]==='Bugün 100 yeni','sınırsız: %40 payı geçerli, boşluk yeniyle dolar',r);
   // 8) uzun kuyruk
   for(const [limit,count] of [[300,25],[400,25],[400,30],[400,0]]){
-    r=await G(([limit,count])=>{clean(30,count); seed(U().slice(0,150),5); const worst=[]; let res; for(let t=0;t<20;t++){const l=WordProgress.order(U(),{gameType:'word-bomb',limit}); const idx=l.map((w,i)=>isNew(w)?i:-1).filter(i=>i>=0); const allow=Math.min(30-count,20);   // tur payı %40 (50 kelimede 20)
+    r=await G(([limit,count])=>{clean(30,count); seed(U().slice(0,150),5); const worst=[]; let res; for(let t=0;t<20;t++){const l=WordProgress.order(U(),{gameType:'time-attack',limit}); const idx=l.map((w,i)=>isNew(w)?i:-1).filter(i=>i>=0); const allow=Math.min(30-count,20);   // tur payı %40 (50 kelimede 20)
  const seenAll=150; const early=idx.filter(i=>i<50).length, over=idx[allow]; res={len:l.length,early,over:over===undefined?null:over,uniq:new Set(l).size}; if(early!==allow||res.uniq!==limit||res.len!==limit||(over!==undefined&&over<seenAll+allow)) return res;} res.good=true; return res;},[limit,count]);
     ok(r.good,'limit '+limit+', kalan '+(30-count)+': izinli yeniler ilk 50 içinde, hedefi aşan yeniler görülmüşlerden sonra',r);
   }
@@ -76,8 +76,6 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{full(); launchGame('fill-blanks');}); await p.click('#fb-practice-btn'); await p.waitForFunction(()=>currentGameInstance.words&&currentGameInstance.words.length);
   r=await G(()=>{const l=currentGameInstance.words; return {n:l.length,new:news(l)};}); ok(bad(r)&&r.n===15,'Boşluk Doldurma',r);
   r=await G(()=>{full(); launchGame('matching'); currentGameInstance.startGame(); let l=[]; for(let i=0;i<20;i++) l.push(...currentGameInstance._pickPairs(14).map(c=>c.word)); return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Kulesi',r);
-  await G(()=>{full(); launchGame('word-bomb');}); await p.click('.bomb-duration-btn[data-duration="25"]');
-  r=await G(()=>{const g=currentGameInstance; const q=[g.question.word,...g._wordQueue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===300,'Kelime Bombası (300 kuyruk)',r);
   await G(()=>{full(); launchGame('time-attack');}); await p.click('.ta-dur[data-duration="60"]'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance; const q=[g.q.word,...g.queue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===400,'Zamana Karşı (400 kuyruk)',r);
   await G(()=>{window._lt=loadThree; loadThree=()=>Promise.resolve(null);});

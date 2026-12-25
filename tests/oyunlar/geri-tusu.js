@@ -15,7 +15,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   const geri=async()=>{await p.evaluate(()=>history.back()); await p.waitForTimeout(250);};
   const n0=(await st()).n;
   await p.evaluate(()=>{window.__ayni=1;});
-  for(const id of ['flashcards','multiple-choice','word-bomb','review-center','step-by-step-lessons','word-wheel']){
+  for(const id of ['flashcards','multiple-choice','time-attack','review-center','step-by-step-lessons','word-wheel']){
     await p.evaluate(id=>launchGame(id),id); await p.waitForTimeout(250); const a=await st(); await geri(); const s=await st();
     ok(a.oyun&&a.kayit&&!s.oyun&&s.ana&&!s.kayit&&await p.evaluate(()=>window.__ayni===1),id+': geri tuşu ana ekrana döner',{a,s});
   }
@@ -25,7 +25,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await p.evaluate(()=>{launchGame('flashcards'); closeGame(); launchGame('multiple-choice');}); await p.waitForTimeout(400); s=await st();
   ok(s.oyun&&!s.ana&&s.kayit,'kapatıp hemen yeni oyun açınca yeni oyun açık kalır',s);
   await geri(); s=await st(); ok(!s.oyun&&s.ana,'o oyunda da geri tuşu çalışır',s);
-  await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.restart(null,{skipSetup:true}); launchGame('word-bomb');}); await p.waitForTimeout(250); await geri(); s=await st();
+  await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.restart(null,{skipSetup:true}); launchGame('time-attack');}); await p.waitForTimeout(250); await geri(); s=await st();
   ok(!s.oyun&&s.ana&&s.n<=n0+1,'oyundan oyuna geçince tek geri yeter',s);
   // geri tuşuyla çıkışta verilmiş cevap kaybolmaz
   const k=await p.evaluate(()=>{launchGame('flashcards'); const g=currentGameInstance; g.startDeck(); const w=g.entry.word; g.flip(); g.answer('known'); return WordProgress.key(w);}); await geri();

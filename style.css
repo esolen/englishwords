@@ -314,83 +314,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
   height: 40px;
 }
 
-/* ==========================================================================
-   KELİME BOMBASI — 4 ŞIKLI HIZLI YARIŞ (bağımsız modül)
-   Eski harf dizme/kutucuk arayüzü kaldırıldı; yalnızca bu modüle ait sınıflar.
-   ========================================================================== */
-
-.games-room-shake {
-  animation: shakeWrong 0.45s ease;
-}
-
-/* 4 şıklı seçim butonları */
-.bomb-option {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.85rem 0.9rem;
-  border-radius: 0.9rem;
-  background: #1e293b;
-  border: 1.5px solid #334155;
-  color: #e2e8f0;
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-align: left;
-  min-height: 3.4rem;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
-  cursor: pointer;
-}
-.bomb-option:hover:not(:disabled) {
-  background: #334155;
-  border-color: #f43f5e;
-  transform: translateY(-2px);
-}
-.bomb-option:active:not(:disabled) { transform: scale(0.97); }
-.bomb-option:disabled { cursor: default; opacity: 0.9; }
-.bomb-option-key {
-  flex-shrink: 0;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 0.5rem;
-  background: #0f172a;
-  border: 1px solid #475569;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: #94a3b8;
-}
-.bomb-option-text { flex-grow: 1; word-break: break-word; }
-
-.bomb-option-correct {
-  background: #16a34a !important;
-  border-color: #22c55e !important;
-  color: #fff !important;
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.55);
-  animation: bombGlowCorrect 0.5s ease;
-}
-.bomb-option-correct .bomb-option-key { background: #065f46; border-color: #22c55e; color: #fff; }
-
-.bomb-option-wrong {
-  background: #b91c1c !important;
-  border-color: #ef4444 !important;
-  color: #fff !important;
-  animation: shakeWrong 0.4s ease;
-}
-.bomb-option-wrong .bomb-option-key { background: #7f1d1d; border-color: #ef4444; color: #fff; }
-
-@keyframes bombGlowCorrect {
-  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-  45% { box-shadow: 0 0 26px 6px rgba(34, 197, 94, 0.7); }
-  100% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.55); }
-}
-
-/* Fitil süresi seçim butonları */
-.bomb-duration-btn { cursor: pointer; }
-.bomb-duration-btn:active { transform: scale(0.97); }
-.bomb-duration-btn:focus-visible { outline: 2px solid #f43f5e; outline-offset: 2px; }
-
 /* "Bunu Öğrendim (Zorlu Listesinden Çıkar)" butonu — yalnızca zorlu kelimelerde görünür */
 .learned-hard-btn {
   display: inline-flex;
@@ -414,52 +337,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
 .learned-hard-btn:hover { filter: brightness(1.08); }
 .learned-hard-btn:active { transform: scale(0.96); }
 .learned-hard-btn-inline { width: auto; margin-top: 0; }
-
-/* ============================================================
-   BOMBA İMHA (Kelime Bombası 2D sahnesi)
-   ============================================================ */
-.bomb-scene { max-width: 360px; margin: 0 auto; }
-@media (max-width: 640px) { .bomb-scene { max-width: 210px; } }
-@media (max-height: 760px) { .bomb-scene { max-width: 240px; } }
-.bomb-fuse, .bomb-fuse-burnt { fill: none; stroke-linecap: round; stroke-width: 5; }
-.bomb-fuse { stroke: #d6b98c; transition: stroke-dasharray 0.1s linear; }
-.bomb-fuse-burnt { stroke: #1e293b; stroke-dasharray: 3 5; }
-.bomb-spark { transition: transform 0.1s linear; animation: bombSpark 0.25s infinite alternate; }
-@keyframes bombSpark { from { filter: drop-shadow(0 0 2px #fbbf24); } to { filter: drop-shadow(0 0 9px #f97316); } }
-.bomb-lcd { font: 700 24px ui-monospace, 'SFMono-Regular', Menlo, monospace; fill: #4ade80; letter-spacing: 2px; }
-.bomb-lcd-danger { fill: #f87171; animation: bombBlink 0.5s steps(2) infinite; }
-@keyframes bombBlink { 50% { opacity: 0.35; } }
-.bomb-stamp { font: 900 26px system-ui, sans-serif; fill: #22c55e; opacity: 0; letter-spacing: 1px; }
-
-.bomb-wire path { fill: none; stroke: var(--wire, #94a3b8); stroke-width: 6; stroke-linecap: round; transition: transform 0.35s ease, opacity 0.35s ease; transform-box: fill-box; }
-.bomb-wire.cut .bomb-wire-top { transform: translateY(-6px) rotate(-8deg); }
-.bomb-wire.cut .bomb-wire-bottom { transform: translateY(10px) rotate(12deg); opacity: 0.5; }
-
-.bomb-enter .bomb-body-group, .bomb-enter #bomb-fuse, .bomb-enter #bomb-fuse-bg { animation: bombEnter 0.35s ease-out; }
-@keyframes bombEnter { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-
-.bomb-defused #bomb-body { filter: drop-shadow(0 0 14px #22c55e); }
-.bomb-defused .bomb-stamp { animation: bombStamp 0.45s ease-out forwards; }
-.bomb-defused #bomb-lcd, .bomb-defused .bomb-spark { opacity: 0; }
-@keyframes bombStamp { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
-.bomb-stamp { transform-box: fill-box; transform-origin: center; }
-
-.bomb-exploded .bomb-body-group { animation: bombGone 0.5s ease-out forwards; transform-box: fill-box; transform-origin: center; }
-@keyframes bombGone { 30% { transform: scale(1.15); } to { transform: scale(0.2); opacity: 0; } }
-.bomb-flash { position: absolute; left: 50%; top: 52%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%;
-  background: radial-gradient(circle, #fff7ed 0%, #fbbf24 30%, #f97316 55%, rgba(239,68,68,0) 72%); animation: bombFlash 0.6s ease-out forwards; }
-@keyframes bombFlash { from { transform: scale(0.2); opacity: 1; } to { transform: scale(4); opacity: 0; } }
-.bomb-particle { position: absolute; left: 50%; top: 52%; width: 8px; height: 8px; border-radius: 2px; animation: bombParticle 0.8s ease-out forwards; }
-@keyframes bombParticle { from { transform: translate(0, 0) rotate(0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; } }
-.bomb-shake { animation: bombShake 0.45s ease; }
-@keyframes bombShake { 15% { transform: translate(-8px, 3px); } 30% { transform: translate(7px, -4px); } 45% { transform: translate(-5px, 2px); } 60% { transform: translate(4px, -2px); } 80% { transform: translate(-2px, 1px); } }
-
-/* Şık = kablo: solda kablonun rengi */
-.bomb-option { border-left: 6px solid var(--wire, #334155); }
-
-@media (prefers-reduced-motion: reduce) {
-  .bomb-spark, .bomb-lcd-danger, .bomb-shake, .bomb-enter .bomb-body-group, .bomb-particle, .bomb-flash { animation: none !important; }
-}
 
 /* ============================================================================
    KELİME KARTLARI 3D — kalın kart, deste, eğilme/parlama, kaydırarak cevap
@@ -1246,29 +1123,20 @@ body:has(#game-play-view:not(.hidden) .wk) #toast-container > * { pointer-events
   .me .fb3d-board { min-height: 118px; padding: 10px 12px 12px; }
 }
 
-/* === Kelime Bombası 3D === (sahne: BombScene3D; .has3d yoksa SVG bomba görünür) */
-.bomb-scene { display: grid; }
-.bomb-scene > svg, .bomb-canvas, .bomb-explain { grid-area: 1 / 1; }
-.bomb-scene.has3d { max-width: 520px; }
-.bomb-scene.has3d > svg { display: none; }
-.bomb-canvas { width: 100%; height: 290px; display: block; }
-.bomb-target-tr { font-size: 1.35rem !important; line-height: 1.3; }
-.bomb-explain { z-index: 3; align-self: center; margin: 6px 0; padding: 14px 16px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 8px 0 #4c0519, 0 22px 30px rgba(0,0,0,.5); animation: bombExplain .3s cubic-bezier(.2,.9,.3,1.2); }
-.bomb-explain.hidden { display: none; }
-@keyframes bombExplain { from { transform: translateY(18px) scale(.9); opacity: 0; } }
-.bomb-explain-top { font-size: .8rem; font-weight: 600; color: #fecdd3; }
-.bomb-explain-main { margin-top: 5px; font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
-.bomb-explain-sub { margin-top: 6px; font-size: .85rem; line-height: 1.4; color: #fecdd3; overflow-wrap: anywhere; }
-.bomb-option { box-shadow: 0 6px 0 color-mix(in srgb, var(--wire, #334155) 45%, #0b1220); }
-.bomb-option:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 #0b1220; }
-.bomb-option-correct { transform: translateY(-2px); box-shadow: 0 8px 0 #065f46, 0 0 20px rgba(34,197,94,.45) !important; animation: none; }
-.bomb-option-wrong { transform: translateY(5px); box-shadow: 0 1px 0 #4c0519; }
-#bomb-options { gap: 14px; }
-@media (max-height: 760px) { .bomb-canvas { height: 220px; } }
-@media (max-width: 640px) { .bomb-canvas { height: 176px; } #bomb-options { gap: 11px; } .bomb-option { min-height: 2.9rem; padding: .55rem .75rem; } }
-@media (prefers-reduced-motion: reduce) { .bomb-explain { animation: none; } }
-
 /* === Zamana Karşı 3D === (kum saati: HourglassScene3D; soru: yuvarlanan dört yüzlü blok) */
+.ta3d-explain { z-index: 3; align-self: center; margin: 6px 0; padding: 14px 16px; text-align: center; color: #fff; border-radius: 18px; border: 1px solid #fb7185; background: linear-gradient(160deg, #881337, #3b0716 65%); box-shadow: 0 8px 0 #4c0519, 0 22px 30px rgba(0,0,0,.5); animation: ta3dExplain .3s cubic-bezier(.2,.9,.3,1.2); }
+.ta3d-explain.hidden { display: none; }
+@keyframes ta3dExplain { from { transform: translateY(18px) scale(.9); opacity: 0; } }
+.ta3d-explain-top { font-size: .8rem; font-weight: 600; color: #fecdd3; }
+.ta3d-explain-main { margin-top: 5px; font-size: 1.1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.ta3d-explain-sub { margin-top: 6px; font-size: .85rem; line-height: 1.4; color: #fecdd3; overflow-wrap: anywhere; }
+.ta3d-lives { font-size: 1.15rem; letter-spacing: 3px; color: #fb7185; }
+.ta3d-lives b.off { color: #94a3b8; }
+.ta3d-modes { display: flex; gap: 6px; width: 100%; max-width: 340px; margin: 0 auto 14px; padding: 4px; border-radius: 14px; background: #1e293b; border: 1px solid #475569; }
+.ta3d-mode { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: none; color: #cbd5e1; font: inherit; font-weight: 700; font-size: .95rem; cursor: pointer; }
+.ta3d-mode[aria-pressed="true"] { background: #f1f5f9; color: #0f172a; }
+.ta3d-mode:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ta3d-explain { animation: none; } }
 .ta3d { --c1: #475569; --c2: #1e293b; --c3: #0f172a; }
 .ta3d[data-heat="2"] { --c1: #b45309; --c2: #78350f; --c3: #451a03; }
 .ta3d[data-heat="3"] { --c1: #c2410c; --c2: #7c2d12; --c3: #431407; }

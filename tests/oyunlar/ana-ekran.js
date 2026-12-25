@@ -62,17 +62,17 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(yer(await gor(),'bugun'),'geri tuşu Bugün\'e döner');
   await p.click('#hs-lesson'); ok(await oyun()==='StepByStepLessonsGame','1 dokunuş: sıradaki ders'); await kapat(); await yarimSil();
   await p.click('#hs-cards'); ok(await oyun()==='FlashcardsGame','1 dokunuş: Kelime Kartları'); await kapat();
-  await nav('oyunlar'); await p.click('[data-game="word-bomb"] .hs-tile'); ok(await oyun()==='WordBombGame','2 dokunuş: bir oyun'); await kapat(); await nav('bugun');
+  await nav('oyunlar'); await p.click('[data-game="time-attack"] .hs-tile'); ok(await oyun()==='TimeAttackGame','2 dokunuş: bir oyun'); await kapat(); await nav('bugun');
 
   const gunluk0=n=>G(n=>{const k='daily_new_v1_'+AuthStore.user.id; localStorage.setItem('daily_goal_v1_'+AuthStore.user.id,n?'0':'30'); if(n)localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:n}));else{localStorage.removeItem(k);localStorage.removeItem('daily_goal_v1_'+AuthStore.user.id);} HomeScreen.render();},n);
   // tekrar bitti
   await G(()=>{window.kayit=[...WordProgress.map]; WordProgress.map.forEach(x=>x.due=Date.now()+9e8); HomeScreen.render();});
-  ok(await t('hs-title')==='Bekleyen tekrarınız yok'&&await t('hs-start')==='Sıradaki derse başla'&&await sonraki()==='hs-cards,hs-bomb','tekrar bitti: sıradaki ders',[await t('hs-start'),await sonraki()]);
+  ok(await t('hs-title')==='Bekleyen tekrarınız yok'&&await t('hs-start')==='Sıradaki derse başla'&&await sonraki()==='hs-cards,hs-quick','tekrar bitti: sıradaki ders',[await t('hs-start'),await sonraki()]);
   await p.click('#hs-start'); ok(await oyun()==='StepByStepLessonsGame','düğme dersi açar'); await kapat(); await yarimSil();
   await gunluk0(60); ok(await t('hs-title')==='İlk 60 kelimeniz tamam','bugün başlayana "tekrar bitti" denmez',await t('hs-title')); await gunluk0(0);
-  await p.click('#hs-bomb'); ok(await oyun()==='WordBombGame','Kelime Bombası satırı'); await kapat();
+  await p.click('#hs-quick'); ok(await oyun()==='TimeAttackGame','Zamana Karşı satırı'); await kapat();
   const gunluk=n=>G(n=>{const k='daily_new_v1_'+AuthStore.user.id; if(n)localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:n}));else localStorage.removeItem(k); HomeScreen.render();},n);
-  await gunluk(30); ok(await t('hs-start')==='Yine de çalış'&&/hedefiniz de tamam/.test(await t('hs-sub'))&&await sonraki()==='hs-lesson,hs-bomb','yeni kelime hedefi dolu',[await t('hs-start'),await t('hs-sub'),await sonraki()]);
+  await gunluk(30); ok(await t('hs-start')==='Yine de çalış'&&/hedefiniz de tamam/.test(await t('hs-sub'))&&await sonraki()==='hs-lesson,hs-quick','yeni kelime hedefi dolu',[await t('hs-start'),await t('hs-sub'),await sonraki()]);
   await p.click('#hs-start'); ok(await oyun()==='ReviewCenterGame','"Yine de çalış" tekrar ekranını açar'); await kapat(); await gunluk(0);
   // sunucu yokken ders önerilmez
   await G(()=>{AuthStore.degraded='ag';AuthStore.renderWordState();}); ok(await t('hs-start')==='Yeni kelime öğren'&&!(await sonraki()).includes('hs-lesson'),'internet yokken Bugün ders önermez',[await t('hs-start'),await sonraki()]);
@@ -89,7 +89,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await kur();
 
   // oyun ekranı
-  await nav('oyunlar'); v=await G(()=>[...document.querySelectorAll('.game-card')].map(c=>[c.dataset.game,!!c.querySelector('.hs-tile > svg')&&c.querySelector('small').textContent.length>8,!!GAMES[c.dataset.game]])); ok(v.length===9&&v.every(x=>x[1]&&x[2]),'9 oyunun hepsinde simge ve açıklama var, açılabiliyor',v);
+  await nav('oyunlar'); v=await G(()=>[...document.querySelectorAll('.game-card')].map(c=>[c.dataset.game,!!c.querySelector('.hs-tile > svg')&&c.querySelector('small').textContent.length>8,!!GAMES[c.dataset.game]])); ok(v.length===8&&v.every(x=>x[1]&&x[2]),'8 oyunun hepsinde simge ve açıklama var, açılabiliyor',v);
   ok(await t('review-due-count')==='18 tekrar','Günlük Tekrar satırında bekleyen sayısı',await t('review-due-count'));
   ok(await G(()=>DEFAULT_CARD_ORDER.join()===[...document.querySelectorAll('.game-card')].map(c=>c.dataset.game).join()),'varsayılan sıra ekrandakiyle aynı');
   await p.screenshot({path:OUT+'ana-oyunlar.png',fullPage:true});
@@ -135,7 +135,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(await t('hs-title')==='Bu seçimde kelime yok'&&await t('hs-start')==='Seçimi değiştir'&&await sonraki()==='','boş seçim',[await t('hs-title'),await sonraki()]);
   await p.click('#hs-start'); ok(await G(()=>document.getElementById('pool-sheet').open&&!currentGameInstance),'düğme paneli açar'); await p.click('#custom-study-filter-toggle'); await p.click('#pool-sheet-close'); await G(()=>{S0.forEach(x=>WordStore.studyList.add(x));HomeScreen.render();});
   // eş anlamlı modu Bugün'de
-  await G(()=>{const e=document.getElementById('synonym-mode-toggle');e.checked=true;e.dispatchEvent(new Event('change'));}); ok(!(await sonraki()).includes('hs-lesson')&&/eş anlamlısıyla/.test(await t('hs-pool-note')),'eş anlamlı modunda ders önerilmez, düğme modu gösterir',await sonraki()); await nav('oyunlar'); await p.click('#synonym-mode-off'); ok(await G(()=>!SynonymMode.on&&document.querySelectorAll('.game-card:not(.syn-hidden)').length===9),'şeritten kapanır'); await nav('bugun'); ok((await sonraki()).includes('hs-lesson'),'ders geri gelir');
+  await G(()=>{const e=document.getElementById('synonym-mode-toggle');e.checked=true;e.dispatchEvent(new Event('change'));}); ok(!(await sonraki()).includes('hs-lesson')&&/eş anlamlısıyla/.test(await t('hs-pool-note')),'eş anlamlı modunda ders önerilmez, düğme modu gösterir',await sonraki()); await nav('oyunlar'); await p.click('#synonym-mode-off'); ok(await G(()=>!SynonymMode.on&&document.querySelectorAll('.game-card:not(.syn-hidden)').length===8),'şeritten kapanır'); await nav('bugun'); ok((await sonraki()).includes('hs-lesson'),'ders geri gelir');
 
   // ben
   await nav('ben'); ok(await t('header-username-display')==='ayse'&&await t('hs-level')==='Seviyem: henüz ölçülmedi'&&await t('hs-level-sub')==='Seviyemi bul','ad ve seviye');

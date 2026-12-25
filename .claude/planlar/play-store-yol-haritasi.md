@@ -17,10 +17,10 @@ Ayrıntılı sorun listesi: `yeni-kullanici-raporu.md`. Karakter: `karakter.py` 
 - Simülasyon (1500 kişi, tam isabet / ±1): 8 soru 70/97 · 11 soru 78/98 · bugünkü 23 soru 84/99,7 · 11 soru + 2 ders 86/99,9.
 - Temiz listede basamaklar: A1-A2 2202, B1 1473, B2 1488, C1 984, C2 249.
 
-## Oyunlar (12 → 8)
+## Oyunlar (12 → 8) — azaltma YAPILDI, sırada 2D çizimler
 - Kalır: Kolaydan Zora (2D yol), Kelime Kartları, Günlük Tekrar, Boşluk Doldurma, Çoktan Seçmeli.
 - 2D olur: Kelime Kulesi (Eşleştirme), Kelime Çarkı, Zamana Karşı.
-- Birleşir: İkizler Köprüsü → Günlük Tekrar içinde; Kelime Bombası → Zamana Karşı içinde "can" seçeneği.
+- Birleşir: İkizler Köprüsü → Günlük Tekrar içinde; Kelime Bombası → Zamana Karşı içinde "3 canla" seçeneği.
 - Kalkar: Gece Kuryesi, Kelime Arenası.
 - Hatalar: yanlıştan hemen sonra "Bunu Öğrendim" düğmesi; Çark'ta alt düğme yazısı kesik; uzun başlıklar bölünüyor.
 

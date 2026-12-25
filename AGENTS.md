@@ -14,8 +14,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `HomeScreen` — ana ekran ve menü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` + `MountainScene3D` — "Kolaydan Zora" (harita → kartlar → 4 şıklı test).
-  - `WordBombGame` (Kelime Bombası) — bağımsız modül; TÜM aktif havuzu kullanır (uzun kelimeler/kalıplar dahil).
-    kelimelik İngilizce kelimeleri (ve aktifse study-list filtresini) kullanır.
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
   - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
@@ -47,17 +45,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
 - **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
   (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (ders, İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
-- "Ekstra Oyunlar Odası" (arcade) ve "Düşen Kelimeler" **kaldırıldı**; geri eklemeyin.
-  Kelime Bombası ana ekranda bağımsız bir oyundur ve **4 şıklı hızlı yarış** mekaniğiyle
-  çalışır (fitil + 3 can + 2x2 şık paneli). Oyun açılışta **fitil süresi seçim ekranı** gösterir
-  (Hızlı 10 sn / Normal 15 sn / Uzun 20 sn / Rahat 25 sn); fitil çubuğu ve sayaç seçilen süreye
-  ölçeklenir. Eski harf dizme/kutucuk arayüzünü geri eklemeyin.
+- Kaldırılan oyunlar geri EKLENMEZ: Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası**
+  (bombanın "3 can" fikri Zamana Karşı'da yaşar). Eski kayıtlar (`word_arena_best_v1`, `night_courier_best_v1`, sunucudaki skorlar, kelime ilerlemesi) SİLİNMEZ.
 - Seviye ilerlemesi yalnızca sunucu `leveled_up` döndüğünde (ilgili seviyenin TÜM kelimeleri
   tamamlanınca) yükselir; başarılı ama eksik testte aynı seviyede sonraki 10 kelime gelir.
 - Test/quiz sırası Fisher-Yates ile karıştırılır; şık sırası da her soruda karışır.
-- Kelime Bombası fitili **`Date.now()` bazlı geri sayım** kullanır (`startFuse`): `endTime = now + süre*1000`.
-  Süre asla `step = duration * (tickMs/1000)` gibi çarpılarak hesaplanmaz — bu eski hata tüm süreleri
-  ~1 saniyede bitiriyordu. Seçilen süre `selectedFuseDuration`'da tutulur ve her soruda sıfırlanır.
 
 ## Dil ve üslup
 
@@ -193,9 +185,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   (`#game-modules-grid .game-card[data-game]`).
 - Düzenleme modu (Sırala / Bitti) kapalıyken satıra dokunmak oyunu açar; açıkken `editing` guard açmayı engeller, tutamaç ve kilit görünür.
   Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (11 kart, üç grup):
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (8 kart, üç grup):
   Öğren: step-by-step-lessons, flashcards · Pekiştir: review-center, multiple-choice, fill-blanks ·
-  Oyna: matching, word-wheel, time-attack, word-bomb.
+  Oyna: matching, word-wheel, time-attack.
   Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
@@ -452,6 +444,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Zamana Karşı (`time-attack`, 3D kum saati)
 
+- Seçim ekranında iki tür (`time_attack_mode_v1`): **Süreyle** (`sure`, aşağıdaki kurallar) ve **3 canla** (`can`; kaldırılan Kelime Bombası'nın yerine). Tanınmayan eski değer `sure` sayılır.
+- **3 canla:** soru başına 10/15/20/25 sn, her soruda dolu başlar (`_refill`). Yanlışta ya da süre dolunca (`_timeUp`) bir can gider, açıklama ve "Devam" aynıdır; can bitince tur biter. +2 / −3 sn yoktur, doğrudan sonra
+  süre durur. Süre dolması `Confused`'a yazılmaz. Rekor aynı kayıtta `can15` gibi ayrı anahtarla durur. Test: `tests/oyunlar/zamana-karsi-can.js`.
 - 30/60/90/120 sn seçimi + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
 - Kelimeler `WordProgress.order(uniqueWords(...))`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
 - Seri çarpanı `1 + floor(seri/3)` (en çok x4), her 5'li seride +2 sn. Yanlış: −3 sn, sayaç durur ve `#ta-explain` (tüm anlamlar +
@@ -464,25 +459,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Sahne `_frame()` ile turda bir kez kurulur; yeni soru `_roll()` ile sonraki yüze yazılır, uzun anlamda blok büyür (metin kesilmez).
   `data-heat` = çarpan (renk). WebGL yoksa kum saati gizlenir, blok tam genişlik olur; süre çubuğu her zaman vardır.
 - `uniqueWords(list)`: aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) turda bir kez sorulsun; oyun havuzlarında kullanın.
-
-## Kelime Bombası · Bomba İmha (3D sahne)
-
-- Mekanik: fitil süresi seçimi, `Date.now()` fitili, 3 can, 4 şık = 4 renkli kablo (`--wire`, `WordBombGame.WIRE_COLORS`).
-- Görüntü `BombScene3D` (Three.js, `vendor/three-bundle.min.js`, `loadThree()` ile yalnızca oyun açılınca iner).
-  Sahne yalnızca çizer: `reset(boss)` / `fuse(oran, sn)` / `hover(i)` / `cut(i)` / `defuse()` / `explode()`; oyun mantığını sahneye
-  taşımayın. Three.js/WebGL yoksa SVG bomba (`#bomb-scene svg`) yedektir, SİLMEYİN. Yeni doku/geometri `_keep()` ile kaydedilir;
-  `dispose()` WebGL bağlamını kapatır (oyun sonu, yeni tur ve `destroy()`).
-- Yanlışta/süre dolunca önce patlama, 0,7 sn sonra `#bomb-explain` (tüm anlamlar + kesilen kablodaki kelimenin anlamı) gelir ve
-  **"Devam" beklenir** (Enter/Boşluk; R dinle). Kelime 4 bomba sonra aynı turda geri gelir (en çok 2 kez, `practice`).
-- "Biliyor" ve üstü kelimelerin yarısı TR→EN sorulur (`recall`); bu yönde dinle butonu gizlenir (cevabı verir).
-- Sekme/uygulama arka plana geçince fitil durur, dönünce kaldığı yerden sürer (`visibilityHandler`, `startFuse(leftMs)`).
-- Zorlu kelime (wrongCount>0) **patron bombası**dır: kırmızı dikenli gövde, 2x puan. Her 8 etkisiz bombada seviye
-  atlanır (+50×seviye bonus). Puan: `(10 + zamanBonusu + min(5,seri)*5) * (patron ? 2 : 1)`.
-- Skor/rekor `_save()` ile tur başına bir kez yazılır; oyun ortasında çıkılırsa da kaydedilir. Zamanlayıcılar `_later()` ile
-  kurulur, `destroy()` hepsini temizler (eskiden "Oyun Bitti" ekranı başka oyunun üstüne yazabiliyordu).
-- Yanlış kelime turda bir kez `recordMistake` edilir. Aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) olabilir:
-  turda "aynı kelime" karşılaştırması `WordProgress.key()` ile yapılır, `id` ile değil (Zamana Karşı dahil).
-- Telefonda kelime + bomba + 4 kısa şık kaydırmadan görünmeli.
 
 ## Kelime Kartları (`flashcards`, `.wk-*`)
 
@@ -576,7 +552,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, word-bomb, matching.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
