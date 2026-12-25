@@ -147,16 +147,16 @@
         <!-- Sunucuya ulaşılamıyorken kayıtlı kelimelerle çalışma şeridi -->
         <div id="offline-strip" class="offline-strip" role="status" hidden></div>
 
-        <!-- Kelimeler yükleniyor / ulaşılamadı (gerçekten boşsa alttaki "Henüz kelime eklenmedi" görünür) -->
+        <!-- Kelimeler yükleniyor / ulaşılamadı (gerçekten boşsa alttaki "Kelimeler henüz hazır değil" görünür) -->
         <div id="words-state" class="words-state" role="status" hidden>
           <span id="words-state-text">Kelimeler yükleniyor…</span>
           <button type="button" id="words-retry-btn" hidden>Tekrar dene</button>
         </div>
 
         <div id="empty-library-banner" class="hs-empty hidden">
-          <h2>Henüz kelime eklenmedi</h2>
-          <p>Oyunları oynamak için kendi kelime listeni ekle.</p>
-          <button type="button" id="empty-banner-import-btn" class="hs-go">Kelime ekle</button>
+          <h2>Kelimeler henüz hazır değil</h2>
+          <p>Biraz sonra yeniden dene.</p>
+          <button type="button" id="empty-retry-btn" class="hs-go">Tekrar dene</button>
         </div>
 
         <!-- BUGÜN: sıradaki tek iş (metinleri HomeScreen.renderToday yazar) -->
@@ -169,6 +169,7 @@
             <button type="button" class="hs-go" id="hs-start"></button>
             <div id="hs-next">
               <h2 class="hs-h" id="hs-next-title"></h2>
+              <button type="button" class="hs-item" id="hs-review"><i data-lucide="repeat" aria-hidden="true"></i><span class="hs-t"><b>Günlük Tekrar</b><small id="hs-review-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-lesson"><i data-lucide="mountain" aria-hidden="true"></i><span class="hs-t"><b>Kolaydan Zora</b><small><span id="user-current-level-badge">Seviye 1</span><span id="hs-lesson-tail">, sıradaki 10 kelime</span></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-cards"><i data-lucide="layers" aria-hidden="true"></i><span class="hs-t"><b>Kelime Kartları</b><small id="hs-cards-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-bomb"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><b>Kelime Bombası</b><small>Kısa bir oyunla pekiştir</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
@@ -214,7 +215,7 @@
 
         <!-- KELİMELER -->
         <div class="hs-page" data-page="kelimeler" hidden>
-          <div class="hs-top"><h1>Kelimeler</h1><button type="button" class="hs-link" id="open-db-modal-btn"><i data-lucide="plus" aria-hidden="true"></i>Kelime ekle</button></div>
+          <div class="hs-top"><h1>Kelimeler</h1></div>
           <input type="search" id="filter-words-input" class="hs-search" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off">
           <div class="hs-seg" role="group" aria-label="Hangi kelimeler görünsün?">
             <button type="button" data-list="hepsi" aria-pressed="true">Hepsi <span id="total-words-badge">0</span></button>
@@ -323,83 +324,12 @@
       </div>
     </dialog>
 
-    <!-- Kelime Ekle / Veritabanı Yönetimi Modalı -->
-    <div id="word-db-modal" class="modal-backdrop hidden">
-      <div class="modal-container max-w-3xl max-h-[90vh] flex flex-col">
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between p-5 border-b border-slate-800">
-          <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-md">
-              <i data-lucide="database" class="w-5 h-5"></i>
-            </div>
-            <div>
-              <h3 class="font-display font-bold text-xl text-white">Kelime ekle</h3>
-              <p class="text-xs text-slate-400">Eklediğin kelimeleri yalnızca sen görürsün</p>
-            </div>
-          </div>
-          <button id="close-db-modal-btn" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-
-        <!-- Modal Body (Tabs & Content) -->
-        <div class="p-5 overflow-y-auto flex-grow space-y-5">
-
-          <!-- Format Bilgisi Kutusu -->
-          <div class="p-4 rounded-xl bg-brand-950/40 border border-brand-500/30 text-xs text-brand-200">
-            <p class="font-semibold text-brand-100 flex items-center gap-1.5 mb-1">
-              <i data-lucide="info" class="w-4 h-4 text-brand-400"></i> Kelime Giriş Formatı (Toplu İçe Aktar):
-            </p>
-            <p>Her satıra bir kelime gelecek şekilde formatı uygulayınız:</p>
-            <code class="mt-1 block bg-slate-900/80 p-2 rounded border border-brand-500/20 font-mono text-brand-300">
-              ingilizce kelime | türkçe kelime | ingilizce okunuşu
-            </code>
-            <p class="mt-1 text-slate-400">Örnek: <span class="font-mono text-slate-300">apple | elma | æpl</span> veya <span class="font-mono text-slate-300">freedom | özgürlük | ˈfriːdəm</span></p>
-          </div>
-
-          <!-- Toplu Ekleme Metin Alanı -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label for="bulk-words-input" class="text-sm font-semibold text-slate-200">Kelimeleri Yapıştırın:</label>
-              <span class="text-xs text-slate-400" id="input-line-count">0 satır tespit edildi</span>
-            </div>
-            <textarea id="bulk-words-input" rows="6" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm font-mono text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder:text-slate-600" placeholder="apple | elma | æpl&#10;book | kitap | bʊk&#10;courage | cesaret | ˈkʌrɪdʒ"></textarea>
-
-            <!-- İlerleme / Yükleme Çubuğu (Büyük veri kümeleri için) -->
-            <div id="import-progress-container" class="hidden space-y-1.5 pt-2">
-              <div class="flex justify-between text-xs text-slate-300">
-                <span id="import-progress-label">Veritabanına aktarılıyor...</span>
-                <span id="import-progress-percent" class="font-mono font-bold text-brand-400">0%</span>
-              </div>
-              <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                <div id="import-progress-bar" class="h-full bg-brand-500 transition-all duration-150" style="width: 0%;"></div>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2 pt-2">
-              <button id="add-words-append-btn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-medium text-xs sm:text-sm flex items-center gap-1.5 transition shadow-lg shadow-brand-600/30">
-                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Kelimeleri kaydet
-              </button>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Modal Footer -->
-        <div class="p-4 border-t border-slate-800 flex justify-end">
-          <button id="modal-close-confirm-btn" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-sm transition">
-            Kapat
-          </button>
-        </div>
-      </div>
-    </div>
-
   </div>
 
   <!-- Bildirim / Toast Kapsayıcısı -->
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=9.1"></script>
+  <script src="app.js?v=9.2"></script>
 </body>
 </html>

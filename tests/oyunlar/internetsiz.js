@@ -161,7 +161,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   y.net.on=false; await reload(y.p); await y.p.waitForFunction(()=>AuthStore.wordState==='ulasilamadi',null,{timeout:8000}); v=await view(y.p);
   ok(/ulaşılamadı/.test(v.box)&&v.retry&&!v.empty&&!v.strip,'kopya yok: ulaşılamadı ve Tekrar dene',v);
   await G(y.p,()=>launchGame('flashcards'));
-  ok(await G(y.p,()=>/Kelimelere ulaşılamadı\. Bağlantını/.test(document.body.textContent)&&!currentGameInstance&&document.getElementById('word-db-modal').classList.contains('hidden')),'oyun açılmaz, anlaşılır mesaj');
+  ok(await G(y.p,()=>/Kelimelere ulaşılamadı\. Bağlantını/.test(document.body.textContent)&&!currentGameInstance),'oyun açılmaz, anlaşılır mesaj');
   y.net.on=true; const hold=/api\/words\?user_id/; let go; const g2=new Promise(r=>go=r); await y.p.route(hold,async r=>{await g2;await r.continue()});
   await y.p.click('#words-retry-btn'); v=await view(y.p); ok(/yükleniyor/.test(v.box)&&!v.retry&&!v.empty,'yükleniyor ekranı',v); go(); await ready(y.p); v=await view(y.p);
   ok(!v.box&&!v.strip&&!v.empty,'Tekrar dene ile çalışır',v); await y.p.unroute(hold);

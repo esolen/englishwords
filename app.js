@@ -248,52 +248,6 @@ const WordStore = {
     return true;
   },
 
-  parseBulkText(text) {
-    if (!text || !text.trim()) return [];
-    const lines = text.split('\n');
-    const parsed = [];
-
-    lines.forEach((line, index) => {
-      const cleanLine = line.trim();
-      if (!cleanLine) return;
-
-      const parts = cleanLine.split('|').map(p => p.trim());
-      if (parts.length >= 2) {
-        const en = parts[0];
-        const tr = parts[1];
-        const ipa = parts[2] || '';
-        if (en && tr) {
-          parsed.push({
-            id: 'word_' + Date.now() + '_' + index + '_' + Math.random().toString(36).substr(2, 4),
-            en: en,
-            tr: tr,
-            ipa: ipa,
-            wrongCount: 0
-          });
-        }
-      }
-    });
-
-    return parsed;
-  },
-
-  addBulk(text, replace = false) {
-    const newWords = this.parseBulkText(text);
-    if (newWords.length === 0) return 0;
-
-    if (replace) {
-      this.setWords(newWords);
-      return newWords.length;
-    } else {
-      const current = this.getDistractorPool();
-      const existingEn = new Set(current.map(w => w.en.toLowerCase()));
-      const filtered = newWords.filter(w => !existingEn.has(w.en.toLowerCase()));
-      const updated = [...current, ...filtered];
-      this.setWords(updated);
-      return filtered.length;
-    }
-  },
-
   owner: null,   // bellekteki listenin sahibi (uid)
 
   notifyUpdate() {
@@ -1284,10 +1238,11 @@ const HomeScreen = {
   init() {
     document.querySelectorAll('#app-nav button').forEach(b => b.addEventListener('click', () => this.go(b.dataset.page)));
     const on = (id, fn, type = 'click') => { const e = this.el(id); if (e) e.addEventListener(type, fn); };
-    on('hs-start', () => { if (this.startGame) launchGame(this.startGame); else this.openPool(); });
+    on('hs-start', () => { if (this.startGame) launchGame(this.startGame, this.startOpts); else this.openPool(); });
     on('hs-cards', () => launchGame('flashcards'));
     on('hs-bomb', () => launchGame('word-bomb'));
-    on('hs-lesson', () => launchGame('step-by-step-lessons'));
+    on('hs-lesson', () => launchGame('step-by-step-lessons', { lesson: true }));
+    on('hs-review', () => launchGame('review-center'));
     on('hs-find-level', () => launchGame('level-test'));
     on('level-test-btn', () => launchGame('level-test'));
     on('nav-difficult-btn', () => launchGame('difficult-words'));
@@ -1404,10 +1359,17 @@ const HomeScreen = {
     const whole = !filtered && pool.total >= 10;      // "10 kelime" yalnızca gerçekten 10 kelime varsa yazılır
 
     // title yalnızca sabit metin ve sayı içerir (kullanıcı verisi HTML'e girmez)
+    const half = lesson && words.length ? StepByStepLessonsGame.openLesson() : null;
+    // Görülenlerin hepsi bugün öğrenildiyse "tekrar bitti" demek yanlış olur
+    const doneTitle = seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimen tamam` : 'Bekleyen tekrarın yok';
     let title, sub, go, start, nextTitle = '', next = [];
     if (!words.length) {
       title = 'Bu seçimde kelime yok'; sub = 'Kelime seçimini değiştirince devam edebilirsin.';
       go = 'Seçimi değiştir'; start = '';
+    } else if (half) {
+      title = 'Dersin yarım kaldı'; sub = half.phase === 'quiz' ? 'Kartlar bitti, sıra sorularda.' : 'Kelime kartlarında kalmıştın.';
+      go = 'Kaldığın yerden devam et'; start = 'step-by-step-lessons';
+      if (due) { nextTitle = 'Dersten sonra'; next = ['hs-review']; }
     } else if (!seen) {
       title = whole && lesson ? 'İlk 10 kelimeni öğrenelim' : 'İlk kelimelerini öğrenelim';
       if (lesson) {
@@ -1420,22 +1382,24 @@ const HomeScreen = {
       go = 'Tekrara başla'; start = 'review-center';
       nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
     } else if (!goalDone && pool.fresh) {
-      title = 'Bugünkü tekrarın bitti'; sub = 'Sırada yeni kelimeler var.';
+      title = doneTitle; sub = seen === DailyGoal.count() ? 'Zamanı gelince tekrar karşına çıkacaklar.' : 'Sırada yeni kelimeler var.';
       go = lesson ? 'Sıradaki derse başla' : 'Yeni kelime öğren'; start = lesson ? 'step-by-step-lessons' : 'flashcards';
       nextTitle = 'Ya da'; next = lesson ? ['hs-cards', 'hs-bomb'] : ['hs-bomb'];
     } else {
-      title = 'Bugünkü tekrarın bitti'; sub = goalDone ? 'Bugünkü yeni kelime hedefin de tamam.' : 'Dilersen yine de çalışabilirsin.';
+      title = doneTitle; sub = goalDone ? 'Bugünkü yeni kelime hedefin de tamam.' : 'Dilersen yine de çalışabilirsin.';
       go = 'Yine de çalış'; start = 'review-center';
       nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-bomb'];
     }
     if (!lesson) next = next.filter(id => id !== 'hs-lesson');
     this.startGame = start;
+    this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
+    this.el('hs-review-sub').textContent = `${this.num(due)} kelime bekliyor`;
     this.el('hs-title').innerHTML = title;
     this.el('hs-sub').textContent = sub;
     this.el('hs-start').textContent = go;
     this.el('hs-next').hidden = !next.length;
     this.el('hs-next-title').textContent = nextTitle;
-    ['hs-lesson', 'hs-cards', 'hs-bomb', 'hs-find-level'].forEach(id => { this.el(id).hidden = !next.includes(id); });
+    ['hs-review', 'hs-lesson', 'hs-cards', 'hs-bomb', 'hs-find-level'].forEach(id => { this.el(id).hidden = !next.includes(id); });
     this.el('hs-lesson-tail').textContent = whole ? ', sıradaki 10 kelime' : ', sıradaki ders';
     const n = DailyGoal.count();
     this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevir, anlamına bak' : `Bugün ${n} yeni kelime`)
@@ -1543,122 +1507,9 @@ function learnHardWordHandler(btnEl) {
 // 7. Modalları Yönetme
 function setupModals() {
   WordStore.migrateFilters();
-  const dbModal = document.getElementById('word-db-modal');
-  const openDbBtn = document.getElementById('open-db-modal-btn');
-  const closeDbBtn = document.getElementById('close-db-modal-btn');
-  const closeDbConfirmBtn = document.getElementById('modal-close-confirm-btn');
-
-  const bulkInput = document.getElementById('bulk-words-input');
-  const lineCountBadge = document.getElementById('input-line-count');
-
-  const openDb = () => dbModal.classList.remove('hidden');
-  const closeDb = () => dbModal.classList.add('hidden');
-
-  if (openDbBtn) openDbBtn.addEventListener('click', openDb);
-  if (closeDbBtn) closeDbBtn.addEventListener('click', closeDb);
-  if (closeDbConfirmBtn) closeDbConfirmBtn.addEventListener('click', closeDb);
-
-  window.addEventListener('click', (e) => {
-    if (e.target === dbModal) closeDb();
-  });
-
-  if (bulkInput && lineCountBadge) {
-    bulkInput.addEventListener('input', () => {
-      const lines = bulkInput.value.split('\n').filter(l => l.trim().length > 0);
-      lineCountBadge.textContent = `${lines.length} satır tespit edildi`;
-    });
-  }
-
-  const appendBtn = document.getElementById('add-words-append-btn');
-  const emptyBannerImportBtn = document.getElementById('empty-banner-import-btn');
-
-  if (emptyBannerImportBtn) {
-    emptyBannerImportBtn.addEventListener('click', openDb);
-  }
-
-  if (appendBtn) {
-    appendBtn.addEventListener('click', async () => {
-      const text = bulkInput.value;
-      const parsed = WordStore.parseBulkText(text);
-
-      if (parsed.length === 0) {
-        showToast('Geçerli kelime bulunamadı veya format hatalı.', 'warning');
-        return;
-      }
-
-      if (!AuthStore.user || !AuthStore.user.id) {
-        showToast('Kelime eklemek için önce giriş yapmalısınız.', 'error');
-        return;
-      }
-
-      appendBtn.disabled = true;
-      const progressContainer = document.getElementById('import-progress-container');
-      const progressBar = document.getElementById('import-progress-bar');
-      const progressPercent = document.getElementById('import-progress-percent');
-      const progressLabel = document.getElementById('import-progress-label');
-
-      if (progressContainer) progressContainer.classList.remove('hidden');
-
-      // 200'erli paketlerle Vercel 10s zaman aşımına uğramadan yükleme
-      const CHUNK_SIZE = 200;
-      let totalAdded = 0;
-      let totalFailed = 0;
-      const totalWords = parsed.length;
-
-      try {
-        for (let i = 0; i < totalWords; i += CHUNK_SIZE) {
-          const chunk = parsed.slice(i, i + CHUNK_SIZE);
-          const payload = {
-            user_id: AuthStore.user.id,
-            words: chunk.map(w => ({
-              english: w.en,
-              turkish: w.tr,
-              pronunciation: w.ipa || ''
-            }))
-          };
-
-          const resp = await apiFetch('/api/words/add', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-
-          let data = null;
-          try { data = await resp.json(); } catch (e) { data = null; }
-          if (resp.ok && data && data.success) {
-            totalAdded += (data.addedCount || chunk.length);
-          } else {
-            // Paket kaydedilemedi: başarılı sayma, kullanıcıya bildir
-            totalFailed += chunk.length;
-            if (resp.status === 401) break;
-          }
-
-          const percent = Math.min(100, Math.round(((i + chunk.length) / totalWords) * 100));
-          if (progressBar) progressBar.style.width = `${percent}%`;
-          if (progressPercent) progressPercent.textContent = `${percent}%`;
-          if (progressLabel) progressLabel.textContent = `${Math.min(i + chunk.length, totalWords)} / ${totalWords} kelime yüklendi...`;
-        }
-
-        if (totalFailed > 0) {
-          showToast(`${totalAdded} kelime kaydedildi, ${totalFailed} kelime KAYDEDİLEMEDİ. Lütfen tekrar deneyin.`, 'error');
-        } else {
-          showToast(`${totalAdded} kelime eklendi.`, 'success');
-        }
-        bulkInput.value = '';
-        if (lineCountBadge) lineCountBadge.textContent = '0 satır tespit edildi';
-        AudioService.playSfx('correct');
-        await AuthStore.fetchUserWords();
-      } catch (err) {
-        console.error('Batch upload error:', err);
-        showToast('Kelimeler eklenirken bir hata oluştu.', 'error');
-      } finally {
-        appendBtn.disabled = false;
-        if (progressContainer) {
-          setTimeout(() => progressContainer.classList.add('hidden'), 1000);
-        }
-      }
-    });
-  }
+  // Kelimeleri yalnızca yönetici ekler; kütüphane boşsa kullanıcı yeniden deneyebilir
+  const emptyRetry = document.getElementById('empty-retry-btn');
+  if (emptyRetry) emptyRetry.addEventListener('click', () => AuthStore.fetchUserWords());
 
   // Özel Çalışma Havuzu Toggle Switch Dinleyicisi
   const studyToggle = document.getElementById('custom-study-filter-toggle');
@@ -2001,7 +1852,8 @@ function updateGameScore(score) {
 
 // "Kelime Bombası" ana ekranda bağımsız bir modül olarak çalışır (eski
 // Ekstra Oyunlar Odası kaldırılmıştır).
-function launchGame(gameId) {
+// opts yalnızca oyunun init'ine geçer (ör. {lesson:true}: haritayı atlayıp doğrudan derse gir)
+function launchGame(gameId, opts) {
   // Route Guard: Oturum yoksa oyuna girmeyi engelle
   if (!AuthStore.user || !AuthStore.user.id) {
     AuthStore.showGate();
@@ -2018,7 +1870,6 @@ function launchGame(gameId) {
   if (SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
     showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
   }
-  // Kelimeler henüz gelmediyse "kelime ekle" demek yanlış olur
   if (WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
     showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar dene.'
       : 'Kelimelere ulaşılamadı. Bağlantını kontrol edip "Tekrar dene"ye bas.', 'warning');
@@ -2035,20 +1886,18 @@ function launchGame(gameId) {
       showToast('Zorlu kelimen yok. Oyunlar bölümünden "Zorlu kelimeler" seçimini kapatabilirsin.', 'warning');
       return;
     }
-    showToast('Henüz kelime eklemediniz, lütfen kelime ekleyin!', 'warning');
-    const dbModal = document.getElementById('word-db-modal');
-    if (dbModal) dbModal.classList.remove('hidden');
+    showToast('Kelimeler henüz hazır değil. Biraz sonra yeniden dene.', 'warning');
     return;
   }
 
   // Oyun gereksinim kontrolleri
   if (gameId === 'matching' && words.length < 6) {
-    showToast(`Bu modu oynamak için listenize en az 6 kelime eklemelisiniz! (Şu an: ${words.length})`, 'warning');
+    showToast('Bu oyun için en az 6 kelime gerekiyor. Kelime seçimini değiştir.', 'warning');
     return;
   }
 
   if (['multiple-choice', 'fill-blanks'].includes(gameId) && words.length < 4) {
-    showToast(`Bu modu oynamak için listenize en az 4 kelime eklemelisiniz! (Şu an: ${words.length})`, 'warning');
+    showToast('Bu oyun için en az 4 kelime gerekiyor. Kelime seçimini değiştir.', 'warning');
     return;
   }
 
@@ -2072,7 +1921,7 @@ function launchGame(gameId) {
 
   if (GAMES[gameId]) {
     currentGameInstance = new GAMES[gameId]();
-    currentGameInstance.init();
+    currentGameInstance.init(opts);
     if (currentGameInstance) BackButton.opened();   // init oyunu kapatmış olabilir
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else {
@@ -6084,14 +5933,13 @@ class WordBombGame {
     this.showTopFuse(false);
     const stage = this.stage;
     if (!stage) return;
-    const hint = WordStore.useOnlyStudyList ? ' veya "Sadece Seçtiğim Kelimelerle Çalış" filtresini kapatın' : '';
     stage.innerHTML = `
       <div class="text-center p-6 max-w-md">
         <div class="w-16 h-16 rounded-2xl bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center mb-4">
           <i data-lucide="alert-triangle" class="w-8 h-8"></i>
         </div>
         <h3 class="text-xl font-bold font-display text-white mb-2">Yeterli Kelime Yok</h3>
-        <p class="text-slate-300 text-sm mb-4">Kelime Bombası için en az 4 farklı anlamlı kelime gerekir. Lütfen kelime ekleyin${hint}.</p>
+        <p class="text-slate-300 text-sm mb-4">Bu oyun için anlamları farklı en az 4 kelime gerekiyor. Kelime seçimini değiştir.</p>
         <button onclick="closeGame()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">Menüye Dön</button>
       </div>`;
     if (window.lucide) window.lucide.createIcons();
@@ -12281,12 +12129,81 @@ class StepByStepLessonsGame {
     return data;
   }
 
-  async init() {
+  async init(opts = {}) {
     setGameHeader('Kolaydan Zora', 'Kelimeleri öğren, testi geç, zirveye tırman');
     FlashcardSettings.load();
     updateGameScore(0);
     this._load3d();
-    await this.openMap(true);
+    if (opts.resume && await this._resume()) return;
+    await (opts.lesson || opts.resume ? this._direct() : this.openMap(true));
+  }
+
+  // --- Yarım kalan ders (cihazda, 24 saat; aynı kelime seçimiyle) ---
+  static _openKey(uid) { return `lesson_open_v1_${uid}`; }
+  static _filters() { return `${Number(WordStore.useOnlyStudyList)}${Number(WordStore.useOnlyDifficult)}`; }
+  static openLesson(now = Date.now()) {
+    if (!AuthStore.user) return null;
+    try {
+      const o = JSON.parse(localStorage.getItem(this._openKey(AuthStore.user.id)) || 'null');
+      if (!o || !(now - o.at < 864e5) || o.filters !== this._filters() || !Array.isArray(o.words) || !o.words.length || !Array.isArray(o.deck)) return null;
+      const byId = new Map(WordStore.getAllWords().map(w => [String(w.id), w]));
+      return o.words.every(id => byId.has(id)) ? { ...o, byId } : null;       // kelimelerden biri artık yoksa ders sürdürülmez
+    } catch (e) { return null; }
+  }
+
+  _saveOpen() {
+    const id = (w) => String(w.id);
+    try {
+      localStorage.setItem(StepByStepLessonsGame._openKey(this._uid), JSON.stringify({
+        at: Date.now(), level: this.level, filters: StepByStepLessonsGame._filters(), phase: this.phase, review: this.review,
+        words: this.lessonWords.map(id), deck: (this.deck || []).map(d => [id(d.word), d.repeat]), card: this.cardIndex || 0,
+        asked: [...this.asked], missed: [...this.missed.values()].map(id), before: [...this.stageBefore]
+      }));
+    } catch (e) { /* yoksay */ }
+  }
+  _clearOpen() { try { localStorage.removeItem(StepByStepLessonsGame._openKey(this._uid)); } catch (e) { /* yoksay */ } }
+
+  // Kartta kalındıysa o karttan, testte kalındıysa testin başından sürer. asked/missed geri geldiği için hiçbir cevap iki kez yazılmaz.
+  async _resume() {
+    const o = StepByStepLessonsGame.openLesson();
+    if (!o) return false;
+    const run = ++this.run;
+    this._loading('Dersin açılıyor...');
+    await SentenceBank.load();
+    if (run !== this.run || this.phase === 'destroyed') return true;
+    const w = (id) => o.byId.get(String(id));
+    this.level = o.level;
+    this.lessonWords = o.words.map(w);
+    this.review = !!o.review;
+    this.stageBefore = new Map(o.before);
+    this.asked = new Set(o.asked);
+    this.missed = new Map(o.missed.map(w).filter(Boolean).map(x => [WordProgress.key(x), x]));
+    this.deck = o.deck.map(([id, repeat]) => ({ word: w(id), repeat })).filter(d => d.word);
+    if (o.phase === 'quiz' || !this.deck.length) { this.startQuiz(); return true; }
+    this.phase = 'cards';
+    this.cardIndex = Math.min(this.deck.length - 1, Math.max(0, o.card));
+    this._renderCard(true);
+    return true;
+  }
+
+  // Bugün'deki ana düğme: haritada ikinci kez "başla" dedirtmeden sıradaki ders
+  async _direct() {
+    const run = ++this.run;
+    this._loading('Dersin hazırlanıyor...');
+    let data;
+    try {
+      await this._sync();
+      data = await this._get('overview=1');
+    } catch (e) {
+      if (run === this.run && this.phase !== 'destroyed') this._error('Bağlantı Hatası', 'Ders yüklenemedi. Bağlantını kontrol edip yeniden dene.', () => this._direct());
+      return;
+    }
+    if (run !== this.run || this.phase === 'destroyed') return;
+    if (!Array.isArray(data.levels)) { this._error('Kelime Yok', data.error || 'Seçili havuzda kelime yok.'); return; }
+    this._setLevels(data.levels, data.user_level, data.level_ready);
+    this.level = this._last() || this._suggest();
+    if (this.levels.every(l => l.done >= l.total)) { this._renderMap(); return; }     // hepsi bitti: ne yapacağını kullanıcı seçer
+    await this.startLesson(this.level);
   }
 
   _load3d() {
@@ -12491,6 +12408,7 @@ class StepByStepLessonsGame {
     this._clearTimers();
     this.busy = false;
     this.flipped = false;
+    this._saveOpen();
     const { word: w, repeat } = this.deck[this.cardIndex], total = this.deck.length, left = total - this.cardIndex - 1;
     const longest = String(w.en).split(/\s+/).reduce((m, s) => Math.max(m, s.length), 1);
     const s = SentenceBank.get(w), st = WordProgress.stageOf(w);
@@ -12667,6 +12585,7 @@ class StepByStepLessonsGame {
     });
     this.total = this.queue.length;
     this.index = 0;
+    this._saveOpen();
     if (this.scene3d) { this.scene3d.setLevels(this.levels); this.scene3d.camp(this.level); }
     this._ask();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -12754,6 +12673,7 @@ class StepByStepLessonsGame {
       if (this.scene3d) this.scene3d.slip();
       AudioService.playSfx('wrong');
     }
+    this._saveOpen();
     updateGameScore(this.score);
     const sc = document.getElementById('ls3d-score');
     if (sc) sc.textContent = this.score;
@@ -12806,6 +12726,7 @@ class StepByStepLessonsGame {
     const passed = this.score / this.total >= StepByStepLessonsGame.PASS;
     this._clearTimers();
     this._loading('Sonuç kaydediliyor...');
+    this._clearOpen();
     this._push({
       action: 'complete', level_number: this.level, correct_count: this.score, total_questions: this.total,
       completed_words: passed ? this.known : [],     // yalnızca ilk seferde bilinenler tamamlanır
@@ -12861,7 +12782,6 @@ class StepByStepLessonsGame {
   // ---------------------------------------------------------------- KLAVYE
   _onKey(e) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
-    if (document.querySelector('#word-db-modal:not(.hidden)')) return;
     const k = e.key.toLowerCase(), onButton = !!(e.target && e.target.closest && e.target.closest('button')), hit = (fn) => { e.preventDefault(); fn(); };
     if (this.phase === 'map') {
       if (/^[1-5]$/.test(k)) hit(() => this._select(Number(k)));
@@ -13164,7 +13084,7 @@ class LevelTestGame extends StepByStepLessonsGame {
 
   _onKey(e) {
     if (this.phase !== 'test') { super._onKey(e); return; }
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('#word-db-modal:not(.hidden)')) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const i = '12345'.indexOf(e.key);
     if (e.key.length !== 1 || i < 0) return;
     e.preventDefault();

@@ -37,9 +37,21 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   let v=await gor(); ok(yer(v,'bugun')&&v.nav,'Bugün ile açılır, menü görünür',v);
   ok(await t('hs-title')==='İlk 10 kelimeni öğrenelim'&&await t('hs-start')==='İlk dersi başlat'&&await sonraki()==='hs-find-level'&&await t('hs-pool-note')===null,'yeni kullanıcı: ilk ders + Seviyemi bul, havuz düğmesi yok',[await t('hs-title'),await sonraki()]);
   ok(await t('hs-hello')==='Merhaba ayse','selamlama'); await p.screenshot({path:OUT+'ana-yeni.png'});
-  await p.click('#hs-start'); ok(await oyun()==='StepByStepLessonsGame','ana düğme ilk dersi açar'); await kapat();
+  await p.click('#hs-start'); await p.waitForFunction(()=>currentGameInstance.phase==='cards'); ok(await oyun()==='StepByStepLessonsGame'&&await G(()=>currentGameInstance.deck.length===10),'ana düğme haritaya uğramadan ilk dersi açar'); const W10=await G(()=>currentGameInstance.lessonWords.map(w=>w.en)); await G(()=>{currentGameInstance.cardIndex=3;currentGameInstance._renderCard();}); await kapat();
+  // yarım kalan ders
+  ok(await t('hs-title')==='Dersin yarım kaldı'&&await t('hs-start')==='Kaldığın yerden devam et'&&/kartlarında/.test(await t('hs-sub'))&&await sonraki()==='','yarım ders önerilir',[await t('hs-title'),await sonraki()]); await p.screenshot({path:OUT+'ana-yarim.png'});
+  await p.click('#hs-start'); await p.waitForFunction(()=>currentGameInstance.phase==='cards'); ok(await G(W=>currentGameInstance.cardIndex===3&&currentGameInstance.lessonWords.map(w=>w.en).join()===W.join(),W10),'kaldığı karttan, aynı kelimelerle sürer');
+  await G(()=>{window.LOG=[];for(const k of ['recordMistake','recordSuccess']){const f=WordStore[k].bind(WordStore);WordStore[k]=(...a)=>{LOG.push([k,a[0],a[2]]);return f(...a);};} const g=currentGameInstance; g.startQuiz(); window.ilk=g.q.word.id; g.answer(g.q.options.findIndex(o=>!o.ok)); g.next(); window.iki=g.q.word.id; g.answer(g.q.options.findIndex(o=>o.ok));}); await kapat();
+  ok(/sorularda/.test(await t('hs-sub')),'testte kalınca yazı değişir',await t('hs-sub')); await p.reload(); await css(); await hazir(); ok(await t('hs-title')==='Dersin yarım kaldı','sayfa yenilense de durur');
+  await p.click('#hs-start'); await p.waitForFunction(()=>currentGameInstance.phase==='quiz'); v=await G(()=>{const g=currentGameInstance,L=[];for(const k of ['recordMistake','recordSuccess'])WordStore[k]=(...a)=>{L.push([k,a[2]])};const once=[...g.asked];for(let i=0;i<10;i++){const w=g.q.word,eski=once.includes(WordProgress.key(w));L.length=0;g.answer(g.q.options.findIndex(o=>o.ok));if(L.length!==1||(L[0][1]==='practice')!==eski)return [i,L,eski];g.waiting=true;g.next();}return [once.length,g.missed.size,'tamam'];});
+  ok(v[2]==='tamam'&&v[0]===2&&v[1]===1,'testte cevaplananlar ikinci kez kaydedilmez',v); await p.waitForFunction(()=>currentGameInstance.phase==='result'); await kapat(); ok(await G(()=>StepByStepLessonsGame.openLesson()===null)&&await t('hs-title')!=='Dersin yarım kaldı','ders bitince kayıt silinir',await t('hs-title'));
+  await p.reload(); await css(); await hazir(); await G(async()=>{await WordProgress.flush();WordProgress.flush=async()=>{};for(const w of WordStore.getDifficultWords())WordStore.learnHardWord(w);await ListSync.flush();WordProgress.map.clear();localStorage.removeItem('daily_new_v1_'+AuthStore.user.id);HomeScreen.render();});
+  v=await G(()=>{const u=AuthStore.user.id,k='lesson_open_v1_'+u,w=WordStore.words.slice(0,10).map(x=>x.id),o={at:Date.now(),level:1,filters:'00',phase:'cards',words:w,deck:w.map(i=>[i,0]),card:0,asked:[],missed:[],before:[]},d=(x)=>{localStorage.setItem(k,JSON.stringify({...o,...x}));return !!StepByStepLessonsGame.openLesson();};const s=[d({}),d({at:Date.now()-25*36e5}),d({filters:'10'}),d({words:[...w,'yok']})];localStorage.setItem(k,'{bozuk');s.push(!!StepByStepLessonsGame.openLesson());localStorage.removeItem(k);return s.join();});
+  ok(v==='true,false,false,false,false','bir günden eski, başka seçimle, kelimesi silinmiş ya da bozuk ders önerilmez',v);
   await p.click('#hs-find-level'); ok(await oyun()==='LevelTestGame','Seviyemi bul satırı testi açar'); await kapat();
   await nav('ben'); ok(await G(()=>document.getElementById('hs-progress').hidden&&!document.getElementById('hs-me-new').hidden),'yeni kullanıcı: Ben\'de aşama ve 7 gün yerine açıklama'); await nav('bugun');
+
+  const yarimSil=()=>G(()=>{localStorage.removeItem('lesson_open_v1_'+AuthStore.user.id);HomeScreen.render();});
 
   // örnek ilerleme: 60 kelime, 18'inin zamanı gelmiş (sayfa yenilenince yeniden kurulur)
   const kur=()=>G(()=>{WordProgress.flush=async()=>{}; const u=uniqueWords(WordStore.words).slice(0,60), now=Date.now(); u.forEach((w,i)=>{const s=i<30?1:i<48?2:i<56?3:4; WordProgress.map.set(WordProgress.key(w),{stage:s,interval:3,due:i<18?now-1e6:now+(1+i%6)*864e5,seen:now-9e7,right:2,wrong:0,streak:1,lapses:0,correct:2,advDay:'2026-01-01'});}); updateHeaderBadges();});
@@ -49,14 +61,16 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await p.screenshot({path:OUT+'ana-bugun.png'});
   await p.click('#hs-start'); v=await G(()=>[currentGameInstance instanceof ReviewCenterGame,document.getElementById('app-nav').getClientRects().length]); ok(v[0]&&!v[1],'1 dokunuş: düğme Günlük Tekrar açar, oyunda menü gizli',v); await geri();
   ok(yer(await gor(),'bugun'),'geri tuşu Bugün\'e döner');
-  await p.click('#hs-lesson'); ok(await oyun()==='StepByStepLessonsGame','1 dokunuş: kaldığı ders'); await kapat();
+  await p.click('#hs-lesson'); ok(await oyun()==='StepByStepLessonsGame','1 dokunuş: sıradaki ders'); await kapat(); await yarimSil();
   await p.click('#hs-cards'); ok(await oyun()==='FlashcardsGame','1 dokunuş: Kelime Kartları'); await kapat();
   await nav('oyunlar'); await p.click('[data-game="word-bomb"] .hs-tile'); ok(await oyun()==='WordBombGame','2 dokunuş: bir oyun'); await kapat(); await nav('bugun');
 
+  const gunluk0=n=>G(n=>{const k='daily_new_v1_'+AuthStore.user.id; localStorage.setItem('daily_goal_v1_'+AuthStore.user.id,n?'0':'30'); if(n)localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:n}));else{localStorage.removeItem(k);localStorage.removeItem('daily_goal_v1_'+AuthStore.user.id);} HomeScreen.render();},n);
   // tekrar bitti
   await G(()=>{window.kayit=[...WordProgress.map]; WordProgress.map.forEach(x=>x.due=Date.now()+9e8); HomeScreen.render();});
-  ok(await t('hs-title')==='Bugünkü tekrarın bitti'&&await t('hs-start')==='Sıradaki derse başla'&&await sonraki()==='hs-cards,hs-bomb','tekrar bitti: sıradaki ders',[await t('hs-start'),await sonraki()]);
-  await p.click('#hs-start'); ok(await oyun()==='StepByStepLessonsGame','düğme dersi açar'); await kapat();
+  ok(await t('hs-title')==='Bekleyen tekrarın yok'&&await t('hs-start')==='Sıradaki derse başla'&&await sonraki()==='hs-cards,hs-bomb','tekrar bitti: sıradaki ders',[await t('hs-start'),await sonraki()]);
+  await p.click('#hs-start'); ok(await oyun()==='StepByStepLessonsGame','düğme dersi açar'); await kapat(); await yarimSil();
+  await gunluk0(60); ok(await t('hs-title')==='İlk 60 kelimen tamam','bugün başlayana "tekrar bitti" denmez',await t('hs-title')); await gunluk0(0);
   await p.click('#hs-bomb'); ok(await oyun()==='WordBombGame','Kelime Bombası satırı'); await kapat();
   const gunluk=n=>G(n=>{const k='daily_new_v1_'+AuthStore.user.id; if(n)localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:n}));else localStorage.removeItem(k); HomeScreen.render();},n);
   await gunluk(30); ok(await t('hs-start')==='Yine de çalış'&&/hedefin de tamam/.test(await t('hs-sub'))&&await sonraki()==='hs-lesson,hs-bomb','yeni kelime hedefi dolu',[await t('hs-start'),await t('hs-sub'),await sonraki()]);
@@ -135,8 +149,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await G(()=>document.documentElement.style.fontSize=''); await p.setViewportSize({width:390,height:800});
 
   // kelime durumları
-  await nav('bugun'); await G(()=>{window.W0=WordStore.words;WordStore.setWords([]);}); ok(await G(()=>document.getElementById('empty-library-banner').getClientRects().length>0&&!document.getElementById('hs-today').getClientRects().length),'kelime yoksa yalnızca "Kelime ekle"'); await p.screenshot({path:OUT+'ana-bos.png'});
-  await p.click('#empty-banner-import-btn'); ok(await G(()=>!document.getElementById('word-db-modal').classList.contains('hidden')),'kelime ekleme penceresi'); await p.click('#close-db-modal-btn');
+  await nav('bugun'); await G(()=>{window.W0=WordStore.words;WordStore.setWords([]);}); ok(await G(()=>document.getElementById('empty-library-banner').getClientRects().length>0&&!document.getElementById('hs-today').getClientRects().length),'kelime yoksa yalnızca "Tekrar dene"'); await p.screenshot({path:OUT+'ana-bos.png'});
+  ok(await G(()=>!/Kelime ekle|listeni ekle/i.test(document.body.textContent)&&!document.getElementById('word-db-modal')),'kullanıcıda "Kelime ekle" yok'); await p.click('#empty-retry-btn'); await p.waitForFunction(()=>WordStore.words.length===W0.length); ok(true,'"Tekrar dene" kelimeleri getirir'); await G(()=>WordStore.setWords([]));
   await G(()=>{AuthStore.wordState='yukleniyor';AuthStore.renderWordState();}); ok(await t('words-state-text')==='Kelimeler yükleniyor…'&&await t('hs-title')===null,'yüklenirken sayı uydurulmaz'); await G(()=>{AuthStore.wordState='hazir';WordStore.setWords(W0);});
 
   // çıkış: sonraki kullanıcı temiz ekranla başlar

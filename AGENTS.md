@@ -6,7 +6,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Mimari haritası
 
 - `index.html` — tüm görünümler ve modallar (ana ekranın dört bölümü `#dashboard-view` + `#app-nav` + `#pool-sheet`, `#game-play-view`, `#game-stage`,
-  `#word-db-modal`). Asset cache-busting: `style.css?v=`, `app.js?v=`.
+  Asset cache-busting: `style.css?v=`, `app.js?v=`.
 - `app.js` — tek dosya. Bölümler:
   - `WordStore` — kelime havuzu, `studyList` (yıldızlı), `useOnlyStudyList` filtresi,
     `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
@@ -190,15 +190,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Dört bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Kelimeler / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `ben`). `#app-nav` telefonda altta,
   900px'ten genişte solda; oyun açıkken gizli (`body.in-game`).
 - **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
-  seçimde kelime yok → paneli aç; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
+  seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
   yoksa "Yine de çalış" (tekrar). Ders eş anlamlı sormaz ve sunucu ister: eş anlamlı modunda ve `degraded` `'ag'`/`'sunucu'` iken önerilmez (yerine kartlar).
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
   kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben: aşama sayıları ve 7 günlük görünüm (Bugün'ü kalabalık yapmasın diye burada), seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
-- Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki "Tekrar dene" ve boş
-  kütüphanedeki "Kelime ekle" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
+- Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
+  "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
 - **Geri tuşu:** Bugün dışındaki bir bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Bugün'e döner. Oyundan geri, açıldığı bölüme döner.
 - Test: `tests/oyunlar/ana-ekran.js`.
@@ -247,6 +247,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
   bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
 - GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.
+- Bugün'deki düğme `launchGame('step-by-step-lessons', {lesson:true})` ile haritayı atlar. **Yarım ders** `lesson_open_v1_<uid>`'de durur (24 saat, aynı filtre): kartta kalındıysa o karttan,
+  testte kalındıysa testin başından sürer; `asked`/`missed` geri geldiği için cevap iki kez yazılmaz. `finish()` siler.
 - Filtreli havuz < 10 kelime ise mini ders; istenen seviye boşsa en yakın dolu seviye (eşitlikte yukarı).
 - Sonuç gönderilemezse `lesson_pending_v1_<uid>`'de bekler, haritada/"Şimdi dene"de gönderilir; kaydedilmeden "seviye açıldı" denmez.
 - Bekleyen sonuçlar yalnızca `LessonQueue` üzerinden gider (tek gönderim, sırayla; açılışta ve bağlantı dönünce de). Sırada bekleyen `set_level`, sunucudaki seviyenin önüne geçer. Test: `tests/oyunlar/hesaba-ozel.js`.
@@ -323,6 +325,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Vercel ortam değişkeni `LIBRARY_OWNER_USERNAME` = kütüphane sahibinin kullanıcı adı. Tanımlıysa o hesabın
   kelimeleri TÜM kullanıcılara **salt okunur** gösterilir (`fetchVisibleWords` in `api/_db.js`); tanımlı değilse
   herkes yalnızca kendi kelimelerini görür.
+- **Kullanıcı arayüzünde "Kelime ekle" YOKTUR** (kullanıcı kararı); kelimeleri yönetici panelden ekler. Eskiden eklenmiş kişisel kelimeler görünmeye devam eder;
+  `/api/words/add` bunun ve testlerin ucudur. Geri eklemeyin.
 - Kelime okuyan her uç (`/api/words`, `/api/lessons`) `fetchVisibleWords(pool, userId)` kullanmalı; yanıt
   satırlarında `library: true` → istemcide `w.isLibrary` (silme butonu gizlenir, `deleteWord` reddeder).
 - **Yazma işlemleri yalnızca oturum sahibinin kendi satırlarına** (`user_id = authUser.id`) yapılır. Kütüphane
@@ -594,7 +598,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yazma yalnızca o uid'nin oturumu açıkken yapılır; çıkışta ve 401'de silinir. IndexedDB yoksa sessizce devre dışı.
 - `fetchUserWords({quiet})`: ağ hatası ya da sunucu hata kodu (401 hariç) → bellekte liste yoksa kopyadan açar (`degraded` = `'ag'`/`'sunucu'`,
   `#offline-strip`). Zorlu/yıldız listesinden biri okunamazsa kopyadaki kullanılır, boş sayılmaz. `wordState`: `yukleniyor` /
-  `ulasilamadi` (`#words-state`, "Tekrar dene") / `hazir`; "Henüz Kelime Eklenmedi" yalnızca `hazir` ve liste boşken.
+  `ulasilamadi` (`#words-state`, "Tekrar dene") / `hazir`; "Kelimeler henüz hazır değil" yalnızca `hazir` ve liste boşken.
   Her `await`'ten sonra oturumun aynı olduğu denetlenir.
 - Zayıf bağlantı: bellekte liste yokken `SLOW_MS` (4 sn, başlangıçtaki `ListSync.flush` dahil) içinde liste gelmezse kopyadan açılır
   (`degraded='yavas'`), istek iptal edilmez; geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer.
