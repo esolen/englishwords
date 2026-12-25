@@ -16,15 +16,14 @@ Kurallar: aynı anda tek ajan · yalnızca çalışma dalı · her adımdan sonr
 Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi döngüsü · veri silme · oyun ekleme, kaldırma, birleştirme · ad, simge, para modeli · ücretli ya da yeni dış servis, kurulum, dışarıdan kod/görsel/ses · yeni 3D sahne · hatırlatma/bildirim.
 
 ## Durum
-- [ ] Tur 1 · İncele (konu: bütün uygulama)
-- [ ] Tur 1 · Karar
-- [ ] Tur 1 · Kodla
-
-Ana ajanın tur 1 için önceden bildikleri (karara girecek):
-- Kelime Kartları **B taslağı**: seviyeye göre açık renk + ince iç çerçeve  (kullanıcı "çerçeve ya da farklı renk" istedi, seçimi ana ajana bıraktı).
-- Boşluk Doldurma: yanlışta kart yeşil kalıyor, "Yanlış" yazmıyor.
-- Mini Deneme onayı: "19 boş sorun var" → "19 boş sorunuz var".
-- Bildirimler: küçük telefonda cevap düğmelerini örtüyor, üst üste biniyor.
-- Küçük düğme/yazı: "Dinle", "Teste geç", yıldız (30-32 px), kutu adları (10 px).
-- "Biliyor" kelimeler Günlük Tekrar'da hiç ilerleyemiyor (cümle sorusu yok).
-- Kolaydan Zora, Günlük Tekrar, Boşluk Doldurma, Seviyemi Bul, İkizler hâlâ koyu/3D: 2D deniz mavisine geçecek (kullanıcı ekranları çirkin ve uygulamayla ilgisiz buluyor).
+- [x] Tur 1 · İncele → `turlar/tur-1-rapor.md`
+- [x] Tur 1 · Karar → `turlar/tur-1-karar.md` (kodlarken kararlar oradan okunur)
+- [ ] 1.1 Çift dokunuş koruması (400 ms; Kartlar + ortak `MqScreen`)
+- [ ] 1.2 Kelime Kartları B taslağı (`turlar/kart-b.css.md`)
+- [ ] 1.3 Hesabım `<dialog>`, "sen" dili (e-postalar dahil), yanlış metinler, bildirimler (üst üste binmez, cevap düğmesini örtmez)
+- [ ] 1.4 Kolaydan Zora 2D
+- [ ] 1.5 Seviyemi Bul 2D
+- [ ] 1.6 Günlük Tekrar + İnatçı 2D, sade giriş, yanlışta cümle, cümle sorusu, hedef dolunca kısa tur
+- [ ] 1.7 Boşluk Doldurma + Mini Deneme 2D (yanlışta "Yanlış" yazar)
+- [ ] 1.8 İkizler + Zorlu Kelimeler 2D
+- [ ] Tur 1 · Kapat: bütün testler, AGENTS.md, özet → Tur 2 incelemesi
