@@ -22,9 +22,9 @@ Her `SKILL.md` başındaki "Bu projede" bölümü bizimdir; skill güncellenirse
 ## Alınmadı
 Lisansı ticari kullanıma kapalı: deanpeters/Product-Manager-Skills, fanchengchen1/super-director. Lisansı yok: Kuldeeep18/fullstack-audit-skill. 3D: threejs-skills, threejs-game-skills. Ücretli servis ister: spritecast.
 
-## Sesler (kullanıcı isteği, seçim BEKLİYOR)
+## Sesler (YAPILDI: ahşap tını; kural AGENTS.md "Ses efektleri")
 Kullanıcı efektleri "Atari gibi" buluyor. Neden: `AudioService.playSfx` her sesi tek düz tonla üretiyor (yanlış cevap `sawtooth`). İki takım hazırlandı ve dinlemesi için gönderildi: A · Ahşap, B · Cam;
-ikisi de kodla üretilir, dosya ve lisans gerekmez. **Kullanıcı seçmeden `app.js` değiştirilmez.** Bilgisayarındaki "kulak" (ses dinleme) skill'i bulunursa ölçüm için uyarlanacak.
+ikisi de kodla üretilir, dosya ve lisans gerekmez. Kullanıcı sonra "düzeltilsin, uygulamaya yakın olsun" dedi; ahşap uygulandı. Bilgisayarındaki "kulak" (ses dinleme) skill'i bulunursa ölçüm için uyarlanacak.
 
 ## Ekranlara bakınca görülenler (düzeltilmedi, kullanıcıya soruldu)
 - Kelime Kartları siyah ve soluk kırmızı; uygulamanın geri kalanı deniz mavisi ve sarı.

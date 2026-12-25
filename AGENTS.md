@@ -96,6 +96,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Bir oyunu/ucu değiştirince onun testini, kayıt sistemine dokununca `kayip-korumasi` ve `hafiza-motoru`'nu da çalıştırın; yeni davranışa test ekleyin.
 - `tests/` ve `.claude/` siteye yüklenmez (`.vercelignore`).
 
+## Ses efektleri (`AudioService`)
+
+- Yumuşak ahşap (marimba) tınısı, kodla üretilir (`NOTES` + `_strike`); dosya, lisans, ücretli servis yok. Kullanıcı eski düz tonları "Atari gibi" buldu: `sawtooth`/`square` ve tek düz ton GERİ GELMEZ.
+  Yanlış sesi cezalandırmaz: doğrudan yüksek değildir. Nota 330 Hz'in altına inmez (telefon hoparlörü duyuramaz). Yeni ses = `NOTES`'a bir satır.
+- "Ses efektleri" anahtarı cihazda saklanır (`sfx_enabled_v1`, `setSfx`). Kelime okuma sesi önce Amerikan, yoksa İngiliz. Test: `tests/oyunlar/sesler.js`.
+
 ## Bilinen tuzaklar
 
 - `hwords-main` dosyası eski commit'lerde vardı, çalışma ağacından kaldırılmıştır; geri eklemeyin.
@@ -470,11 +476,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Kelime Kartları (`flashcards`, `.wk-*`)
 
-- **Tam ekran, seviye renginde tek kart** (CSS 3D). `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır.
+- **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`; kullanıcı siyah zeminli, seviye renkli eski hâlini "çok çirkin" diye reddetti). Seviye rengi KULLANILMAZ, "Seviye N" yazar; vurgu sarısı yalnızca ana düğmede.
+  `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
+- **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
   Kolaydan Zora'nın öğretme kartı hâlâ eski `.fc3d-*` stillerini kullanır; SİLMEYİN.
-- Renkler `.wk [data-level]` (1 koyu yeşil, 2 mavi, 3 kahve, 4 gül, 5 mor): ölçülerek seçildi (beyaz yazı ≥4,8:1, renk körlüğünde ayrışır). Tek renk değiştirmeyin,
-  beşini birlikte ölçün. Renk tek işaret değildir: "Seviye N" yazısı KALIR. Manzara, desen, parlak geçiş yok (kullanıcı: göz yorar).
-- Yazı: Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz). Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
+- Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
 - **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.
 - Arka yüz: kelime + anlamların TAMAMI + `SentenceBank` cümlesi (yoksa boş) + eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı kartın içinde yazar.

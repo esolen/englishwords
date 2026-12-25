@@ -1130,10 +1130,22 @@ if (typeof document !== 'undefined') {
 }
 
 const AudioService = {
+  KEY: 'sfx_enabled_v1',       // cihaz ayarı: "Ses efektleri" anahtarı
   sfxEnabled: true,
   audioCtx: null,
 
+  // Yumuşak ahşap (marimba) sesleri: [başlama sn, Hz, güç, sönme sn]. Dosya ve lisans gerekmez.
+  // Notalar 330 Hz'in altına inmez: telefon hoparlörü daha kalın sesi duyuramaz.
+  NOTES: {
+    click: [[0, 1047, 0.05, 0.05]],
+    pop: [[0, 587, 0.13, 0.16]],
+    correct: [[0, 523, 0.15, 0.22], [0.09, 784, 0.17, 0.38]],
+    wrong: [[0, 392, 0.13, 0.16], [0.11, 330, 0.13, 0.26]],
+    win: [[0, 523, 0.13, 0.3], [0.11, 659, 0.13, 0.32], [0.22, 784, 0.14, 0.36], [0.35, 1047, 0.15, 0.7]]
+  },
+
   init() {
+    this.sfxEnabled = localStorage.getItem(this.KEY) !== '0';
     const initAudio = () => {
       if (!this.audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -1148,8 +1160,33 @@ const AudioService = {
     document.addEventListener('keydown', initAudio);
   },
 
+  setSfx(on) {
+    this.sfxEnabled = !!on;
+    try { localStorage.setItem(this.KEY, on ? '1' : '0'); } catch (e) { /* depo kapalıysa yalnızca bu açılışta geçerli */ }
+  },
+
+  // Tek tahta vuruşu: ana ton + çubuğun hemen sönen iki üst tınısı (1 : 3,9 : 9,2)
+  _strike(ctx, out, t, [at, hz, power, ring]) {
+    [[1, 1, 1], [3.9, 0.18, 0.3], [9.2, 0.05, 0.12]].forEach(([ratio, level, life]) => {
+      if (hz * ratio > 9000) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = t + at;
+      const end = start + Math.max(0.03, ring * life);
+      osc.type = 'sine';
+      osc.frequency.value = hz * ratio;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(power * level, start + 0.004);   // çıt sesi çıkmasın diye yumuşak giriş
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(end + 0.01);
+    });
+  },
+
   playSfx(type) {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || !this.NOTES[type]) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
@@ -1157,55 +1194,7 @@ const AudioService = {
       if (this.audioCtx.state === 'suspended') {
         this.audioCtx.resume();
       }
-
-      const now = this.audioCtx.currentTime;
-      const osc = this.audioCtx.createOscillator();
-      const gain = this.audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(this.audioCtx.destination);
-
-      if (type === 'correct') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(587.33, now);
-        osc.frequency.setValueAtTime(880, now + 0.1);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-        osc.start(now);
-        osc.stop(now + 0.35);
-      } else if (type === 'wrong') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(150, now);
-        osc.frequency.linearRampToValueAtTime(110, now + 0.25);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-        osc.start(now);
-        osc.stop(now + 0.25);
-      } else if (type === 'click') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(800, now);
-        gain.gain.setValueAtTime(0.05, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        osc.start(now);
-        osc.stop(now + 0.05);
-      } else if (type === 'pop') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(300, now);
-        osc.frequency.exponentialRampToValueAtTime(700, now + 0.08);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.start(now);
-        osc.stop(now + 0.08);
-      } else if (type === 'win') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(523.25, now);
-        osc.frequency.setValueAtTime(659.25, now + 0.1);
-        osc.frequency.setValueAtTime(783.99, now + 0.2);
-        osc.frequency.setValueAtTime(1046.50, now + 0.3);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-        osc.start(now);
-        osc.stop(now + 0.6);
-      }
+      this.NOTES[type].forEach(n => this._strike(this.audioCtx, this.audioCtx.destination, this.audioCtx.currentTime + 0.005, n));
     } catch (e) {
       console.warn('Ses efekti hatası:', e);
     }
@@ -1221,8 +1210,10 @@ const AudioService = {
     utterance.lang = lang;
     utterance.rate = 0.9;
 
+    // Önce istenen aksan (Amerikan), yoksa İngiliz, o da yoksa bulunan ilk İngilizce ses. Android "en_US" yazabilir.
     const voices = window.speechSynthesis.getVoices();
-    const englishVoice = voices.find(v => v.lang.startsWith('en'));
+    const accent = (code) => voices.find(v => String(v.lang).replace('_', '-').startsWith(code));
+    const englishVoice = accent(lang) || accent('en-GB') || accent('en');
     if (englishVoice) {
       utterance.voice = englishVoice;
     }
@@ -1333,7 +1324,7 @@ const HomeScreen = {
       btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.wordOpen)));
     });
     on('hs-goal', (e) => { DailyGoal.set(Number(e.target.value)); this.render(); }, 'change');
-    on('sfx-toggle', (e) => { AudioService.sfxEnabled = e.target.checked; AudioService.playSfx('click'); }, 'change');
+    on('sfx-toggle', (e) => { AudioService.setSfx(e.target.checked); AudioService.playSfx('click'); }, 'change');
     on('words-more', () => { this.shown += 100; this.renderWords(); });
     let wait = null;
     on('filter-words-input', (e) => {
@@ -2184,7 +2175,7 @@ const FlashcardSettings = {
 };
 
 class FlashcardsGame {
-  // Kelime Kartları: tam ekran, seviye renginde tek kart. Önce "Cevabı gör", sonra Zorlandım / Biliyorum
+  // Kelime Kartları: tam ekran, düz (2D) tek kart. Önce "Cevabı gör", sonra Zorlandım / Biliyorum
   // (düğme, kaydırma ya da ← →). "Zorlandım" denen kart aynı destede birkaç kart sonra tekrar gelir
   // (en çok 3 kez); bu tekrarlar hafıza motorunu ilerletmez. Kelime türü (fiil/isim) GÖSTERİLMEZ.
   constructor(words, opts = {}) {
@@ -2207,7 +2198,7 @@ class FlashcardsGame {
 
   static MAX_REPEAT = 3;
   static REPEAT_GAP = 4;
-  static MAX_TICKS = 24;           // daha uzun destede çizgiler yerine tek çubuk + sayı
+  static CARD_H = 250;             // kartın en kısa boyu (px)
   static ICONS = {
     back: '<path d="M15 5l-7 7 7 7"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z"/>',
@@ -2220,6 +2211,8 @@ class FlashcardsGame {
     window.addEventListener('keydown', this.keyHandler);
     // Örnek cümle: inmezse kart cümlesiz çalışır
     SentenceBank.load().then(() => { if (!this.closed) this.fillSentence(); });
+    // Yazı tipi geç inerse satırlar değişir: kartın boyu yeniden ölçülür
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!this.closed) this.size(); });
     if (this.skipSetup) this.startDeck();
     else this.renderSetup();
   }
@@ -2261,18 +2254,17 @@ class FlashcardsGame {
   renderSetup() {
     const s = this.settings;
     const opt = (group, value, label, active, title = '') => `
-      <button type="button" class="fc-opt ${active ? 'active' : ''}" aria-pressed="${active}" ${title ? `aria-label="${title}"` : ''} data-group="${group}" data-value="${value}"><b>${label}</b></button>`;
+      <button type="button" class="fc-opt ${active ? 'active' : ''}" aria-pressed="${active}" ${title ? `aria-label="${title}"` : ''} data-group="${group}" data-value="${value}">${label}</button>`;
     const now = this.activeMode();
     const mode = (m) => {
       const n = this.modeWords(m).length, l = m.levels;
       return `<button type="button" class="fc-opt fc-mode ${m === now ? 'active' : ''}" aria-pressed="${m === now}" data-group="mode" data-value="${m.id}" ${n ? '' : 'disabled'}>
-        <b>${m.name}</b><i>${l.length === 5 ? '' : l.map(x => `<u data-level="${x}"></u>`).join('')}</i>
-        <span>${l.length === 5 ? 'Bütün seviyeler' : `Seviye ${l.join('-')}`}</span><span>${n} kelime</span></button>`;
+        ${m.name}<span>${l.length === 5 ? 'Bütün seviyeler' : `Seviye ${l.join('-')}`}</span></button>`;
     };
     const ok = this.frame('<h1 class="wk-mid wk-title">Kelime Kartları</h1>', '', `
       <div class="wk-page fc-setup">
         <h2>Mod</h2>
-        <div class="fc-opts cols-2">${FlashcardSettings.MODES.map(mode).join('')}</div>
+        <div class="fc-opts">${FlashcardSettings.MODES.map(mode).join('')}</div>
         <h2>Yön</h2>
         <div class="fc-opts cols-3">
           ${opt('dir', 'en-tr', 'İng → Türk', s.dir === 'en-tr', 'İngilizceden Türkçeye')}
@@ -2360,8 +2352,8 @@ class FlashcardsGame {
     const chip = (x) => {
       const tr = this.meaningOf && this.meaningOf.get(normEn(x));
       return tr
-        ? `<button type="button" class="wk-chip has-tr" data-en="${escapeHtml(x)}" data-tr="${escapeHtml(tr)}">${escapeHtml(x)}</button>`
-        : `<span class="wk-chip">${escapeHtml(x)}</span>`;
+        ? `<button type="button" class="wk-chip has-tr" lang="en" data-en="${escapeHtml(x)}" data-tr="${escapeHtml(tr)}">${escapeHtml(x)}</button>`
+        : `<span class="wk-chip" lang="en">${escapeHtml(x)}</span>`;
     };
     const row = (title, list) => list.length ? `<h3>${title}</h3><div class="wk-chips">${list.map(chip).join('')}</div>` : '';
     const html = row('Eş anlamlı', clean(word.synonyms, 5)) + row('Zıt anlamlı', clean(word.antonyms, 3));
@@ -2374,13 +2366,9 @@ class FlashcardsGame {
     return sizes[n > 150 ? 4 : n > 80 ? 3 : n > 44 ? 2 : n > 24 ? 1 : 0];
   }
 
-  ticksHtml() {
+  barHtml() {
     const n = this.queue.length, i = this.currentIndex;
-    const label = `aria-label="Kart ${i + 1} / ${n}"`;
-    if (n > FlashcardsGame.MAX_TICKS) {
-      return `<div class="wk-mid wk-bar" role="img" ${label}><i><b style="width:${(i / n) * 100}%"></b></i><span>${i + 1} / ${n}</span></div>`;
-    }
-    return `<div class="wk-mid wk-ticks" role="img" ${label}>${this.queue.map((e, j) => `<i class="${j === i ? 'now' : e.res || ''}"></i>`).join('')}</div>`;
+    return `<div class="wk-mid wk-bar" role="img" aria-label="Kart ${i + 1} / ${n}"><i><b style="width:${(i / n) * 100}%"></b></i><span>${i + 1}/${n}</span></div>`;
   }
 
   render() {
@@ -2398,22 +2386,21 @@ class FlashcardsGame {
     const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
     const next = [2, 1].map(d => this.queue[this.currentIndex + d]
-      ? `<div class="wk-next" data-level="${this.levelOf(this.queue[this.currentIndex + d].word)}" style="--d:${d}"></div>` : '').join('');
-    const ok = this.frame(this.ticksHtml(),
+      ? `<div class="wk-next" style="--d:${d}"></div>` : '').join('');
+    const ok = this.frame(this.barHtml(),
       `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`, `
       <div class="wk-scene" id="wk-scene">
         ${next}
         <div class="wk-card" id="wk-card" data-level="${this.levelOf(word)}">
           <div class="wk-flip" id="wk-flip">
-            <div class="wk-edge wk-shadow" style="--z:-2px"></div><div class="wk-edge" style="--z:0px"></div><div class="wk-edge" style="--z:2px"></div>
             <div class="wk-face wk-front">
               <div class="wk-info"><span>Seviye ${this.levelOf(word)}${entry.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(word)]}</span></div>
               ${enFront
-                ? `<div class="wk-ask"><div class="wk-word" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<div class="wk-ipa">[${escapeHtml(word.ipa)}]</div>` : ''}</div>${listen}`
+                ? `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<div class="wk-ipa">[${escapeHtml(word.ipa)}]</div>` : ''}</div>${listen}`
                 : `<div class="wk-ask"><div class="wk-mean" style="font-size:${this.fit(askTr(word), [40, 34, 28, 22, 18])}px">${trHtml(askTr(word))}</div></div>`}
             </div>
             <div class="wk-face wk-back" inert>
-              <div class="wk-strip"><b>${escapeHtml(word.en)}</b>${listen}</div>
+              <div class="wk-strip"><b lang="en">${escapeHtml(word.en)}</b>${listen}</div>
               <div class="wk-body">
                 <div class="wk-mean" style="font-size:${this.fit(word.tr, [32, 28, 24, 21, 19])}px">${trHtml(word.tr)}</div>
                 <div id="wk-sent"></div>
@@ -2429,6 +2416,7 @@ class FlashcardsGame {
     if (!ok) return;
     if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     this.fillSentence();
+    this.size();
     this.renderStar();
     this.renderFoot();
     this.bindCard();
@@ -2441,7 +2429,25 @@ class FlashcardsGame {
     if (!entry.sentence) entry.sentence = SentenceBank.get(entry.word);
     const s = entry.sentence;
     if (!s) return;
-    box.innerHTML = `<p class="wk-en">${SentenceBank.filled(s)}</p><p class="wk-tr">${escapeHtml(s.tr)}</p>`;
+    box.innerHTML = `<p class="wk-en" lang="en">${SentenceBank.filled(s)}</p><p class="wk-tr">${escapeHtml(s.tr)}</p>`;
+    this.size();
+  }
+
+  // Kartın boyu içeriği kadar: kapalıyken kelimeye, açıkken anlam + cümleye göre. Sığmayan kart içinde kayar.
+  size() {
+    const scene = document.getElementById('wk-scene'), card = this.card;
+    if (!scene || !card) return;
+    const need = (face, grow) => {
+      const box = card.querySelector(face), part = box.querySelector(grow);
+      part.style.flex = 'none';
+      const edge = getComputedStyle(box), h = [...box.children].reduce((n, el) => n + el.offsetHeight, 0) + parseFloat(edge.paddingTop) + parseFloat(edge.paddingBottom) + 4;
+      part.style.flex = '';
+      return h;
+    };
+    const max = scene.clientHeight, fit = (h) => `${Math.min(max, Math.max(FlashcardsGame.CARD_H, Math.ceil(h)))}px`;
+    scene.style.setProperty('--h0', fit(need('.wk-front', '.wk-ask')));
+    if (this.isFlipped) card.style.setProperty('--h', fit(need('.wk-back', '.wk-body')));
+    else card.style.removeProperty('--h');
   }
 
   renderStar() {
@@ -2478,6 +2484,7 @@ class FlashcardsGame {
     card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(word.en); }));
     card.querySelectorAll('.wk-chip.has-tr').forEach(b => b.addEventListener('click', () => {
       document.getElementById('wk-syn-tr').textContent = `${b.dataset.en}: ${keepSuffix(b.dataset.tr)}`;
+      this.size();
     }));
 
     card.addEventListener('pointerdown', (e) => {
@@ -2488,18 +2495,11 @@ class FlashcardsGame {
     });
     card.addEventListener('pointermove', (e) => {
       const d = this.drag;
-      if (!d) {
-        if (e.pointerType !== 'mouse' || this.busy) return;
-        const r = card.parentElement.getBoundingClientRect();
-        this.tilt((e.clientX - r.left) / r.width - 0.5, (e.clientY - r.top) / r.height - 0.5);
-        return;
-      }
-      if (d.id !== e.pointerId) return;
+      if (!d || d.id !== e.pointerId) return;
       d.dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       d.far = Math.max(d.far, Math.hypot(d.dx, dy));
-      if (this.isFlipped) this.pull(d.dx, dy);
-      else this.tilt(d.dx / card.offsetWidth, dy / card.offsetHeight);   // cevap görülmeden kart kaydırılmaz
+      if (this.isFlipped) this.pull(d.dx, dy);   // cevap görülmeden kart kaydırılmaz
     });
     const end = (e) => {
       const d = this.drag;
@@ -2513,12 +2513,10 @@ class FlashcardsGame {
         return;
       }
       this.pull(0, 0);
-      this.tilt(0, 0);
       if (up && d.far < 8) this.flip();
     };
     card.addEventListener('pointerup', end);
     card.addEventListener('pointercancel', end);
-    card.addEventListener('pointerleave', () => { if (!this.drag && !this.busy) this.tilt(0, 0); });
   }
 
   setVars(vars) {
@@ -2526,15 +2524,9 @@ class FlashcardsGame {
     if (card) Object.keys(vars).forEach(k => card.style.setProperty(k, vars[k]));
   }
 
-  tilt(x, y) {
-    if (this.reduced) return;
-    const c = (v) => Math.max(-0.7, Math.min(0.7, v));
-    this.setVars({ '--ry': `${(c(x) * 8).toFixed(2)}deg`, '--rx': `${(-c(y) * 6).toFixed(2)}deg` });
-  }
-
   pull(dx, dy) {
     const k = Math.min(1, Math.abs(dx) / 110);
-    this.setVars({ '--x': `${dx}px`, '--y': `${dy * 0.2}px`, '--rz': `${dx * 0.045}deg`, '--ry': `${dx * 0.07}deg`,
+    this.setVars({ '--x': `${dx}px`, '--y': `${dy * 0.2}px`, '--rz': `${dx * 0.03}deg`,
       '--know': dx > 0 ? k : 0, '--hard': dx < 0 ? k : 0 });
   }
 
@@ -2544,6 +2536,7 @@ class FlashcardsGame {
     document.getElementById('wk-flip').classList.toggle('flipped', this.isFlipped);
     this.card.querySelector('.wk-front').inert = this.isFlipped;
     this.card.querySelector('.wk-back').inert = !this.isFlipped;
+    this.size();
     this.renderFoot();
     AudioService.playSfx('click');
     // Türkçe→İngilizce kartta İngilizce cevap arka yüzdedir: çevrilince seslendir
@@ -2606,7 +2599,7 @@ class FlashcardsGame {
     // Kısa bir an kararı göster, sonra kart uçarken arkadakiler öne gelsin
     this.flyTimer = setTimeout(() => {
       const s = known ? 1 : -1;
-      this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 20}deg`, '--ry': `${s * 35}deg` });
+      this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 12}deg` });
       document.querySelectorAll('.wk-next').forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
       this.flyTimer = setTimeout(go, 340);
     }, 140);
@@ -2666,15 +2659,16 @@ class FlashcardsGame {
     const isHard = (w) => this.first.get(String(w.id)) === 'hard';
     const hard = words.filter(isHard);
     const { moved, dueSoon } = this.progressSummary(words);
-    const row = (w) => `<div class="wk-row" data-level="${this.levelOf(w)}"><b>${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
+    const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
       <em>${!isHard(w) ? 'Bildiniz' : this.learned.has(String(w.id)) ? 'Tekrarda bildiniz' : 'Zorlandınız'}</em></div>`;
-    const ok = this.frame('<div class="wk-mid"></div>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
+    const ok = this.frame('<h1 class="wk-mid wk-title">Deste bitti</h1>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
       <div class="wk-page wk-end">
-        <h1>Deste bitti</h1>
-        <p>${words.length} kelimenin ${this.knownCount} tanesini ilk seferde bildiniz.</p>
+        <div class="wk-num">${this.knownCount}/${words.length}</div>
+        <p>İlk seferde bildiğiniz kelime</p>
         <dl><div><dt>Aşama atlayan</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
+        <h2>Bu destedeki kelimeler</h2>
         <div class="wk-rows">${hard.map(row).join('')}${words.filter(w => !isHard(w)).map(row).join('')}</div>
-        <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oyna.</p>
+        <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>
       </div>`, hard.length
       ? '<button type="button" id="fc-new-deck" class="wk-dark">Yeni deste</button><button type="button" id="fc-retry-hard" class="wk-main">Zorlandıklarım</button>'
       : '<button type="button" id="fc-new-deck" class="wk-main">Yeni deste</button>');

@@ -42,20 +42,23 @@ async function masaustu(b){
     window.__rm=[]; window.__rs=[]; const o=WordStore.recordMistake; WordStore.recordMistake=function(id){__rm.push(String(id)); return o.apply(this,arguments)}; const p=WordStore.recordSuccess; WordStore.recordSuccess=function(id,g,sk){__rs.push(id+':'+(sk||'')); return p.apply(this,arguments)};});
   await page.click('#fc-start'); await page.waitForTimeout(500);
   let s=await W(page);
-  const f=await page.evaluate(()=>{const q=(x)=>document.querySelector(x); const lv=currentGameInstance.levelOf(currentGameInstance.entry.word); return {word:q('.wk-front .wk-word').textContent, mean:q('.wk-back .wk-mean').textContent, front:q('.wk-front').innerText, lv, color:getComputedStyle(q('.wk-front')).backgroundColor, card:q('#wk-card').dataset.level, next:document.querySelectorAll('.wk-next').length, ticks:document.querySelectorAll('.wk-ticks i').length, inert:q('.wk-back').inert, foot:q('#wk-foot').innerText.trim()};});
-  ok(s.len===10&&f.ticks===10&&f.next===2,'deste 10 kart, 10 çizgi, arkada 2 kart',{s,f});
+  const f=await page.evaluate(()=>{const q=(x)=>document.querySelector(x); const lv=currentGameInstance.levelOf(currentGameInstance.entry.word); return {word:q('.wk-front .wk-word').textContent, mean:q('.wk-back .wk-mean').textContent, front:q('.wk-front').innerText, lv, color:getComputedStyle(q('.wk-front')).backgroundColor, card:q('#wk-card').dataset.level, next:document.querySelectorAll('.wk-next').length, bar:q('.wk-bar').textContent.trim(), inert:q('.wk-back').inert, foot:q('#wk-foot').innerText.trim()};});
+  ok(s.len===10&&f.bar==='1/10'&&f.next===2,'deste 10 kart, üstte çubuk ve sayı, arkada 2 kart',{s,f});
   ok(await page.evaluate(()=>{const e=currentGameInstance.queue.map(x=>x.word.en.toLowerCase()); return new Set(e).size===e.length;}),'destede aynı kelime iki kez yok');
   ok(f.word===s.en&&f.mean===s.tr,'EN→TR: ön İngilizce, arka TÜM anlamlar',f);
-  ok(f.front.includes('Seviye '+f.lv)&&Number(f.card)===f.lv&&!/Fiil|İsim|Sıfat|Zarf|Bağlaç|Edat/.test(f.front),'seviye yazılı ve rengi var, kelime türü YOK',f);
-  const cols=await page.evaluate(()=>{const c=document.getElementById('wk-card'), k=c.dataset.level, r=[1,2,3,4,5].map(l=>{c.dataset.level=l; return getComputedStyle(document.querySelector('.wk-front')).backgroundColor;}); c.dataset.level=k; return r;});
-  ok(new Set(cols).size===5,'beş seviye, beş ayrı renk',cols);
+  ok(f.front.includes('Seviye '+f.lv)&&Number(f.card)===f.lv&&!/Fiil|İsim|Sıfat|Zarf|Bağlaç|Edat/.test(f.front),'seviye yazılı, kelime türü YOK',f);
+  const cols=await page.evaluate(()=>{const c=document.getElementById('wk-card'), k=c.dataset.level, r=[1,2,3,4,5].map(l=>{c.dataset.level=l; return getComputedStyle(document.querySelector('.wk-front')).backgroundColor;}); c.dataset.level=k; return [...r,getComputedStyle(document.getElementById('wk')).backgroundColor,getComputedStyle(document.getElementById('dashboard-view').closest('body')).getPropertyValue('--hs-zemin').trim()];});
+  ok(new Set(cols.slice(0,5)).size===1&&cols[5]==='rgb(31, 68, 104)'&&cols[6]==='#1f4468','kart her seviyede aynı renkte, zemin ana ekranın deniz mavisi',cols);
   ok(await page.evaluate(()=>__spoken.length===1),'otomatik seslendirme');
+  const boy=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(), b=document.querySelector('.wk-body'); return {oran:c.height/s.height, orta:Math.abs((c.top+c.bottom)/2-(s.top+s.bottom)/2), h:c.height, kayar:b.scrollHeight-b.clientHeight};});
+  const k0=await boy(); ok(k0.oran<0.6&&k0.h>=240&&k0.orta<2,'kapalı kart ekranı kaplamaz, ortada durur',k0);
   // cevap görülmeden karar yok
   ok(f.foot==='Cevabı gör'&&f.inert,'önce yalnızca "Cevabı gör"',f);
   await press(page,'ArrowRight'); await swipe(page,220); s=await W(page);
   ok(s.idx===0&&!s.flipped&&await page.evaluate(()=>__rs.length+__rm.length===0),'cevap görülmeden ok tuşu ve kaydırma cevap sayılmaz',s);
-  let q=await box(page); await page.mouse.click(q.x+q.width/2,q.y+q.height*0.6); await page.waitForTimeout(800);
+  let q=await box(page); await page.mouse.click(q.x+q.width/2,q.y+q.height*0.45); await page.waitForTimeout(800);
   ok((await W(page)).flipped&&/Zorlandım[\s\S]*Biliyorum/.test(await page.textContent('#wk-foot')),'dokunma çeviriyor, karar düğmeleri geliyor');
+  const k1=await boy(); ok(k1.h>=k0.h&&k1.oran<1&&k1.orta<2&&k1.kayar<=1,'açılınca içeriği kadar büyür, sığan metin kaymaz',k1);
   const st=await SENT(page); ok(st.en===st.w.charAt(0).toUpperCase()+st.w.slice(1)+' helps <b>us</b> a lot.'&&st.b===1&&/yardım/.test(st.tr),'örnek cümle: kelime vurgulu, çevirisi var, HTML kaçışlı',st);
   await page.screenshot({path:OUT+'fc_back.png'});
   await swipe(page,200); s=await W(page);
@@ -82,7 +85,7 @@ async function masaustu(b){
   ok(s.id===hardId&&s.rep===1&&/Tekrar/.test(await page.textContent('.wk-front')),'tekrar kartı geldi ("Tekrar" yazısıyla)',s);
   await know(page);
   ok(await page.evaluate(()=>/:practice$/.test(__rs[__rs.length-1]) && currentGameInstance.learned.size===1),'tekrarda bilmek hafıza motorunu ilerletmez (practice), öğrenildi işaretlenir');
-  ok(await page.evaluate(()=>document.querySelectorAll('.wk-ticks .h').length===1&&document.querySelectorAll('.wk-ticks .k').length===6),'üst çizgiler: bilinen ve zorlanılan ayrı');
+ok(await page.evaluate(()=>{const g=currentGameInstance; return document.querySelector('.wk-bar').textContent.trim()===(g.currentIndex+1)+'/'+g.queue.length;}),'üstteki sayı kartla birlikte ilerler');
   // hepsini bitir
   await page.evaluate(async()=>{const g=currentGameInstance; g.reduced=true; while(document.getElementById('wk-card')){ const kind=g.entry.repeat?'known':'hard'; g.flip(); g.answer(kind); await new Promise(r=>setTimeout(r,150)); }});
   const end=await page.evaluate(()=>({t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length}));
@@ -110,7 +113,7 @@ async function masaustu(b){
   // karışık + uzun deste
   await page.evaluate(()=>{FlashcardSettings.dir='mixed'; FlashcardSettings.size=50; FlashcardSettings.save(); currentGameInstance.restart(null,{skipSetup:true});});
   ok(await page.evaluate(()=>new Set(currentGameInstance.queue.map(e=>e.dir)).size===2),'karışık: iki yön de var');
-  ok(await page.evaluate(()=>{const n=currentGameInstance.queue.length; return n<=24||document.querySelector('.wk-bar').textContent.trim()==='1 / '+n;}),'uzun destede çubuk + sayı');
+  ok(await page.evaluate(()=>{const n=currentGameInstance.queue.length; return document.querySelector('.wk-bar').textContent.trim()==='1/'+n;}),'uzun destede çubuk + sayı');
   await page.click('#wk-exit'); ok(await page.evaluate(()=>!document.getElementById('wk')&&!document.getElementById('dashboard-view').classList.contains('hidden')&&getComputedStyle(document.body).overflowY!=='hidden'),'geri düğmesi ana ekrana döner, sayfa yine kayar');
   await page.keyboard.press('ArrowRight');
   ok(errs.length===0,'sayfa hatası yok',errs);
