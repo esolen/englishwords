@@ -37,6 +37,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   okunur; lisansı olmayan, "ticari olmaz" (NC) diyen ya da kaynağı belirsiz olan kullanılmaz. Önce rapor, sonra kullanıcı onayı, en son ekleme.
 - **Yeni tasarımlar 2D (kullanıcı kararı):** yeni 3D sahne ya da 3D efekt EKLENMEZ. Aşağıda anlatılan mevcut 3D sahneler, oyun sırası gelip kullanıcı onaylayana kadar olduğu gibi durur.
   Yeni ekranda `.claude/skills/` içindeki `frontend-design` (özgün görünüm), `motion-design` (hareket) ve `accessibility` (okunaklılık) becerilerine uyun; çelişkide bu dosyanın kuralları geçerlidir.
+- **"İncele / araştır / eksiği var mı" (kullanıcı isteği):** yalnızca kod okunmaz, uygulama açılıp GÖRÜLEREK incelenir: `node tests/araclar/gez-sunucusu.js`, sonra `ui-ux-audit` (ölçme), `adversarial-ux-test` (kullanıcı gibi gezme),
+  `improve-retention` (ilk gün, geri dönüş), `game-changing-features` (15-20 fikir, en iyi 5'i ayrıntılı). Ajan modu kapalıyken bunları ana ajan yapar. Skill seçimlerinin nedeni: `.claude/planlar/skill-kararlari.md`.
 - **Menü (kullanıcı onayı):** Android kuralına uyulur: telefonda altta 3-5 eşit önemde bölüm, geniş ekranda solda dikey. Yeni ekran uygulamanın geri kalanıyla uyumlu olmalı; taslak ana ekranla birlikte gösterilir.
 - Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (filtre aktifse yalnızca study-list).
   Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
@@ -86,6 +88,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Testler `tests/` içindedir**, kurulum: `cd tests && npm ci`. Hepsi: `bash tests/calistir.sh`; seçerek: `bash tests/calistir.sh kelime-kulesi kayip-korumasi`.
   Yerel PostgreSQL ister (`PGHOST`/`PGPORT`, varsayılan `/tmp`, 5433); her test kendi geçici veritabanını açar. **Canlı veritabanına bağlanmaz**, e-posta göndermez.
   `PARALEL` (varsayılan 3) aynı anda çalışan test sayısıdır. Ekran görüntüleri `tests/.cikti/` içine düşer (repoya girmez).
+- **Ekranları görmek için:** `node tests/araclar/gez-sunucusu.js` → `http://localhost:12300/?ekran=bugun` (`oyunlar`, `kelimeler`, `istatistik`, `ben`, `giris`, `oyun:<GAMES kimliği>`). Hesaba kendisi girer, kapanınca geçici veritabanını siler.
 - Kelime verisi `tests/ornek-sozluk.js`'te uydurulur (Türkçesi anlamsız heceler). Gerçek sözlük, kelime listesi ya da kullanıcı bilgisi teste KONMAZ (repo açık).
 - **Tailwind ve simgeler dışarıdan inmez:** `vendor/tailwind.css` ve `vendor/ikonlar.js` (yalnızca kullanılan Lucide simgeleri) `cd tests && node araclar/stil-uret.js` ile üretilir.
   `index.html`/`app.js`'e yeni Tailwind sınıfı ya da `data-lucide` simgesi eklenince ÇALIŞTIRIN (`stil-dosyasi` testi denetler) ve `?v=` artırın. Sınıf adını parçadan kurmayın (`text-${renk}-300` üretilmez).
