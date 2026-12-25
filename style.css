@@ -410,6 +410,10 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-foot .wk-undo { flex: 0 0 56px; display: grid; place-items: center; }
 
 .wk-page { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 0 20px 8px; margin-bottom: 12px; }
+.fc-check { display: flex; flex-direction: column; }
+.fc-check > :first-child { margin-top: auto; }
+.fc-check > .mq-opts { flex: none; overflow: visible; padding: 18px 0 4px; margin-bottom: auto; --ease: cubic-bezier(.05,.7,.1,1); }
+#fc-claim { margin-top: -12px; min-height: calc(52px + env(safe-area-inset-bottom, 0px)); }
 .wk-page h1 { font-family: Outfit, Inter, system-ui, sans-serif; font-size: 32px; font-weight: 700; line-height: 1.15; }
 .wk-page > p { padding-top: 8px; font-size: 17px; line-height: 1.45; }
 .wk-page h2 { font-size: 17px; font-weight: 700; padding: 18px 0 6px; }
@@ -613,7 +617,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .ls-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; }
 .ls-hint { text-align: center; font-size: 15px; line-height: 1.35; }
 .ls .wk-foot { padding-bottom: 2px; }
-.ls-skip { flex: none; display: flex; justify-content: center; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+.ls-skip { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 0 18px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 .ls-skip .wk-link { min-height: 44px; }
 .ls-need { flex: none; font-size: 15px; font-weight: 600; color: var(--hs-soluk); padding-bottom: 8px; }
 .mq-word h1.ls-sent { font-size: 30px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }

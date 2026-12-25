@@ -520,7 +520,8 @@ const WordProgress = {
   NEW_PER_SESSION_RATIO: 0.4,           // oturumda yeni kelime payı (tekrarlar önce)
   BACKLOG_LIMIT: 50,                    // geciken tekrar bunu aşınca
   BACKLOG_NEW_RATIO: 0.1,               // yeni kelime payı buna iner
-  SKILL_CAP: { guess: 0, practice: 0, self: 1, recognition: 2, recall: 2, context: 4 },
+  KNOWN_DAYS: 30,                       // "Zaten biliyorum" denip soruda bilinen kelime bu kadar gün sorulmaz
+  SKILL_CAP: { guess: 0, practice: 0, self: 1, recognition: 2, recall: 2, known: 2, context: 4 },
   GAME_SKILL: {
     'flashcards': 'self',
     'difficult-words': 'self',
@@ -631,6 +632,9 @@ const WordProgress = {
     return this.GAME_SKILL[gameType] || 'recognition';
   },
 
+  // "Zaten biliyorum" yalnızca hiç görülmemiş kelimede sunulur (az önce öğretilen kelime "zaten biliniyor" sayılmasın)
+  canClaim(word) { const p = this.get(word); return !(p && p.seen) && !isWordInHardList(word); },
+
   // Bir cevabı kelimenin yolculuğuna işler. Dönen değer: { stage, advanced, dropped }
   record(word, correct, gameType, skillOverride, now = Date.now()) {
     const k = this.key(word);
@@ -643,7 +647,8 @@ const WordProgress = {
     const base = queued ? queued.base : p.seen;
     const bad = !!(queued && queued.bad) || (!correct && (cap > 0 || skill === 'guess'));
     const first = !p.seen;
-    if (first) DailyGoal.add(now);      // ilk kez görülen kelime: günlük hedefe sayılır
+    const claimed = correct && first && skill === 'known';
+    if (first && !claimed) DailyGoal.add(now);      // ilk kez görülen kelime günlük hedefe sayılır; zaten bilinen yeni öğrenme değildir
     p.seen = Math.max(now, p.seen + 1);   // her kayıt öncekinden yeni olmalı (kuyruk ve çakışma buna bakar)
     let advanced = false;
     let dropped = false;
@@ -654,7 +659,12 @@ const WordProgress = {
         p.streak++;
         const today = this.today(now);
         const canAdvance = p.stage < cap && (p.stage === 0 || p.advDay !== today);
-        if (canAdvance) {
+        if (claimed) {
+          p.stage = 2;
+          p.advDay = today;
+          p.interval = this.KNOWN_DAYS;
+          advanced = true;
+        } else if (canAdvance) {
           p.stage++;
           p.advDay = today;
           p.interval = this.INTERVALS[p.stage];
@@ -2606,6 +2616,13 @@ class FlashcardsGame {
       <button type="button" id="prev-card-btn" class="wk-dark wk-undo" aria-label="Önceki kart" title="Önceki kart (B)" ${this.currentIndex ? '' : 'disabled'}>${this.icon('undo')}</button>
       <button type="button" id="mark-known-btn" class="wk-main" title="Biliyorum (→)">Biliyorum</button>`
       : '<button type="button" id="flip-card-btn" class="wk-main" title="Cevabı gör (Boşluk)">Cevabı gör</button>';
+    // Hiç görülmemiş kelime: cevabı açmadan tek soruyla geçilebilir. Satırın yeri deste boyunca sabittir; yoksa alt düğmeler parmağın altında kayar.
+    this.claimRow = this.claimRow || this.queue.some(x => this.claimable(x));
+    if (this.claimRow) {
+      if (!document.getElementById('fc-claim')) foot.insertAdjacentHTML('afterend', '<div class="ls-skip" id="fc-claim"></div>');
+      document.getElementById('fc-claim').innerHTML = !this.isFlipped && this.claimable(this.entry) ? '<button type="button" id="fc-claim-btn" class="wk-link">Zaten biliyorum</button>' : '';
+      this.on('fc-claim-btn', () => this.check());
+    }
     this.on('flip-card-btn', () => this.flip());
     this.on('mark-known-btn', () => this.answer('known'));
     this.on('mark-unknown-btn', () => this.answer('hard'));
@@ -2643,6 +2660,51 @@ class FlashcardsGame {
     AudioService.playSfx('click');
     // Türkçe→İngilizce kartta İngilizce cevap arka yüzdedir: çevrilince seslendir
     if (this.settings.autoSpeak && this.entry.dir === 'tr-en' && this.isFlipped) this.speakSoon(this.entry.word);
+  }
+
+  claimable(e) { return !e.repeat && !e.checked && WordProgress.canClaim(e.word); }
+
+  // "Zaten biliyorum": kartın yerine tek soru. Doğruysa kelime 30 gün sorulmaz; yanlışsa hata yazılmaz, kart açılır ve öğretilir.
+  check() {
+    const entry = this.entry, w = entry && entry.word;
+    if (this.busy || this.isFlipped || !w || !WordProgress.canClaim(w)) return;
+    const toTr = entry.dir === 'en-tr', text = (x) => (toTr ? askTr(x) : x.en);
+    entry.checked = true;
+    clearTimeout(this.speakTimer);
+    const opts = shuffleArray([{ text: text(w), ok: true }, ...pickDistractorWords(WordStore.getQuizDistractorPool(), w, 3, toTr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false }))]);
+    AudioService.playSfx('click');
+    if (!this.frame(this.barHtml(), '', `
+      <div class="wk-page fc-check">
+        <h1 ${toTr ? 'lang="en"' : ''} style="font-size:${WkCard.fit(toTr ? w.en : askTr(w), [44, 34, 28, 24, 20])}px">${toTr ? escapeHtml(w.en) : trHtml(askTr(w))}</h1>
+        <p id="fc-check-ask" role="status">${toTr ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?'}</p>
+        <div class="mq-opts" id="fc-check-opts">${opts.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${toTr ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}</div>
+      </div>`, '<button type="button" id="fc-check-skip" class="wk-dark">Emin değilim</button>')) return;
+    this.checking = { word: w, opts };
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.checkAnswer(Number(b.dataset.i))));
+    this.on('fc-check-skip', () => this.checkAnswer(-1));
+  }
+
+  checkAnswer(i) {
+    const c = this.checking, entry = this.entry;
+    if (!c || (i >= 0 && !c.opts[i])) return;
+    this.checking = null;
+    const learn = () => { this.busy = false; this.render(); this.flip(); };
+    if (i < 0) { learn(); return; }
+    this.busy = true;
+    const ok = c.opts[i].ok, ask = document.getElementById('fc-check-ask');
+    MqScreen.prototype._mark.call({ icon: MqScreen.prototype.icon }, 'fc-check-opts', c.opts, i);
+    document.getElementById('fc-check-skip').disabled = true;
+    AudioService.playSfx(ok ? 'correct' : 'wrong');
+    ask.textContent = ok ? `Doğru. ${WordProgress.KNOWN_DAYS} gün sorulmayacak.` : 'Bu değildi. Anlamına birlikte bakalım.';
+    if (ok) {
+      const id = String(c.word.id);
+      WordStore.recordSuccess(c.word.id, 'flashcards', 'known');
+      this.saved.add(`${id}:known`);
+      this.first.set(id, 'known');
+      entry.res = 'k';
+      updateGameScore(this.knownCount);
+    }
+    this.flyTimer = setTimeout(ok ? () => { this.busy = false; this.advance(); } : learn, 1400);
   }
 
   // Bu kelime için mevcut karttan sonra bekleyen tekrar var mı?
@@ -2723,7 +2785,9 @@ class FlashcardsGame {
 
   onKey(e) {
     // Basılı tutulan tuş ve Ctrl/Alt kısayolları (ör. Alt+← = önceki sayfa) cevap sayılmaz
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !this.card || this.busy) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.busy) return;
+    if (this.checking && /^[1-4]$/.test(e.key)) { e.preventDefault(); this.checkAnswer(Number(e.key) - 1); return; }
+    if (!this.card) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     const k = String(e.key || '').toLowerCase();
@@ -6914,6 +6978,7 @@ class StepByStepLessonsGame extends MqScreen {
     this.userLevel = 1;
     this.level = 1;
     this.lessonWords = [];
+    this.claimed = new Set();
     this.timers = new Set();
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.keyHandler = (e) => this._onKey(e);
@@ -6972,7 +7037,7 @@ class StepByStepLessonsGame extends MqScreen {
       localStorage.setItem(StepByStepLessonsGame._openKey(this._uid), JSON.stringify({
         at: Date.now(), level: this.level, filters: StepByStepLessonsGame._filters(), phase: this.phase, review: this.review,
         words: this.lessonWords.map(id), deck: (this.deck || []).map(d => [id(d.word), d.repeat]), card: this.cardIndex || 0,
-        asked: [...this.asked], missed: [...this.missed.values()].map(id), before: [...this.stageBefore]
+        asked: [...this.asked], missed: [...this.missed.values()].map(id), claimed: [...this.claimed], before: [...this.stageBefore]
       }));
     } catch (e) { /* yoksay */ }
   }
@@ -6993,6 +7058,7 @@ class StepByStepLessonsGame extends MqScreen {
     this.stageBefore = new Map(o.before);
     this.asked = new Set(o.asked);
     this.missed = new Map(o.missed.map(w).filter(Boolean).map(x => [WordProgress.key(x), x]));
+    this.claimed = new Set(o.claimed || []);
     this.deck = o.deck.map(([id, repeat]) => ({ word: w(id), repeat })).filter(d => d.word);
     if (o.phase === 'quiz' || !this.deck.length) { this.startQuiz(); return true; }
     this.phase = 'cards';
@@ -7169,6 +7235,7 @@ class StepByStepLessonsGame extends MqScreen {
     this.stageBefore = new Map(this.lessonWords.map(w => [WordProgress.key(w), WordProgress.stageOf(w)]));
     this.asked = new Set();       // bu derste ilerlemesi yazılmış kelimeler
     this.missed = new Map();      // bu derste yanlış yapılmış kelimeler
+    this.claimed = new Set();     // "Zaten biliyorum" denenler: kartı geçilir, testte bir kez sorulur
     if (this.review) showToast('Bu seviyenin bütün kelimelerini bitirdiniz; tekrar dersi açıldı.', 'success');
     else if (data.lesson.is_mini) showToast(`Bu derste ${this.lessonWords.length} kelime var (mini ders).`, 'info');
     // Hafıza motorunda zaten "Biliyor" ve üstü olan (zorlu listesinde olmayan) kelimelere kart gösterilmez; yalnızca testte sorulur
@@ -7204,7 +7271,7 @@ class StepByStepLessonsGame extends MqScreen {
       </div>
       ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, hardWordLearnButtonHtml(w)), know: 'Öğrendim', hard: 'Tekrar' })}
       <div class="wk-foot" id="wk-foot"></div>
-      <div class="ls-skip"><button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
+      <div class="ls-skip">${!d.repeat && WordProgress.canClaim(w) ? '<button type="button" id="lesson-claim-btn" class="wk-link">Zaten biliyorum</button>' : ''}<button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
     if (window.lucide) window.lucide.createIcons();
     d.sentence = d.sentence || SentenceBank.get(w);
     WkCard.sentence(d.sentence);
@@ -7242,6 +7309,7 @@ class StepByStepLessonsGame extends MqScreen {
   _bindCard(w) {
     const card = document.getElementById('wk-card');
     this._on('lesson-skip-btn', () => { AudioService.playSfx('click'); this.startQuiz(); });
+    this._on('lesson-claim-btn', () => this._claim());
     this._on('lesson-star-btn', () => { toggleStudyListHandler(w.en); this._renderStar(w); });
     card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(w.en); }));
     WkCard.bind(card, { busy: () => this.busy, flipped: () => this.flipped, swipe: (right) => this._card(right), tap: () => this._flip() });
@@ -7250,6 +7318,10 @@ class StepByStepLessonsGame extends MqScreen {
   _flip() {
     if (this.busy || this.phase !== 'cards') return;
     this.flipped = !this.flipped;
+    // Anlamı gören artık "zaten biliyorum" diyemez (geri dönüp bakan da)
+    const claim = document.getElementById('lesson-claim-btn');
+    if (claim) claim.remove();
+    if (this.claimed.delete(WordProgress.key(this.deck[this.cardIndex].word))) this._saveOpen();
     WkCard.turn(this.flipped);
     WkCard.size(this.flipped);
     this._renderFoot();
@@ -7260,12 +7332,26 @@ class StepByStepLessonsGame extends MqScreen {
 
   _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; AudioService.playSfx('click'); this._renderCard(); }
 
+  // "Zaten biliyorum": kart açılmadan geçilir. Karar testte verilir: doğruysa 30 gün sorulmaz, yanlışsa her kelime gibi öğretilir.
+  _claim() {
+    const w = this.deck[this.cardIndex] && this.deck[this.cardIndex].word;
+    if (this.busy || this.flipped || this.phase !== 'cards' || !w || !WordProgress.canClaim(w)) return;
+    this.busy = true;
+    if (!this.claimed.size) showToast('Kart geçildi. Bu kelime testte bir kez sorulacak.', 'info');
+    this.claimed.add(WordProgress.key(w));
+    this._leaveCard(true);
+  }
+
   // known=false: kart destenin sonunda bir kez daha gösterilir (kelime başına en çok 2 tekrar)
   _card(known) {
     if (this.busy || !this.flipped) return;
     this.busy = true;
     const cur = this.deck[this.cardIndex];
     if (!known && cur.repeat < 2 && !this.deck.slice(this.cardIndex + 1).some(d => d.word === cur.word)) this.deck.push({ word: cur.word, repeat: cur.repeat + 1 });
+    this._leaveCard(known);
+  }
+
+  _leaveCard(known) {
     AudioService.playSfx('click');
     const go = () => { if (this.cardIndex >= this.deck.length - 1) this.startQuiz(); else { this.cardIndex++; this._renderCard(); } };
     if (this.reducedMotion) { this._later(go, 80); return; }
@@ -7364,14 +7450,15 @@ class StepByStepLessonsGame extends MqScreen {
     const fresh = !this.asked.has(key);
     this.asked.add(key);
     if (ok) {
-      WordStore.recordSuccess(w.id, 'lessons', !fresh || q.repeat ? 'practice' : q.kind === 'en-tr' ? 'recognition' : 'recall');
+      WordStore.recordSuccess(w.id, 'lessons', !fresh || q.repeat ? 'practice' : this.claimed.has(key) ? 'known' : q.kind === 'en-tr' ? 'recognition' : 'recall');
       if (!q.repeat) { this.score++; this.known.push(w.en); }
       AudioService.playSfx('correct');
     } else {
       if (!this.missed.has(key)) {
         this.missed.set(key, w);
-        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall', { taught: true });
-        if (q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
+        const taught = !this.claimed.has(key);      // kartı açılmadan geçilen kelime öğretilmedi: ilk tanışma sayılır
+        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall', { taught });
+        if (taught && q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
       }
       if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });
       AudioService.playSfx('wrong');

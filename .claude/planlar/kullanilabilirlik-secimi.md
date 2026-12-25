@@ -5,8 +5,8 @@ Yalnızca arama özeti: Duolingo blogu, DuoCards, DilZeka, WaniKani forumu, öğ
 
 **Örnek alınacak proje: Qwerty Learner.** Bizimki gibi web uygulaması, günlük tekrarı seçtirmeden hazır verir, turdan sonra tek cümleyle ne olacağını söyler. Yazma alıştırması ve gün serisi alınmaz.
 
-## Seçilen (kullanıcı onayı bekliyor, sırayla)
-1. **"Zaten biliyorum"** (Qwerty: bilinen kelimeyi atla). Fark: kelime sonsuza dek gizlenmez; bir kez sorulur, doğruysa uzun aralığa geçer, yanlışsa normal öğrenilir.
+## Seçilen (sırayla; her madde ayrı onayla)
+1. YAPILDI (dalda) **"Zaten biliyorum"** (Qwerty: bilinen kelimeyi atla). Fark: kelime sonsuza dek gizlenmez; bir kez sorulur, doğruysa uzun aralığa geçer, yanlışsa normal öğrenilir.
 2. **"Hata bildir"** (Duolingo: hazır nedenler). Kelime kartında: anlam / cümle / ses / yazım. Serbest metin yok. Play Store'dan önce gerekli. Ayrıntı: `benzer-uygulamalar-rapor.md` 4. öneri.
 3. **Örnek cümleyi dinleme** (Qwerty): kelime kartı, Kelime Kartları'nın arka yüzü, yanlış açıklaması. Cihazın sesi, ücretsiz.
 4. **"Geri al"** (Tsurukame, 5 sn): yalnızca "Bunu Öğrendim" ve "Listeden çıkar". Cevaplarda yok.

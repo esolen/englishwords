@@ -423,6 +423,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca giriş ekranı atlanır. Ortak parçalar `MqScreen`'dedir (`_mark`, `_showSentence`,
   `_chosenHtml`, `_missHtml`; Kolaydan Zora da kullanır). Test: `tests/oyunlar/gunluk-tekrar.js`.
 
+## "Zaten biliyorum" (`WordProgress.canClaim`, beceri `known`)
+
+- Yalnızca **hiç görülmemiş** ve zorlu olmayan kelimenin kartında, anlam açılmadan önce çıkar (Kolaydan Zora kartı, Kelime Kartları). Anlam görülünce kalkar. Kelime gizlenmez: **bir kez sorulur**.
+- Doğruysa "Biliyor" + 30 gün (`KNOWN_DAYS`), sonra 60, 120; günlük yeni kelime hedefinden düşmez. `known` daha önce görülmüş kelimeyi zıplatmaz (sıradan doğru sayılır).
+- Ders: kart geçilir, kelime `claimed`'e girer (yarım ders kaydında da durur), karar dersin testinde verilir. Yanlışsa ilk tanışma sayılır (Zorlu'ya girmez).
+- Kelime Kartları: kart yerine tek soru (`check`, kartın yönünde, 4 şık + "Emin değilim"). Yanlış ya da "Emin değilim" hiçbir şey yazmaz; kart açılır ve normal öğretilir.
+- Test: `tests/oyunlar/zaten-biliyorum.js`.
+
 ## Günlük yeni kelime hedefi (`DailyGoal`)
 
 - Hedef 10/20/30/50/sınırsız (`daily_goal_v1_<uid>`, varsayılan 30, Günlük Tekrar girişinde). Bugün ilk kez görülen kelime sayısı
