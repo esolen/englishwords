@@ -9,6 +9,7 @@
 | adversarial-ux-test | Sabırsız kullanıcı gibi gezer, gerçek sorunu ayıklar | NousResearch/hermes-agent, MIT |
 | game-changing-features | Geniş fikir üretir, puanlar | davila7/claude-code-templates, MIT |
 | improve-retention | Kullanıcı neden bırakıyor; seri ve rozet önerileri burada geçersiz | wondelai/skills, MIT |
+| sound-ear | Sesi görüntü ve ölçüme çevirir; yalnızca yerel `see`, uygulamanın efektleri için ek betik | thetoyosibello/claude-sound-ear, MIT |
 | accessibility, core-web-vitals, performance, frontend-design, motion-design | Önceden kurulu, kaldı | |
 
 Her `SKILL.md` başındaki "Bu projede" bölümü bizimdir; skill güncellenirse korunmalı.
@@ -24,7 +25,7 @@ Lisansı ticari kullanıma kapalı: deanpeters/Product-Manager-Skills, fanchengc
 
 ## Sesler (YAPILDI: ahşap tını; kural AGENTS.md "Ses efektleri")
 Kullanıcı efektleri "Atari gibi" buluyor. Neden: `AudioService.playSfx` her sesi tek düz tonla üretiyor (yanlış cevap `sawtooth`). İki takım hazırlandı ve dinlemesi için gönderildi: A · Ahşap, B · Cam;
-ikisi de kodla üretilir, dosya ve lisans gerekmez. Kullanıcı sonra "düzeltilsin, uygulamaya yakın olsun" dedi; ahşap uygulandı. "Kulak" (ses dinleme) skill'i bu projede kurulu DEĞİL; aday claude-sound-ear (MIT, yalnızca yerel see/transcribe) VoiceStudio / voice clone sohbetleri için önerilmişti. Kullanıcı onaylarsa kurulur.
+ikisi de kodla üretilir, dosya ve lisans gerekmez. Kullanıcı sonra "düzeltilsin, uygulamaya yakın olsun" dedi; ahşap uygulandı. "Kulak" skill'i (sound-ear) kullanıcı isteğiyle kuruldu.
 
 ## Ekranlara bakınca görülenler (düzeltilmedi, kullanıcıya soruldu)
 - Kelime Kartları siyah ve soluk kırmızı; uygulamanın geri kalanı deniz mavisi ve sarı.

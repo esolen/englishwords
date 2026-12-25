@@ -112,6 +112,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yumuşak ahşap (marimba) tınısı, kodla üretilir (`NOTES` + `_strike`); dosya, lisans, ücretli servis yok. Kullanıcı eski düz tonları "Atari gibi" buldu: `sawtooth`/`square` ve tek düz ton GERİ GELMEZ.
   Yanlış sesi cezalandırmaz: doğrudan yüksek değildir. Nota 330 Hz'in altına inmez (telefon hoparlörü duyuramaz). Yeni ses = `NOTES`'a bir satır.
 - "Ses efektleri" anahtarı cihazda saklanır (`sfx_enabled_v1`, `setSfx`). Kelime okuma sesi önce Amerikan, yoksa İngiliz. Test: `tests/oyunlar/sesler.js`.
+- Sesleri ölçmek ya da karşılaştırmak için `.claude/skills/sound-ear` (yerel, ücretsiz). Claude sesi duyamaz; beğeni kararı kullanıcınındır.
 
 ## Bilinen tuzaklar
 
