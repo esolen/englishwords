@@ -29,12 +29,16 @@ const post = async (yol, veri, token = '') => (await fetch(ROOT + '/api/' + yol,
   const kelimeler = require('../ornek-sozluk').entries.filter(e => e.core).slice(0, 700).map(e => ({ english: e.en, turkish: e.tr, synonyms: e.syn, antonyms: e.ant }));
   for (let i = 0; i < kelimeler.length; i += 400) await post('admin', { action: 'library_import', entries: kelimeler.slice(i, i + 400) }, y.token);
   await post('auth/register', { username: 'gezgin', password: 'Deneme12345', email: 'g@example.com' });
-  const giris = await post('auth/login', { username: 'gezgin', password: 'Deneme12345' });
-  const oturum = giris.user && giris.user.token ? giris.user : { ...(giris.user || {}), token: giris.token };
-  if (!oturum.id || !oturum.token) { console.error('Deneme hesabına girilemedi'); return kapat(1); }
+  // Her sayfa açılışında yeni oturum: ölçüm aracı "Çıkış yap"a da basar, öteki sayfaların oturumu kapanmasın.
+  const oturumAc = async () => {
+    const g = await post('auth/login', { username: 'gezgin', password: 'Deneme12345' });
+    return g.user && g.user.token ? g.user : { ...(g.user || {}), token: g.token };
+  };
+  const ilk = await oturumAc();
+  if (!ilk.id || !ilk.token) { console.error('Deneme hesabına girilemedi'); return kapat(1); }
 
   // Yalnızca index.html'e küçük bir başlangıç betiği eklenir; uygulamanın dosyaları değişmez.
-  const ek = `<script>(function(){var e=new URLSearchParams(location.search).get('ekran')||'bugun';
+  const ek = (oturum) => `<script>(function(){var e=new URLSearchParams(location.search).get('ekran')||'bugun';
 if(e==='giris'){localStorage.removeItem('wordplay_user_session_v1');return;}
 localStorage.setItem('wordplay_user_session_v1',${JSON.stringify(JSON.stringify(oturum)).replace(/</g, '\\u003c')});
 var t=setInterval(function(){if(typeof AuthStore==='undefined'||AuthStore.wordState!=='hazir'||AuthStore._loading)return;clearInterval(t);
@@ -45,7 +49,7 @@ if(e.indexOf('oyun:')===0)launchGame(e.slice(5));else HomeScreen.go(e);document.
     const p = http.request(ROOT + req.url, { method: req.method, headers: { ...req.headers, host: 'localhost:' + IC } }, r => {
       if (u.pathname !== '/') { res.writeHead(r.statusCode, r.headers); return r.pipe(res); }
       let s = ''; r.setEncoding('utf8'); r.on('data', d => { s += d; });
-      r.on('end', () => { res.writeHead(r.statusCode, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(s.replace(/<head>/i, m => m + ek)); });
+      r.on('end', async () => { const oturum = await oturumAc().catch(() => ilk); res.writeHead(r.statusCode, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(s.replace(/<head>/i, m => m + ek(oturum.token ? oturum : ilk))); });
     });
     p.on('error', () => { res.statusCode = 502; res.end(); }); req.pipe(p);
   }).listen(KAPI, '127.0.0.1', () => console.log(`HAZIR http://localhost:${KAPI}/?ekran=bugun`));
