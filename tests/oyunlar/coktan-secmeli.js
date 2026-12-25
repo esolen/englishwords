@@ -76,7 +76,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     for(let i=0;i<n;i++){ await G(x=>pick(x),good); if(!good){await why(); await p.click('#mc3d-continue');} else await p.waitForFunction(k=>g().currentIndex>k||g().phase==='done',i); }};
   await rep(false); ok(await G(()=>!log.length&&g().wrongCount===3&&g().phase==='done'),'tekrar turunda yanlış ikinci kez kaydedilmez',await G(()=>log));
   await rep(true); ok(await G(()=>log.length===3&&log.every(x=>x[2]==='practice')&&R.every(w=>w.wrongCount>0&&WordProgress.stageOf(w)<=1)),'tekrar turundaki doğrular alıştırma: Zorlu listesinde kalır',await G(()=>log));
-  ok(await G(()=>!document.getElementById('quiz-retry-btn')&&/Hepsini bildiniziz/.test(document.getElementById('mq').innerText)),'hepsi bilinince tekrar düğmesi yok');
+  ok(await G(()=>!document.getElementById('quiz-retry-btn')&&/Hepsini bildiniz/.test(document.getElementById('mq').innerText)),'hepsi bilinince tekrar düğmesi yok');
   await p.click('#quiz-next-test-btn'); ok(await G(f=>g().words.length===15&&!g().retryOnly&&!g().words.some(w=>f.includes(w.id)),first),'yeni test: önceki kelimeler yok');
   ok(await G(()=>{const x=g(); x.allWords=WordStore.getWords().slice(0,20); x.seenSessionWordIds.clear(); const a=x._pickNewWords(15),c=x._pickNewWords(15); return a.length===15&&c.length===15&&new Set(c.map(w=>w.id)).size===15;}),'küçük havuzda ikinci test de 15 kelime');
   // --- oyun ortasında çıkış
