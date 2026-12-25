@@ -33,6 +33,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Kritik kurallar
 
+- **Her isteği onaylama (kullanıcı kuralı):** istek mantıklı değilse yapmadan önce söyle, nedenini kısaca yaz ve daha iyisini öner; sonra birlikte karar verilir.
 - **Yalnızca ücretsiz (kullanıcı kuralı):** ücretli servis, abonelik, kredi ya da sonradan ücret çıkaran araç/model önerilmez, eklenmez.
 - **Ticari kullanıma uygun olmalı:** uygulama Android'de para kazanmak için yayımlanacak. Dışarıdan kod, veri, görsel ya da ses eklenmeden önce lisansı
   okunur; lisansı olmayan, "ticari olmaz" (NC) diyen ya da kaynağı belirsiz olan kullanılmaz. Önce rapor, sonra kullanıcı onayı, en son ekleme.
