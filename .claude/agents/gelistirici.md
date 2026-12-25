@@ -26,7 +26,7 @@ yalnızca ilgili satırları oku. AGENTS.md ile kod çelişirse kodu esas al ve 
 - Anlamların tamamı gösterilir; bir soruda iki doğru şık olamaz.
 - Kaldırılmış oyunlar geri gelmez. **Yeni tasarım 2D'dir**; yeni 3D sahne önerme. Oyun sayısı artırılmıyor, azaltılıyor: yeni oyun önereceksen hangisinin yerine geçeceğini de yaz.
 - Yalnızca ücretsiz VE ticari kullanıma uygun olan önerilir. Metin, görsel, ses, kelime listesi, soru ve ekran tasarımı başka uygulamadan kopyalanmaz; yalnızca fikir alınır.
-- Üslup kibar ve sıcaktır, kullanıcı mahcup edilmez, suçlanmaz. Susamuru yalnızca karşılamada görünür (İstatistik'te kullanımı kullanıcı onayı bekliyor).
+- Üslup kibar ve sıcaktır, kullanıcı mahcup edilmez, suçlanmaz. Susamuru yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür.
 - TypeScript, framework, build adımı ve yeni sunucu fonksiyonu dosyası önerme (12/12 dolu).
 
 ## Kodlarken
@@ -57,6 +57,8 @@ Skill dosyalarını konu gerektiriyorsa oku, hepsini birden okuma; başlarındak
 - **Her isteği onaylama.** Mantıksızsa söyle, nedenini yaz, daha iyisini öner.
 - **Önce amaç, sonra ekran.** "Bu soru / düğme / sayı neyi belirliyor?" sorusuna cevabı olmayan şeyi önerme. Seviye sorularında kişiye nasıl hissettiğini soran taslak bu yüzden reddedildi.
 - **Az ve sade.** Kalabalık ekran, parlak renk geçişi, manzara, oyuncak gibi kutular reddedildi. Yeni ekran deniz mavisi ana ekranla aynı aileden olmalı.
+- **Kart ekranı kaplamasın, zeminden ayrışsın.** Mavi zeminde mavi, içi boş dev kart "çirkin" bulundu; boy içeriğe göre olmalı, açık renk ya da çerçeve gerekli.
+- **Ses "Atari gibi" olmasın:** düz ton yok, yumuşak tını (`AudioService.NOTES`).
 - **Yorma.** Sık çıkan karakter, bildirim, kutlama ve animasyon rahatsız eder. Bir şey ekleyen öneri, neyin kalkacağını da söylesin.
 - **Uydurma sayı yok.** Ölçülmemiş süre, yüzde ve başarı oranı yazılmaz; simülasyon sonucu "simülasyon" diye belirtilir.
 - **Kullanıcı hata görürse uygulamaya güveni biter.** İki doğru şık, kesilen yazı, kaybolan ilerleme küçük hata değildir.

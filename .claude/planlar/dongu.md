@@ -1,17 +1,30 @@
-# Döngü: 25 Aralık 18.00'e kadar kesintisiz (kullanıcı: "benim onayım olmadan devam etsin", "saat 18.00'e kadar döngüde çalışsın")
+# Döngü 2: uygulamayı iyileştirme (25 Aralık 2026'da başladı)
 
-İşler ara vermeden sırayla; ajan araştırırken ana ajan B işlerini yapabilir. Her iş ayrı, denetlenir, commit + push edilir (yalnızca çalışma dalı), burası işaretlenir, sonuç kısaca yazılır.
-Önceki iş sürüyorsa yenisi başlatılmaz. Aynı anda tek ajan. Kullanıcı "dur" / "ajan gitsin" derse zamanlanmış görev kapatılır.
+**Kullanıcı onayı (özet):** Sonnet ajanı yeni skill'lerle uygulamayı ayrıntılı incelesin, çözemediğinde internette benzer uygulamalara baksın, rapor versin; ana ajan karar versin; Sonnet kararı uygulasın.
+Döngü olarak sürsün, kullanım sınırı bitince kendiliğinden devam etsin. **Kullanıcıya soru SORULMAZ**, telefonla takip ediyor. Kararı ana ajan verir ve gerekçesini yazar.
 
-## Sıra
-- [x] A1 Ajan, tur 1: kelime uygulamaları (`benzer-uygulamalar-gorevi.md`) → `benzer-uygulamalar-rapor.md`
-- [x] A2 Ajan, tur 2: Türkiye ve alışkanlık
-- [x] A3 Ajan, tur 3: karşılaştırma ve en çok 7 öneri; ana ajan denetler, kullanıcıya PDF
-- [x] B1 Karşılamaya öğretmen usulü yerleştirme (`yerlestirme/`, kibar "siz" dili)
-- [x] B2 İstatistik bölümü (`istatistik-taslak.py`)
-- [x] B3 İlk tanışma hata sayılmaz, birikmiş tekrar korkutmaz, Tailwind/simge yerel, tek üslup "siz" (seviye tablosu ve "Hata bildir" kullanıcı kararında)
-- [x] B4 Bütün testler, son rapor; ayrıca Çoktan Seçmeli görünümü ana ekrana uyduruldu → döngü KAPANDI (25.12.2026)
+## Bir tur
+1. **İncele** (Sonnet `gelistirici`, dosya değiştirmez) → rapor `.claude/planlar/turlar/tur-N-rapor.md`.
+2. **Karar** (ana ajan): önemli iddiaları kodda/ekranda doğrula, yanlışları ele → `tur-N-karar.md` (alınan, değişen, reddedilen, neden). İki PDF + telefon bildirimi.
+3. **Kodla** (Sonnet, "KODLA", tek madde): ana ajan her maddeyi okur, ekranda bakar, ilgili testleri çalıştırır, commit + push eder, burada işaretler.
+4. **Kapat:** bütün testler, ekran görüntüleriyle kısa özet. Sonra yeni tur.
 
-## Onaysız YAPILMAZ (sıra buna gelirse atla, rapora yaz)
-Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · veri silme · oyun kaldırma ya da birleştirme · uygulama adı, simge, para modeli · ücretli ya da yeni dış servis, kurulum · yeni 3D sahne.
-Bir iş iki kez başarısız olursa döngü durur ve kullanıcıya söylenir.
+Kurallar: aynı anda tek ajan · yalnızca çalışma dalı · her adımdan sonra burası güncellenir ve gönderilir (sınır haber vermeden kesebilir).
+**Biter:** bir tur önemli bir şey bulamazsa, aynı iş iki kez başarısız olursa ya da kullanıcı "dur" / "ajan gitsin" derse. Bitince zamanlanmış görev silinir.
+
+## Onaysız YAPILMAZ (sıra gelirse atla, rapora yaz)
+Ana dala/canlıya geçiş · kelime ya da anlam değişikliği · kelime listesi döngüsü · veri silme · oyun ekleme, kaldırma, birleştirme · ad, simge, para modeli · ücretli ya da yeni dış servis, kurulum, dışarıdan kod/görsel/ses · yeni 3D sahne · hatırlatma/bildirim.
+
+## Durum
+- [ ] Tur 1 · İncele (konu: bütün uygulama)
+- [ ] Tur 1 · Karar
+- [ ] Tur 1 · Kodla
+
+Ana ajanın tur 1 için önceden bildikleri (karara girecek):
+- Kelime Kartları **B taslağı**: seviyeye göre açık renk + ince iç çerçeve  (kullanıcı "çerçeve ya da farklı renk" istedi, seçimi ana ajana bıraktı).
+- Boşluk Doldurma: yanlışta kart yeşil kalıyor, "Yanlış" yazmıyor.
+- Mini Deneme onayı: "19 boş sorun var" → "19 boş sorunuz var".
+- Bildirimler: küçük telefonda cevap düğmelerini örtüyor, üst üste biniyor.
+- Küçük düğme/yazı: "Dinle", "Teste geç", yıldız (30-32 px), kutu adları (10 px).
+- "Biliyor" kelimeler Günlük Tekrar'da hiç ilerleyemiyor (cümle sorusu yok).
+- Kolaydan Zora, Günlük Tekrar, Boşluk Doldurma, Seviyemi Bul, İkizler hâlâ koyu/3D: 2D deniz mavisine geçecek (kullanıcı ekranları çirkin ve uygulamayla ilgisiz buluyor).
