@@ -24,7 +24,7 @@ Lisansı ticari kullanıma kapalı: deanpeters/Product-Manager-Skills, fanchengc
 
 ## Sesler (YAPILDI: ahşap tını; kural AGENTS.md "Ses efektleri")
 Kullanıcı efektleri "Atari gibi" buluyor. Neden: `AudioService.playSfx` her sesi tek düz tonla üretiyor (yanlış cevap `sawtooth`). İki takım hazırlandı ve dinlemesi için gönderildi: A · Ahşap, B · Cam;
-ikisi de kodla üretilir, dosya ve lisans gerekmez. Kullanıcı sonra "düzeltilsin, uygulamaya yakın olsun" dedi; ahşap uygulandı. Bilgisayarındaki "kulak" (ses dinleme) skill'i bulunursa ölçüm için uyarlanacak.
+ikisi de kodla üretilir, dosya ve lisans gerekmez. Kullanıcı sonra "düzeltilsin, uygulamaya yakın olsun" dedi; ahşap uygulandı. "Kulak" (ses dinleme) skill'i bu projede kurulu DEĞİL; aday claude-sound-ear (MIT, yalnızca yerel see/transcribe) VoiceStudio / voice clone sohbetleri için önerilmişti. Kullanıcı onaylarsa kurulur.
 
 ## Ekranlara bakınca görülenler (düzeltilmedi, kullanıcıya soruldu)
 - Kelime Kartları siyah ve soluk kırmızı; uygulamanın geri kalanı deniz mavisi ve sarı.
