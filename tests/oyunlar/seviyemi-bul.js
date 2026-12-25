@@ -44,7 +44,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{const o=WordStore.words;WordStore.words=o.slice(0,20);launchGame('level-test');const t=/en az 40/.test(txt());WordStore.words=o;return t}),'az kelimede açıklama');
   ok(await G(()=>{const o=WordStore.words;WordStore.words=o.slice(0,60).map((w,i)=>({...w,id:'z'+i,en:'<img src=x onerror=window.XSS=1>'+i,tr:'<b class=zz>a'+i,ydsLevel:1+i%5}));launchGame('level-test');g().startTest();const t=!document.querySelector('#game-stage .zz,#game-stage img')&&g().q.options.length===4;WordStore.words=o;return t&&!window.XSS}),'kelime HTML olarak çalışmaz');
   await G(async()=>{const o=WordStore.words;WordStore.words=o.slice(0,45);launchGame('level-test');g().startTest();window.R=await solve([.5,.5,.5,.5,.5]);WordStore.words=o;}); ok(await G(()=>R&&R.level>=1),'küçük listede de sonuçlanır');
-  await G(()=>{NightCourierGame.loadThree=()=>Promise.resolve(null);launchGame('level-test');g().startTest();}); await G(()=>solve([1,1,1,.4,0])); ok(await G(()=>/Başlangıç noktan/.test(txt())),'3D yoksa da çalışır'); await G(()=>closeGame());
+  await G(()=>{loadThree=()=>Promise.resolve(null);launchGame('level-test');g().startTest();}); await G(()=>solve([1,1,1,.4,0])); ok(await G(()=>/Başlangıç noktan/.test(txt())),'3D yoksa da çalışır'); await G(()=>closeGame());
   ok(!p.errs.length,'sayfa hatası yok',p.errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

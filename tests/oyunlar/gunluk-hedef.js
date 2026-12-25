@@ -78,16 +78,15 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{full(); launchGame('matching'); currentGameInstance.startGame(); let l=[]; for(let i=0;i<20;i++) l.push(...currentGameInstance._pickPairs(14).map(c=>c.word)); return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Kulesi',r);
   await G(()=>{full(); launchGame('word-bomb');}); await p.click('.bomb-duration-btn[data-duration="25"]');
   r=await G(()=>{const g=currentGameInstance; const q=[g.question.word,...g._wordQueue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===300,'Kelime Bombası (300 kuyruk)',r);
-  await G(()=>{full(); localStorage.setItem('time_attack_mode_v1','classic'); launchGame('time-attack');}); await p.click('.ta-dur[data-duration="60"]'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
+  await G(()=>{full(); launchGame('time-attack');}); await p.click('.ta-dur[data-duration="60"]'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance; const q=[g.q.word,...g.queue]; return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n===400,'Zamana Karşı (400 kuyruk)',r);
-  await G(()=>{full(); window._lt=NightCourierGame.loadThree; NightCourierGame.loadThree=()=>Promise.resolve(null); localStorage.setItem('time_attack_mode_v1','courier'); launchGame('time-attack');}); await p.click('.ta-dur[data-duration="60"]'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.gate,null,{timeout:20000});
-  r=await G(()=>{const g=currentGameInstance; const q=[g.gate.word||g.gate.q?.word,...g.queue].filter(Boolean); return {n:q.length,new:news(q)};}); ok(bad(r)&&r.n>=399,'Gece Kuryesi (400 kuyruk)',r);
+  await G(()=>{window._lt=loadThree; loadThree=()=>Promise.resolve(null);});
   await G(()=>{full(); launchGame('word-arena');}); await p.click('#arena-start-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='play',null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance; const l=[]; for(let i=0;i<120;i++){g.t=i*2; l.push(g.pickWord());} return {n:l.length,new:news(l)};}); ok(bad(r),'Kelime Arenası',r);
   // Arena seviye süzgeci: görülmüşler zor seviyede, kolay yeniler sonda
   r=await G(()=>{closeGame(); clean(30,30); const hard=U().filter(w=>w.ydsLevel===5).slice(0,60); seed(hard); LevelFocus.level=0; const f=Object.create(WordArenaGame.prototype); Object.assign(f,{asked:0,repeats:[],queue:[],pool:WordStore.getWords(),t:0}); const l=[]; for(let i=0;i<40;i++) l.push(f.pickWord()); return {n:l.length,new:news(l),easy:U().filter(w=>w.ydsLevel===1).length};});
   ok(bad(r)&&r.easy>0,'Arena: seviye süzgeci hedefi delmiyor',r);
-  await G(()=>{closeGame(); NightCourierGame.loadThree=window._lt;});
+  await G(()=>{closeGame(); loadThree=window._lt;});
 
   // 10) giriş ekranı: seçici, tahmin, 7 çubuk
   r=await G(()=>{clean(30,30); const u=U(); const d=new Date(); const at=(i,ms)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+i).getTime()+ms; const P=WordProgress;

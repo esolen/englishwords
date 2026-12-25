@@ -58,7 +58,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // html kaçışı
   const x=await G(()=>{const G=new StepByStepLessonsGame(); currentGameInstance=G; G.level=1; G.levels=[]; G.lessonWords=[{id:'x1',en:'<img src=x onerror=window.XSS=1>',tr:'<b id=zz>a</b>',ipa:''}]; G.stageBefore=new Map(); G.asked=new Set(); G.missed=new Map(); G.startCards(G.lessonWords); const a=!!document.querySelector('#game-stage #zz,#game-stage img'); G.startQuiz(); G.answer(0); const b=!!document.querySelector('#game-stage #zz,#game-stage img'); closeGame(); return a||b||!!window.XSS;}); ok(!x,'kelime içeriği HTML olarak çalışmaz');
   // 3D yok
-  await G(()=>{window._lt=NightCourierGame.loadThree; NightCourierGame.loadThree=()=>Promise.resolve(null); launchGame('step-by-step-lessons')}); await phase('map'); await p.click('#lesson-start-btn'); await phase('cards'); await p.click('#lesson-skip-btn'); await quiz([]); ok(await G(()=>/doğru/.test(txt())),'3D yoksa da çalışır'); await G(()=>{NightCourierGame.loadThree=window._lt; closeGame();});
+  await G(()=>{window._lt=loadThree; loadThree=()=>Promise.resolve(null); launchGame('step-by-step-lessons')}); await phase('map'); await p.click('#lesson-start-btn'); await phase('cards'); await p.click('#lesson-skip-btn'); await quiz([]); ok(await G(()=>/doğru/.test(txt())),'3D yoksa da çalışır'); await G(()=>{loadThree=window._lt; closeGame();});
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

@@ -461,10 +461,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
   .bomb-spark, .bomb-lcd-danger, .bomb-shake, .bomb-enter .bomb-body-group, .bomb-particle, .bomb-flash { animation: none !important; }
 }
 
-/* GECE KURYESİ — şerit kartları geri bildirimi */
-.nc-lane.correct { background: rgba(16,185,129,0.25) !important; border-color: #34d399 !important; }
-.nc-lane.wrong { background: rgba(225,29,72,0.25) !important; border-color: #fb7185 !important; }
-
 /* ============================================================================
    KELİME KARTLARI 3D — kalın kart, deste, eğilme/parlama, kaydırarak cevap
    ============================================================================ */

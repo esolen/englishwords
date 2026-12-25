@@ -69,7 +69,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // kopya kelime
   ok(await G(()=>{const w=WordStore.getWords()[0]; return uniqueWords([w,{...w,id:'zz'},WordStore.getWords()[1]]).length===2;}),'iki kaydı olan kelime turda bir kez');
   // 3D yoksa
-  const nf=await G(async()=>{const o=NightCourierGame._threeP; NightCourierGame._threeP=Promise.resolve(null); launchGame('time-attack'); currentGameInstance.countdown(30); await new Promise(r=>setTimeout(r,2300)); const r={g:document.getElementById('ta-glass').classList.contains('hidden'),w:document.querySelector('.ta3d-stage').offsetWidth/document.getElementById('ta-scene').offsetWidth,p:currentGameInstance.phase}; closeGame(); NightCourierGame._threeP=o; return r;});
+  const nf=await G(async()=>{const o=_threeP; _threeP=Promise.resolve(null); launchGame('time-attack'); currentGameInstance.countdown(30); await new Promise(r=>setTimeout(r,2300)); const r={g:document.getElementById('ta-glass').classList.contains('hidden'),w:document.querySelector('.ta3d-stage').offsetWidth/document.getElementById('ta-scene').offsetWidth,p:currentGameInstance.phase}; closeGame(); _threeP=o; return r;});
   ok(nf.g&&nf.w>.95&&nf.p==='play','WebGL yoksa blok tam genişlik, oyun çalışır',nf);
   // telefon
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1200); await fresh(m); await m.waitForTimeout(1200);

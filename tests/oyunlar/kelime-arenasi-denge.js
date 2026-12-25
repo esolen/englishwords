@@ -22,7 +22,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
 
   const r=await p.evaluate(()=>{ launchGame('word-arena'); const out=[];
     const sim=(skill,know,seed)=>{ const g=new WordArenaGame(); g.scene={fx(){},render(){},dispose(){},canvas:null}; g.phase='start';
-      const lt=NightCourierGame.loadThree; NightCourierGame.loadThree=()=>new Promise(()=>{}); currentGameInstance=g; g.startRun(); NightCourierGame.loadThree=lt; g.scene={fx(){},dispose(){},canvas:null}; g.phase='play'; g.notice=()=>{}; g.updateHud=()=>{}; g._later=(f)=>f(); g.renderOver=()=>{};
+      const lt=loadThree; loadThree=()=>new Promise(()=>{}); currentGameInstance=g; g.startRun(); loadThree=lt; g.scene={fx(){},dispose(){},canvas:null}; g.phase='play'; g.notice=()=>{}; g.updateHud=()=>{}; g._later=(f)=>f(); g.renderOver=()=>{};
       let waves=0,lv=0; WordStore.recordMistake=()=>{}; WordStore.recordSuccess=()=>{}; AuthStore.recordStatToBackend=()=>{}; AudioService.speak=()=>{}; AudioService.playSfx=()=>{};
       while(g.t<900&&g.phase!=='dying'){ 
         if(g.phase==='explain'){g.resume();continue;} if(g.phase==='level'){document.querySelectorAll('.arena-card')[Math.floor(Math.random()*3)%document.querySelectorAll('.arena-card').length].click();lv++;continue;}

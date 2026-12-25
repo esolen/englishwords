@@ -15,7 +15,7 @@ async function page(b,opts){const ctx=await b.newContext(Object.assign({serviceW
   const p=await page(b), G=(f,a)=>p.evaluate(f,a), zorlu=async()=>(await (await fetch(ROOT+'/api/words/wrong',{headers:{Authorization:'Bearer '+await G(()=>AuthStore.user.token)}})).json()).wrongWords;
   await gir(p,'ayse'); await G(()=>{window.W=uniqueWords(WordStore.words); window.S=(w)=>[w.wrongCount,WordProgress.get(w).seen>0,WordProgress.get(w).wrong,WordProgress.stageOf(w),Confused._read&&Object.keys(Confused._read()).length];});
   // her oyunda ilk yanlış
-  const ilk=await G(()=>['review-center','multiple-choice','fill-blanks','matching','word-bomb','word-arena','time-attack','night-courier','word-wheel','flashcards'].map((g,i)=>{const w=W[i]; WordStore.recordMistake(w.id,g); Confused.add(w,W[50]); return S(w).join();}));
+  const ilk=await G(()=>['review-center','multiple-choice','fill-blanks','matching','word-bomb','word-arena','time-attack','word-wheel','flashcards'].map((g,i)=>{const w=W[i]; WordStore.recordMistake(w.id,g); Confused.add(w,W[50]); return S(w).join();}));
   ok(ilk.every(x=>x==='0,true,1,0,0'),'ilk tanışmada yanlış: ilerleme yazılır, Zorlu ve karıştırma yazılmaz',ilk);
   ok(await G(()=>WordProgress.get(W[0]).due-Date.now()<11*60000),'kelime az sonra yeniden sorulur');
   await p.waitForTimeout(600); ok((await zorlu()).length===0,'sunucudaki Zorlu listesine de gitmez',await zorlu());

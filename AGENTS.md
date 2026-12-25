@@ -492,7 +492,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Kelime Bombası · Bomba İmha (3D sahne)
 
 - Mekanik: fitil süresi seçimi, `Date.now()` fitili, 3 can, 4 şık = 4 renkli kablo (`--wire`, `WordBombGame.WIRE_COLORS`).
-- Görüntü `BombScene3D` (Three.js, `vendor/three-bundle.min.js`, `NightCourierGame.loadThree()` ile yalnızca oyun açılınca iner).
+- Görüntü `BombScene3D` (Three.js, `vendor/three-bundle.min.js`, `loadThree()` ile yalnızca oyun açılınca iner).
   Sahne yalnızca çizer: `reset(boss)` / `fuse(oran, sn)` / `hover(i)` / `cut(i)` / `defuse()` / `explode()`; oyun mantığını sahneye
   taşımayın. Three.js/WebGL yoksa SVG bomba (`#bomb-scene svg`) yedektir, SİLMEYİN. Yeni doku/geometri `_keep()` ile kaydedilir;
   `dispose()` WebGL bağlamını kapatır (oyun sonu, yeni tur ve `destroy()`).
@@ -505,24 +505,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Skor/rekor `_save()` ile tur başına bir kez yazılır; oyun ortasında çıkılırsa da kaydedilir. Zamanlayıcılar `_later()` ile
   kurulur, `destroy()` hepsini temizler (eskiden "Oyun Bitti" ekranı başka oyunun üstüne yazabiliyordu).
 - Yanlış kelime turda bir kez `recordMistake` edilir. Aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) olabilir:
-  turda "aynı kelime" karşılaştırması `WordProgress.key()` ile yapılır, `id` ile değil (Zamana Karşı ve Gece Kuryesi dahil).
+  turda "aynı kelime" karşılaştırması `WordProgress.key()` ile yapılır, `id` ile değil (Zamana Karşı dahil).
 - Telefonda kelime + bomba + 4 kısa şık kaydırmadan görünmeli.
-
-## Gece Kuryesi (`night-courier`, Zamana Karşı'nın 3D modu)
-
-- Zamana Karşı süre ekranında **Klasik / Gece Kuryesi** seçimi var (`time_attack_mode_v1`). Ayrı dashboard kartı YOK
-  (kart düzeni korunur); `GAMES['night-courier']` doğrudan açılırsa seçim ekranına yönlendirir.
-- Mantık `NightCourierGame`'de: 3 şerit, kapılar mantıksal `z` (ZFAR=120 → 0) ile yaklaşır; kapı geçerken oyuncunun
-  şeridi cevaptır. Kurallar Zamana Karşı ile aynı (`Date.now()` sayaç, 5'li seride +2 sn, yanlışta −3 sn, doğru
-  cevap "Devam" denene kadar kalır, kelime 3 kapı sonra tekrar, turda kelime başına 1 `recordMistake`). Şıklar `pickDistractorWords`
-  (1 doğru + 2 çeldirici), seçenekler TÜM anlamlarıyla hem kapı panelinde hem alttaki şerit kartlarında gösterilir.
-- Engeller: baca (↑ zıpla) / çamaşır ipi (↓ eğil), çarpma −2 sn; paralar +2 puan. Kontroller: ←→/A-D, ↑/W/Boşluk, ↓/S,
-  1-3 tuşları, kaydırma, canvas'a veya şerit kartına dokunma. Rekor `night_courier_best_v1` (süre bazlı).
-- Görüntü `CourierScene3D` (Three.js r188, `vendor/three-bundle.min.js`; three + EffectComposer/RenderPass/
-  UnrealBloomPass/OutputPass esbuild ile tek dosya). Yalnızca bu oyun açılınca `import()` ile yüklenir. Sahne sadece
-  durumu okur/çizer; oyun mantığını sahneye taşımayın. Olaylar `fx(type, data)` ile gider (gate/correct/wrong/hit/
-  dodge/coin). İlk ~2 sn yavaşsa bloom kapanır, çözünürlük düşer. Three.js yüklenemez/WebGL yoksa 2D canvas yedeği çalışır.
-- `cleanupRun()` sahneyi `dispose()` eder (WebGL bağlamı, doku/geometri). Yeni doku/geometri `this.track()` ile kaydedilmeli.
 
 ## Kelime Kartları (`flashcards`, `.wk-*`)
 
@@ -616,7 +600,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
   yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack (yalnızca klasik; Gece Kuryesi seçeneği gizlenir), word-bomb, matching, word-arena, word-wheel.
+  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, word-bomb, matching, word-arena, word-wheel.
   Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
   "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
   aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
