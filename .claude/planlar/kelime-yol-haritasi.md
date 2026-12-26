@@ -56,7 +56,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
-- **SÜRÜYOR (26 Aralık 2026; kullanıcı döngüye devam onayı verdi).** Kullanıcı 40 kelimelik görünüm raporunu gördü ve iki kuralı onayladı: **bir kelimede en çok 4 anlam** ve **anlamın içinde İngilizce not yok**
+- **DURDURULDU (26 Aralık 2026): kullanıcı "devam" diyene kadar hiçbir iş yapılmaz. 107 taslak hâlinde (ana ajan okumadı), 108-109 yazılmadı.** Kullanıcı 40 kelimelik görünüm raporunu gördü ve iki kuralı onayladı: **bir kelimede en çok 4 anlam** ve **anlamın içinde İngilizce not yok**
   (kalıp gerekliyse ayrı kelime). Hazır 999 kelimenin 68'i buna göre düzeltildi (`betik/kural4.js`), `denetle.js` ikisini de hata sayar. "spite/consist/behalf" kalıba çevrildi
   (in spite of, consist of, on behalf of); seçime deal with, figure out, date back to, be supposed to, would rather, attend to eklendi.
 - **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
