@@ -67,7 +67,9 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **1.249 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-22. paketler). 19-22 Opus okumasından geçti (ciddi hata 1: accordance, düzeltildi); KÖR TESTİ BEKLİYOR, 23-26 ile birlikte yapılacak. Seçim 6.399.
+- Kabul edilen: **1.449 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-26. paketler). Seçim 6.398: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
+- 19-26. paketler (400 kelime): ciddi hata 1 (accordance, düzeltildi), ~14 küçük düzeltme, 9 benzer cümle yenilendi. Kör test (4. tuzak takımı, her şık ayrı yargılanır): 12/12 yakalandı, gerçek soruda 2 zayıf şık (perpetual, remote; düzeltildi).
+- 27-30. paketler yazılıyor (`paket2.js` kök 27 4).
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.

@@ -79,3 +79,8 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - "buy in large quantity" doğal değildir ("quantities"). Tekil hâli doğal olan kalıbı seç: "a huge quantity of water".
 - "answered in a calm and polite _" (manner / accent / tone / mood) gibi kalıplarda yakın adların hepsini dene.
 - Aynı bilgiyi önceki kayıtlar da kullanmış olabilir (su molekülü, Latinceden gelen sözcükler, temiz su ve sağlık, güneş paneli, "ağrı geçmezse doktora git"). Daha az beklenen bir konu seç.
+- Zıt anlamlı şıkkı ancak cümlede onu açıkça yalanlayan bilgi varsa kullan ("found to be in _ with all safety rules": "conflict" de uyuyordu).
+- "that" alan bir fiil sorulurken "that" alan başka fiili (regret, forget) şık yapma.
+- "tr" alanındaki karşılıklardan biri çeviride aynen görünsün.
+- "occasional" ve "nearby" gibi her ada uyan sıfatlar zayıf şıktır; cümle onları açıkça dışlamıyorsa yazma.
+- Yalın hâli seyrek kelimede (dispose) seyrek anlamı öğretme; `suphe` alanına yaz, kalıbı ("dispose of") öner.
