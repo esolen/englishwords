@@ -1,0 +1,129 @@
+const {chromium}=require('playwright');
+const OUT=require('path').join(__dirname,'../.cikti/'), ROOT='http://localhost:'+process.env.PORT;
+let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+String(JSON.stringify(x)).slice(0,400)));if(!c)fails++;};
+const post=async(p,b,t)=>{const r=await fetch(ROOT+'/api/'+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json().catch(()=>null)];};
+const get=async(p,t)=>{const r=await fetch(ROOT+'/api/'+p,{headers:t?{Authorization:'Bearer '+t}:{}});return [r.status,await r.json().catch(()=>null)];};
+const sifre='Kayip2026x', D=86400000;
+// Uydurma liste: 900 kelime; kelime yazımı ve anlamlar anlamsız hecelerdir
+const hece=(n,h)=>[0,1,2,3].map(i=>h[Math.floor(n/h.length**i)%h.length]).join('');
+const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me','ro','ta','vi','zu','ne'])+'n',tr:'k'+hece(i,['ar','ol','ip','un','es','ır','ut','im','az','ek']),lv:i<400?1:i<700?2:3,syn:[],s:[`Deneme ${i} _ sonu.`,`Çeviri ${i}`,['xaa','xbb','xcc'],'q'+hece(i,['ba','do','ki','lu','me','ro','ta','vi','zu','ne'])+'n']}));
+(async()=>{
+  const b=await chromium.launch();
+  const uye=async u=>(await post('auth/register',{username:u,password:sifre,email:u+'@x.com'}))[1].token;
+  const yon=await uye('yonetici'), t1=await uye('ayse'), t2=await uye('bora');
+  await post('admin',{action:'library_import',entries:require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,300).map(e=>({english:e.en,turkish:e.tr,synonyms:e.syn,antonyms:e.ant}))},yon);
+
+  // ---------- sunucu
+  ok((await get('words?yds=1'))[0]===401&&(await post('words',{action:'yds',items:[]}))[0]===401,'oturumsuz okunamaz, yazılamaz');
+  ok((await post('admin',{action:'yds_list',step:'start'},t1))[0]===403,'listeyi yalnızca yönetici yükler');
+  await post('words',{action:'yds',items:[['w:aaa','k',2000],['w:bbb','l',2000],['z:kötü',1,1],['w:ccc',null,5],'x']},t1);
+  await post('words',{action:'yds',items:[['w:aaa','l',1000]]},t1);
+  let r=await get('words?yds=1',t1); ok(r[1].items.length===2&&r[1].items.find(x=>x[0]==='w:aaa')[1]==='k','eski tarihli yazma yenisini ezmez, bozuk kayıt atlanır',r);
+  ok((await get('words?yds=1',t2))[1].items.length===0,'başkasının kararı görünmez');
+
+  // ---------- istemci
+  const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:390,height:800},timezoneId:'Europe/Istanbul',locale:'tr-TR',permissions:['clipboard-read','clipboard-write']}), p=await ctx.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.message)); p.on('console',m=>{if(/YDS sekmesi:/.test(m.text()))p.errs.push(m.text())}); p.setDefaultTimeout(8000);
+  await p.route(/fonts\.|jsdelivr/,x=>x.fulfill({body:''}));
+  const T0=new Date(); T0.setUTCHours(7,0,0,0); let now=T0.getTime();
+  await p.clock.install({time:now});
+  const G=(f,a)=>p.evaluate(f,a), hazir=()=>p.waitForFunction(()=>AuthStore.wordState==='hazir'&&!AuthStore._loading), yds=()=>p.waitForFunction(()=>YdsTab.ready), bas=()=>G(()=>document.querySelector('#yds-page .hs-big')?.textContent.trim());
+  const plan=()=>G(()=>{const q=YdsTab.plan(); return {step:q.step,n:q.n,goal:q.goal,rev:q.reviews.length,checks:q.checks.length,learn:q.learn.length,und:q.undecided.length,pk:q.pk.keys.length,left:q.pk.left,level:q.level,cards:q.cards.length,quiz:q.quiz.length,easy:q.easy,canAdd:q.canAdd,learned:q.learned,rest:q.rest};});
+  const ileri=async(gun)=>{now+=gun*D; await G(()=>Promise.all([WordProgress.flush(),YdsTab.Store.push()])); await p.clock.setSystemTime(now); await p.reload(); await hazir(); if(await G(()=>YdsTab.on)) await yds();};
+  const gir=async(u)=>{await p.goto(ROOT+'/'); await p.fill('#gate-username',u); await p.fill('#gate-password',sifre); await p.click('#gate-auth-submit-btn'); await hazir(); await p.waitForTimeout(200); const m=await p.$('#ep-later'); if(m) await m.click();};
+  await gir('bora');
+  ok(await p.isHidden('#yds-tab')&&await p.isHidden('#yds-exam')&&await G(()=>HomeScreen.PAGES.length===5),'başlangıçta kapalı: sekme de kart da görünmez');
+  await G(()=>HomeScreen.go('ben')); await p.click('#yds-toggle'); await yds();
+  ok(await G(()=>!!document.getElementById('yds-tab')&&HomeScreen.PAGES.includes('yds')),'ayardan açılınca sekme gelir');
+  // liste yüklenmeden: uygulamanın kelimeleri
+  let q=await plan(); ok(q.pk===100&&q.step==='eleme','yüklenmemişken uygulamanın kelimeleriyle çalışır',q);
+  // panelden liste
+  await post('admin',{action:'yds_list',step:'start'},yon); await post('admin',{action:'yds_list',step:'add',from:0,words:liste.slice(0,400)},yon);
+  ok((await post('admin',{action:'yds_list',step:'finish',total:900},yon))[0]===400&&(await get('words?yds=liste',t1))[1].words.length===0,'yarım liste yayına girmez');
+  await post('admin',{action:'yds_list',step:'add',from:400,words:liste.slice(400,800)},yon); await post('admin',{action:'yds_list',step:'add',from:800,words:liste.slice(800)},yon);
+  ok((await post('admin',{action:'yds_list',step:'add',from:900,words:[{en:'x',tr:'',lv:1}]},yon))[0]===400,'eksik kayıt reddedilir');
+  r=await post('admin',{action:'yds_list',step:'finish',total:900},yon); ok(r[0]===200&&r[1].total===900,'liste yayınlanır',r);
+  await p.reload(); await hazir(); await p.waitForFunction(()=>YdsTab.ready&&YdsTab.list&&YdsTab.list.words.length===900); await p.click('#yds-tab');
+  await G(()=>YdsTab.load()); q=await plan(); ok(q.pk===100&&q.und===100&&await G(()=>YdsTab.packet().keys[0]===YdsTab.list.words[0].en),'yeni liste gelince paket ondan kurulur',q);
+
+  // ---------- 1. gün: eleme
+  ok(/eleyin/.test(await bas()),'tek iş: eleme',await bas()); await p.screenshot({path:OUT+'yds-1-ilk.png',fullPage:true});
+  await p.click('[data-yds=go]'); await p.waitForSelector('#yds-en'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-2-eleme.png'});
+  await p.click('#yds-evet'); await p.waitForTimeout(220); await p.click('#yds-geri'); await p.waitForTimeout(220); q=await plan(); ok(q.und===100&&q.n.e===0,'"Geri al" kararı siler',q);
+  const ele=async(n,bil)=>{for(let i=0;i<n;i++){await G(()=>{currentGameInstance.at=0;}); await p.keyboard.press(bil(i)?'ArrowRight':'ArrowLeft');}};
+  await ele(40,i=>i%5===0); await p.reload(); await hazir(); await yds(); q=await plan(); ok(q.und===60&&q.n.e===40&&q.learn===32,'yarıda yenileyince karar kaybolmaz',q);
+  await G(()=>HomeScreen.go('yds')); await p.reload(); await hazir(); await yds(); ok(await G(()=>HomeScreen.page)==='yds','sekmedeyken yenileyince aynı sekme');
+  await p.click('[data-yds=go]'); await p.waitForSelector('#yds-en'); await ele(60,i=>i%5!==1&&i%5!==2); await p.waitForTimeout(300); await p.screenshot({path:OUT+'yds-3-eleme-bitti.png'});
+  q=await plan(); ok(q.n.e===100&&q.learn===56&&q.canAdd,'60\'tan az bilinmeyen: sıradakiler teklif edilir',q);
+  await G(()=>closeGame()); await p.waitForTimeout(450); ok(await p.isVisible('[data-yds=more]'),'teklif düğmesi görünür'); await p.screenshot({path:OUT+'yds-4-kart.png',fullPage:true});
+  // kartlar → sorular
+  await p.click('[data-yds=go]'); await p.waitForSelector('#wk'); ok(await G(()=>currentGameInstance.constructor.name==='YdsCardsGame'&&currentGameInstance.queue.length===10&&!document.querySelector('#fc-claim-btn')),'10 öğrenme kartı'); await p.waitForTimeout(700); await p.screenshot({path:OUT+'yds-5-kart.png'});
+  await G(async()=>{const g=currentGameInstance; for(let i=0;i<60&&g.card;i++){g.busy=false; if(!g.isFlipped)g.flip(); g.busy=false; g.answer('known'); await new Promise(r=>setTimeout(r,650));}});
+  await p.waitForSelector('#yds-next'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-6-deste.png'}); q=await plan(); ok(q.step==='soru'&&q.n.o===0,'kart görmek öğrenmek sayılmaz',q);
+  await p.click('#yds-next'); await p.waitForFunction(()=>currentGameInstance&&currentGameInstance.constructor.name==='YdsReviewGame'&&currentGameInstance.phase!=='intro'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'yds-7-soru.png'});
+  ok(await G(()=>currentGameInstance.queue.length===10&&WordStore.getWords().length===10),'soruda yalnızca o 10 kelime');
+  // Soruları oyunun kendi kaydıyla yanıtla
+  const say=async(n)=>G((n)=>{const l=YdsTab.plan().quiz.slice(0,n); l.forEach(w=>WordStore.recordSuccess(w.id,'review-center','recognition')); return l.length;},n);
+  await p.keyboard.press('1'); await p.waitForTimeout(200); ok(await G(()=>currentGameInstance.results.length===1),'soru klavyeyle yanıtlanır'); await G(()=>closeGame());
+  ok(await G(()=>WordStore.scope===null&&WordStore.getWords().length>=300),'oyun kapanınca uygulamanın kelimeleri geri gelir');
+  // kapsam: öğrenilmiş kelimede uygulamadaki id'siz kayıt
+  const ogren=async(n)=>G((n)=>{let k=0; while(k<n){const q=YdsTab.plan(); const l=[...q.met,...q.fresh].slice(0,n-k); if(!l.length)break; WordStore.setScope(YdsTab.scope(l)); l.forEach(w=>{WordStore.recordSuccess(w.id,'flashcards','card'); WordStore.recordSuccess(w.id,'review-center','recognition');}); WordStore.setScope(null); k+=l.length;} HomeScreen.render(); return k;},n);
+  let once=(await plan()).n.o; await ogren(20); q=await plan(); ok(q.n.o===once+20,'doğru bilinen kelime öğrenilmiş sayılır',q);
+  // ---------- bitmeyen paket
+  let kalan=q.learn; await ileri(1); q=await plan(); ok(q.left===kalan&&q.pk===100-kalan&&q.und===100-kalan&&q.n.o===0,'ertesi gün: kalanlar başta, paket yine 100',{q,kalan});
+  ok(q.step==='tekrar'&&q.rev>0,'gün tekrarla başlar',q); await G(()=>HomeScreen.go('yds')); await p.screenshot({path:OUT+'yds-8-ikinci-gun.png',fullPage:true});
+  // ---------- kaçırılan günler
+  await ileri(3); q=await plan(); ok(q.left===kalan&&q.pk===100-kalan&&q.und===100-kalan,'3 gün kaçınca paket birikmez',q); ok(!/kaçır|geciken|borç/i.test(await G(()=>document.getElementById('yds-page').textContent)),'borç yazılmaz');
+  const tekrarla=async(bil)=>G((oran)=>{let i=0; for(let t=0;t<20;t++){const l=YdsTab.plan().reviews; if(!l.length)break; WordStore.setScope(YdsTab.scope(l)); l.forEach(w=>{(i++%100)/100<oran?WordStore.recordSuccess(w.id,'review-center','recognition'):WordStore.recordMistake(w.id,'review-center','recognition');}); WordStore.setScope(null);} HomeScreen.render(); return i;},bil);
+  let n=await tekrarla(1); q=await plan(); ok(q.rev===0&&q.n.t===n&&q.n.d===n,'tekrarlar sayılır ve biter',{q,n});
+  // ---------- 60 hedefi
+  await G(()=>{YdsTab.plan().undecided.forEach(w=>{YdsTab.decide(w,'l');YdsTab.count('e');});}); await ogren(59); q=await plan(); ok(q.step!=='tamam'&&q.n.o===59,'59\'da gün bitmez',q); await ogren(1); q=await plan(); ok(q.step==='tamam','60\'ta "Bugünlük tamam"',q);
+  await G(()=>HomeScreen.go('yds')); await p.waitForTimeout(450); ok(/Bugünlük tamam/.test(await bas()),'yazısı görünür'); await p.screenshot({path:OUT+'yds-9-tamam.png',fullPage:true});
+  await p.click('[data-yds=go]'); q=await plan(); ok(q.step==='kart','isteyen devam eder',q);
+  await p.waitForTimeout(450); await p.click('[data-yds=copy]'); let pano=await G(()=>navigator.clipboard.readText()); ok(/^YDS özeti, .*\nElenen: \d+\nÖğrenilen: 60 \/ 60\nTekrar: \d+\nTekrar başarısı: %100$/.test(pano),'özet kopyalanır',pano);
+  // oyunlar yalnızca bugünün kelimeleriyle
+  for(const id of ['flashcards','multiple-choice','fill-blanks','matching','time-attack']){ ok(await G((id)=>{const w=new Set(YdsTab.playWords(YdsTab.plan()).map(x=>x.id)); const b=document.querySelector(`[data-yds=play][data-game="${id}"]`); if(!b)return false; b.click(); const l=WordStore.getWords(); const iyi=!!currentGameInstance&&l.length===w.size&&l.every(x=>w.has(x.id)); closeGame(); return iyi&&!WordStore.scope;},id),id+' günün kelimeleriyle açılır'); await p.waitForTimeout(80); }
+  // ---------- 7 gün sonra "Biliyorum" kontrolü
+  await ileri(3); q=await plan(); ok(q.checks>0,'"Biliyorum" denenler 7 gün sonra sorulur',q);
+  const kont=await G(()=>{const c=YdsTab.plan().checks, a=c[0], z=c[1]; WordStore.setScope(YdsTab.scope(c)); WordStore.recordSuccess(a.id,'review-center','recognition'); WordStore.recordMistake(z.id,'review-center','recognition'); WordStore.setScope(null); const again=YdsTab.plan().checks.map(w=>w.en); return [YdsTab.state(a),YdsTab.state(z),WordProgress.stageOf(a),again.includes(a.en)||again.includes(z.en)];});
+  ok(kont.join()==='b,l,2,false','bilinen biter (Biliyor), bilinmeyen öğrenme listesine girer, ikisi de yeniden sorulmaz',kont);
+  // ---------- öneriler
+  await tekrarla(0.5); await G(()=>{const it='d:'+YdsTab.today()+':x'; YdsTab.Store.set(it,{e:0,o:0,t:400,d:200}); HomeScreen.go('yds'); HomeScreen.render();}); ok(await p.isVisible('[data-yds=goal][data-goal="30"]')&&(await plan()).goal===60,'başarı %70 altı: 30 önerilir, kendiliğinden değişmez'); await p.screenshot({path:OUT+'yds-10-oneri.png'});
+  await p.waitForTimeout(450); await p.click('[data-yds=goal]'); ok((await plan()).goal===30&&!await p.$('[data-yds=goal]'),'kabul edilince 30 olur, öneri kalkar');
+  await G(()=>{YdsTab.Store.set('d:'+YdsTab.today()+':x',{e:0,o:0,t:4000,d:3900}); YdsTab.Store.set('s:oneri',''); HomeScreen.render();}); ok(await p.isVisible('[data-yds=goal][data-goal="60"]'),'başarı %85 üstü ve hedef 30: 60 önerilir'); await p.selectOption('#yds-goal','60'); ok((await plan()).goal===60,'hedef elle değişir');
+  // ---------- kolay seviye
+  await ogren(60); await ileri(1); await tekrarla(1); await G(()=>{YdsTab.plan().undecided.forEach(w=>{YdsTab.decide(w,'k');YdsTab.count('e');}); HomeScreen.go('yds'); HomeScreen.render();}); q=await plan(); if(q.easy){await p.waitForTimeout(450); await p.click('[data-yds=skip]'); q=await plan(); ok(q.level===2&&q.und>0,'seviye kolaysa sonrakine geçilir, kalan sona kalır',q);} else ok(false,'kolay seviye önerisi',q);
+  // ---------- kapat / aç / ikinci cihaz
+  q=await plan(); await G(()=>HomeScreen.go('ben')); await p.click('#yds-toggle'); ok(await p.isHidden('#yds-tab')&&await p.isHidden('#yds-exam')&&await G(()=>!HomeScreen.PAGES.includes('yds')),'kapanınca sekme ve kart kaybolur');
+  await G(()=>YdsTab.Store.push()); await p.reload(); await hazir(); ok(await G(()=>!document.getElementById('yds-tab')),'yenileyince kapalı kalır'); await G(()=>HomeScreen.go('ben')); await p.click('#yds-toggle'); await yds(); let q2=await plan(); ok(q2.n.e===q.n.e&&q2.learned===q.learned&&q2.learn===q.learn&&q2.pk===q.pk,'yeniden açılınca ilerleme yerinde',{q,q2});
+  await G(()=>Promise.all([WordProgress.flush(),YdsTab.Store.push()])); await p.waitForFunction(()=>!Object.keys(YdsTab.Store.dirty).length);
+  await G(()=>localStorage.removeItem('yds_v1_'+YdsTab.Store.uid)); await p.reload(); await hazir(); await yds(); q2=await plan(); ok(q2.n.e===q.n.e&&q2.learn===q.learn&&q2.learned===q.learned,'cihaz kopyası silinse de hesaptan döner',{q,q2});
+  // liste değişince ilerleme kalır
+  const yeni=[...liste.slice(300),...liste.slice(0,150)]; await post('admin',{action:'yds_list',step:'start'},yon); for(let i=0;i<yeni.length;i+=400) await post('admin',{action:'yds_list',step:'add',from:i,words:yeni.slice(i,i+400)},yon); await post('admin',{action:'yds_list',step:'finish',total:yeni.length},yon);
+  const ilk=await G(()=>Object.keys(YdsTab.Store.items).filter(k=>k.startsWith('w:')).length); await G(()=>YdsTab.refresh()); await p.waitForFunction(()=>YdsTab.list.words.length===750); ok(await G(()=>Object.keys(YdsTab.Store.items).filter(k=>k.startsWith('w:')).length)===ilk&&(await plan()).pk>0,'liste değişince kararlar durur');
+  // dar ekran
+  for(const w of [360,320]){ await p.setViewportSize({width:w,height:640}); await G(()=>HomeScreen.go('yds')); ok(await G(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#app-nav button')].every(b=>b.scrollWidth<=b.clientWidth+1)&&[...document.querySelectorAll('#yds-page *')].every(e=>e.scrollWidth<=e.clientWidth+1||getComputedStyle(e).display==='inline')),w+' pikselde taşmaz',await G(()=>[innerWidth,document.documentElement.scrollWidth,...[...document.querySelectorAll('#app-nav button,#yds-page *')].filter(e=>e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).display!=='inline').map(e=>e.tagName+'.'+e.className+' '+e.scrollWidth+'/'+e.clientWidth)])); await p.screenshot({path:OUT+`yds-${w}.png`}); }
+  await p.setViewportSize({width:390,height:800});
+
+  // ---------- Sınav Takvimi
+  const E=(gun)=>G((g)=>{const X=YdsTab.Exams,t=X.target(g),n=X.nearest(g); return {t:t&&t.id,sol:t&&Math.round((Date.parse(t.sinav)-Date.parse(g))/864e5),n:n&&n.x.id,m:n&&n.a.metin,acil:!!(n&&n.a.acil)};},gun);
+  let e=await E('2026-12-27'); ok(e.t==='yds-1'&&e.sol===91&&e.n==='e-yds-2','ana hedef 28 Mart; "Girmeyeceğim" öne çıkmaz',e);
+  e=await E('2027-02-05'); ok(e.n==='yds-1'&&/Başvuru açık, son gün: 11 Şubat/.test(e.m)&&!e.acil,'açık başvuru',e); e=await E('2027-02-09'); ok(e.acil,'son 3 günde uyarı',e); ok(!(await E('2027-02-08')).acil,'3 günden önce uyarı yok'); e=await E('2027-02-18'); ok(/Geç başvuru günü: 18 Şubat \(bugün\)/.test(e.m),'geç başvuru günü',e);
+  ok((await E('2027-03-28')).t==='yds-1'&&(await E('2027-03-29')).t==='e-yds-4'&&(await E('2027-04-25')).t==='e-yds-6'&&(await E('2027-06-27')).t==='e-yds-9'&&(await E('2027-12-19')).t===null,'geçince sıradaki yedeğe geçer');
+  ok(await G(()=>YdsTab.Exams.day(Date.UTC(2027,2,27,21,30))==='2027-03-28'&&YdsTab.Exams.day(Date.UTC(2027,2,27,20,30))==='2027-03-27'),'gün Türkiye saatine göre döner');
+  ok(await G(()=>!YdsTab.finalWeek('2027-03-20')&&YdsTab.finalWeek('2027-03-21')&&YdsTab.finalWeek('2027-03-27')),'21-27 Mart sınav haftası');
+  await G(()=>HomeScreen.go('bugun')); await p.waitForTimeout(100); ok(/YDS – 28 Mart 2027/.test(await G(()=>document.getElementById('yds-exam').textContent)),'ana ekranda kart',await G(()=>document.getElementById('yds-exam').textContent)); await p.screenshot({path:OUT+'yds-11-kart.png',fullPage:true});
+  await p.click('#yds-exam'); await p.waitForTimeout(450); ok(await G(()=>document.querySelectorAll('.yds-list li').length===10&&document.querySelectorAll('.yds-list .one').length===3),'listede 10 sınav, 3\'ü belirgin'); await p.screenshot({path:OUT+'yds-12-liste.png'});
+  await p.click('[data-target="e-yds-6"]'); ok(/e-YDS\/6/.test(await G(()=>document.getElementById('yds-exam').textContent)),'hedef elle değişir'); await p.click('[data-target="yds-1"]'); await p.goBack(); await p.waitForTimeout(200); ok(await G(()=>!document.getElementById('yds-sheet').open&&HomeScreen.page==='bugun'),'geri tuşu yalnızca listeyi kapatır');
+  // sınav haftası ve sonrası (sayfa o günde)
+  now=Date.UTC(2027,2,22,7); await ileri(0); q=await plan(); ok(q.pk===0&&['tekrar','son'].includes(q.step)&&q.rev<=200,'sınav haftasında yeni kelime yok, tekrar en çok 200',q); await G(()=>HomeScreen.go('yds')); await p.screenshot({path:OUT+'yds-13-hafta.png'});
+  now=Date.UTC(2027,3,1,7); await ileri(0); await G(()=>HomeScreen.go('bugun')); ok(/24 Nisan 2027/.test(await G(()=>document.getElementById('yds-exam').textContent)),'sınavdan sonra kart yedeğe geçer');
+  await p.click('#yds-exam'); ok(await G(()=>{const l=[...document.querySelectorAll('.yds-list li')]; return l.slice(-3).every(x=>x.classList.contains('gecti'))&&!l[0].classList.contains('gecti');}),'geçmiş sınavlar altta ve soluk'); await p.screenshot({path:OUT+'yds-14-gecmis.png'}); await G(()=>document.getElementById('yds-sheet').close());
+  // çıkış: başka hesap etkilenmez
+  await p.waitForTimeout(300); await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForFunction(()=>!AuthStore.user); await gir('ayse'); ok(await G(()=>!document.getElementById('yds-tab')&&HomeScreen.page!=='yds'),'aynı cihazda başka hesapta kapalı');
+  ok(!p.errs.length,'sayfa hatası yok',p.errs);
+  // yönetici yükleme kutusu
+  const c2=await b.newContext({serviceWorkers:'block',viewport:{width:900,height:800}}), a=await c2.newPage(); a.setDefaultTimeout(8000); await a.route(/fonts\.|jsdelivr/,x=>x.fulfill({body:''})); await a.goto(ROOT+'/'); await a.fill('#gate-username','yonetici'); await a.fill('#gate-password',sifre); await a.click('#gate-auth-submit-btn'); await a.waitForFunction(()=>AuthStore.wordState==='hazir'); await a.evaluate(()=>{AdminPanel.open(); });
+  await a.evaluate(()=>AdminPanel.showTab?AdminPanel.showTab('library'):document.querySelector('[data-tab="library"]').click()); await a.waitForSelector('#yds-file',{state:'attached'});
+  await a.setInputFiles('#yds-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')}); await a.waitForFunction(()=>/değil/.test(document.getElementById('yds-file-status').textContent)); await a.setInputFiles('#yds-file',{name:'y.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'yds-1',words:liste}))}); await a.waitForFunction(()=>/900 kelime yüklendi/.test(document.getElementById('yds-file-status').textContent)); ok(true,'panelden dosya yüklenir, yanlış dosya reddedilir');
+  console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
+})().catch(e=>{console.log('Error',e.stack.replace(/\n/g,' ~ ').slice(0,1200));process.exit(1)});

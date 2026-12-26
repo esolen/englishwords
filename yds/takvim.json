@@ -1,0 +1,15 @@
+{
+  "aciklama": "Sınav Takvimi kartının TEK veri dosyası. ÖSYM tarih değiştirirse yalnızca burası düzeltilir. Tarihler yıl-ay-gün. rol: ana | yedek1 | yedek2 | prova | gerekirse | girme",
+  "sinavlar": [
+    { "id": "e-yds-1",  "ad": "e-YDS/1",  "basvuru": ["2027-01-04", "2027-01-07"], "sinav": "2027-01-16", "sonuc": "2027-01-16", "rol": "girme",     "not": "Girmeyeceğim" },
+    { "id": "e-yds-2",  "ad": "e-YDS/2",  "basvuru": ["2027-01-20", "2027-01-28"], "sinav": "2027-02-06", "sonuc": "2027-02-06", "rol": "prova",     "not": "İsteğe bağlı prova" },
+    { "id": "yds-1",    "ad": "YDS/1",    "basvuru": ["2027-02-03", "2027-02-11"], "gec": "2027-02-18", "sinav": "2027-03-28", "sonuc": "2027-04-21", "rol": "ana", "not": "Ana hedef" },
+    { "id": "e-yds-4",  "ad": "e-YDS/4",  "basvuru": ["2027-04-07", "2027-04-14"], "sinav": "2027-04-24", "sonuc": "2027-04-24", "rol": "yedek1",    "not": "1. yedek" },
+    { "id": "e-yds-6",  "ad": "e-YDS/6",  "basvuru": ["2027-06-09", "2027-06-17"], "sinav": "2027-06-26", "sonuc": "2027-06-26", "rol": "yedek2",    "not": "2. yedek" },
+    { "id": "e-yds-9",  "ad": "e-YDS/9",  "basvuru": ["2027-08-04", "2027-08-12"], "sinav": "2027-08-21", "sonuc": "2027-08-21", "rol": "gerekirse", "not": "Gerekirse" },
+    { "id": "e-yds-10", "ad": "e-YDS/10", "basvuru": ["2027-09-08", "2027-09-16"], "sinav": "2027-09-25", "sonuc": "2027-09-25", "rol": "gerekirse", "not": "Gerekirse" },
+    { "id": "e-yds-11", "ad": "e-YDS/11", "basvuru": ["2027-09-29", "2027-10-07"], "sinav": "2027-10-16", "sonuc": "2027-10-16", "rol": "gerekirse", "not": "Gerekirse" },
+    { "id": "yds-2",    "ad": "YDS/2",    "basvuru": ["2027-10-05", "2027-10-13"], "gec": "2027-10-20", "sinav": "2027-11-21", "sonuc": "2027-12-10", "rol": "gerekirse", "not": "Gerekirse" },
+    { "id": "e-yds-12", "ad": "e-YDS/12", "basvuru": ["2027-12-01", "2027-12-09"], "sinav": "2027-12-18", "sonuc": "2027-12-18", "rol": "gerekirse", "not": "Gerekirse" }
+  ]
+}

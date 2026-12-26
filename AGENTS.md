@@ -662,3 +662,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).
 - İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası yalnızca daha önce açıldıysa.
 - Test: `tests/oyunlar/internetsiz.js`.
+
+## YDS sekmesi (`yds/`, kişisel sınav hazırlığı, ayrı ve kaldırılabilir)
+
+- Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
+- Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
+- **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
+- Günlük paket 100 (dünden kalanlar başta; kaçan gün birikmez), hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 200, sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
+- Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).
+- Kayıt: `yds_v1_<uid>` + `yds_state` (`GET /api/words?yds=1&since=`, `POST {action:'yds'}`; son yazan kazanır). Liste: `yds_words`, yönetici panelden `yds_list` ile yükler; kütüphaneye dokunmaz; kararlar kelime adıyla durur, liste değişince kaybolmaz. Liste dosyası depoya KONMAZ.
+- `yds/sira.json` yalnızca özet + sıra (CC BY-SA 4.0, kaynaklar `yds/OKU.md`). Sınav tarihleri yalnızca `yds/takvim.json`; gün Türkiye saatine göre.
+- `yds/` dosyası değişince `index.html`'deki `?v=` ve `sw.js` `CACHE_VERSION` artar (`yds/…?v=` SW'de depodan verilir). Test: `tests/oyunlar/yds-sekmesi.js`.

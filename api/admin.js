@@ -26,6 +26,7 @@ const { getPool, ensureTables, parseBody, getLibraryOwnerId } = require('./_db')
 const auth = require('./_auth');
 const mail = require('./_mail');
 const yds = require('./_yds');
+const ydsSekme = require('./_yds-sekme');
 const { MANUAL, levelOf } = require('./_levels');
 
 const clean = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
@@ -65,6 +66,8 @@ module.exports = async function handler(req, res) {
     const libraryId = await getLibraryOwnerId(pool);
     const ok = (data) => res.status(200).json(Object.assign({ success: true }, data));
     const fail = (code, error) => res.status(code).json({ success: false, error });
+
+    if (action === 'yds_list') return await ydsSekme.admin(pool, body, ok, fail, (a, t) => logAction(pool, admin, a, t, ''));
 
     // ------------------------------------------------------------------ özet
     if (action === 'overview') {

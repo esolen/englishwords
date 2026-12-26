@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.46.0';
+const CACHE_VERSION = 'v2.47.0';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -97,8 +97,9 @@ self.addEventListener('fetch', (event) => {
 
   const external = url.origin !== self.location.origin;
   if (external && !isCdn(url.href)) return;
+  // yds/…?v= de sürümlüdür (asılı ağda bağlantı sayısını doldurmasın)
   // vendor/…?v= adresi sürümlüdür, içeriği değişmez: saklıysa ağa hiç gidilmez (zayıf bağlantıda bekletmez)
-  if (!external && url.pathname.startsWith('/vendor/') && url.search.startsWith('?v=')) {
+  if (!external && /^\/(vendor|yds)\//.test(url.pathname) && url.search.startsWith('?v=')) {
     event.respondWith(fromCache(request, false, false).then(hit => hit || fetch(request).then((response) => {
       event.waitUntil(keep(CACHE_NAME, request, response.clone()));
       return response;

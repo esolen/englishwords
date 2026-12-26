@@ -1,6 +1,7 @@
 const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport } = require('./_db');
 const { requireUser } = require('./_auth');
 const { levelOf } = require('./_levels');
+const ydsSekme = require('./_yds-sekme');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -30,6 +31,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = parseBody(req);
+      if (body.action === 'yds') return await ydsSekme.save(res, pool, userId, body);
       if (body.action === 'report') {
         const r = await saveReport(pool, userId, body);
         if (r === 'ok') return res.status(200).json({ success: true });
@@ -45,6 +47,8 @@ module.exports = async function handler(req, res) {
       try { await saveStudyDays(pool, userId, body.days); daysSaved = true; } catch (e) { console.warn('Study days skipped:', e && e.message); }
       return res.status(200).json({ success: true, saved, merged, days_saved: daysSaved });
     }
+
+    if (req.query && req.query.yds) return await ydsSekme.get(req, res, pool, userId);
 
     // Yalnızca ilerleme: uzun süre açık kalan uygulama başka cihazdaki çalışmayı buradan alır
     if (req.query && req.query.progress) {

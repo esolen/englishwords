@@ -17,9 +17,20 @@ const WordStore = {
     return !!word && (word.wrongCount || 0) >= this.DIFFICULT_THRESHOLD;
   },
 
+  // Oyunu belirli kelimelerle çalıştırma: launchGame(id, { scope: { words, all?, skillOf? } }). Oyun kapanınca kalkar.
+  //  words: oyunun soracağı kelimeler (filtreler ve günlük hedef uygulanmaz) · all: şık ve kayıt için geniş havuz
+  //  skillOf(word, skill): doğru cevabın becerisini değiştirir. Kapsam açıkken eş anlamlı modu geçici olarak kapalıdır.
+  scope: null,
+  setScope(scope) {
+    const had = !!this.scope;
+    this.scope = scope || null;
+    if (this.scope) SynonymMode.on = false; else if (had) SynonymMode.load();
+  },
+
   // Aktif filtreleri (özel liste ve/veya zorlu liste) uygulanmış kelime havuzu.
   // Hiçbir filtre yoksa tüm geçerli kelimeler döner.
   getWords() {
+    if (this.scope) return this.scope.words;
     // Bozuk/eksik alanlı kayıtları ayıkla (arayüz çökmesin)
     const list = (this.words || []).filter(w => w && w.en != null && String(w.en).trim() !== '' && w.tr != null);
 
@@ -123,6 +134,7 @@ const WordStore = {
 
   // Çeldirici/soru üretimi için filtrelerden bağımsız tam geçerli kelime havuzu.
   getDistractorPool() {
+    if (this.scope && this.scope.all) return this.scope.all;
     return (this.words || []).filter(w => w && w.en != null && String(w.en).trim() !== '' && w.tr != null);
   },
 
@@ -137,6 +149,7 @@ const WordStore = {
   },
 
   getAllWords() {
+    if (this.scope && this.scope.all) return this.scope.all;
     return this.words || [];
   },
 
@@ -208,6 +221,7 @@ const WordStore = {
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
     if (!word) return;
+    if (this.scope && this.scope.skillOf) skill = this.scope.skillOf(word, skill);
     WordProgress.record(word, true, gameType, skill);
     if (word.wrongCount > 0) {
       const s = WordProgress.skillFor(gameType, skill);
@@ -398,7 +412,7 @@ const DailyGoal = {
     this.render();
   },
 
-  limited() { return this.goal > 0 && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult; },
+  limited() { return this.goal > 0 && !WordStore.scope && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult; },
   left() { return this.limited() ? Math.max(0, this.goal - this.count()) : Infinity; },
   text() { return `Bugün ${this.count()}${this.goal ? '/' + this.goal : ''} yeni`; },
 
@@ -793,7 +807,7 @@ const WordProgress = {
 
     const n = Math.min(limit, arr.length);
     const head = Math.min(size > 0 ? size : Math.min(limit, 50), n);
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope;
     const ratio = !filtered && due.length > this.BACKLOG_LIMIT ? this.BACKLOG_NEW_RATIO : this.NEW_PER_SESSION_RATIO;
     let allowed = DailyGoal.left();   // bu turda verilebilecek yeni (sınır yoksa Infinity)
     const out = [];
@@ -1334,6 +1348,7 @@ const HomeScreen = {
   },
 
   show(page) {
+    if (!this.PAGES.includes(page)) page = 'bugun';   // kapatılmış ek bölüm (ör. YDS) geçmişte kalmış olabilir
     this.page = page;
     this.closePool();
     if (page !== 'oyunlar' && DashboardLayoutUI.editing) DashboardLayoutUI.toggleEditing();
@@ -1992,19 +2007,21 @@ function launchGame(gameId, opts) {
 
   // Her kategori açılışında kutucukların gerçek durumunu oku (state/DOM senkron).
   WordStore.syncFiltersFromDOM();
+  const scope = (opts && opts.scope) || null;
 
   // Seviye testi çalışma filtrelerinden bağımsızdır: bütün kelimelerden sorar
-  const words = gameId === 'level-test' ? WordStore.getAllWords() : WordStore.getWords();
+  const words = scope ? scope.words : gameId === 'level-test' ? WordStore.getAllWords() : WordStore.getWords();
   // Eş anlamlı modu açık ama seçili havuzda eş anlamlısı olan kelime yoksa sessizce normal sorma: söyle
-  if (SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
+  if (!scope && SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
     showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
   }
-  if (WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
+  if (!scope && WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
     showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar deneyin.'
       : 'Kelimelere ulaşılamadı. Bağlantınızı kontrol edip "Tekrar dene"ye basın.', 'warning');
     return;
   }
   if (words.length === 0) {
+    if (scope) return;
     if (WordStore.useOnlyStudyList) {
       showToast('Henüz kelime seçmediniz. Çalışmak istediğiniz kelimelerin yıldızına basın.', 'warning');
       HomeScreen.showList('hepsi');
@@ -2045,6 +2062,7 @@ function launchGame(gameId, opts) {
   }
 
   if (GAMES[gameId]) {
+    WordStore.setScope(scope);
     currentGameInstance = new GAMES[gameId]();
     currentGameInstance.init(opts);
     if (currentGameInstance) BackButton.opened();   // init oyunu kapatmış olabilir
@@ -2062,6 +2080,7 @@ function closeGame() {
     currentGameInstance.destroy();
   }
   currentGameInstance = null;
+  WordStore.setScope(null);
   const dashboard = document.getElementById('dashboard-view');
   const playView = document.getElementById('game-play-view');
   playView.classList.add('hidden');
@@ -4446,7 +4465,7 @@ const SentenceBank = {
   },
   // "access (to)" ile "access to" aynı girdidir; parantezin içi ATILMAZ ("aim (at)" ≠ "aim")
   _key(word) { return String((word && word.en) || '').trim().toLowerCase().replace(/\s+/g, ' '); },
-  all(word) { const k = this._key(word); return this.map ? this.map.get(k) || this.map.get(k.replace(/[()]/g, '')) : null; },
+  all(word) { if (word && word.sentences) return word.sentences; const k = this._key(word); return this.map ? this.map.get(k) || this.map.get(k.replace(/[()]/g, '')) : null; },
   get(word) {
     const k = this._key(word), list = this.all(word);
     if (!list || !list.length) return null;
@@ -6173,7 +6192,7 @@ class ReviewCenterGame extends MqScreen {
   // ------------------------------------------------------------------ Giriş
   renderIntro() {
     this.phase = 'intro';
-    const stubborn = SynonymMode.on ? 0 : this._stubbornWords().length;   // öğretme turu eş anlamlı sorusu sormaz
+    const stubborn = SynonymMode.on || WordStore.scope ? 0 : this._stubbornWords().length;   // öğretme turu eş anlamlı sorusu sormaz
     const row = (id, title, text) => `<button type="button" class="rv-row" id="${id}"><b>${title}</b><span>${text}</span></button>`;
     if (!this.frame(2, `${this._headHtml('Günlük tekrar')}
       <div class="mq-page rv-intro">
@@ -6188,7 +6207,7 @@ class ReviewCenterGame extends MqScreen {
       <button type="button" class="mq-main" id="review-start-btn">Başla</button>
       <div class="rv-more">
         ${stubborn ? row('review-stubborn-btn', `İnatçı kelimeler (${stubborn})`, 'Sık unuttuklarınız: önce hatırlatılır, sonra sorulur.') : ''}
-        ${SynonymMode.on || !this._twinReady() ? '' : row('review-twin-btn', 'İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırma oyunu.')}
+        ${SynonymMode.on || WordStore.scope || !this._twinReady() ? '' : row('review-twin-btn', 'İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırma oyunu.')}
       </div>`)) return;
     this._paintIntro();
     this.root.querySelectorAll('.rv-size').forEach(b => b.addEventListener('click', () => {

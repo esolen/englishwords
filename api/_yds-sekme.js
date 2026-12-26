@@ -1,0 +1,98 @@
+// YDS sekmesinin sunucu yanı (yds/OKU.md). Ayrı durur; api/words.js ve api/admin.js yalnızca birer satırla çağırır.
+//  yds_state: kullanıcının kararları. item 'w:<kelime>' (k|l|o|b), 'd:<gün>:<cihaz>' (sayılar), 's:<ayar>'. Son yazan kazanır (at).
+//  yds_words: yöneticinin yüklediği YDS listesi. Yükleme bitene kadar ready=false durur, eskisi kullanılmaya devam eder.
+let made = null;
+function tables(pool) {
+  if (!made) made = pool.query(`
+    CREATE TABLE IF NOT EXISTS yds_state (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item VARCHAR(270) NOT NULL,
+      value JSONB NOT NULL,
+      at BIGINT NOT NULL,
+      saved BIGINT NOT NULL,
+      PRIMARY KEY (user_id, item)
+    );
+    CREATE INDEX IF NOT EXISTS idx_yds_state_saved ON yds_state(user_id, saved);
+    CREATE TABLE IF NOT EXISTS yds_words (
+      ready BOOLEAN NOT NULL DEFAULT FALSE,
+      pos INTEGER NOT NULL,
+      version BIGINT NOT NULL,
+      word JSONB NOT NULL,
+      PRIMARY KEY (ready, pos)
+    );`).catch(e => { made = null; throw e; });
+  return made;
+}
+const listVersion = async (pool) => Number((await pool.query('SELECT version FROM yds_words WHERE ready LIMIT 1')).rows[0]?.version || 0);
+
+// GET /api/words?yds=1&since=…  → kararlar     GET /api/words?yds=liste → kelime listesi
+async function get(req, res, pool, userId) {
+  await tables(pool);
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.query.yds === 'liste') {
+    const r = await pool.query('SELECT word, version FROM yds_words WHERE ready ORDER BY pos');
+    return res.status(200).json({ success: true, version: r.rows.length ? Number(r.rows[0].version) : 0, words: r.rows.map(x => x.word) });
+  }
+  const since = Math.max(0, Number(req.query.since) || 0), now = Date.now();
+  const r = await pool.query('SELECT item, value, at FROM yds_state WHERE user_id = $1 AND saved >= $2', [userId, since]);
+  // Aynı anda yazılan kaçmasın diye bir sonraki istek 1 dk geriden okur
+  return res.status(200).json({ success: true, items: r.rows.map(x => [x.item, x.value, Number(x.at)]), since: now - 60000, list: await listVersion(pool) });
+}
+
+// POST /api/words { action: 'yds', items: [[item, value, at], …] }
+async function save(res, pool, userId, body) {
+  await tables(pool);
+  const now = Date.now(), rows = new Map();
+  for (const x of (Array.isArray(body.items) ? body.items : []).slice(0, 500)) {
+    const [item, value, at] = Array.isArray(x) ? x : [];
+    if (typeof item !== 'string' || item.length > 270 || !/^[wds]:./.test(item) || value === undefined || value === null) continue;
+    if (JSON.stringify(value).length > 12000 || !(Number(at) > 0)) continue;
+    rows.set(item, [item, value, Math.min(Math.round(Number(at)), now + 86400000)]);
+  }
+  const list = [...rows.values()];
+  if (list.length) {
+    const n = (await pool.query('SELECT COUNT(*)::int AS n FROM yds_state WHERE user_id = $1', [userId])).rows[0].n;
+    if (n > 30000) return res.status(400).json({ success: false, error: 'Kayıt sınırına ulaşıldı.' });
+    await pool.query(`INSERT INTO yds_state (user_id, item, value, at, saved)
+      SELECT $1, x.item, x.value, x.at, $3 FROM jsonb_to_recordset($2::jsonb) AS x(item text, value jsonb, at bigint)
+      ON CONFLICT (user_id, item) DO UPDATE SET value = EXCLUDED.value, at = EXCLUDED.at, saved = EXCLUDED.saved WHERE yds_state.at <= EXCLUDED.at`,
+    [userId, JSON.stringify(list.map(([item, value, at]) => ({ item, value, at }))), now]);
+  }
+  return res.status(200).json({ success: true, saved: list.length });
+}
+
+// Yönetici: { action: 'yds_list', step: 'start' | 'add' | 'finish', from, words, total }. Uygulamanın kelimelerine (user_words) DOKUNMAZ.
+async function admin(pool, body, ok, fail, log) {
+  await tables(pool);
+  if (body.step === 'start') { await pool.query('DELETE FROM yds_words WHERE NOT ready'); return ok({}); }
+  if (body.step === 'add') {
+    const from = Number(body.from), words = Array.isArray(body.words) ? body.words : [];
+    if (!Number.isInteger(from) || from < 0 || from > 50000 || !words.length || words.length > 500) return fail(400, 'Geçersiz paket.');
+    const text = (v, n) => typeof v === 'string' && v.trim() && v.length <= n;
+    const clean = words.map((w, i) => {
+      const s = w && w.s;
+      if (!w || !text(w.en, 255) || !text(w.tr, 2000) || !(w.lv >= 1 && w.lv <= 5)) return null;
+      const good = Array.isArray(s) && text(s[0], 600) && s[0].split('_').length === 2 && text(s[1], 600) && Array.isArray(s[2]) && s[2].length === 3 && s[2].every(d => text(d, 120)) && text(s[3], 255);
+      return { pos: from + i, word: { en: w.en.trim(), tr: w.tr.trim(), lv: Math.round(w.lv), syn: (Array.isArray(w.syn) ? w.syn : []).filter(x => text(x, 120)).slice(0, 8), s: good ? s.slice(0, 4) : null } };
+    });
+    if (clean.includes(null)) return fail(400, `Dosyada eksik kayıt var (${from + clean.indexOf(null) + 1}. kelime).`);
+    await pool.query(`INSERT INTO yds_words (ready, pos, version, word) SELECT FALSE, x.pos, 0, x.word FROM jsonb_to_recordset($1::jsonb) AS x(pos int, word jsonb)
+      ON CONFLICT (ready, pos) DO UPDATE SET word = EXCLUDED.word`, [JSON.stringify(clean)]);
+    return ok({ added: clean.length });
+  }
+  if (body.step === 'finish') {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const n = (await client.query('SELECT COUNT(*)::int AS n FROM yds_words WHERE NOT ready')).rows[0].n;
+      if (!n || n !== Number(body.total)) { await client.query('ROLLBACK'); return fail(400, 'Liste eksik geldi, yeniden yükleyin.'); }
+      await client.query('DELETE FROM yds_words WHERE ready');
+      await client.query('UPDATE yds_words SET ready = TRUE, version = $1 WHERE NOT ready', [Date.now()]);
+      await client.query('COMMIT');
+      await log('yds_list', `${n} kelime`);
+      return ok({ total: n });
+    } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  }
+  return fail(400, 'Geçersiz işlem.');
+}
+
+module.exports = { get, save, admin };
