@@ -2294,25 +2294,109 @@ const WkCard = {
       </div>`;
   },
 
+  // Kartta görünen kısa anlam. Hiçbir şey SİLİNMEZ: kısalan anlamın tamamı "Daha fazla"da durur (more).
+  // Anlam başına bir satır (";"), satırda 2-3 karşılık (","), uzun parantezli açıklama ve "= İngilizcesi" gizli.
+  short(tr) {
+    const full = String(tr == null ? '' : tr).trim();
+    let depth = 0, broken = false;
+    for (const c of full) { if (c === '(') depth++; else if (c === ')' && --depth < 0) broken = true; }
+    if (broken || depth) return { lines: [full], more: false };
+    const cut = (text, sep) => {
+      const out = ['']; let d = 0;
+      for (const c of text) { if (c === '(') d++; else if (c === ')') d--; if (c === sep && !d) out.push(''); else out[out.length - 1] += c; }
+      return out.map(x => x.trim()).filter(Boolean);
+    };
+    const clean = (m) => {
+      const x = m.replace(/\s*\((?:[^()]|\([^()]*\))*\)(?![’'])/g, g => (g.trim().length > 24 || /[:=]/.test(g) ? '' : g)).trim();
+      return /^[\p{L}\p{N}(-]/u.test(x) ? x : m;
+    };
+    const lines = cut(full, ';').map(s => {
+      const parts = cut(cut(s, '=')[0] || s, ',').map(clean), verbs = parts.every(x => /m[ae]k(\s*\/.*)?$/.test(x));
+      // "enerji veren, ancak besleyici olmayan madde" gibi tek bir tanım virgülden bölünmez
+      const whole = !verbs && parts.some((x, i) => x.split(/\s+/).length > 5 || (i < parts.length - 1 && /\s\S*[ae]n$/.test(x)) || /^(ancak|ama|fakat|yani|özellikle|genellikle|ve|veya|ya da|bu)\s/i.test(x));
+      const n = whole ? parts.length : parts.slice(0, 3).join(', ').length <= 34 ? 3 : parts.slice(0, 2).join(', ').length <= 64 ? 2 : 1;
+      return parts.slice(0, n).join(', ');
+    });
+    const shown = lines.slice(0, lines.slice(0, 3).join('').length > 100 ? 2 : 3);
+    return shown.length ? { lines: shown, more: shown.join('; ') !== full } : { lines: [full], more: false };
+  },
+
+  // İlk anlam büyük, öbür anlamlar altında
+  meanHtml(tr, sizes) {
+    const [first, ...rest] = this.short(tr).lines;
+    // Satır sonu anlamların arasına gelsin ("elde / etmek" bölünmesin)
+    const parts = (x) => x.split(/, (?![^()]*\))/).map((m, i, all) => `<span>${trHtml(m)}${i < all.length - 1 ? ',' : ''}</span>`).join(' ');
+    return `<div class="wk-mean" style="font-size:${this.fit(first, sizes)}px">${parts(first)}</div>${rest.map(x => `<div class="wk-also">${parts(x)}</div>`).join('')}`;
+  },
+
+  info(word, level, repeat) {
+    const s = WordProgress.stageOf(word);
+    return `<div class="wk-info"><span>Seviye ${level}${repeat ? ' · Tekrar' : ''}</span><span class="wk-stage"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= s ? 'on' : ''}"></b>`).join('')}</i>${WordProgress.STAGE_NAMES[s]}</span></div>`;
+  },
+
   // İngilizce ön yüz: kelime, okunuş, dinle
   wordFront(word, listen) {
     const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
-    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<div class="wk-ipa">[${escapeHtml(word.ipa)}]</div>` : ''}</div>${listen}`;
+    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>
+      <div class="wk-say">${word.ipa ? `<span class="wk-ipa">[${escapeHtml(word.ipa)}]</span>` : ''}${listen}</div><div id="wk-hint"></div></div>`;
   },
 
-  // Arka yüz: kelime + anlamların TAMAMI + örnek cümle yeri (#wk-sent) + ek içerik
-  back(word, listen, extra) {
+  // Arka yüz: kelime + kısa anlam + örnek cümle yeri (#wk-sent). Anlamın tamamı ve extra "Daha fazla"da; foot hep görünür.
+  back(word, listen, extra = '', foot = '') {
+    const more = this.short(word.tr).more;
+    const label = more && extra ? 'Daha fazla' : more ? 'Anlamın tamamı' : 'Eş ve zıt anlamlılar';
     return `<div class="wk-strip"><b lang="en">${escapeHtml(word.en)}</b>${listen}</div>
               <div class="wk-body">
-                <div class="wk-mean" style="font-size:${this.fit(word.tr, [32, 28, 24, 21, 19])}px">${trHtml(word.tr)}</div>
+                <div class="wk-means">${this.meanHtml(word.tr, [34, 30, 26, 22, 20])}</div>
                 <div id="wk-sent"></div>
-                ${extra}
+                ${more || extra ? `<button type="button" class="wk-open" id="wk-more-btn" aria-expanded="false" aria-controls="wk-more"><span>${label}</span></button>
+                <div id="wk-more" hidden>${more ? `<h3>Anlamın tamamı</h3><p class="wk-full">${trHtml(word.tr)}</p>` : ''}${extra}</div>` : ''}
+                ${foot}
               </div>`;
   },
 
+  // Çeviri istenince açılır; açık bırakılırsa sonraki kartlarda da açık gelir
+  TR_KEY: 'wk_ceviri_v1',
+  get trOpen() { try { return localStorage.getItem(this.TR_KEY) === '1'; } catch (e) { return false; } },
+
   sentence(s) {
     const box = document.getElementById('wk-sent');
-    if (box && s) box.innerHTML = `<p class="wk-en" lang="en">${SentenceBank.filled(s)}</p><p class="wk-tr">${escapeHtml(s.tr)}</p>`;
+    if (!box || !s) return;
+    const open = this.trOpen;
+    box.innerHTML = `<p class="wk-en" lang="en">${SentenceBank.filled(s)}</p>
+      <div class="wk-ex"><button type="button" class="wk-open" id="wk-tr-btn" aria-expanded="${open}" aria-controls="wk-tr"><span>Türkçesi</span></button>
+        <button type="button" class="wk-sound" id="wk-sent-say" aria-label="Cümleyi dinle" title="Cümleyi dinle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FlashcardsGame.ICONS.sound}</svg></button></div>
+      <p class="wk-tr" id="wk-tr" ${open ? '' : 'hidden'}>${escapeHtml(s.tr)}</p>`;
+    document.getElementById('wk-sent-say').addEventListener('click', (e) => { if (e.detail) e.currentTarget.blur(); AudioService.speak(SentenceBank.plain(s)); });
+    this.toggler('wk-tr-btn', 'wk-tr', (on) => { try { localStorage.setItem(this.TR_KEY, on ? '1' : '0'); } catch (e) { /* yoksay */ } });
+    this.toggler('wk-more-btn', 'wk-more');
+  },
+
+  // Aç/kapat düğmesi: kart yeni boyunu alır, açılan bölüm görünür olur
+  toggler(btnId, boxId, then) {
+    const btn = document.getElementById(btnId), box = document.getElementById(boxId);
+    if (!btn || !box || btn.dataset.on) return;
+    btn.dataset.on = '1';
+    btn.addEventListener('click', (e) => {
+      const on = box.hidden;
+      box.hidden = !on;
+      btn.setAttribute('aria-expanded', String(on));
+      if (e.detail) btn.blur();
+      if (then) then(on);
+      this.size(true);
+      if (on) this.reveal(box);
+    });
+  },
+
+  // Kartın içinde alta kalan bölümü görünür yap: kart uzaması bittikten sonra yalnızca iç alan kayar
+  reveal(el) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      const box = el.closest('.wk-body');
+      if (!box) return;
+      const r = el.getBoundingClientRect(), b = box.getBoundingClientRect(), over = Math.min(r.bottom - b.bottom, r.top - b.top - 50);
+      if (over > 0) box.scrollBy({ top: over + 8, behavior: still ? 'auto' : 'smooth' });
+    }, still ? 0 : 320);
   },
 
   // Kartın boyu içeriği kadar: kapalıyken kelimeye, açıkken anlam + cümleye göre. Sığmayan kart içinde kayar.
@@ -2334,6 +2418,7 @@ const WkCard = {
 
   // Cevap dönerek değil, yerinde açılır; gizli yüz inert
   turn(flipped) {
+    this.toggler('wk-more-btn', 'wk-more');
     const card = document.getElementById('wk-card');
     document.getElementById('wk-flip').classList.toggle('flipped', flipped);
     card.querySelector('.wk-front').inert = flipped;
@@ -2352,13 +2437,18 @@ const WkCard = {
   },
 
   // Kaydırma ve dokunma. Cevap görülmeden kart kaydırılmaz; iptal (sayfa kaydırma, bildirim) cevap sayılmaz.
+  hold(card, e) {
+    card.classList.add('dragging');
+    try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+  },
+
   bind(card, { busy, flipped, swipe, tap }) {
     let drag = null;
     card.addEventListener('pointerdown', (e) => {
-      if (busy() || drag || e.button > 0 || e.target.closest('button')) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, far: 0, t: performance.now() };
-      card.classList.add('dragging');
-      try { card.setPointerCapture(e.pointerId); } catch (err) { /* yoksay */ }
+      if (busy() || drag || e.button > 0) return;
+      // Düğmenin üstünden de kaydırılır; parmak oynamazsa düğmenin kendi dokunuşu geçerlidir
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, far: 0, t: performance.now(), btn: e.target.closest('button') };
+      if (!drag.btn) this.hold(card, e);
     });
     card.addEventListener('pointermove', (e) => {
       const d = drag;
@@ -2366,6 +2456,11 @@ const WkCard = {
       d.dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       d.far = Math.max(d.far, Math.hypot(d.dx, dy));
+      if (d.btn && !d.held) {
+        if (d.far < 12) return;
+        d.held = true;
+        this.hold(card, e);
+      }
       if (flipped()) this.pull(d.dx, dy);
     });
     const end = (e) => {
@@ -2380,7 +2475,7 @@ const WkCard = {
         return;
       }
       this.pull(0, 0);
-      if (up && d.far < 8 && !TapGuard.blocks(e)) tap();
+      if (up && !d.btn && d.far < 8 && !TapGuard.blocks(e)) tap();
     };
     card.addEventListener('pointerup', end);
     card.addEventListener('pointercancel', end);
@@ -2524,17 +2619,6 @@ class FlashcardsGame {
     this.on('fc-start', () => this.startDeck());
   }
 
-  // Kartın içinde alta kalan satırı görünür yap: kart uzaması bittikten sonra yalnızca iç alan kayar
-  reveal(el) {
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(() => {
-      const box = el.closest('.wk-body');
-      if (!box) return;
-      const over = el.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-      if (over > 0) box.scrollBy({ top: over + 8, behavior: still ? 'auto' : 'smooth' });
-    }, still ? 0 : 320);
-  }
-
   pickDir() {
     const d = this.settings.dir;
     if (d === 'mixed') return Math.random() < 0.5 ? 'en-tr' : 'tr-en';
@@ -2613,13 +2697,13 @@ class FlashcardsGame {
     updateGameScore(this.knownCount);
 
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
-    const front = `<div class="wk-info"><span>Seviye ${this.levelOf(word)}${entry.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(word)]}</span></div>
+    const front = `${WkCard.info(word, this.levelOf(word), entry.repeat)}
               ${enFront ? WkCard.wordFront(word, listen)
-                : `<div class="wk-ask"><div class="wk-mean" style="font-size:${WkCard.fit(askTr(word), [40, 34, 28, 22, 18])}px">${trHtml(askTr(word))}</div></div>`}`;
+                : `<div class="wk-ask"><div>${WkCard.meanHtml(askTr(word), [40, 34, 28, 22, 20])}</div><div id="wk-hint"></div></div>`}`;
     const next = [1, 2].map(d => this.queue[this.currentIndex + d] && this.queue[this.currentIndex + d].word);
     const ok = this.frame(this.barHtml(),
       `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`,
-      WkCard.html({ word, next, front, back: WkCard.back(word, listen, this.synonymsHtml(word) + hardWordLearnButtonHtml(word)), know: 'Biliyorum', hard: 'Zorlandım' }), '');
+      WkCard.html({ word, next, front, back: WkCard.back(word, listen, this.synonymsHtml(word), hardWordLearnButtonHtml(word)), know: 'Biliyorum', hard: 'Zorlandım' }), '');
     if (!ok) return;
     if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     this.fillSentence();
@@ -2636,7 +2720,21 @@ class FlashcardsGame {
     if (!entry.sentence) entry.sentence = SentenceBank.get(entry.word);
     if (!entry.sentence) return;
     WkCard.sentence(entry.sentence);
+    this.renderHint();
     this.size();
+  }
+
+  // Ön yüzde istenirse aynı cümle: anlamı cümleden çıkarma alıştırması. Türkçe→İngilizcede cevap boşluktur.
+  renderHint() {
+    const box = document.getElementById('wk-hint'), entry = this.entry, s = entry.sentence;
+    if (!box || !s) return;
+    if (!entry.hint) {
+      box.innerHTML = '<button type="button" class="wk-open" id="wk-hint-btn"><span>Cümlede gör</span></button>';
+      this.on('wk-hint-btn', () => { entry.hint = true; this.renderHint(); this.size(); });
+      return;
+    }
+    const [a, b] = s.text.split('_');
+    box.innerHTML = `<p class="wk-en" lang="en">${entry.dir === 'en-tr' ? SentenceBank.filled(s) : `${escapeHtml(a)}<u aria-label="boşluk">&emsp;&emsp;&emsp;</u>${escapeHtml(b)}`}</p>`;
   }
 
   size() { WkCard.size(this.isFlipped); }
@@ -2684,7 +2782,7 @@ class FlashcardsGame {
       const out = document.getElementById('wk-syn-tr');
       out.textContent = `${b.dataset.en}: ${keepSuffix(b.dataset.tr)}`;
       this.size();
-      this.reveal(out);
+      WkCard.reveal(out);
     }));
 
     WkCard.bind(card, { busy: () => this.busy, flipped: () => this.isFlipped,
@@ -2710,14 +2808,14 @@ class FlashcardsGame {
   check() {
     const entry = this.entry, w = entry && entry.word;
     if (this.busy || this.isFlipped || !w || !WordProgress.canClaim(w)) return;
-    const toTr = entry.dir === 'en-tr', text = (x) => (toTr ? askTr(x) : x.en);
+    const toTr = entry.dir === 'en-tr', kisa = (x) => WkCard.short(askTr(x)).lines.join('; '), text = (x) => (toTr ? kisa(x) : x.en);
     entry.checked = true;
     clearTimeout(this.speakTimer);
     const opts = shuffleArray([{ text: text(w), ok: true }, ...pickDistractorWords(WordStore.getQuizDistractorPool(), w, 3, toTr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false }))]);
     AudioService.playSfx('click');
     if (!this.frame(this.barHtml(), '', `
       <div class="wk-page fc-check">
-        <h1 ${toTr ? 'lang="en"' : ''} style="font-size:${WkCard.fit(toTr ? w.en : askTr(w), [44, 34, 28, 24, 20])}px">${toTr ? escapeHtml(w.en) : trHtml(askTr(w))}</h1>
+        <h1 ${toTr ? 'lang="en"' : ''} style="font-size:${WkCard.fit(toTr ? w.en : kisa(w), [44, 34, 28, 24, 20])}px">${toTr ? escapeHtml(w.en) : trHtml(kisa(w))}</h1>
         <p id="fc-check-ask" role="status">${toTr ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?'}</p>
         <div class="mq-opts" id="fc-check-opts">${opts.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${toTr ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}</div>
       </div>`, '<button type="button" id="fc-check-skip" class="wk-dark">Emin değilim</button>')) return;
@@ -4382,7 +4480,8 @@ const SentenceBank = {
   filled(s) {
     const [a, b] = s.text.split('_');
     return `${escapeHtml(a)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, a))}</b>${escapeHtml(b)}`;
-  }
+  },
+  plain(s) { const [a, b] = s.text.split('_'); return a + FillBlanksGame.prototype._cased(s.answer, a) + b; }
 };
 
 // Boşluk Doldurma (2D, .mq + .fb): cümle + dört şık; seçim ekranında Alıştırma / Mini deneme.
@@ -6499,7 +6598,7 @@ class StubbornReviewGame extends ReviewCenterGame {
     const mix = other ? `<div class="rv-mix-box"><h3>Bunu şununla karıştırıyorsunuz</h3><div class="rv-pair">${side(word)}${side(other)}</div></div>` : '';
     if (!this.frame(this.levelOf(word), `
       <div class="mq-up mq-head">${this._topHtml()}</div>
-      ${WkCard.html({ word, next: [], front: '<div class="wk-ask"></div>', back: WkCard.back(word, listen, mix), know: '', hard: '' })}
+      ${WkCard.html({ word, next: [], front: '<div class="wk-ask"></div>', back: WkCard.back(word, listen, '', mix), know: '', hard: '' })}
       <button type="button" class="mq-main" id="st-continue">Devam</button>`)) return;
     WkCard.sentence(SentenceBank.get(word));
     WkCard.turn(true);
@@ -7303,7 +7402,7 @@ class StepByStepLessonsGame extends MqScreen {
     this._saveOpen();
     const d = this.deck[this.cardIndex], w = d.word, total = this.deck.length;
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
-    const front = `<div class="wk-info"><span>Seviye ${this.levelOf(w)}${d.repeat ? ' · Tekrar' : ''}</span><span>${WordProgress.STAGE_NAMES[WordProgress.stageOf(w)]}</span></div>
+    const front = `${WkCard.info(w, this.levelOf(w), d.repeat)}
               ${WkCard.wordFront(w, listen)}`;
     const next = [1, 2].map(k => this.deck[this.cardIndex + k] && this.deck[this.cardIndex + k].word);
     this.frame(this.levelOf(w), `
@@ -7313,7 +7412,7 @@ class StepByStepLessonsGame extends MqScreen {
           <span class="mq-no" aria-label="Kart ${this.cardIndex + 1} / ${total}">${this.cardIndex + 1}/${total}</span>
           <button type="button" class="mq-round" id="lesson-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button></div>
       </div>
-      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, hardWordLearnButtonHtml(w)), know: 'Öğrendim', hard: 'Tekrar' })}
+      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, '', hardWordLearnButtonHtml(w)), know: 'Öğrendim', hard: 'Tekrar' })}
       <div class="wk-foot" id="wk-foot"></div>
       <div class="ls-skip">${!d.repeat && WordProgress.canClaim(w) ? '<button type="button" id="lesson-claim-btn" class="wk-link">Zaten biliyorum</button>' : ''}<button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
     if (window.lucide) window.lucide.createIcons();

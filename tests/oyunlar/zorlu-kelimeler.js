@@ -24,8 +24,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   let r=await G(()=>{const g=currentGameInstance,c=document.getElementById('wk-card'); return {n:g.deck.length,no:document.querySelector('.mq-no').textContent,main:document.getElementById('diff-main-btn').textContent,back:c.querySelector('.wk-back').inert,prev:document.getElementById('diff-prev-btn').disabled,blame:/yanlış/i.test(txt()),level:!!c.dataset.level,head:document.getElementById('active-game-title').textContent};});
   ok(r.n===3&&r.no==='1/3'&&r.main==='Anlamını gör'&&r.back&&r.prev&&!r.blame&&r.level,'ön yüz: 1/3, "Anlamını gör", yanlış sayısı yazılmaz',r);
   await tik('#diff-main-btn'); await p.click('#diff-main-btn');
-  r=await G(()=>{const g=currentGameInstance,c=document.getElementById('wk-card'); return {i:g.currentIndex,back:!c.querySelector('.wk-back').inert,tr:c.querySelector('.wk-mean').textContent.replace(/\u2060/g,'')===g.word.tr,syn:!!c.querySelector('.wk-syn,.learned-hard-btn'),main:document.getElementById('diff-main-btn').textContent};});
-  ok(r.i===0&&r.back&&r.tr&&!r.syn&&r.main==='Sonraki','arka yüz: anlamların tamamı, eş anlamlı yok; çift dokunuş kartı atlatmaz',r);
+  r=await G(()=>{const g=currentGameInstance,c=document.getElementById('wk-card'); return {i:g.currentIndex,back:!c.querySelector('.wk-back').inert,tr:c.querySelector('.wk-means').textContent.replace(/\u2060/g,'')===WkCard.short(g.word.tr).lines.join(''),syn:!!c.querySelector('.wk-syn,.learned-hard-btn'),main:document.getElementById('diff-main-btn').textContent};});
+  ok(r.i===0&&r.back&&r.tr&&!r.syn&&r.main==='Sonraki','arka yüz: kısa anlam, eş anlamlı yok; çift dokunuş kartı atlatmaz',r);
   await tik('#diff-main-btn'); r=await G(()=>[currentGameInstance.currentIndex,document.querySelector('.mq-no').textContent]); ok(r[0]===1&&r[1]==='2/3','"Sonraki" ilerler',r);
   await tik('#diff-prev-btn'); ok(await G(()=>currentGameInstance.currentIndex===0),'"Önceki" döner');
   await tik('#diff-main-btn'); await tik('#diff-main-btn');   // 2. karta

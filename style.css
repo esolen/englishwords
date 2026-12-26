@@ -368,21 +368,43 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 @keyframes wk-open { from { opacity: 0; transform: translateY(12px); } }
 .wk-info { flex: none; display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; color: var(--soluk); }
 .wk-ask { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; padding: 12px 0; text-align: center; }
+.wk-stage { display: inline-flex; align-items: center; gap: 8px; }
+.wk-stage i { display: inline-flex; gap: 4px; }
+.wk-stage i b { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--soluk); }
+.wk-stage i b.on { background: var(--soluk); }
 .wk-ask > :first-child { margin-top: auto; }
 .wk-ask > :last-child { margin-bottom: auto; }
 .wk-word { font-weight: 700; line-height: 1.12; font-size: min(var(--max), calc((min(100vw, 460px) - 96px) / (var(--len) * .6))); }
-.wk-ipa { margin-top: 8px; font-size: 17px; }
-.wk-mean { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.wk-front > .wk-sound { align-self: center; }
-.wk-strip { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 26px; padding: 16px 0 10px; border-bottom: 1.5px solid var(--cizgi); }
-.wk-strip b { flex: 1; min-width: 0; font-weight: 700; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
-.wk-strip .wk-sound { margin-right: -10px; }
+.wk-say { display: flex; align-items: center; justify-content: center; gap: 10px; padding-top: 10px; }
+.wk-ipa { font-size: 17px; color: var(--soluk); }
+.wk-card .wk-say .wk-sound { background: color-mix(in srgb, var(--cizgi) 50%, var(--kart)); }
+.wk-mean { font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.wk-also { padding-top: 6px; font-size: 19px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+.wk-mean span, .wk-also span { display: inline-block; max-width: 100%; }
+.wk-means { text-align: center; }
+/* Kartın içindeki aç/kapat düğmesi */
+.wk-open { align-self: center; min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 600; color: var(--soluk); }
+.wk-open span { border-bottom: 2px solid var(--cizgi); padding-bottom: 2px; }
+.wk-open[aria-expanded]::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 4px 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wk-open[aria-expanded="true"]::after { margin-bottom: 0; transform: rotate(-135deg); }
+#wk-hint .wk-en { padding-top: 12px; text-align: center; text-wrap: balance; }
+#wk-hint u { text-decoration: none; border-bottom: 3px solid var(--soluk); }
+#wk-more h3 { padding: 6px 0 2px; font-size: 15px; font-weight: 600; color: var(--soluk); }
+.wk-full { font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+.wk-strip { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 26px; padding: 18px 0 0 24px; }
+.wk-strip b { min-width: 0; font-weight: 700; font-size: 24px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; color: var(--soluk); }
 /* pan-y burada da şart: kendi kayan alanında tarayıcı yana kaydırmayı kendine alıyordu */
-.wk-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 18px 26px 10px; display: flex; flex-direction: column; }
+.wk-body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 10px 26px 10px; display: flex; flex-direction: column; }
 .wk-body > * { flex: none; }
-.wk-en { padding-top: 18px; font-size: 18.5px; line-height: 1.45; }
-.wk-en b { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
-.wk-tr { padding-top: 6px; font-size: 17px; line-height: 1.45; color: var(--soluk); }
+/* Örnek cümle kendi kutusunda; kelimenin altı fosforlu kalemle çizilmiş gibi */
+#wk-sent:not(:empty) { margin-top: 18px; padding: 14px 16px 4px; border-radius: 14px; background: color-mix(in srgb, #fff 62%, var(--kart)); }
+.wk-en { font-size: 18.5px; line-height: 1.5; }
+.wk-en b { font-weight: 700; padding: 1px 3px; margin: 0 -1px; border-radius: 4px; background: linear-gradient(var(--cizgi), var(--cizgi)) no-repeat 0 0 / 100% 100%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.wk-flip.flipped .wk-back .wk-en b { animation: wk-mark .45s .3s cubic-bezier(.4,0,.2,1) backwards; }
+@keyframes wk-mark { from { background-size: 0 100%; } }
+.wk-ex { display: flex; align-items: center; justify-content: space-between; margin: 0 -10px; }
+#wk-sent .wk-tr { padding-bottom: 10px; }
+.wk-tr { font-size: 17px; line-height: 1.45; color: var(--soluk); }
 .wk-syn { padding-top: 12px; }
 .wk-syn h3 { font-size: 15px; font-weight: 600; padding: 8px 0 6px; color: var(--soluk); }
 .wk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -458,12 +480,12 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
   .wk-top { padding-top: 6px; }
   .wk-scene { margin-top: 4px; margin-bottom: 26px; }
   .wk-front { padding: 18px 22px 14px; }
-  .wk-strip { margin: 0 22px; padding-top: 12px; }
-  .wk-body { padding: 14px 22px 8px; }
+  .wk-strip { margin: 0 22px; padding-top: 14px; }
+  .wk-body { padding: 8px 22px 8px; }
   .wk-foot { padding-bottom: 14px; }
   .wk-foot button { min-height: 52px; }
 }
-@media (prefers-reduced-motion: reduce) { .wk-next, .wk-card, .wk-face { transition: none; } .wk-flip.flipped .wk-body > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wk-next, .wk-card, .wk-face { transition: none; } .wk-flip.flipped .wk-body > *, .wk-flip.flipped .wk-back .wk-en b { animation: none; } }
 
 /* ============================================================================
    TAM EKRAN 2D OYUN ÇERÇEVESİ (.mq): Çoktan Seçmeli, Zamana Karşı — 2D, ana ekranla aynı deniz mavisi (--hs-*); çerçeveli şıklar

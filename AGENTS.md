@@ -264,7 +264,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Zorlu Kelimeler (`difficult-words`, `DifficultWordsGame`, `.dg`, 2D)
 
-- Kelimeler → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → anlamların tamamı + cümle (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
+- Kelimeler → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → kısa anlam + cümle, tamamı "Daha fazla"da (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
 - **İlerleme kaydı YAZMAZ;** yalnızca "Listeden çıkar" (`#diff-mastered-btn`, `learnHardWord`) listeyi değiştirir, bildirim kelimenin adını yazmaz. Tur açılıştaki listeyle döner (`deck`; `words` adını vermeyin, `resetModuleCaches` ezer).
 - Bitiş: "Hepsine baktınız." / "Zorlu listeniz boş." → "Günlük tekrara geç". Test: `tests/oyunlar/zorlu-kelimeler.js`.
 
@@ -497,7 +497,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Kullanıcı bir kelimenin anlamlarını `turkish` alanına virgül/noktalı virgülle girer ("doğru, kesin; tam").
   Ekranda **her zaman tamamı** gösterilir: `split(',')[0]` gibi ilk anlamı alan ya da karakter sayısıyla
-  kesen (`…`) kod EKLEMEYİN. 
+  kesen (`…`) kod EKLEMEYİN. Tek istisna kelime kartıdır (`WkCard.short`, kullanıcı isteği): kısa anlam görünür, tamamı "Daha fazla"dadır.
 - Soru ve şıklarda Türkçe metin `askTr(word)` ile basılır: "(çoğul: diagnoses) teşhis" gibi parantezlerde İngilizce kelimenin kendisi "…"
   olur (cevabı ele vermesin). Açıklama, liste ve kart arkasında her zaman `w.tr` (tamamı).
 - `meaningSet(tr)` anlamları yalnızca KARŞILAŞTIRMA için ayrıştırır (virgül, `;`, `/`, parantez içi yok sayılır).
@@ -537,7 +537,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
 - **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.
-- Arka yüz: kelime + anlamların TAMAMI + `SentenceBank` cümlesi (yoksa boş) + eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı kartın içinde yazar.
+- **Kart sade açılır, fazlası istenince gelir** (kullanıcı isteği: uzun açıklama, parantez ve çeviri kalabalık yapıyordu; silinmez, gizlenir). Arka yüz: kelime + kısa anlam (`WkCard.short`: `;` başına satır, en çok 3; satırda 2-3 karşılık;
+  24 karakterden uzun parantez ve "= İngilizcesi" gizli; tek tanım virgülden bölünmez) + İngilizce `SentenceBank` cümlesi (kelime boyalı, "Türkçesi" ve dinle düğmesi) + "Daha fazla" (anlamın tamamı, eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı yazar).
+  Çeviri tercihi cihazda kalır (`wk_ceviri_v1`), "Daha fazla" her kartta kapalı gelir. Aç/kapat düğmesi `WkCard.toggler` ile bağlanır (boyu ve kaymayı o ayarlar). Kısaltma yalnızca GÖRÜNÜMDÜR; veri, soru, şık ve açıklamalar tam anlamı kullanır.
+  Ön yüzde "Cümlede gör": aynı cümle çevirisiz (TR→EN'de cevap boşluktur). İlerleme noktaları (`WkCard.info`) aşamayı gösterir, adı yanında yazar.
   Uzun metin `fit()` ile küçülür, sığmazsa kart içinde kayar; kayan alanlarda `touch-action: pan-y` şart (yoksa parmakla kaydırma çalışmaz).
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur (aktif havuz + `levelOf`);
   seçili modda kelime yoksa düğme kapalıdır ve "Rastgele" kullanılır. "Zorlandıklarım" destesi moda bakmaz.
