@@ -378,6 +378,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Cihazda `_<uid>` ile biten bütün anahtarlar ve internetsiz kopya silinir (`_deleted`); kişiye özel yeni anahtar bu biçimde adlandırılmalı.
 - `gizlilik.html` tek başına durur (girişsiz açılır, `#hesap-silme` bölümü Play Store'a verilen silme adresidir). Yeni bir bilgi saklanır ya da dış hizmet eklenirse bu sayfa da güncellenir. Test: `tests/oyunlar/hesap-silme.js`.
 
+## Uygulama simgesi
+
+- `icon-192/512.png` ve `icon-maskable-512.png` (telefon kenarını keser; çizim ortada kalır) `node .claude/planlar/simge/uret.js` ile üretilir: deniz mavisi zemin, üç kelime kartı, "Aa". Susamuru simgeye KONMAZ. Değişince `manifest.json` ve `index.html`'deki `?v=` artar. Test: `simge`. Eksikler: `.claude/planlar/play-store-denetimi.md`.
+
 ## "Hata bildir" (`word_reports`)
 
 - Kelime kartı penceresinde (`#word-sheet` → `askReport` / `sendReport`): Anlamı / Örnek cümlesi / Yazımı yanlış. Serbest metin YOK; "ses" nedeni yok (sesi cihaz okur, düzeltilemez). Yalnızca kütüphane kelimesinde (`isLibrary`) çıkar.

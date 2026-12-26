@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2.43.0';
+const CACHE_VERSION = 'v2.44.0';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -59,7 +59,7 @@ async function fromCache(request, external, page) {
 // İlk ziyaretten sonra internetsiz açılabilsin: adresler index.html'den okunur (sürümler hep uyumlu kalır).
 // Bir dosya inmezse kurulum bozulmaz.
 async function precache() {
-  const urls = ['/manifest.json', '/icon-192.png', '/icon-512.png', '/vendor/atkinson-latin.woff2', '/vendor/atkinson-latin-ext.woff2'];
+  const urls = ['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/vendor/atkinson-latin.woff2', '/vendor/atkinson-latin-ext.woff2'];
   let page = null;
   try {
     page = await fetch('/index.html', { cache: 'reload' });

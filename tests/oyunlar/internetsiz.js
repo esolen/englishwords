@@ -179,7 +179,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await q.waitForFunction(async()=>(await caches.match('/icon-512.png'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')),null,{timeout:8000});
   const list=()=>G(q,async()=>{const o={};for(const n of await caches.keys())o[n]=(await (await caches.open(n)).keys()).map(r=>r.url);return o});
   let cs=await list(); const local=Object.entries(cs).find(([n])=>n.startsWith('kelime-ezber-cache-'))[1], cdn=cs['kelime-ezber-cdn']||[];
-  ok(['/','/index.html','/manifest.json?v=2.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&['style.css','vendor/tailwind.css','vendor/ikonlar.js'].every(f=>local.some(x=>x.includes('/'+f+'?v='))),'yerel dosyalar ilk kurulumda saklanır',local);
+  ok(['/','/index.html','/manifest.json?v=3.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&['style.css','vendor/tailwind.css','vendor/ikonlar.js'].every(f=>local.some(x=>x.includes('/'+f+'?v='))),'yerel dosyalar ilk kurulumda saklanır',local);
   ok(cdn.length>0&&cdn.every(u=>/fonts\.|jsdelivr/.test(u)),'dışarıdan yalnızca yazı tipi gelir, ayrı depoda',cdn);
   await reload(q); await ready(q);
   // sorgulu sayfa açılışı saklanmaz
