@@ -374,7 +374,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-stage i b.on { background: var(--soluk); }
 .wk-ask > :first-child { margin-top: auto; }
 .wk-ask > :last-child { margin-bottom: auto; }
-.wk-word { font-weight: 700; line-height: 1.12; font-size: min(var(--max), calc((min(100vw, 460px) - 96px) / (var(--len) * .6))); }
+.wk-word { text-wrap: balance; font-weight: 700; line-height: 1.12; font-size: min(var(--max), calc((min(100vw, 460px) - 96px) / (var(--len) * .6))); }
 .wk-say { display: flex; align-items: center; justify-content: center; gap: 10px; padding-top: 10px; }
 .wk-ipa { font-size: 17px; color: var(--soluk); }
 .wk-card .wk-say .wk-sound { background: color-mix(in srgb, var(--cizgi) 50%, var(--kart)); }
