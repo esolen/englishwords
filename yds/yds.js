@@ -625,15 +625,41 @@ WordProgress.record = function (word, correct, gameType, skillOverride, now = Da
   return out;
 };
 
-// Yönetim paneli → Kütüphane: YDS listesini yükleme. Uygulamanın kelimelerine dokunmaz.
+// Ortak kütüphaneyi yüklenen listeyle değiştirir. Önce eski liste yedek dosyası olarak iner ("Sözlükten içe aktar" ile geri yüklenebilir).
+async function replaceLibrary(panel) {
+  const out = $('yds-file-status');
+  let total = 0;
+  try {
+    const d = await (await apiFetch('/api/words?yds=liste')).json();
+    total = (d.words || []).length;
+  } catch (e) { /* aşağıda söylenir */ }
+  if (!total) { out.textContent = 'Önce listeyi yükleyin.'; return; }
+  const old = panel.library;
+  panel.dialog('Kelimeleri değiştir', `
+    <p>Kütüphanedeki <b>${num(old.length)}</b> kelime silinecek, yerine listedeki <b>${num(total)}</b> kelime gelecek. Bütün kullanıcılar için geçerli.</p>
+    <p class="admin-note">Silinmeden önce eski liste <b>eski-kelimeler.json</b> olarak iner; dosyayı saklayın. İlerleme kayıtları silinmez.</p>
+    <p class="admin-note">Onaylamak için <b>DEĞİŞTİR</b> yazın:</p><input id="yds-confirm" class="admin-input" autocomplete="off">`, async (dlg) => {
+    if (!/^de[ğg][iıİI]şt[iıİI]r$/i.test(dlg.querySelector('#yds-confirm').value.trim())) throw new Error('Onay için DEĞİŞTİR yazın.');
+    if (old.length) panel.saveJson('eski-kelimeler.json', { format: 1, entries: old.map(w => ({ en: w.english, tr: w.turkish, syn: w.synonyms || [], ant: w.antonyms || [], core: true })) });
+    const r = await panel.call('yds_list', { step: 'replace', total });
+    showToast(`${num(r.total)} kelime yüklendi.`, 'success');
+    await panel.renderLibrary(true);
+    if ($('yds-file-status')) $('yds-file-status').textContent = `${num(r.removed)} eski kelime kaldırıldı, ${num(r.total)} kelime geldi.`;
+    if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
+  }, 'Değiştir', true);
+}
+
+// Yönetim paneli → Kütüphane: YDS listesini yükleme.
 const adminLibrary = AdminPanel.renderLibrary;
 AdminPanel.renderLibrary = async function () {
   const r = await adminLibrary.apply(this, arguments);
   const last = $('lib-import-status') && $('lib-import-status').closest('.admin-section');
   if (last && !$('yds-file')) {
     last.insertAdjacentHTML('afterend', `<div class="admin-section"><h5>YDS sekmesinin listesi</h5>
-      <p class="admin-note">Yalnızca YDS sekmesi kullanır; kütüphanedeki kelimeler <b>değişmez</b>. Yeni dosya eskisinin yerine geçer, ilerleme silinmez.</p>
-      <input type="file" id="yds-file" class="admin-input mt-2" accept=".json,application/json"><div id="yds-file-status" class="admin-import-status" role="status"></div></div>`);
+      <p class="admin-note">Dosya yüklemek yalnızca YDS sekmesini değiştirir; kütüphanedeki kelimeler aynı kalır. Yeni dosya eskisinin yerine geçer, ilerleme silinmez.</p>
+      <input type="file" id="yds-file" class="admin-input mt-2" accept=".json,application/json"><div id="yds-file-status" class="admin-import-status" role="status"></div>
+      <button type="button" id="yds-replace" class="admin-btn danger mt-2">Uygulamanın kelimelerini bu listeyle değiştir</button></div>`);
+    $('yds-replace').addEventListener('click', () => replaceLibrary(this));
     $('yds-file').addEventListener('change', async (e) => {
       const file = e.target.files[0], out = $('yds-file-status'), say = (t) => { if (out) out.textContent = t; };
       if (!file) return;

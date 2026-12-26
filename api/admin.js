@@ -67,7 +67,7 @@ module.exports = async function handler(req, res) {
     const ok = (data) => res.status(200).json(Object.assign({ success: true }, data));
     const fail = (code, error) => res.status(code).json({ success: false, error });
 
-    if (action === 'yds_list') return await ydsSekme.admin(pool, body, ok, fail, (a, t) => logAction(pool, admin, a, t, ''));
+    if (action === 'yds_list') return await ydsSekme.admin(pool, body, ok, fail, (a, t) => logAction(pool, admin, a, t, ''), libraryId);
 
     // ------------------------------------------------------------------ özet
     if (action === 'overview') {

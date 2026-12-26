@@ -125,5 +125,17 @@ const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me'
   const c2=await b.newContext({serviceWorkers:'block',viewport:{width:900,height:800}}), a=await c2.newPage(); a.setDefaultTimeout(8000); await a.route(/fonts\.|jsdelivr/,x=>x.fulfill({body:''})); await a.goto(ROOT+'/'); await a.fill('#gate-username','yonetici'); await a.fill('#gate-password',sifre); await a.click('#gate-auth-submit-btn'); await a.waitForFunction(()=>AuthStore.wordState==='hazir'); await a.evaluate(()=>{AdminPanel.open(); });
   await a.evaluate(()=>AdminPanel.showTab?AdminPanel.showTab('library'):document.querySelector('[data-tab="library"]').click()); await a.waitForSelector('#yds-file',{state:'attached'});
   await a.setInputFiles('#yds-file',{name:'x.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')}); await a.waitForFunction(()=>/değil/.test(document.getElementById('yds-file-status').textContent)); await a.setInputFiles('#yds-file',{name:'y.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'yds-1',words:liste}))}); await a.waitForFunction(()=>/900 kelime yüklendi/.test(document.getElementById('yds-file-status').textContent)); ok(true,'panelden dosya yüklenir, yanlış dosya reddedilir');
+  // kütüphaneyi listeyle değiştirme: onay, yedek, cümle ve seviye
+  ok((await post('admin',{action:'yds_list',step:'replace',total:900},t1))[0]===403&&(await post('admin',{action:'yds_list',step:'replace',total:5},yon))[0]===400,'değiştirmeyi yalnızca yönetici, doğru sayıyla yapar');
+  const eski=(await post('admin',{action:'library_list'},yon))[1].words.length;
+  await a.click('#yds-replace'); await a.waitForSelector('#yds-confirm'); await a.fill('#yds-confirm','evet'); await a.getByRole('button',{name:'Değiştir',exact:true}).click(); await a.waitForTimeout(400);
+  ok((await post('admin',{action:'library_list'},yon))[1].words.length===eski,'onay yazılmadan hiçbir kelime silinmez');
+  const indir=a.waitForEvent('download'); await a.fill('#yds-confirm','DEĞİŞTİR'); await a.getByRole('button',{name:'Değiştir',exact:true}).click();
+  const yedek=JSON.parse(require('fs').readFileSync(await (await indir).path(),'utf8')); ok(yedek.entries.length===eski,'eski liste yedek dosyası olarak iner',[yedek.entries.length,eski]);
+  await a.waitForFunction(()=>/900 kelime geldi/.test((document.getElementById('yds-file-status')||{}).textContent||''));
+  const yeniW=(await get('words',t1))[1].words.filter(w=>w.library), c1=(await get('words?sentences=1',t1))[1].sentences;
+  ok(yeniW.length===900&&c1.length===liste.filter(w=>w.s).length&&yeniW.every(w=>w.yds_level===liste.find(x=>x.en===w.english).lv),'kütüphane yeni liste, cümle ve seviye geldi',[yeniW.length,c1.length]);
+  const ornek=liste.find(w=>w.s);
+  ok(await a.evaluate(async([en,c])=>{await AuthStore.fetchUserWords();SentenceBank.map=null;await SentenceBank.load();const s=SentenceBank.get({en});return !!s&&s.text===c;},[ornek.en,ornek.s[0]]),'oyunlar veritabanındaki cümleyi kullanır');
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.stack.replace(/\n/g,' ~ ').slice(0,1200));process.exit(1)});

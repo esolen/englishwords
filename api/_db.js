@@ -75,6 +75,9 @@ async function ensureTables() {
       END IF;
     END $$;
 
+    -- Kelimeye özel cümle [cümle, çeviri, [3 çeldirici], cevap]; sentences.json'daki kaydın önüne geçer
+    ALTER TABLE user_words ADD COLUMN IF NOT EXISTS sentence JSONB;
+
     CREATE INDEX IF NOT EXISTS idx_user_words_yds_level ON user_words(user_id, yds_level);
 
     CREATE TABLE IF NOT EXISTS user_statistics (
@@ -436,6 +439,13 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
   return r.rows.filter(w => !w.is_library || !own.has(key(w)));
 }
 
+// Kütüphanenin ve kullanıcının kendi kelimelerine yazılı cümleler: [[english, [cümle, çeviri, çeldiriciler, cevap]]]
+async function fetchSentences(pool, userId) {
+  const libraryId = await getLibraryOwnerId(pool);
+  const r = await pool.query('SELECT english, sentence FROM user_words WHERE (user_id = $1 OR user_id = $2) AND sentence IS NOT NULL', [userId, libraryId || userId]);
+  return r.rows.map(x => [x.english, x.sentence]);
+}
+
 // ---------------------------------------------------------------------------
 // KELİME HAFIZA MOTORU (word_progress)
 // Hesaplama istemcide yapılır (app.js → WordProgress); sunucu kullanıcının kendi
@@ -621,6 +631,7 @@ module.exports = {
   getLibraryOwnerId,
   saveReport,
   fetchVisibleWords,
+  fetchSentences,
   fetchProgress,
   saveProgress
 };

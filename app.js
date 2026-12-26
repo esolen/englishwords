@@ -4453,12 +4453,20 @@ class MatchingGame extends MqScreen {
 const SentenceBank = {
   map: null,
   loading: null,
+  partial: false,   // veritabanındaki cümleler alınamadı: sonraki açılışta yeniden denenir
   load() {
-    if (this.map) return Promise.resolve(this.map);
+    if (this.map && !this.partial) return Promise.resolve(this.map);
     if (!this.loading) {
-      this.loading = fetch('sentences.json')
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(j => { this.map = new Map(Object.entries(j)); return this.map; })
+      // Kelimeye veritabanında yazılı cümle varsa dosyadakinin önüne geçer (anlamı o kelimeye göredir)
+      const own = AuthStore.user ? apiFetch('/api/words?sentences=1').then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
+      this.loading = Promise.all([fetch('sentences.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), own])
+        .then(([j, d]) => {
+          const map = new Map(Object.entries(j));
+          this.partial = !!AuthStore.user && !(d && d.sentences);
+          ((d && d.sentences) || []).forEach(([en, s]) => map.set(this._key({ en }), [s]));
+          this.map = map; this.loading = null;
+          return map;
+        })
         .catch(e => { console.warn('Cümleler yüklenemedi:', e); this.loading = null; return new Map(); });
     }
     return this.loading;

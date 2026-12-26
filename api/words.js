@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences } = require('./_db');
 const { requireUser } = require('./_auth');
 const { levelOf } = require('./_levels');
 const ydsSekme = require('./_yds-sekme');
@@ -53,6 +53,11 @@ module.exports = async function handler(req, res) {
     // Yalnızca ilerleme: uzun süre açık kalan uygulama başka cihazdaki çalışmayı buradan alır
     if (req.query && req.query.progress) {
       return res.status(200).json({ success: true, progress: await fetchProgress(pool, userId), days: await fetchStudyDays(pool, userId).catch(() => null) });
+    }
+
+    // Kelimeye özel cümleler (ayrı istek: kelime listesiyle birlikte yanıt çok büyür)
+    if (req.query && req.query.sentences) {
+      return res.status(200).json({ success: true, sentences: await fetchSentences(pool, userId) });
     }
 
     // YDS alanları atanmamış kelimeleri zenginleştir. İşlem tek toplu UPDATE ile ve

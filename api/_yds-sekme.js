@@ -60,9 +60,29 @@ async function save(res, pool, userId, body) {
   return res.status(200).json({ success: true, saved: list.length });
 }
 
-// Yönetici: { action: 'yds_list', step: 'start' | 'add' | 'finish', from, words, total }. Uygulamanın kelimelerine (user_words) DOKUNMAZ.
-async function admin(pool, body, ok, fail, log) {
+// Ortak kütüphaneyi yayındaki listeyle değiştirir (tek işlem). Yalnızca kütüphane sahibinin satırları silinir;
+// kişisel kelimelere ve ilerlemeye (kelime adıyla durur) dokunulmaz. Seviye yds_level = 10 + seviye olarak yazılır.
+async function replaceLibrary(pool, body, ok, fail, log, libraryId) {
+  if (!libraryId) return fail(400, 'Ortak kütüphane tanımlı değil.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const n = (await client.query('SELECT COUNT(*)::int AS n FROM yds_words WHERE ready')).rows[0].n;
+    if (!n || n !== Number(body.total)) { await client.query('ROLLBACK'); return fail(400, 'Önce listeyi yükleyin.'); }
+    const removed = (await client.query('DELETE FROM user_words WHERE user_id = $1', [libraryId])).rowCount;
+    await client.query(`INSERT INTO user_words (user_id, english, turkish, synonyms, yds_level, sentence)
+      SELECT $1, word->>'en', word->>'tr', COALESCE(word->'syn', '[]'::jsonb), 10 + (word->>'lv')::int, NULLIF(word->'s', 'null'::jsonb)
+        FROM yds_words WHERE ready ORDER BY pos`, [libraryId]);
+    await client.query('COMMIT');
+    await log('library_replace', `${removed} silindi, ${n} eklendi`);
+    return ok({ removed, total: n });
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+
+// Yönetici: { action: 'yds_list', step: 'start' | 'add' | 'finish' | 'replace', from, words, total }. Kütüphaneye yalnızca 'replace' dokunur.
+async function admin(pool, body, ok, fail, log, libraryId) {
   await tables(pool);
+  if (body.step === 'replace') return replaceLibrary(pool, body, ok, fail, log, libraryId);
   if (body.step === 'start') { await pool.query('DELETE FROM yds_words WHERE NOT ready'); return ok({}); }
   if (body.step === 'add') {
     const from = Number(body.from), words = Array.isArray(body.words) ? body.words : [];
