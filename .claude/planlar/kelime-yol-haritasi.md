@@ -67,10 +67,12 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **1.649 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-30. paketler). Seçim 6.395: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
+- Kabul edilen: **1.849 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-34. paketler). Seçim 6.395: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
 - 19-26. paketler (400 kelime): ciddi hata 1 (accordance, düzeltildi), ~14 küçük düzeltme, 9 benzer cümle yenilendi. Kör test (4. tuzak takımı, her şık ayrı yargılanır): 12/12 yakalandı, gerçek soruda 2 zayıf şık (perpetual, remote; düzeltildi).
-- 27-30. paketler (200 kelime): ciddi hata 0; dört kelime kalıbına çevrildi (irrespective of, ought to, get rid of, for the sake of; `kalipla.js`), 8 seviye, 4 şık, 3 benzer cümle. KÖR TESTİ BEKLİYOR, 31-34 ile birlikte yapılacak.
-- 31-34. paketler yazılıyor (`paket2.js` kök 31 4).
+- 27-30. paketler (200 kelime): ciddi hata 0; dört kelime kalıbına çevrildi (irrespective of, ought to, get rid of, for the sake of; `kalipla.js`), 8 seviye, 4 şık, 3 benzer cümle.
+- 31-34. paketler (200 kelime): ciddi hata 0; opt -> "opt for", 39 seviye, 11 benzer cümle yenilendi. 27-34 kör testi (5. tuzak takımı): 12/12, gerçek soruda 1 zayıf şık (reptile / fish; düzeltildi).
+- **Ara denetim (1.849. kelime):** rastgele 100 eski kelime yeniden okundu; yanlış anlam 0. 48 eski çeviride "sen" kalmıştı, hepsi "siz" yapıldı (`siz.js`).
+- 35-38. paketler yazılıyor (`paket2.js` kök 35 4).
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.

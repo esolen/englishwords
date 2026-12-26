@@ -84,3 +84,6 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - "tr" alanındaki karşılıklardan biri çeviride aynen görünsün.
 - "occasional" ve "nearby" gibi her ada uyan sıfatlar zayıf şıktır; cümle onları açıkça dışlamıyorsa yazma.
 - Yalın hâli seyrek kelimede (dispose) seyrek anlamı öğretme; `suphe` alanına yaz, kalıbı ("dispose of") öner.
+- Çeviride okura "siz" denir: emir cümlesi "bekleyin", "danışmalısınız", "ısıtırsanız"; "bekle / danışmalısın / ısıtırsan" yazma.
+- Yalın hâli kullanılmayan fiil (opt, rid, ought) kalıbıyla öğretilir; `suphe` alanına kalıbı yaz.
+- Bilim cümlesinde şıklar gerçekten yanlış olmalı: "vücut sıcaklığını ayarlayamaz" sürüngen için de balık için de doğruydu.
