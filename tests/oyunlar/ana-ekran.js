@@ -143,7 +143,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await nav('istatistik'); const beklenen=await G(()=>WordProgress.week(uniqueWords(WordStore.getWords())));
   ok(await G(b=>[...document.querySelectorAll('#hs-week .hs-week>div span')].map(x=>+x.textContent).join()===b.join()&&b[0]>=18,beklenen),'7 gün çubukları İstatistik\'te',beklenen);
   ok(await G(()=>{const s=WordProgress.summary(WordStore.getAllWords()).stages; return [...document.querySelectorAll('#hs-stages strong')].map(x=>+x.textContent.replace(/\./g,'')).join()===s.join();}),'aşama sayıları'); await nav('ben');
-  await p.selectOption('#hs-goal','50'); ok(await G(()=>DailyGoal.goal===50)&&/\/50 yeni/.test(await t('review-daily-line')),'günlük hedef değişir'); await p.click('#sfx-toggle'); ok(await G(()=>AudioService.sfxEnabled===false),'ses kapanır');
+  await p.selectOption('#hs-goal','50'); ok(await G(()=>DailyGoal.goal===50)&&/\/50 yeni/.test(await t('review-daily-line')),'günlük hedef değişir');
   ok(await G(()=>!document.querySelector('.admin-panel-btn').getClientRects().length),'yönetim düğmesi normal kullanıcıda yok'); await G(()=>LevelFocus.update(2,true)); await G(()=>HomeScreen.render()); ok(await t('hs-level')==='Seviyem: 2'&&await t('hs-level-sub')==='Seviyemi yeniden ölç','seviye bilinince'); await p.screenshot({path:OUT+'ana-ben.png'});
   await p.click('#level-test-btn'); ok(await oyun()==='LevelTestGame','Ben\'deki satır seviye testini açar'); await kapat();
 

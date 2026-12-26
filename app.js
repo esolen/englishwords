@@ -1152,76 +1152,7 @@ if (typeof document !== 'undefined') {
 }
 
 const AudioService = {
-  KEY: 'sfx_enabled_v1',       // cihaz ayarı: "Ses efektleri" anahtarı
-  sfxEnabled: true,
-  audioCtx: null,
-
-  // Yumuşak ahşap (marimba) sesleri: [başlama sn, Hz, güç, sönme sn]. Dosya ve lisans gerekmez.
-  // Notalar 330 Hz'in altına inmez: telefon hoparlörü daha kalın sesi duyuramaz.
-  NOTES: {
-    click: [[0, 1047, 0.05, 0.05]],
-    pop: [[0, 587, 0.13, 0.16]],
-    correct: [[0, 523, 0.15, 0.22], [0.09, 784, 0.17, 0.38]],
-    wrong: [[0, 392, 0.13, 0.16], [0.11, 330, 0.13, 0.26]],
-    win: [[0, 523, 0.13, 0.3], [0.11, 659, 0.13, 0.32], [0.22, 784, 0.14, 0.36], [0.35, 1047, 0.15, 0.7]]
-  },
-
-  init() {
-    this.sfxEnabled = localStorage.getItem(this.KEY) !== '0';
-    const initAudio = () => {
-      if (!this.audioCtx) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextClass) {
-          this.audioCtx = new AudioContextClass();
-        }
-      }
-      document.removeEventListener('click', initAudio);
-      document.removeEventListener('keydown', initAudio);
-    };
-    document.addEventListener('click', initAudio);
-    document.addEventListener('keydown', initAudio);
-  },
-
-  setSfx(on) {
-    this.sfxEnabled = !!on;
-    try { localStorage.setItem(this.KEY, on ? '1' : '0'); } catch (e) { /* depo kapalıysa yalnızca bu açılışta geçerli */ }
-  },
-
-  // Tek tahta vuruşu: ana ton + çubuğun hemen sönen iki üst tınısı (1 : 3,9 : 9,2)
-  _strike(ctx, out, t, [at, hz, power, ring]) {
-    [[1, 1, 1], [3.9, 0.18, 0.3], [9.2, 0.05, 0.12]].forEach(([ratio, level, life]) => {
-      if (hz * ratio > 9000) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const start = t + at;
-      const end = start + Math.max(0.03, ring * life);
-      osc.type = 'sine';
-      osc.frequency.value = hz * ratio;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(power * level, start + 0.004);   // çıt sesi çıkmasın diye yumuşak giriş
-      gain.gain.exponentialRampToValueAtTime(0.0001, end);
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(start);
-      osc.stop(end + 0.01);
-    });
-  },
-
-  playSfx(type) {
-    if (!this.sfxEnabled || !this.NOTES[type]) return;
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return;
-      if (!this.audioCtx) this.audioCtx = new AudioContextClass();
-      if (this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
-      }
-      this.NOTES[type].forEach(n => this._strike(this.audioCtx, this.audioCtx.destination, this.audioCtx.currentTime + 0.005, n));
-    } catch (e) {
-      console.warn('Ses efekti hatası:', e);
-    }
-  },
-
+  // Yalnızca kelime ve cümle okunuşu. Ses efekti YOKTUR (kullanıcı kararı); geri eklemeyin.
   speak(text, lang = 'en-US') {
     if (!('speechSynthesis' in window)) {
       showToast('Tarayıcınız sesli okumayı desteklemiyor.', 'warning');
@@ -1363,7 +1294,6 @@ const HomeScreen = {
       btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.wordOpen)));
     });
     on('hs-goal', (e) => { DailyGoal.set(Number(e.target.value)); this.render(); }, 'change');
-    on('sfx-toggle', (e) => { AudioService.setSfx(e.target.checked); AudioService.playSfx('click'); }, 'change');
     on('words-more', () => { this.shown += 100; this.renderWords(); });
     let wait = null;
     on('filter-words-input', (e) => {
@@ -1625,7 +1555,6 @@ const HomeScreen = {
     this.el('hs-level').textContent = LevelFocus.level ? `Seviyem: ${LevelFocus.level}` : 'Seviyem: henüz ölçülmedi';
     this.el('hs-level-sub').textContent = LevelFocus.level ? 'Seviyemi yeniden ölç' : 'Seviyemi bul';
     this.el('hs-goal').innerHTML = DailyGoal.OPTIONS.map(n => `<option value="${n}" ${n === DailyGoal.goal ? 'selected' : ''}>${n || 'Sınırsız'}</option>`).join('');
-    this.el('sfx-toggle').checked = AudioService.sfxEnabled;
   },
 
   renderWords() {
@@ -1660,7 +1589,6 @@ function updateHeaderBadges() { HomeScreen.render(); }
 
 function toggleStudyListHandler(wordEn) {
   const isAdded = WordStore.toggleStudyList(wordEn);
-  AudioService.playSfx('pop');
   // Kelimenin adı yazılmaz: Türkçeden sorulan soruda ve kartın ön yüzünde cevabı verirdi
   showToast(isAdded ? 'Kelime özel listenize eklendi.' : 'Kelime özel listenizden çıkarıldı.', 'info');
   updateHeaderBadges();
@@ -1695,7 +1623,6 @@ function learnHardWordHandler(btnEl) {
   if (!word) return;
   const count = word.wrongCount, removed = WordStore.learnHardWord(word);
   if (removed) {
-    AudioService.playSfx('win');
     showToast('Kelime zorlu listenizden çıkarıldı.', 'success', () => {
       if (!WordStore.relistHardWord(word, count)) return;
       if (btnEl && btnEl.style) btnEl.style.display = '';
@@ -1761,7 +1688,6 @@ function setupModals() {
         showToast('Eş anlamlı modu kapandı; tüm oyunlar geri geldi. Eş anlamlılar yalnızca Kelime Kartları\'nda görünür.', 'info');
       }
       updateHeaderBadges();
-      AudioService.playSfx('click');
     });
   }
 
@@ -1769,7 +1695,6 @@ function setupModals() {
   if (focusToggle) focusToggle.addEventListener('change', (e) => {
     LevelFocus.set(e.target.checked);
     showToast(LevelFocus.on ? `Oyunlarda yeni kelimelerin çoğu Seviye ${LevelFocus.level} kelimelerinden gelecek.` : 'Oyunlarda yeni kelimeler bütün seviyelerden karışık gelecek.', 'info');
-    AudioService.playSfx('click');
   });
 }
 
@@ -1824,7 +1749,6 @@ const DashboardLayoutUI = {
         const id = this.gameIdOf(card);
         const locked = DashboardLayout.toggleLock(id);
         this.refreshCardState(card);
-        AudioService.playSfx('click');
         showToast(locked ? `${this.cardTitle(card)} yerine kilitlendi.` : `${this.cardTitle(card)} kilidi açıldı.`, 'info');
       });
       card.appendChild(btn);
@@ -2639,7 +2563,6 @@ class FlashcardsGame {
       else if (g === 'mode') s.mode = b.dataset.value;
       else s.size = Number(b.dataset.value);
       s.save();
-      AudioService.playSfx('click');
     }));
     const auto = document.getElementById('fc-auto-speak');
     auto.addEventListener('change', () => { s.autoSpeak = auto.checked; s.save(); });
@@ -2824,7 +2747,6 @@ class FlashcardsGame {
     this.renderFoot();
     TapGuard.arm(this.card);                               // arka yüzdeki düğmeler
     TapGuard.arm(document.getElementById('wk-foot'));      // karar düğmeleri
-    AudioService.playSfx('click');
     // Türkçe→İngilizce kartta İngilizce cevap arka yüzdedir: çevrilince seslendir
     if (this.settings.autoSpeak && this.entry.dir === 'tr-en' && this.isFlipped) this.speakSoon(this.entry.word);
   }
@@ -2839,7 +2761,6 @@ class FlashcardsGame {
     entry.checked = true;
     clearTimeout(this.speakTimer);
     const opts = shuffleArray([{ text: text(w), ok: true }, ...pickDistractorWords(WordStore.getQuizDistractorPool(), w, 3, toTr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false }))]);
-    AudioService.playSfx('click');
     if (!this.frame(this.barHtml(), '', `
       <div class="wk-page fc-check">
         <h1 ${toTr ? 'lang="en"' : ''} style="font-size:${WkCard.fit(toTr ? w.en : kisa(w), [44, 34, 28, 24, 20])}px">${toTr ? escapeHtml(w.en) : trHtml(kisa(w))}</h1>
@@ -2861,7 +2782,6 @@ class FlashcardsGame {
     const ok = c.opts[i].ok, ask = document.getElementById('fc-check-ask');
     MqScreen.prototype._mark.call({ icon: MqScreen.prototype.icon }, 'fc-check-opts', c.opts, i);
     document.getElementById('fc-check-skip').disabled = true;
-    AudioService.playSfx(ok ? 'correct' : 'wrong');
     ask.textContent = ok ? `Doğru. ${WordProgress.KNOWN_DAYS} gün sorulmayacak.` : 'Bu değildi. Anlamına birlikte bakalım.';
     if (ok) {
       const id = String(c.word.id);
@@ -2911,14 +2831,12 @@ class FlashcardsGame {
         entry.practiced = true;
         this.learned.add(id);
       }
-      AudioService.playSfx('correct');
     } else {
       this.learned.delete(id);
       if (entry.repeat < FlashcardsGame.MAX_REPEAT && this.pendingRepeatIndex(id) === -1) {
         const at = Math.min(this.queue.length, this.currentIndex + 1 + FlashcardsGame.REPEAT_GAP);
         this.queue.splice(at, 0, { word, dir: entry.dir, repeat: entry.repeat + 1 });
       }
-      AudioService.playSfx('wrong');
     }
     updateGameScore(this.knownCount);
 
@@ -2935,7 +2853,6 @@ class FlashcardsGame {
   back() {
     if (this.busy || this.currentIndex === 0) return;
     this.currentIndex--;
-    AudioService.playSfx('click');
     this.render();
   }
 
@@ -2944,7 +2861,6 @@ class FlashcardsGame {
       this.currentIndex++;
       this.render();
     } else {
-      AudioService.playSfx('win');
       if (WordProgress.flush) WordProgress.flush();
       this.renderComplete();
     }
@@ -3620,7 +3536,6 @@ class MultipleChoiceGame extends MqScreen {
       this.root.querySelectorAll(`[data-group="${g}"]`).forEach(x => { x.classList.toggle('on', x === btn); x.setAttribute('aria-pressed', x === btn); });
       if (g === 'mode') s.mode = v; else if (g === 'dir') s.direction = v; else s.size = Number(v);
       s.save();
-      AudioService.playSfx('click');
     }));
     const keys = document.getElementById('quiz-shortcuts-toggle');
     if (keys) keys.addEventListener('change', () => { s.shortcutsEnabled = keys.checked; s.save(); });
@@ -3723,12 +3638,10 @@ class MultipleChoiceGame extends MqScreen {
       this.streak++;
       this.maxCombo = Math.max(this.maxCombo, this.streak);
       this.correctCount++;
-      AudioService.playSfx('correct');
       WordStore.recordSuccess(word.id, 'multiple-choice', this._skillForCurrent());
     } else {
       this.streak = 0;
       this.wrongCount++;
-      AudioService.playSfx('wrong');
       this.wrongWords.push(word);
       // Zorlu Kelimeler istatistiği: kelime başına bir kez, anında (tekrar turunda ikinci kez yazılmaz)
       if (!this.retryOnly) {
@@ -3807,7 +3720,7 @@ class MultipleChoiceGame extends MqScreen {
     this.awaitingContinue = false;
     this.locked = false;
     this.answered = null;
-    if (this.currentIndex >= this.words.length - 1) { AudioService.playSfx('win'); this.renderComplete(); return; }
+    if (this.currentIndex >= this.words.length - 1) { this.renderComplete(); return; }
     this.currentIndex++;
     this.render();
   }
@@ -3938,19 +3851,16 @@ class DifficultWordsGame extends MqScreen {
     WkCard.size(this.isFlipped);
     main.textContent = this.isFlipped ? 'Sonraki' : 'Anlamını gör';
     TapGuard.arm(main);   // çift dokunuş "Sonraki"ye geçip kartı atlatmasın
-    AudioService.playSfx('click');
   }
 
   _go(step) {
     this.currentIndex = Math.max(0, this.currentIndex + step);
-    AudioService.playSfx('click');
     this.render();
   }
 
   _remove() {
     const word = this.word;
     if (!word) return;
-    AudioService.playSfx('win');
     const count = word.wrongCount, at = this.currentIndex;
     WordStore.learnHardWord(word);
     this.deck.splice(at, 1);
@@ -4103,7 +4013,6 @@ class MatchingGame extends MqScreen {
     this.root.querySelectorAll('.matching-diff-btn').forEach(btn => btn.addEventListener('click', () => {
       pick(btn.dataset.diff);
       try { localStorage.setItem(MatchingGame.LEVEL_KEY, this.difficulty); } catch (e) { /* yoksay */ }
-      AudioService.playSfx('click');
     }));
     this.on('mt-start', () => this.startGame());
   }
@@ -4281,7 +4190,6 @@ class MatchingGame extends MqScreen {
     const el = this._slotEl(side, i).firstElementChild;
     const s = this.selected;
     const isEnglish = side === 'en' || this.synMode;
-    AudioService.playSfx('click');
     if (s && s.side === side) {
       this._press(s.el, false);
       this.selected = null;
@@ -4315,7 +4223,6 @@ class MatchingGame extends MqScreen {
     this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
     updateGameScore(this.score);
     this._stats();
-    AudioService.playSfx('pop');
     const last = this.matched === this.total;
     if (last) {
       this._pause();
@@ -4339,7 +4246,6 @@ class MatchingGame extends MqScreen {
       }
       this._floor(floor);
       if (last) {
-        AudioService.playSfx('win');
         const tw = document.querySelector('#mt-tower .mt-tower');
         if (tw) tw.classList.add('done');
         this._later(() => this.renderComplete(), this.reducedMotion ? 300 : 1000);
@@ -4360,7 +4266,6 @@ class MatchingGame extends MqScreen {
     this.streak = 0;
     this._clock();
     this._stats();
-    AudioService.playSfx('wrong');
     const asked = first.pair;
     if (!this.missed.has(asked.key)) {
       this.missed.set(asked.key, asked.word);
@@ -4763,7 +4668,6 @@ class FillBlanksGame extends MqScreen {
     const correct = !!chosen.correct;
     const skill = kind === 'syn' ? 'recognition' : kind === 'sentence' && !this.hintUsed ? 'context' : 'recall';
     const before = WordProgress.stageOf(word);
-    AudioService.playSfx(correct ? 'correct' : 'wrong');
     if (correct) {
       this.streak++;
       if (entry.repeat) this.fixed.add(WordProgress.key(word));
@@ -4874,7 +4778,6 @@ class FillBlanksGame extends MqScreen {
     const missed = this.results.filter(r => !r.correct).map(r => r.word);
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('fill-blanks', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
-    AudioService.playSfx(ok === total ? 'win' : 'pop');
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
       r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
@@ -5232,7 +5135,6 @@ class MiniExamGame extends MqScreen {
       </li>`;
     };
     const rows = this.questions.map((q, i) => ({ q, i })).sort((a, b) => this._right(a.q) - this._right(b.q));
-    AudioService.playSfx(right === total ? 'win' : 'pop');
     if (!this.frame(2, `${this._headHtml(timeUp ? 'Süre doldu' : 'Deneme bitti')}
       <div class="mq-page">
         <p class="mq-big" id="me-score">${right}/${total}</p>
@@ -5549,7 +5451,6 @@ class TwinBridgeGame extends MqScreen {
     this.phase = 'locked';
     const { word, pair, repeat, sides, right } = this.q, ok = i === right, k = WordProgress.key(word);
     this._mark('tb-options', sides.map((w, j) => ({ ok: j === right })), i);
-    AudioService.playSfx(ok ? 'correct' : 'wrong');
     this.say(ok ? 'Doğru' : 'Yanlış');
     if (!repeat) {
       this.first.set(k, ok);
@@ -5617,7 +5518,6 @@ class TwinBridgeGame extends MqScreen {
     const okOf = (w) => this.first.get(WordProgress.key(w)) === true;
     const right = this.pairs.flat().filter(okOf).length;
     const missed = this.pairs.filter(p => !p.every(okOf)), clean = this.pairs.filter(p => p.every(okOf));
-    AudioService.playSfx(missed.length ? 'pop' : 'win');
     const row = (p) => `<div class="tb-row ${p.every(okOf) ? '' : 'bad'}">${p.map((w, i) => `<div><b lang="en">${this._marked(w, p[1 - i])}</b><span>${trHtml(w.tr)}</span></div>`).join('')}</div>`;
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
     if (!this.frame(2, `${this._headHtml('Tur bitti')}
@@ -5839,7 +5739,7 @@ class WordWheelGame extends MqScreen {
     this._listen(wheel, 'pointercancel', (e) => up(e, false));
     this.on('ww-word', () => { if (this.tap) this._submit(); });
     this.on('ww-note', () => this._note(''));
-    this.on('ww-shuffle', () => { if (this.phase !== 'play') return; this._clear(); this.p.letters = shuffleArray(this.p.letters); AudioService.playSfx('click'); this._layout(); });
+    this.on('ww-shuffle', () => { if (this.phase !== 'play') return; this._clear(); this.p.letters = shuffleArray(this.p.letters); this._layout(); });
     this.on('ww-hint', () => this._hint());
     this.on('ww-sentence', () => this._sentence());
     this.on('ww-show', () => this._show());
@@ -5980,7 +5880,6 @@ class WordWheelGame extends MqScreen {
     else if (w && !this.bonus.has(word)) {
       this.bonus.add(word);
       this.score += 5; updateGameScore(this.score);
-      AudioService.playSfx('pop');
       this._note(`Bonus: <b>${escapeHtml(w.en)}</b> = ${trHtml(w.tr)}`);
     } else {
       this._note(w ? `<b>${escapeHtml(word)}</b> bonusunu aldınız` : `<b>${escapeHtml(word)}</b> kelime listenizde yok, başka bir dizilim deneyin`);
@@ -5997,14 +5896,12 @@ class WordWheelGame extends MqScreen {
     if (how === 'shown') {
       WordStore.recordMistake(s.w.id, 'word-wheel');
       this.missed.push(s.w);
-      AudioService.playSfx('wrong');
     } else {
       const clean = how === 'found' && !s.hinted;
       WordStore.recordSuccess(s.w.id, 'word-wheel', !clean ? 'practice' : s.seen ? undefined : 'self');
       this.score += clean ? 10 + s.en.length * 2 : 5;
       updateGameScore(this.score);
       this.found.push(s.w);
-      AudioService.playSfx('correct');
       this._note(`<b>${escapeHtml(s.w.en)}</b> = ${trHtml(s.w.tr)}`);
     }
     this._pop(fresh);
@@ -6029,7 +5926,6 @@ class WordWheelGame extends MqScreen {
     if (!c) return;
     c.open = true;
     this.slot.hinted = true;
-    AudioService.playSfx('click');
     this._pop([c]);
     const full = this.p.slots.filter(x => !x.done && x.cells.every(y => y.open));
     if (full.length) full.forEach(x => { if (!x.done) this._fill(x, 'other'); }); else this._cells();
@@ -6096,7 +5992,6 @@ class WordWheelGame extends MqScreen {
     this._save();
     this._cleanup();
     WordProgress.flush();
-    AudioService.playSfx(this.missed.length ? 'pop' : 'win');
     const n = this.found.length, bad = this.missed.length;
     if (!this.frame(1, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Bulmacalar tamamlandı</h1></div></div>
@@ -6265,12 +6160,10 @@ class ReviewCenterGame extends MqScreen {
       this.words = this._pickSession();
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
       this._paintIntro();   // ekran yeniden kurulmaz: yalnızca sayılar değişir
-      AudioService.playSfx('click');
     }));
-    this.on('review-start-btn', () => { AudioService.playSfx('click'); this._start(); });
-    this.on('review-twin-btn', () => { AudioService.playSfx('click'); launchGame('twin-bridge'); });
+    this.on('review-start-btn', () => this._start());
+    this.on('review-twin-btn', () => launchGame('twin-bridge'));
     this.on('review-stubborn-btn', () => {
-      AudioService.playSfx('click');
       this.destroy();
       currentGameInstance = new StubbornReviewGame();
       currentGameInstance.init();
@@ -6422,7 +6315,6 @@ class ReviewCenterGame extends MqScreen {
     const skill = dir === 'sentence' ? 'context' : dir === 'tr-to-en' ? 'recall' : 'recognition';
     const before = WordProgress.stageOf(word);
     const correct = o.correct;
-    AudioService.playSfx(correct ? 'correct' : 'wrong');
     if (correct) {
       this.streak++;
       // Aynı turdaki tekrar kartı hafızayı ilerletmez (cevap az önce görüldü), yalnızca pekiştirir
@@ -6537,7 +6429,6 @@ class ReviewCenterGame extends MqScreen {
     const next = this.pool.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < tomorrow.getTime(); }).length;
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('review-center', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
-    AudioService.playSfx(ok === total ? 'win' : 'pop');
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
       r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
@@ -6776,7 +6667,6 @@ class TimeAttackGame extends MqScreen {
         localStorage.setItem(TimeAttackGame.MODE_KEY, this.mode);
         localStorage.setItem(TimeAttackGame.SEC_KEY, JSON.stringify(this.secs));
       } catch (e) { /* yoksay */ }
-      AudioService.playSfx('click');
       this.renderSetup();
       TapGuard.release(this.root);     // aynı ekran: ikinci seçim bekletilmez
       const on = this.root.querySelector(sel + '.on');
@@ -6801,7 +6691,6 @@ class TimeAttackGame extends MqScreen {
       const c = document.getElementById('ta-count');
       if (c) c.textContent = n;
       this.water((4 - n) / 3);
-      AudioService.playSfx('click');
       n--;
       this._later(show, 600);
     };
@@ -6970,7 +6859,6 @@ class TimeAttackGame extends MqScreen {
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.correctCount++;
     this.score += 10 * this.multiplier();
-    AudioService.playSfx('correct');
     this.say('Doğru');
     if (this.missed.has(key)) this.fixed.add(key);
     // Bu turda kaçırılmış kelimenin cevabı az önce görüldü: hafızayı ilerletmez
@@ -6997,7 +6885,6 @@ class TimeAttackGame extends MqScreen {
     const key = WordProgress.key(word);
     this.combo = 0;
     this.wrongCount++;
-    AudioService.playSfx('wrong');
     if (!this.missed.has(key)) {
       this.missed.set(key, word);
       WordStore.recordMistake(word.id, 'time-attack', dir === 'tr-to-en' ? 'recall' : 'recognition'); // turda kelime başına 1 kez
@@ -7091,7 +6978,6 @@ class TimeAttackGame extends MqScreen {
     this.awaitingContinue = false;
     clearInterval(this.tick);
     this._clearTimers();
-    AudioService.playSfx('win');
     this.water(0);
     const { prev, isRecord } = this._save();
     const missed = Array.from(this.missed.values());
@@ -7353,10 +7239,10 @@ class StepByStepLessonsGame extends MqScreen {
         <button type="button" id="lesson-test-btn" class="wk-link ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağınızı bilmiyor musunuz? Seviyemi bul' : 'Seviyemi bul'}</button>
         ${allDone ? '<button type="button" id="lesson-reset-btn" class="wk-link">Bütün seviyeler bitti. Baştan başla</button>' : ''}
       </div>`);
-    this.root.querySelectorAll('.ls-level').forEach(b => b.addEventListener('click', () => { AudioService.playSfx('click'); this._select(Number(b.dataset.level)); }));
-    this._on('lesson-start-btn', () => { AudioService.playSfx('click'); this._startFromMap(); });
+    this.root.querySelectorAll('.ls-level').forEach(b => b.addEventListener('click', () => this._select(Number(b.dataset.level))));
+    this._on('lesson-start-btn', () => this._startFromMap());
     this._on('lesson-reset-btn', () => this.reset());
-    this._on('lesson-test-btn', () => { AudioService.playSfx('click'); launchGame('level-test'); });
+    this._on('lesson-test-btn', () => launchGame('level-test'));
     this._select(this.level);
   }
 
@@ -7487,7 +7373,7 @@ class StepByStepLessonsGame extends MqScreen {
 
   _bindCard(w) {
     const card = document.getElementById('wk-card');
-    this._on('lesson-skip-btn', () => { AudioService.playSfx('click'); this.startQuiz(); });
+    this._on('lesson-skip-btn', () => this.startQuiz());
     this._on('lesson-claim-btn', () => this._claim());
     this._on('lesson-star-btn', () => { toggleStudyListHandler(w.en); this._renderStar(w); });
     card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(w.en); }));
@@ -7506,10 +7392,9 @@ class StepByStepLessonsGame extends MqScreen {
     this._renderFoot();
     TapGuard.arm(document.getElementById('wk-card'));     // arka yüzdeki düğmeler
     TapGuard.arm(document.getElementById('wk-foot'));     // karar düğmeleri
-    AudioService.playSfx('click');
   }
 
-  _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; AudioService.playSfx('click'); this._renderCard(); }
+  _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; this._renderCard(); }
 
   // "Zaten biliyorum": kart açılmadan geçilir. Karar testte verilir: doğruysa 30 gün sorulmaz, yanlışsa her kelime gibi öğretilir.
   _claim() {
@@ -7531,7 +7416,6 @@ class StepByStepLessonsGame extends MqScreen {
   }
 
   _leaveCard(known) {
-    AudioService.playSfx('click');
     const go = () => { if (this.cardIndex >= this.deck.length - 1) this.startQuiz(); else { this.cardIndex++; this._renderCard(); } };
     if (this.reducedMotion) { this._later(go, 80); return; }
     // Kart uçarken yeterince süre geçti: yeni karta basan bilerek basmıştır
@@ -7631,7 +7515,6 @@ class StepByStepLessonsGame extends MqScreen {
     if (ok) {
       WordStore.recordSuccess(w.id, 'lessons', !fresh || q.repeat ? 'practice' : this.claimed.has(key) ? 'known' : q.kind === 'en-tr' ? 'recognition' : 'recall');
       if (!q.repeat) { this.score++; this.known.push(w.en); }
-      AudioService.playSfx('correct');
     } else {
       if (!this.missed.has(key)) {
         this.missed.set(key, w);
@@ -7640,7 +7523,6 @@ class StepByStepLessonsGame extends MqScreen {
         if (taught && q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
       }
       if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });
-      AudioService.playSfx('wrong');
     }
     this._saveOpen();
     this._mark('ls-opts', q.options, i);
@@ -7756,7 +7638,6 @@ class StepByStepLessonsGame extends MqScreen {
           ${passed && missed.length ? '<button type="button" id="lesson-study-btn" class="wk-link">Kaçırdıklarımı çalış</button>' : ''}
         </div>
       </div>`);
-    if (passed) AudioService.playSfx('win');
     this._on('lesson-next-btn', () => { if (up || (lv.total && lv.done >= lv.total)) this.level = this._suggest(); this.startLesson(this.level); });
     // Aynı dersin kelimeleri: önce kaçırılanların kartları, sonra 10 kelimenin testi
     this._on('lesson-retry-btn', () => this.startCards(missed.length ? missed : this.lessonWords));
@@ -7956,7 +7837,7 @@ class LevelTestGame extends StepByStepLessonsGame {
         <button type="button" id="lt-start" class="wk-main">Başla</button>
         <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
       </div>`);
-    this._on('lt-start', () => { AudioService.playSfx('click'); this.startTest(); });
+    this._on('lt-start', () => this.startTest());
     this._on('lt-map', () => this._lessons());
   }
 
@@ -8009,7 +7890,6 @@ class LevelTestGame extends StepByStepLessonsGame {
     this.locked = true;
     const result = !o ? 'idk' : o.ok ? 'ok' : 'bad';
     this.log.push({ level: this.q.level, result, word: this.q.word, picked: o && o.word });
-    AudioService.playSfx(result === 'ok' ? 'correct' : result === 'bad' ? 'wrong' : 'click');
     this._mark('lt-opts', this.q.options, i);
     const idk = document.getElementById('lt-idk');
     if (idk) idk.disabled = true;
@@ -8033,7 +7913,6 @@ class LevelTestGame extends StepByStepLessonsGame {
     if (run !== this.run || this.phase === 'destroyed') return;
     if (res) this._setLevels(res.levels, res.new_level, true); else LevelFocus.update(est.level, true);
     this._renderVerdict(!!res);
-    AudioService.playSfx('win');
   }
 
   _renderVerdict(saved) {
@@ -8068,7 +7947,7 @@ class LevelTestGame extends StepByStepLessonsGame {
           ${missed.length ? '<button type="button" id="lt-cards" class="wk-link">Bilmediklerimi çalış</button>' : ''}
         </div>
       </div>`);
-    this._on('lt-go', () => { AudioService.playSfx('click'); this._lessons(L); });
+    this._on('lt-go', () => this._lessons(L));
     this._on('lt-home', () => closeGame());
     this._on('lt-map', () => this._lessons());
     this._on('lt-cards', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed.map(x => x.word)); currentGameInstance.init(); });
@@ -8249,7 +8128,7 @@ const Welcome = {
   },
   _on(id, fn) { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); },
   // Hızlı çift dokunuş, yeni açılan sayfanın şıkkını seçmesin
-  _tap(fn) { return () => { if (Date.now() - this.drawn < 300) return; AudioService.playSfx('click'); fn(); }; },
+  _tap(fn) { return () => { if (Date.now() - this.drawn < 300) return; fn(); }; },
   _options(list, now, lang) {
     return `<div class="wl-opts">${list.map(([a, b], i) => `<button type="button" class="wl-opt" ${now === undefined ? '' : `aria-pressed="${i === now}"`}><b${lang ? ' lang="en"' : ''}>${escapeHtml(a)}</b>${b ? `<small>${b}</small>` : ''}</button>`).join('')}</div>`;
   },
@@ -9975,7 +9854,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   try {
-    AudioService.init();
   } catch (err) {
     console.warn('AudioService init uyarısı:', err);
   }

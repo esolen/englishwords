@@ -108,12 +108,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Bir oyunu/ucu değiştirince onun testini, kayıt sistemine dokununca `kayip-korumasi` ve `hafiza-motoru`'nu da çalıştırın; yeni davranışa test ekleyin.
 - `tests/` ve `.claude/` siteye yüklenmez (`.vercelignore`).
 
-## Ses efektleri (`AudioService`)
+## Ses (`AudioService.speak`)
 
-- Yumuşak ahşap (marimba) tınısı, kodla üretilir (`NOTES` + `_strike`); dosya, lisans, ücretli servis yok. Kullanıcı eski düz tonları "Atari gibi" buldu: `sawtooth`/`square` ve tek düz ton GERİ GELMEZ.
-  Yanlış sesi cezalandırmaz: doğrudan yüksek değildir. Nota 330 Hz'in altına inmez (telefon hoparlörü duyuramaz). Yeni ses = `NOTES`'a bir satır.
-- "Ses efektleri" anahtarı cihazda saklanır (`sfx_enabled_v1`, `setSfx`). Kelime okuma sesi önce Amerikan, yoksa İngiliz. Test: `tests/oyunlar/sesler.js`.
-- Sesleri ölçmek ya da karşılaştırmak için `.claude/skills/sound-ear` (yerel, ücretsiz). Claude sesi duyamaz; beğeni kararı kullanıcınındır.
+- **Ses efekti YOKTUR, geri EKLENMEZ** (kullanıcı kararı): düğme, kart, doğru/yanlış, bitiş hiçbir yerde ses çıkarmaz; anahtarı da yoktur. Geri bildirim kısa hareket, işaret ve yazıyla verilir.
+- Tek ses İngilizce kelime ve cümle okunuşudur: önce Amerikan, yoksa İngiliz. Test: `tests/oyunlar/sesler.js`.
 
 ## Bilinen tuzaklar
 
