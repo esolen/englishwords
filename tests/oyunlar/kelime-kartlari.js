@@ -66,15 +66,15 @@ async function masaustu(b){
   await press(page,'ArrowRight'); await swipe(page,220); s=await W(page);
   ok(s.idx===0&&!s.flipped&&await page.evaluate(()=>__rs.length+__rm.length===0),'cevap görülmeden ok tuşu ve kaydırma cevap sayılmaz',s);
   let q=await box(page); await page.mouse.click(q.x+q.width/2,q.y+q.height*0.45); await page.waitForTimeout(800);
-  ok((await W(page)).flipped&&/Zorlandım[\s\S]*Biliyorum/.test(await page.textContent('#wk-foot')),'dokunma çeviriyor, karar düğmeleri geliyor');
+  ok((await W(page)).flipped&&/Tekrar göster[\s\S]*Sıradaki/.test(await page.textContent('#wk-foot'))&&!/Biliyorum|Zorlandım/.test(await page.textContent('#wk')),'dokunma çeviriyor, karar düğmeleri geliyor');
   const k1=await boy(); ok(k1.h>=k0.h&&k1.oran<1&&k1.orta<2&&k1.kayar<=1,'açılınca içeriği kadar büyür, sığan metin kaymaz',k1);
   const st=await SENT(page); ok(st.en===st.w.charAt(0).toUpperCase()+st.w.slice(1)+' helps <b>us</b> a lot.'&&st.b===1&&/yardım/.test(st.tr)&&st.gizli,'örnek cümle: kelime vurgulu, çevirisi var, HTML kaçışlı',st);
   await page.screenshot({path:OUT+'fc_back.png'});
   await swipe(page,200); s=await W(page);
-  ok(s.idx===1&&s.known===1&&!s.flipped,'sağa kaydırma = Biliyorum',s);
+  ok(s.idx===1&&s.known===1&&!s.flipped,'sağa kaydırma = Sıradaki',s);
   // HATA 1: geri dönüp aynı kararı vermek ikinci kez kaydediyordu
   await press(page,'b'); await know(page);
-  ok(await page.evaluate(()=>__rs.length===1),'geri + tekrar Biliyorum: kayıt 1 kez',await page.evaluate(()=>__rs));
+  ok(await page.evaluate(()=>__rs.length===1),'geri + tekrar Sıradaki: kayıt 1 kez',await page.evaluate(()=>__rs));
   // HATA 2 ve 3: basılı tuş ve kısayollar
   await press(page,' ');
   await page.evaluate(()=>{for(const o of [{repeat:true},{ctrlKey:true},{altKey:true},{metaKey:true}]) window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',...o}));}); await page.waitForTimeout(60);
@@ -82,26 +82,35 @@ async function masaustu(b){
   // iptal edilen dokunma cevap sayılmaz
   await page.evaluate(()=>{const c=document.getElementById('wk-card'), e=(t,x)=>c.dispatchEvent(new PointerEvent(t,{pointerId:7,clientX:x,clientY:300,bubbles:true,button:0})); e('pointerdown',300); e('pointermove',600); e('pointercancel',600);});
   ok((await W(page)).idx===1&&await page.evaluate(()=>!currentGameInstance.busy),'yarıda kesilen dokunma cevap sayılmaz');
-  // sola = Zorlandım → 4 kart sonra tekrar
+  // sola = Tekrar göster → 4 kart sonra tekrar
   const hardId=(await W(page)).id;
   await swipe(page,-200); s=await W(page);
   const rq=await page.evaluate((id)=>currentGameInstance.queue.map((e,i)=>String(e.word.id)===id?i+':'+e.repeat:null).filter(Boolean),hardId);
-  ok(s.idx===2&&s.len===11&&rq.join(',')==='1:0,6:1','zorlandım: kart 4 kart sonra tekrar kuyruğa girer',{s,rq});
+  ok(s.idx===2&&s.len===11&&rq.join(',')==='1:0,6:1','tekrar göster: kart 4 kart sonra tekrar kuyruğa girer',{s,rq});
   await press(page,'b'); await press(page,' '); await press(page,'ArrowLeft');
-  s=await W(page); ok(s.len===11&&await page.evaluate(()=>__rm.length===1),'geri + tekrar zorlandım: kayıt 1 kez, tekrar 1 kez',s);
+  s=await W(page); ok(s.len===11&&await page.evaluate((id)=>__rm.length===0&&__rs.filter(x=>x===id+':again').length===1,hardId),'geri + yine Tekrar göster: kayıt 1 kez, tekrar 1 kez, hata yazılmaz',s);
+  ok(await page.evaluate((id)=>{const w=WordStore.getAllWords().find(x=>String(x.id)===id), p=WordProgress.get(w); return p.lapses===0&&p.wrong===0&&p.stage>=1&&p.due<=Date.now()+WordProgress.RELEARN_MS;},hardId),'tekrar istenen kelime Zorlu sayılmaz, aşaması düşmez, birazdan yine sorulur');
+  // kart bilgi ölçmez: Zorlu listesinden çıkarmaz, seri ve aralık kazandırmaz
+  const kart=await page.evaluate(()=>{const P=WordProgress, D=86400000, w={en:'zz kart'}, t=Date.now(), o=[]; P.map.set('zz kart',{...P._blank(),stage:2,interval:60,due:t-D,streak:1,seen:t-60*D});
+    P.record(w,true,'flashcards','card',t); let p=P.get(w); o.push(p.stage,p.interval,p.streak,p.correct,Math.round((p.due-t)/D)); P.record(w,true,'flashcards','again',t+5); p=P.get(w); o.push(p.stage,p.lapses,p.due<=t+5+P.RELEARN_MS); P.map.delete('zz kart'); P.dirty.delete('zz kart');
+    const h=WordStore.getAllWords()[0], eski=h.wrongCount; h.wrongCount=2; for(let i=0;i<3;i++) WordStore.recordSuccess(h.id,'flashcards','card'); o.push(h.wrongCount); h.wrongCount=eski; __rs.length=__rs.length-3; return o;});
+  ok(kart.join()==='2,60,1,0,1,2,0,true,2','Sıradaki: aşama ve seri değişmez, en çok yarına kalır, Zorlu listesinden çıkarmaz',kart);
   for(let i=0;i<4;i++) await know(page);
   s=await W(page);
   ok(s.id===hardId&&s.rep===1&&/Tekrar/.test(await page.textContent('.wk-front')),'tekrar kartı geldi ("Tekrar" yazısıyla)',s);
   await know(page);
-  ok(await page.evaluate(()=>/:practice$/.test(__rs[__rs.length-1]) && currentGameInstance.learned.size===1),'tekrarda bilmek hafıza motorunu ilerletmez (practice), öğrenildi işaretlenir');
+  ok(await page.evaluate(()=>/:practice$/.test(__rs[__rs.length-1]) && currentGameInstance.learned.size===1),'tekrarda geçmek hafıza motorunu ilerletmez (practice), öğrenildi işaretlenir');
+{ // hareketler: yeni kart ekran boyuna sıçramaz; Tekrar göster kartı destenin arkasına sokar
+    await press(page,' '); const boylar=await page.evaluate(()=>new Promise(r=>{const o=[], t=performance.now(); let alt=false; currentGameInstance.answer('hard'); const f=()=>{const c=document.getElementById('wk-card'), s=document.getElementById('wk-scene'); if(c){o.push(c.offsetHeight/s.clientHeight); alt=alt||c.classList.contains('wk-under');} performance.now()-t<1000?requestAnimationFrame(f):r({en:Math.max(...o),alt,busy:currentGameInstance.busy});}; f();}));
+    ok(boylar.en<0.75&&boylar.alt&&!boylar.busy,'Tekrar göster: kart destenin arkasına girer, geçişte boy sıçramaz',boylar); }
 ok(await page.evaluate(()=>{const g=currentGameInstance; return document.querySelector('.wk-bar').textContent.trim()===(g.currentIndex+1)+'/'+g.queue.length;}),'üstteki sayı kartla birlikte ilerler');
   // hepsini bitir
   await page.evaluate(async()=>{const g=currentGameInstance; g.reduced=true; while(document.getElementById('wk-card')){ const kind=g.entry.repeat?'known':'hard'; g.flip(); g.answer(kind); await new Promise(r=>setTimeout(r,150)); }});
   const end=await page.evaluate(()=>({t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length}));
-  ok(/Deste bitti/.test(end.t)&&/Aşama atlayan/.test(end.t)&&/Yarına kadar/.test(end.t)&&end.rows===10,'bitiş: özet ve 10 kelime',end);
-  ok(/Tekrarda bildiniz/.test(end.t),'bitiş: tekrarda öğrenilenler',end.t.slice(0,300));
+  ok(/Deste bitti/.test(end.t)&&/Yeni tanıştığınız/.test(end.t)&&/Yarına kadar/.test(end.t)&&end.rows===10,'bitiş: özet ve 10 kelime',end);
+  ok(/Tekrar gösterildi/.test(end.t)&&/kelimeye baktınız/.test(end.t)&&!/[Bb]ildi|Zorlan/.test(end.t),'bitiş: tekrar gösterilenler; bilgi yargısı yok',end.t.slice(0,300));
   await page.screenshot({path:OUT+'fc_end.png'});
-  await page.waitForTimeout(450); await page.click('#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length>0&&currentGameInstance.isRetry),'zorlandıklarım: yeni deste');
+  await page.waitForTimeout(450); await page.click('#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length>0&&currentGameInstance.isRetry),'Tekrar et: yalnızca o kelimelerle yeni deste');
   await page.evaluate(()=>currentGameInstance.renderComplete());
   // TR→EN
   await page.waitForTimeout(450); await page.click('#fc-settings'); ok(!!(await page.$('.fc-setup')),'Ayarlar → ayar ekranı');

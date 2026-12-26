@@ -50,7 +50,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   const flipXY=await mid('#flip-card-btn');
   const knowXY=[360*0.75,flipXY[1]];
   await twice(flipXY,200,knowXY); await wait(700);
-  let s=await st(); ok(s.f&&s.i===0&&s.n===0,'kartlar: "Cevabı gör" + 200 ms sonra "Biliyorum" yeri: yalnızca kart açılır, kayıt yok',s);
+  let s=await st(); ok(s.f&&s.i===0&&s.n===0,'kartlar: "Cevabı gör" + 200 ms sonra "Sıradaki" yeri: yalnızca kart açılır, kayıt yok',s);
   ok(await G(()=>!document.activeElement||document.activeElement.id!=='mark-known-btn'),'sayılmayan dokunuş düğmede odak bırakmaz');
   await flashStart();
   await twice(flipXY,600,knowXY); await wait(700);

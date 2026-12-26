@@ -334,7 +334,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk .wk-title { font-family: Outfit, Inter, system-ui, sans-serif; font-size: 24px; font-weight: 700; }
 .wk-bar { display: flex; align-items: center; gap: 14px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wk-bar i { flex: 1; height: 6px; border-radius: 3px; background: var(--hs-cizgi); overflow: hidden; }
-.wk-bar b { display: block; height: 100%; border-radius: 3px; background: #fff; }
+.wk-bar b { display: block; height: 100%; border-radius: 3px; background: #fff; transition: width .3s cubic-bezier(.05,.7,.1,1); }
 
 /* Kart düz bir yüzeydir, boyu içeriği kadardır (size(): --h0 kapalı, --h açık hâli) ve ortada durur; ekranı KAPLAMAZ.
    Arkada bekleyen kartların yalnızca alt kenarı görünür. Cevap dönerek değil, yerinde açılır. */
@@ -349,10 +349,20 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-next[data-level="5"], .wk-card[data-level="5"] { --kart: #ece6f8; --cizgi: #c0b0e0; }
 .wk-next, .wk-card { --box: min(100%, var(--h, var(--h0, 100%))); inset: calc((100% - var(--box)) / 2) 0 auto; height: var(--box); }
 .wk-next { background: color-mix(in srgb, var(--kart) 62%, var(--hs-zemin)); transform-origin: bottom;
-  transform: translateY(calc(var(--d) * 9px)) scaleX(calc(1 - var(--d) * .06)); transition: transform .3s cubic-bezier(.05,.7,.1,1), background-color .3s; }
+  transform: translateY(calc(var(--d) * 9px)) scaleX(calc(1 - var(--d) * .06)); transition: transform .3s cubic-bezier(.05,.7,.1,1), background-color .3s, height .28s cubic-bezier(.05,.7,.1,1), top .28s cubic-bezier(.05,.7,.1,1); }
 .wk-next[style*="--d: 0"] { background: var(--kart); }
 .wk-card { color: var(--murekkep); touch-action: pan-y; cursor: pointer; transition: transform .3s cubic-bezier(.05,.7,.1,1), height .28s cubic-bezier(.05,.7,.1,1), top .28s cubic-bezier(.05,.7,.1,1); transform: translate(var(--x, 0px), var(--y, 0px)) rotate(var(--rz, 0deg)); }
 .wk-card.dragging { transition: height .28s, top .28s; cursor: grabbing; }
+/* Tekrar göster: kart destenin altına girer, yalnızca alt kenarı kalır */
+.wk-card.wk-under { z-index: -1; transform: translate(var(--x), var(--y)) scaleX(.88); }
+.wk-scene { isolation: isolate; }
+.wk-still > * { transition: none !important; }
+/* Deste açılırken kartlar alttan gelip üst üste oturur */
+.wk-deal .wk-card { animation: wk-deal .42s .1s cubic-bezier(.05,.7,.1,1) backwards; }
+.wk-deal .wk-next { animation: wk-deal .42s cubic-bezier(.05,.7,.1,1) backwards; }
+@keyframes wk-deal { from { opacity: 0; transform: translateY(110px); } }
+/* Öne gelen kartın yazısı belirir */
+.wk-come .wk-front > * { animation: wk-open .22s cubic-bezier(.05,.7,.1,1) backwards; }
 .wk-flip { background: var(--kart); }   /* yüzler değişirken zemin araya sızmaz */
 .wk-face { overflow: hidden; display: flex; flex-direction: column; background: var(--kart); transition: opacity .16s linear; }
 /* İnce iç çerçeve yüzün kendisindedir: arka yüz kayarken yerinde durur */
@@ -429,6 +439,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-main:active { background: #f0bf4a; }
 .wk-dark { color: inherit; box-shadow: inset 0 0 0 2px var(--hs-kenar); }
 .wk-dark:active { background: var(--hs-yuzey); }
+.wk-foot .wk-again { flex-grow: 1.35; }
 .wk-foot .wk-undo { flex: 0 0 56px; display: grid; place-items: center; }
 
 .wk-page { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 0 20px 8px; margin-bottom: 12px; }
@@ -454,6 +465,16 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-end dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; }
 .wk-end dd { font-weight: 700; }
 .wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; padding: 12px 0; line-height: 1.35; overflow-wrap: anywhere; }
+/* Bitişte destenin kelimeleri sırayla dizilir (toplam 0,5 sn) */
+.wk-row { animation: wk-open .28s cubic-bezier(.05,.7,.1,1) backwards; }
+.wk-row:nth-child(2) { animation-delay: 0.03s; }
+.wk-row:nth-child(3) { animation-delay: 0.06s; }
+.wk-row:nth-child(4) { animation-delay: 0.09s; }
+.wk-row:nth-child(5) { animation-delay: 0.12s; }
+.wk-row:nth-child(6) { animation-delay: 0.15s; }
+.wk-row:nth-child(7) { animation-delay: 0.18s; }
+.wk-row:nth-child(8) { animation-delay: 0.21s; }
+.wk-row:nth-child(n+9) { animation-delay: .22s; }
 .wk-row + .wk-row { border-top: 1px solid var(--hs-cizgi); }
 .wk-row b { font-size: 20px; font-weight: 700; }
 .wk-row span { font-size: 17px; grid-row: 2; grid-column: 1 / 3; }
@@ -461,6 +482,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-page > .wk-note { padding-top: 16px; font-size: 16px; line-height: 1.4; color: var(--hs-soluk); }
 @media (max-width: 350px) {
   .wk-foot button { font-size: 16.5px; }
+  .wk-foot .wk-again { font-size: 15.5px; }
   .fc-opts.cols-3 .fc-opt { font-size: 15px; }
 }
 /* Kısa telefonda ayarlar kaydırmadan sığsın: modlar ikişerli */
@@ -485,7 +507,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
   .wk-foot { padding-bottom: 14px; }
   .wk-foot button { min-height: 52px; }
 }
-@media (prefers-reduced-motion: reduce) { .wk-next, .wk-card, .wk-face { transition: none; } .wk-flip.flipped .wk-body > *, .wk-flip.flipped .wk-back .wk-en b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wk-next, .wk-card, .wk-face, .wk-bar b { transition: none; } .wk-deal .wk-card, .wk-deal .wk-next, .wk-come .wk-front > *, .wk-row { animation: none; } .wk-flip.flipped .wk-body > *, .wk-flip.flipped .wk-back .wk-en b { animation: none; } }
 
 /* ============================================================================
    TAM EKRAN 2D OYUN ÇERÇEVESİ (.mq): Çoktan Seçmeli, Zamana Karşı — 2D, ana ekranla aynı deniz mavisi (--hs-*); çerçeveli şıklar

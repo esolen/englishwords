@@ -212,7 +212,7 @@ const WordStore = {
     if (word.wrongCount > 0) {
       const s = WordProgress.skillFor(gameType, skill);
       const p = WordProgress.get(word);
-      if (WordProgress.SKILL_CAP[s] > 0 && p && p.streak >= 2) {
+      if (WordProgress.SKILL_CAP[s] > 0 && s !== 'card' && s !== 'again' && p && p.streak >= 2) {
         word.wrongCount = 0;
         this.notifyUpdate();
         if (AuthStore && AuthStore.user && AuthStore.user.id) {
@@ -287,7 +287,8 @@ const WordStore = {
 // YDS'de yazma/telaffuz yoktur; en üst beceri kelimeyi CÜMLE İÇİNDE (bağlamda) tanımaktır.
 // Kurallar:
 //  * Oyun türü (beceri) bir kelimeyi en fazla belirli bir aşamaya taşıyabilir:
-//      guess → ilerletmez · self (Kartlar "Biliyorum") → 1
+//      guess → ilerletmez · self (iki şıklı soru) → 1
+//      card / again (kart gösterildi) → yalnızca Yeni → Tanıdık; doğru, yanlış ve seri sayılmaz
 //      recognition (EN→TR şık) → 2 · recall (TR→EN şık) → 2
 //      context (YDS formatı: cümlede boşluk / çeviri / eş anlamlı) → 4
 //  * Aynı gün içinde bir kelime en fazla 1 aşama atlar (farklı günlerde tekrar şartı);
@@ -533,9 +534,9 @@ const WordProgress = {
   BACKLOG_LIMIT: 50,                    // geciken tekrar bunu aşınca
   BACKLOG_NEW_RATIO: 0.1,               // yeni kelime payı buna iner
   KNOWN_DAYS: 30,                       // "Zaten biliyorum" denip soruda bilinen kelime bu kadar gün sorulmaz
-  SKILL_CAP: { guess: 0, practice: 0, self: 1, recognition: 2, recall: 2, known: 2, context: 4 },
+  SKILL_CAP: { guess: 0, practice: 0, self: 1, card: 1, again: 1, recognition: 2, recall: 2, known: 2, context: 4 },
   GAME_SKILL: {
-    'flashcards': 'self',
+    'flashcards': 'card',              // kart ölçmez: "Sıradaki" = card, "Tekrar göster" = again
     'difficult-words': 'self',
     'multiple-choice': 'recognition',  // TR→EN sorularda oyun 'recall' gönderir
     'review-center': 'recognition',    // soru başına 'recognition' / 'recall' / 'context' (cümle)
@@ -665,7 +666,12 @@ const WordProgress = {
     let advanced = false;
     let dropped = false;
 
-    if (correct) {
+    if (skill === 'card' || skill === 'again') {
+      // Kartta kimse sınanmaz: kelimeyle tanışılır, bilgiyi sorular ölçer. Aşama düşmez, seri artmaz.
+      if (!p.stage) { p.stage = 1; p.advDay = this.today(now); p.interval = this.INTERVALS[1]; advanced = true; }
+      // Sıradaki: en çok yarına kalır (uzun aralığı yalnızca soruda bilmek kazandırır). Tekrar göster: birazdan yine gelir.
+      p.due = skill === 'again' ? now + this.RELEARN_MS : Math.max(p.due, now + 86400000);
+    } else if (correct) {
       p.correct++;
       if (cap > 0) {
         p.streak++;
@@ -2362,8 +2368,9 @@ const WkCard = {
       return h;
     };
     const max = scene.clientHeight, fit = (h) => `${Math.min(max, Math.max(this.MIN_H, Math.ceil(h)))}px`;
-    scene.style.setProperty('--h0', fit(need('.wk-front', '.wk-ask')));
-    if (flipped) card.style.setProperty('--h', fit(need('.wk-back', '.wk-body')));
+    const front = need('.wk-front', '.wk-ask');
+    scene.style.setProperty('--h0', fit(front));
+    if (flipped) card.style.setProperty('--h', fit(Math.max(front, need('.wk-back', '.wk-body'))));   // açılan kart küçülmez
     else card.style.removeProperty('--h');
   },
 
@@ -2432,23 +2439,49 @@ const WkCard = {
     card.addEventListener('pointercancel', end);
   },
 
-  // Karar: etiket kısa bir an görünür, sonra kart uçarken arkadakiler öne gelir. wait: (fn, ms) zamanlayıcıyı sahibinde tutar
+  // Hareket düğmenin dediğini gösterir. Sıradaki: kart sağa çıkar, arkadaki öne gelir.
+  // Tekrar göster: kart yana açılıp destenin ARKASINA girer. wait: (fn, ms) zamanlayıcıyı sahibinde tutar
   fly(right, wait, done) {
-    const card = document.getElementById('wk-card');
+    const card = document.getElementById('wk-card'), behind = document.querySelectorAll('.wk-next');
+    const forward = () => behind.forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
     card.classList.remove('dragging');
-    this.setVars(right ? { '--know': 1, '--hard': 0 } : { '--hard': 1, '--know': 0 });
+    if (right || !behind.length) {
+      this.setVars({ '--x': `${right ? 620 : -620}px`, '--rz': `${right ? 8 : -8}deg` });
+      forward();
+      wait(done, 320);
+      return;
+    }
+    this.setVars({ '--x': '-58%', '--y': '0px', '--rz': '-4deg', '--know': 0, '--hard': 0 });
     wait(() => {
-      const s = right ? 1 : -1;
-      this.setVars({ '--x': `${s * 620}px`, '--rz': `${s * 12}deg` });
-      document.querySelectorAll('.wk-next').forEach(n => n.style.setProperty('--d', Number(n.style.getPropertyValue('--d')) - 1));
-      wait(done, 340);
-    }, 140);
+      card.classList.add('wk-under');
+      card.style.removeProperty('--h');
+      this.setVars({ '--x': '0px', '--y': `${behind.length * 9}px`, '--rz': '0deg' });
+      forward();
+      wait(done, 260);
+    }, 200);
+  },
+
+  // Yeni ekran eskisinin bıraktığı yerden sürer: kart boyu ve ilerleme çubuğu sıçramaz. first: deste masaya gelir
+  before() {
+    const s = document.getElementById('wk-scene');
+    return s ? s.style.getPropertyValue('--h0') : '';
+  },
+  enter(h0) {
+    const s = document.getElementById('wk-scene');
+    if (!s) return;
+    // Ölçüm sırasında kart bir an ekran boyundaydı: oradan küçülüyormuş gibi görünmesin
+    const now = s.style.getPropertyValue('--h0');
+    s.classList.add('wk-still', h0 ? 'wk-come' : 'wk-deal');
+    s.style.setProperty('--h0', h0 && parseFloat(h0) > parseFloat(now) ? h0 : now);   // büyüyen kart hemen açılır, yazısı bir an bile kesilmez
+    void s.offsetHeight;
+    s.classList.remove('wk-still');
+    s.style.setProperty('--h0', now);
   }
 };
 
 class FlashcardsGame {
-  // Kelime Kartları: tam ekran, düz (2D) tek kart. Önce "Cevabı gör", sonra Zorlandım / Biliyorum
-  // (düğme, kaydırma ya da ← →). "Zorlandım" denen kart aynı destede birkaç kart sonra tekrar gelir
+  // Kelime Kartları: tam ekran, düz (2D) tek kart. Önce "Cevabı gör", sonra Tekrar göster / Sıradaki
+  // (düğme, kaydırma ya da ← →). "Tekrar göster" denen kart aynı destede birkaç kart sonra tekrar gelir
   // (en çok 3 kez); bu tekrarlar hafıza motorunu ilerletmez. Kelime türü (fiil/isim) GÖSTERİLMEZ.
   constructor(words, opts = {}) {
     this.settings = FlashcardSettings.load();
@@ -2458,9 +2491,9 @@ class FlashcardsGame {
     this.queue = [];               // { word, dir, repeat, res: 'k' | 'h', sentence }
     this.currentIndex = 0;
     this.isFlipped = false;
-    this.first = new Map();        // id → ilk karar: 'known' | 'hard'
+    this.first = new Map();        // id → ilk karar: 'known' (Sıradaki) | 'hard' (Tekrar göster)
     this.saved = new Set();        // 'id:known' / 'id:hard': geri dönülünce aynı karar ikinci kez kaydedilmez
-    this.learned = new Set();      // ilk seferde zorlanıp tekrarda bilinenler
+    this.learned = new Set();      // tekrar gösterilip sonra geçilenler
     this.stageBefore = new Map();  // id → destenin başındaki hafıza aşaması
     this.busy = false;
     this.keyHandler = (e) => this.onKey(e);
@@ -2645,6 +2678,7 @@ class FlashcardsGame {
     const enFront = entry.dir === 'en-tr';
     this.isFlipped = false;
     updateGameScore(this.knownCount);
+    const h0 = WkCard.before(), bar = this.barAt || 0;
 
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
     const front = `${WkCard.info(word, this.levelOf(word), entry.repeat)}
@@ -2653,7 +2687,7 @@ class FlashcardsGame {
     const next = [1, 2].map(d => this.queue[this.currentIndex + d] && this.queue[this.currentIndex + d].word);
     const ok = this.frame(this.barHtml(),
       `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`,
-      WkCard.html({ word, next, front, back: WkCard.back(word, listen, this.synonymsHtml(word), hardWordLearnButtonHtml(word)), know: 'Biliyorum', hard: 'Zorlandım' }), '');
+      WkCard.html({ word, next, front, back: WkCard.back(word, listen, this.synonymsHtml(word), hardWordLearnButtonHtml(word)), know: 'Sıradaki', hard: 'Tekrar göster' }), '');
     if (!ok) return;
     if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     this.fillSentence();
@@ -2661,6 +2695,10 @@ class FlashcardsGame {
     this.renderStar();
     this.renderFoot();
     this.bindCard();
+    WkCard.enter(h0);
+    this.barAt = this.currentIndex / this.queue.length;
+    const fill = this.root.querySelector('.wk-bar b');
+    if (fill) { fill.style.width = `${bar * 100}%`; void fill.offsetWidth; fill.style.width = `${this.barAt * 100}%`; }
     if (this.settings.autoSpeak && enFront) this.speakSoon(word);
   }
 
@@ -2697,14 +2735,14 @@ class FlashcardsGame {
     b.setAttribute('aria-pressed', on);
   }
 
-  // Cevap görülmeden "Biliyorum / Zorlandım" denemez
+  // Düğmeler kullanıcıya bilgisini SORMAZ, ne istediğini sorar. Cevap görülmeden çıkmazlar.
   renderFoot() {
     const foot = document.getElementById('wk-foot');
     if (!foot) return;
     foot.innerHTML = this.isFlipped ? `
-      <button type="button" id="mark-unknown-btn" class="wk-dark" title="Zorlandım (←)">Zorlandım</button>
+      <button type="button" id="mark-unknown-btn" class="wk-dark wk-again" title="Tekrar göster (←)">Tekrar göster</button>
       <button type="button" id="prev-card-btn" class="wk-dark wk-undo" aria-label="Önceki kart" title="Önceki kart (B)" ${this.currentIndex ? '' : 'disabled'}>${this.icon('undo')}</button>
-      <button type="button" id="mark-known-btn" class="wk-main" title="Biliyorum (→)">Biliyorum</button>`
+      <button type="button" id="mark-known-btn" class="wk-main" title="Sıradaki (→)">Sıradaki</button>`
       : '<button type="button" id="flip-card-btn" class="wk-main" title="Cevabı gör (Boşluk)">Cevabı gör</button>';
     // Hiç görülmemiş kelime: cevabı açmadan tek soruyla geçilebilir. Satırın yeri deste boyunca sabittir; yoksa alt düğmeler parmağın altında kayar.
     this.claimRow = this.claimRow || this.queue.some(x => this.claimable(x));
@@ -2815,8 +2853,7 @@ class FlashcardsGame {
       // Geri dönüp aynı kararı yeniden vermek ikinci kez kaydedilmez
       if (!this.saved.has(`${id}:${kind}`)) {
         this.saved.add(`${id}:${kind}`);
-        if (known) WordStore.recordSuccess(word.id, 'flashcards');
-        else WordStore.recordMistake(word.id, 'flashcards');
+        WordStore.recordSuccess(word.id, 'flashcards', known ? 'card' : 'again');   // ikisi de hata ya da başarı sayılmaz
       }
       this.first.set(id, kind);
     }
@@ -2905,17 +2942,17 @@ class FlashcardsGame {
     const hard = words.filter(isHard);
     const { moved, dueSoon } = this.progressSummary(words);
     const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
-      <em>${!isHard(w) ? 'Bildiniz' : this.learned.has(String(w.id)) ? 'Tekrarda bildiniz' : 'Zorlandınız'}</em></div>`;
+      ${isHard(w) ? '<em>Tekrar gösterildi</em>' : ''}</div>`;
     const ok = this.frame('<h1 class="wk-mid wk-title">Deste bitti</h1>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
       <div class="wk-page wk-end">
-        <div class="wk-num">${this.knownCount}/${words.length}</div>
-        <p>İlk seferde bildiğiniz kelime</p>
-        <dl><div><dt>Aşama atlayan</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
+        <div class="wk-num">${words.length}</div>
+        <p>kelimeye baktınız</p>
+        <dl>${hard.length ? `<div><dt>Tekrar gösterilen</dt><dd>${hard.length}</dd></div>` : ''}<div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
         <h2>Bu destedeki kelimeler</h2>
         <div class="wk-rows">${hard.map(row).join('')}${words.filter(w => !isHard(w)).map(row).join('')}</div>
         <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>
       </div>`, hard.length
-      ? '<button type="button" id="fc-new-deck" class="wk-dark">Yeni deste</button><button type="button" id="fc-retry-hard" class="wk-main">Zorlandıklarım</button>'
+      ? `<button type="button" id="fc-new-deck" class="wk-dark">Yeni deste</button><button type="button" id="fc-retry-hard" class="wk-main">Tekrar et (${hard.length})</button>`
       : '<button type="button" id="fc-new-deck" class="wk-main">Yeni deste</button>');
     if (!ok) return;
     this.on('fc-retry-hard', () => this.restart(shuffleArray(hard.slice()), { skipSetup: true }));
@@ -7322,6 +7359,7 @@ class StepByStepLessonsGame extends MqScreen {
     this.busy = false;
     this.flipped = false;
     this._saveOpen();
+    const h0 = WkCard.before();
     const d = this.deck[this.cardIndex], w = d.word, total = this.deck.length;
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
     const front = `${WkCard.info(w, this.levelOf(w), d.repeat)}
@@ -7334,7 +7372,7 @@ class StepByStepLessonsGame extends MqScreen {
           <span class="mq-no" aria-label="Kart ${this.cardIndex + 1} / ${total}">${this.cardIndex + 1}/${total}</span>
           <button type="button" class="mq-round" id="lesson-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button></div>
       </div>
-      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, '', hardWordLearnButtonHtml(w)), know: 'Öğrendim', hard: 'Tekrar' })}
+      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, '', hardWordLearnButtonHtml(w)), know: 'Sıradaki', hard: 'Tekrar göster' })}
       <div class="wk-foot" id="wk-foot"></div>
       <div class="ls-skip">${!d.repeat && WordProgress.canClaim(w) ? '<button type="button" id="lesson-claim-btn" class="wk-link">Zaten biliyorum</button>' : ''}<button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
     if (window.lucide) window.lucide.createIcons();
@@ -7344,6 +7382,7 @@ class StepByStepLessonsGame extends MqScreen {
     this._renderStar(w);
     this._renderFoot();
     this._bindCard(w);
+    WkCard.enter(h0);
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'cards') WkCard.size(this.flipped); });
     if (FlashcardSettings.autoSpeak) this._later(() => AudioService.speak(w.en), 350);
   }
@@ -7356,14 +7395,14 @@ class StepByStepLessonsGame extends MqScreen {
     b.setAttribute('aria-pressed', on);
   }
 
-  // Anlam görülmeden "Öğrendim" denemez
+  // Anlam görülmeden kart geçilmez
   _renderFoot() {
     const foot = document.getElementById('wk-foot');
     if (!foot) return;
     foot.innerHTML = this.flipped ? `
-      <button type="button" id="lesson-again-btn" class="wk-dark" aria-label="Tekrar göster" title="Tekrar göster (←)">Tekrar</button>
+      <button type="button" id="lesson-again-btn" class="wk-dark wk-again" title="Tekrar göster (←)">Tekrar göster</button>
       <button type="button" id="lesson-prev-btn" class="wk-dark wk-undo" aria-label="Önceki kart" title="Önceki kart (B)" ${this.cardIndex ? '' : 'disabled'}>${this.icon('undo')}</button>
-      <button type="button" id="lesson-known-btn" class="wk-main" title="Öğrendim (→)">Öğrendim</button>`
+      <button type="button" id="lesson-known-btn" class="wk-main" title="Sıradaki (→)">Sıradaki</button>`
       : '<button type="button" id="lesson-flip-btn" class="wk-main" title="Anlamını gör (Boşluk)">Anlamını gör</button>';
     this._on('lesson-flip-btn', () => this._flip());
     this._on('lesson-again-btn', () => this._card(false));

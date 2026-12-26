@@ -279,7 +279,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Kolaydan Zora (`step-by-step-lessons`, `.ls`, 2D)
 
 - **Tam ekran, `MqScreen` çerçevesi** (`.mq.ls`; kullanıcı 3D dağ yerine ana ekranla aynı sade görünümü istedi). Seviye listesi (`.ls-level`, seçili beyaz; yarım ders o seviyedeyse düğme "Derse devam et"), kart Kelime Kartları'nın `WkCard`'ıdır
-  ("Anlamını gör" → "Öğrendim" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Ana ekrana dön" vardır.
+  ("Anlamını gör" → "Sıradaki" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Ana ekrana dön" vardır.
   "Geçmek için 8 doğru" yalnızca ilk soruda yazar. Sarı yalnızca o ekranın ana düğmesinde. Yıldız bildirimi testte kelimeyi yazmaz (cevabı verirdi).
 - Akış: seviye listesi (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
 - Test: bankada cümlesi olan kelime cümle içinde (`recall`; cümle az önce kartta görüldüğü için `context` GÖNDERMEYİN), diğerleri yarı yarıya
@@ -413,7 +413,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Aşamalar: 0 Yeni, 1 Tanıdık 🥉, 2 Biliyor 🥈, 3 Bağlamda 🥇, 4 Usta 🏆. Aralıklar 1/3/7/21 gün (en çok 120).
 - Günde en fazla **bir** aşama atlanır (`advDay`). Yanlış cevap: aşama −1 (en az 1), tekrar 10 dk sonra,
   o gün yeniden atlama yok.
-- Beceri tavanı (`skillFor`/`GAME_SKILL`): kart & zorlu (self) ≤1, tanıma ≤2, hatırlama (TR→EN, boşluk) ≤2,
+- Beceri tavanı (`skillFor`/`GAME_SKILL`): kart (`card`/`again`, seri saymaz) ve iki şıklı soru (self) ≤1, tanıma ≤2, hatırlama (TR→EN, boşluk) ≤2,
   bağlam ≤4. Düşük beceri yüksek aşamayı düşürmez. Yeni oyun eklerken `GAME_SKILL`'e beceri girin.
 - Zorlu listesinden otomatik çıkış: **art arda 2 doğru** (`streak>=2`) ve beceri tavanı > 0.
 - Tüm kayıtlar `WordStore.recordMistake/recordSuccess(id, gameType, skill)` üzerinden `WordProgress.record`'a gider.
@@ -537,7 +537,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
   Kart parçaları (çizim, boy, çevirme, kaydırma) `WkCard`'dadır; Kolaydan Zora'nın öğrenme kartı ve İnatçı öğretme kartı da onu kullanır, değişiklik hepsini etkiler.
 - Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
-- **Önce "Cevabı gör":** Zorlandım / Geri / Biliyorum, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
+- **Düğmeler bilgi SORMAZ, istek sorar** (kullanıcı onayı: "Biliyorum / Zorlandım" her kartı sınava, kullanıcıyı itirafa çeviriyordu; geri getirmeyin). **Önce "Cevabı gör":** Tekrar göster / Geri / Sıradaki, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle
   (TR→EN'de cevap görülmeden susar), B = önceki. Basılı tuş (`e.repeat`), Ctrl/Alt/Cmd'li tuş ve `pointercancel` cevap SAYILMAZ. Gizli yüz `inert`.
 - **Kart sade açılır, fazlası istenince gelir** (kullanıcı isteği: uzun açıklama, parantez ve çeviri kalabalık yapıyordu; silinmez, gizlenir). Arka yüz: kelime + kısa anlam (`WkCard.short`: `;` başına satır, en çok 3; satırda 2-3 karşılık;
   24 karakterden uzun parantez ve "= İngilizcesi" gizli; tek tanım virgülden bölünmez) + İngilizce `SentenceBank` cümlesi (kelime boyalı, "Türkçesi" ve dinle düğmesi) + "Daha fazla" (anlamın tamamı, eş (5) / zıt (3) anlamlılar; Türkçesi olan çipe dokununca anlamı yazar).
@@ -545,11 +545,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Ön yüzde "Cümlede gör": aynı cümle çevirisiz (TR→EN'de cevap boşluktur). İlerleme noktaları (`WkCard.info`) aşamayı gösterir, adı yanında yazar.
   Uzun metin `fit()` ile küçülür, sığmazsa kart içinde kayar; kayan alanlarda `touch-action: pan-y` şart (yoksa parmakla kaydırma çalışmaz).
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur (aktif havuz + `levelOf`);
-  seçili modda kelime yoksa düğme kapalıdır ve "Rastgele" kullanılır. "Zorlandıklarım" destesi moda bakmaz.
+  seçili modda kelime yoksa düğme kapalıdır ve "Rastgele" kullanılır. "Tekrar et" destesi moda bakmaz.
 - Ayar ekranı (`FlashcardSettings`, `flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez.
-- "Zorlandım": kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez); tekrarda "Biliyorum" → `practice` + `learned`. **Geri dönüp aynı kararı vermek ikinci kez
-  kaydedilmez** (`saved`). İlk karar Biliyorum'a dönerse bekleyen tekrarlar silinir. Beceri `self` (en çok Tanıdık). Skor = ilk seferde bilinenler.
-- `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar ("Zorlandıklarım"). Test: `tests/oyunlar/kelime-kartlari.js`.
+- **Kart ölçmez:** beceri `card` (Sıradaki) ve `again` (Tekrar göster), ikisi de `recordSuccess` ile gider. Yeni kelime Tanıdık olur; aşama düşmez, doğru/yanlış/seri sayılmaz, Zorlu listesine ne sokar ne çıkarır.
+  `card` tekrarı en çok yarına bırakır (uzun aralık yalnızca soruda kazanılır), `again` 10 dk sonraya alır.
+- "Tekrar göster": kart 4 kart sonra tekrar kuyruğa girer (en çok 3 kez); tekrarda "Sıradaki" → `practice` + `learned`. **Geri dönüp aynı kararı vermek ikinci kez
+  kaydedilmez** (`saved`). İlk karar Sıradaki'ye dönerse bekleyen tekrarlar silinir. Bitişte bilgi yargısı yazılmaz ("N kelimeye baktınız", "Tekrar gösterildi").
+- **Hareket düğmenin dediğini gösterir** (`WkCard.fly` / `enter`): deste alttan gelip oturur, Sıradaki'de kart sağa çıkar, Tekrar göster'de destenin arkasına girer, bitişte kelimeler sırayla dizilir. Hepsi 0,5 sn'nin altında; sürekli hareket, sıçrama yok; `prefers-reduced-motion`'da kapalı.
+- `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar ("Tekrar et"). Test: `tests/oyunlar/kelime-kartlari.js`.
 
 ## E-posta ve "Şifremi unuttum"
 
