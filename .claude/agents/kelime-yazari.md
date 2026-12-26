@@ -88,3 +88,4 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - Yalın hâli kullanılmayan fiil (opt, rid, ought) kalıbıyla öğretilir; `suphe` alanına kalıbı yaz.
 - Bilim cümlesinde şıklar gerçekten yanlış olmalı: "vücut sıcaklığını ayarlayamaz" sürüngen için de balık için de doğruydu.
 - Eş anlamlı "yakın" değil gerçekten eş olmalı: likely/expected, maximise/boost, natural/pure, mention/say, nasty/cruel reddedildi. Zayıfsa boş bırak.
+- "Durum kötüleşiyor: su yok" cümlesine "holiday" da, "kahvaltıyı _ mayın" cümlesine "enjoy" da kısmen uyuyordu. Genel konuşma cümlesinde şıkkı okuyup gerçekten saçma olduğundan emin ol. Okura hakaret gibi gelen örnek ("gülünç görünüyorsunuz") yazma; "ben" ile anlat.

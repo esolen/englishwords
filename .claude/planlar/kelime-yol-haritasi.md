@@ -67,7 +67,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **4.859 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-98. paketler). Seçim 6.345. tur16 kör testi 12/12. Sırada 99-102, ardından rastgele 100 kelimelik yeniden okuma: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
+- Kabul edilen: **5.037 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-102. paketler). Seçim 6.337. tur16 kör testi 12/12; eski 100 kelimelik yeniden okuma temiz (sonraki ~6.000'de). Sırada 103-106, sonra 99-106 için kör test (tur17): tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
 - 19-26. paketler (400 kelime): ciddi hata 1 (accordance, düzeltildi), ~14 küçük düzeltme, 9 benzer cümle yenilendi. Kör test (4. tuzak takımı, her şık ayrı yargılanır): 12/12 yakalandı, gerçek soruda 2 zayıf şık (perpetual, remote; düzeltildi).
 - 27-30. paketler (200 kelime): ciddi hata 0; dört kelime kalıbına çevrildi (irrespective of, ought to, get rid of, for the sake of; `kalipla.js`), 8 seviye, 4 şık, 3 benzer cümle.
 - 31-34. paketler (200 kelime): ciddi hata 0; opt -> "opt for", 39 seviye, 11 benzer cümle yenilendi. 27-34 kör testi (5. tuzak takımı): 12/12, gerçek soruda 1 zayıf şık (reptile / fish; düzeltildi).
