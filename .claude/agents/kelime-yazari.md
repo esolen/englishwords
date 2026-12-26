@@ -87,3 +87,4 @@ kaç kelime, kaç yeni cümle, cümlesiz kalanlar, şüpheliler, seviye itirazla
 - Çeviride okura "siz" denir: emir cümlesi "bekleyin", "danışmalısınız", "ısıtırsanız"; "bekle / danışmalısın / ısıtırsan" yazma.
 - Yalın hâli kullanılmayan fiil (opt, rid, ought) kalıbıyla öğretilir; `suphe` alanına kalıbı yaz.
 - Bilim cümlesinde şıklar gerçekten yanlış olmalı: "vücut sıcaklığını ayarlayamaz" sürüngen için de balık için de doğruydu.
+- Eş anlamlı "yakın" değil gerçekten eş olmalı: likely/expected, maximise/boost, natural/pure, mention/say, nasty/cruel reddedildi. Zayıfsa boş bırak.

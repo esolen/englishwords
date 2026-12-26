@@ -56,7 +56,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   ikinci doğru cevap bulunmadı. Yazım ~3 dk. Ajan başına ~100 bin token sabit yük var: kör test birkaç paket birden yapılmalı. Kullanıcının biçim onayı bekleniyor.
 
 ## Şu anki durum
-- **SÜRÜYOR (25 Aralık 2026).** Kullanıcı 40 kelimelik görünüm raporunu gördü ve iki kuralı onayladı: **bir kelimede en çok 4 anlam** ve **anlamın içinde İngilizce not yok**
+- **SÜRÜYOR (26 Aralık 2026; kullanıcı döngüye devam onayı verdi).** Kullanıcı 40 kelimelik görünüm raporunu gördü ve iki kuralı onayladı: **bir kelimede en çok 4 anlam** ve **anlamın içinde İngilizce not yok**
   (kalıp gerekliyse ayrı kelime). Hazır 999 kelimenin 68'i buna göre düzeltildi (`betik/kural4.js`), `denetle.js` ikisini de hata sayar. "spite/consist/behalf" kalıba çevrildi
   (in spite of, consist of, on behalf of); seçime deal with, figure out, date back to, be supposed to, would rather, attend to eklendi.
 - **DÖNGÜ ONAYI (24 Aralık 2026, kullanıcı):** seçilen 6.396 kelime bitene kadar turlar arka arkaya, her tur için ayrıca sorulmadan yapılır.
@@ -67,7 +67,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **4.505 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-90. paketler). Seçim 6.395: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
+- Kabul edilen: **4.682 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-94. paketler). Seçim 6.347. Sırada 95-98, sonra 91-98 için kör test (tur16): tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
 - 19-26. paketler (400 kelime): ciddi hata 1 (accordance, düzeltildi), ~14 küçük düzeltme, 9 benzer cümle yenilendi. Kör test (4. tuzak takımı, her şık ayrı yargılanır): 12/12 yakalandı, gerçek soruda 2 zayıf şık (perpetual, remote; düzeltildi).
 - 27-30. paketler (200 kelime): ciddi hata 0; dört kelime kalıbına çevrildi (irrespective of, ought to, get rid of, for the sake of; `kalipla.js`), 8 seviye, 4 şık, 3 benzer cümle.
 - 31-34. paketler (200 kelime): ciddi hata 0; opt -> "opt for", 39 seviye, 11 benzer cümle yenilendi. 27-34 kör testi (5. tuzak takımı): 12/12, gerçek soruda 1 zayıf şık (reptile / fish; düzeltildi).
