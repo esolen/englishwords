@@ -254,6 +254,16 @@ const WordStore = {
     return true;
   },
 
+  // "Listeden çıkar"ın geri alınması: yalnızca liste kaydı döner, ilerleme zaten değişmemişti
+  relistHardWord(word, count) {
+    const target = this.getDistractorPool().find(w => String(w.id) === String(word.id));
+    if (!target || this.isDifficultWord(target)) return false;
+    target.wrongCount = Math.max(1, Number(count) || 1);
+    this.notifyUpdate();
+    if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.syncWrongWord(target.en, 'add');
+    return true;
+  },
+
   owner: null,   // bellekteki listenin sahibi (uid)
 
   notifyUpdate() {
@@ -1249,7 +1259,8 @@ const AudioService = {
 // 4. Toast Bildirim Sistemi: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir.
 const TOAST_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.500 20h19zM12 10v4M12 17.200v.1"/></svg>';
 let toastTimer = null;
-function showToast(message, type = 'info') {
+// undo: verilirse bildirimde "Geri al" düğmesi çıkar ve bildirim 6 sn durur
+function showToast(message, type = 'info', undo = null) {
   const box = document.getElementById('toast-container');
   if (!box) return;
   // Açık pencere (<dialog>) sayfanın üstündeki katmandadır: bildirim onun içinde durur, yoksa perdenin altında kalır
@@ -1257,18 +1268,25 @@ function showToast(message, type = 'info') {
   if (box.parentNode !== host) host.appendChild(box);
   const text = String(message);
   let toast = box.firstElementChild;
-  if (!toast || toast.dataset.msg !== text || toast.dataset.type !== type) {
+  if (undo || !toast || toast.querySelector('button') || toast.dataset.msg !== text || toast.dataset.type !== type) {
     box.setAttribute('role', type === 'error' ? 'alert' : 'status');
     toast = document.createElement('div');
     toast.className = `toast ${type}`;
     toast.dataset.msg = text;
     toast.dataset.type = type;
     toast.innerHTML = `${type === 'error' || type === 'warning' ? TOAST_ICON : ''}<span>${escapeHtml(text)}</span>`;
+    if (undo) {
+      const uid = WordProgress._uid(), b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Geri al';
+      b.addEventListener('click', (e) => { e.stopPropagation(); toast.remove(); if (WordProgress._uid() === uid) undo(); });
+      toast.append(b);
+    }
     box.replaceChildren(toast);
   }
   requestAnimationFrame(() => placeToast(box));   // ekran bu çağrıdan sonra çizilmiş olabilir
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.replaceChildren(), Math.min(6000, Math.max(2500, 1500 + text.length * 55)));
+  toastTimer = setTimeout(() => box.replaceChildren(), undo ? 6000 : Math.min(6000, Math.max(2500, 1500 + text.length * 55)));
 }
 
 // Oyunda üst çubuğun hemen altına; başka her yerde CSS'teki üst boşluk geçerli
@@ -1339,6 +1357,8 @@ const HomeScreen = {
       if (btn.id === 'word-report-open') { this.askReport(); return; }
       if (btn.dataset.report) { this.sendReport(btn.dataset.report); return; }
       if (btn.dataset.do === 'dinle') { AudioService.speak(this.wordOpen); return; }
+      if (btn.id === 'word-sent-say') { if (this.sentOpen) AudioService.speak(SentenceBank.plain(this.sentOpen)); return; }
+      if (btn.dataset.do !== 'yildiz') return;
       toggleStudyListHandler(this.wordOpen);
       btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.wordOpen)));
     });
@@ -1419,7 +1439,9 @@ const HomeScreen = {
     SentenceBank.load().then(() => {
       const s = this.wordOpen === w.en && d.open ? SentenceBank.get(w) : null;
       this.sentOpen = s;
-      if (s) box.innerHTML = `<h3>Örnek cümle</h3><p lang="en">${SentenceBank.filled(s)}</p><p class="hs-sub">${escapeHtml(s.tr)}</p>`;
+      if (!s) return;
+      box.innerHTML = `<div class="ws-top"><h3>Örnek cümle</h3><button type="button" id="word-sent-say" aria-label="Cümleyi dinle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FlashcardsGame.ICONS.sound}</svg></button></div>
+        <p lang="en">${SentenceBank.filled(s)}</p><p class="hs-sub">${escapeHtml(s.tr)}</p>`;
     });
   },
 
@@ -1671,10 +1693,15 @@ function learnHardWordHandler(btnEl) {
   if (!en) return;
   const word = WordStore.getDistractorPool().find(w => String(w.en).toLowerCase() === String(en).toLowerCase());
   if (!word) return;
-  const removed = WordStore.learnHardWord(word);
+  const count = word.wrongCount, removed = WordStore.learnHardWord(word);
   if (removed) {
     AudioService.playSfx('win');
-    showToast('Kelime zorlu listesinden çıkarıldı! ✅', 'success');
+    showToast('Kelime zorlu listenizden çıkarıldı.', 'success', () => {
+      if (!WordStore.relistHardWord(word, count)) return;
+      if (btnEl && btnEl.style) btnEl.style.display = '';
+      updateHeaderBadges();
+      if (document.getElementById('wk-card')) WkCard.size(document.getElementById('wk-flip')?.classList.contains('flipped'));
+    });
     if (btnEl && btnEl.style) btnEl.style.display = 'none';
     updateHeaderBadges();
   }
@@ -3924,9 +3951,18 @@ class DifficultWordsGame extends MqScreen {
     const word = this.word;
     if (!word) return;
     AudioService.playSfx('win');
+    const count = word.wrongCount, at = this.currentIndex;
     WordStore.learnHardWord(word);
-    this.deck.splice(this.currentIndex, 1);
-    showToast('Kelime zorlu listenizden çıkarıldı.', 'success');   // kelimenin adı yazılmaz
+    this.deck.splice(at, 1);
+    // kelimenin adı yazılmaz; geri alınca kart desteye döner ve gösterilir
+    showToast('Kelime zorlu listenizden çıkarıldı.', 'success', () => {
+      if (!WordStore.relistHardWord(word, count)) return;
+      updateHeaderBadges();
+      if (currentGameInstance !== this) return;
+      this.currentIndex = Math.min(at, this.deck.length);
+      this.deck.splice(this.currentIndex, 0, word);
+      this.render();
+    });
     updateHeaderBadges();
     this.render();
   }
@@ -7698,6 +7734,8 @@ class StepByStepLessonsGame extends MqScreen {
     const need = Math.ceil(this.total * StepByStepLessonsGame.PASS);
     const isMissed = (w) => this.missed.has(WordProgress.key(w));
     const words = [...this.lessonWords.filter(isMissed), ...this.lessonWords.filter(w => !isMissed(w))];
+    const end = new Date(); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 2);
+    const soon = this.lessonWords.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < end.getTime(); }).length;
     const row = (w) => this._missHtml(w, isMissed(w) ? 'Tekrar edilecek' : '');
     this.frame(2, `${this._exitTitle(passed ? 'Ders tamam' : 'Bir tur daha iyi gelir')}
       <div class="mq-page">
@@ -7705,6 +7743,7 @@ class StepByStepLessonsGame extends MqScreen {
         <p class="mq-sum">${passed
           ? `${res ? `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.` : ''}${up ? ` Seviye ${res.new_level} açıldı.` : ''}`
           : `Geçmek için ${need} doğru gerekiyor. Aynı kelimeler bir kez daha sorulacak.`}</p>
+        ${passed && soon ? `<p class="mq-sum" id="ls-soon">Unutmamanız için ${soon} kelime yarın akşama kadar Günlük Tekrar'da sorulacak.</p>` : ''}
         ${res ? '' : '<div class="ls-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lesson-resend">Şimdi dene</button></div>'}
         <h2>Bu dersin kelimeleri</h2>
         ${words.map(row).join('')}

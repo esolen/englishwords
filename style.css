@@ -1079,7 +1079,10 @@ body { margin: 0; }
 .hs-word-top h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 1.75rem; }
 .hs-sheet [aria-pressed="true"] { color: var(--hs-yazi); }
 #word-sheet-tr { margin-top: 6px; font-size: 1.125rem; overflow-wrap: anywhere; }
-#word-sheet-sent h3 { margin-top: 20px; font-size: .875rem; font-weight: 600; color: var(--hs-soluk); }
+#word-sheet-sent .ws-top { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+#word-sheet-sent .ws-top button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; }
+#word-sheet-sent .ws-top + p { margin-top: 0; }
+#word-sheet-sent h3 { font-size: .875rem; font-weight: 600; color: var(--hs-soluk); }
 #word-sheet-sent p { margin-top: 4px; font-size: 1.125rem; }
 #word-sheet-sent .hs-sub { font-size: 1rem; }
 .hs-words .hs-none { padding: 18px 0; border: 0; color: var(--hs-soluk); }
@@ -1160,6 +1163,7 @@ body { margin: 0; }
 /* ---- Bildirim: tek, üstte, dokunmayı geçirir (yeri: showToast / placeToast) ---- */
 #toast-container { position: fixed; z-index: 2000; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; justify-content: center; pointer-events: none; }
 .toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; max-width: 460px; padding: 11px 16px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-yuzey); color: var(--hs-yazi); font: 600 .9375rem/1.4 Inter, system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; animation: toast-in .18s ease-out; }
+.toast button { flex: none; min-height: 44px; min-width: 44px; margin: -11px -10px -11px 0; padding: 0 10px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: inherit; pointer-events: auto; }
 .toast svg { flex: none; margin-top: 1px; }
 .toast.error, .toast.warning { border-color: var(--hs-yazi); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }

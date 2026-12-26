@@ -37,6 +37,7 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   await p.evaluate(()=>{launchGame('flashcards'); const w=WordStore.getAllWords().find(x=>x.en==='abandon'); currentGameInstance.destroy(); currentGameInstance=new FlashcardsGame([w],{skipSetup:true}); currentGameInstance.init(); });
   await p.waitForTimeout(600);
   await p.keyboard.press(' '); await p.waitForTimeout(900);
+  await p.click('#wk-more-btn'); await p.waitForTimeout(450);
   const back=await p.evaluate(()=>document.querySelector('.wk-back .wk-syn')&&document.querySelector('.wk-back .wk-syn').innerText);
   ok(back&&/discontinue/.test(back)&&/Zıt anlamlı/.test(back)&&/pursue/.test(back),'kartın arkasında eş ve zıt anlamlılar',back);
   await p.locator('#wk-card').screenshot({path:OUT+'imp_card.png'});

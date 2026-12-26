@@ -8,9 +8,9 @@ Yalnızca arama özeti: Duolingo blogu, DuoCards, DilZeka, WaniKani forumu, öğ
 ## Seçilen (sırayla; her madde ayrı onayla)
 1. YAPILDI (dalda) **"Zaten biliyorum"** (Qwerty: bilinen kelimeyi atla). Fark: kelime sonsuza dek gizlenmez; bir kez sorulur, doğruysa uzun aralığa geçer, yanlışsa normal öğrenilir.
 2. YAPILDI (dalda; "ses" nedeni alınmadı) **"Hata bildir"** (Duolingo: hazır nedenler). Kelime kartında: anlam / cümle / ses / yazım. Serbest metin yok. Play Store'dan önce gerekli. Ayrıntı: `benzer-uygulamalar-rapor.md` 4. öneri.
-3. **Örnek cümleyi dinleme** (Qwerty): kelime kartı, Kelime Kartları'nın arka yüzü, yanlış açıklaması. Cihazın sesi, ücretsiz.
-4. **"Geri al"** (Tsurukame, 5 sn): yalnızca "Bunu Öğrendim" ve "Listeden çıkar". Cevaplarda yok.
-5. **Ders sonunda sıradaki tekrar** (Qwerty): Günlük Tekrar'da var, ders sonunda yok.
+3. YAPILDI (dalda) **Örnek cümleyi dinleme** (Qwerty): kelime kartı, Kelime Kartları'nın arka yüzü, yanlış açıklaması. Cihazın sesi, ücretsiz.
+4. YAPILDI (dalda) **"Geri al"** (Tsurukame, 5 sn): yalnızca "Bunu Öğrendim" ve "Listeden çıkar". Cevaplarda yok.
+5. YAPILDI (dalda) **Ders sonunda sıradaki tekrar** (Qwerty): Günlük Tekrar'da var, ders sonunda yok.
 
 ## Seçilmeyen
 - "Şununla karıştırdınız": yanlış seçilen kelimenin anlamı zaten gösteriliyor, İkizler ve İnatçı da var. Anki benzer iki kelimeyi ayrı zamanda çalışmayı öneriyor.

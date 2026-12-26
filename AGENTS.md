@@ -92,7 +92,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Pencereler `<dialog class="hs-sheet">`'tir ve `Sheet.open(d)` ile açılır (havuz, kelime kartı, Hesabım, şifre ve e-posta pencereleri). Açıkken geçmişte tek kayıt durur:
   geri tuşu yalnızca pencereyi kapatır. `modal-backdrop` yalnızca yönetim panelindedir.
-- `showToast`: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir; süre yazıya göre 2,5-6 sn. Test: `tests/oyunlar/metin-bildirim.js`.
+- `showToast`: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir; süre yazıya göre 2,5-6 sn. Üçüncü değer (`undo`) "Geri al" düğmesi koyar (6 sn, yalnızca o düğme dokunulur): yalnızca Zorlu listesinden çıkarmada kullanılır (`WordStore.relistHardWord`); cevaplarda KULLANMAYIN. Test: `tests/oyunlar/metin-bildirim.js`.
 
 ## Test / doğrulama
 

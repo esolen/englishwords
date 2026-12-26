@@ -33,6 +33,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{window.W2=currentGameInstance.word; window.W3=currentGameInstance.deck[2]; return W2.en;}); await p.click('#diff-mastered-btn'); await p.click('#diff-mastered-btn');
   r=await G(()=>{const g=currentGameInstance; return {n:g.deck.length,i:g.currentIndex,next:g.word===W3,out:!WordStore.isDifficultWord(W2),three:WordStore.getDifficultWords().length,toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent.trim()).join('|'),no:document.querySelector('.mq-no').textContent,en:W2.en};});
   ok(r.n===2&&r.i===1&&r.next&&r.out&&r.three===2&&r.no==='2/2'&&r.toast.includes('Kelime zorlu listenizden çıkarıldı.')&&!r.toast.includes(r.en),'listeden çıkarılır, sıradaki gelir, çift dokunuş ikinciyi çıkarmaz, bildirim kelimeyi yazmaz',r);
+  await p.click('.toast button'); r=await G(()=>({n:currentGameInstance.deck.length,back:currentGameInstance.word===W2,hard:WordStore.isDifficultWord(W2),c:W2.wrongCount,toast:!!document.querySelector('.toast')}));
+  ok(r.n===3&&r.back&&r.hard&&r.c===2&&!r.toast,'"Geri al": kelime listeye ve desteye döner',r);
+  await tik('#diff-mastered-btn'); ok(await G(()=>currentGameInstance.deck.length===2&&!WordStore.isDifficultWord(W2)),'yeniden çıkarılabilir');
+  await G(()=>{const w=currentGameInstance.word,d=document.createElement('div'); d.innerHTML=hardWordLearnButtonHtml(w); document.body.append(d); window.B=d.querySelector('button'); B.click(); window.N1=[WordStore.isDifficultWord(w),B.style.display]; document.querySelector('.toast button').click(); window.N2=[WordStore.isDifficultWord(w),B.style.display]; d.remove();});
+  r=await G(()=>[N1,N2]); ok(!r[0][0]&&r[0][1]==='none'&&r[1][0]&&r[1][1]==='','"Bunu Öğrendim" de geri alınır',r);
   await tik('#diff-main-btn'); await tik('#diff-main-btn');
   r=await G(()=>txt()); ok(/Hepsine baktınız\./.test(r),'son karttan sonra sakin bitiş',r);
   await tik('#diff-review-btn'); ok(await G(()=>currentGameInstance.constructor.name==='ReviewCenterGame'),'"Günlük tekrara geç"');
