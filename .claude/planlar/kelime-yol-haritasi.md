@@ -67,7 +67,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
   **Döngünün durma kuralları:** bir pakette 1'den fazla ciddi hata çıkarsa paket baştan yazılır; aynı paket ikinci kez de geçemezse ya da kör test 12 tuzağın 6'sından
   azını yakalarsa döngü durur ve kullanıcıya haber verilir. Yaklaşık her 1.000 kelimede bütün listeden rastgele 100 kelime yeniden okunur.
   Kullanıcının beğenmediği kelimeler sıradaki paketten önce düzeltilir. Liste bitince son denetim yapılır, sonra durulup uygulamaya geçiş için onay istenir.
-- Kabul edilen: **4.327 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-86. paketler). Seçim 6.395: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
+- Kabul edilen: **4.505 kelime** (`kelime/temiz-liste.json`; ilk 150 + 1-90. paketler). Seçim 6.395: tek başına neredeyse kullanılmayan "dispose" çıkarıldı, yerine seçimdeki "dispose of" yazıldı.
 - 19-26. paketler (400 kelime): ciddi hata 1 (accordance, düzeltildi), ~14 küçük düzeltme, 9 benzer cümle yenilendi. Kör test (4. tuzak takımı, her şık ayrı yargılanır): 12/12 yakalandı, gerçek soruda 2 zayıf şık (perpetual, remote; düzeltildi).
 - 27-30. paketler (200 kelime): ciddi hata 0; dört kelime kalıbına çevrildi (irrespective of, ought to, get rid of, for the sake of; `kalipla.js`), 8 seviye, 4 şık, 3 benzer cümle.
 - 31-34. paketler (200 kelime): ciddi hata 0; opt -> "opt for", 39 seviye, 11 benzer cümle yenilendi. 27-34 kör testi (5. tuzak takımı): 12/12, gerçek soruda 1 zayıf şık (reptile / fish; düzeltildi).
@@ -75,7 +75,7 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - 35-38. paketler (200 kelime): ciddi hata 0; 10 seviye, 9 şık takımı, 5 cümle düzeltildi.
 - 39-42. paketler (199 kelime; "impose on" çıkarıldı, "impose" ile aynı cevaptı): ciddi hata 0; 4 şık takımı, 6 benzer cümle düzeltildi.
 - 35-42 kör testi (6. tuzak takımı, `kor.js` tohumu artık test adından gelir): 12/12 tuzak, gerçek 399 soruda iki cevaplı 0.
-- 43-46. paketler (198 kelime): ciddi hata 0; 10 cümle yenilendi. Kalıbı listede olan yalın kelimeler çıkarıldı (comply, conform, abstain, accuse, insist... 19 kelime; seçim 6.353).
+- 43-46. paketler (198 kelime): ciddi hata 0; 10 cümle yenilendi. Kalıbı listede olan yalın kelimeler çıkarıldı (comply, conform, abstain, accuse, insist... 19 kelime; seçim 6.350).
 - 47-50. paketler (200 kelime): ciddi hata 0; 4 şık takımı, 3 seviye düzeltildi, 5 benzer cümle yenilendi.
 - 43-50 kör testi (7. tuzak takımı): 12/12 tuzak, gerçek 398 soruda 1 zayıf şık (habitual / rare; düzeltildi).
 - 51-54. paketler (196 kelime; academician ve kalıbı zaten listede olan 3 kayıt çıkarıldı): ciddi hata 0.
@@ -92,7 +92,9 @@ Uygulamaya "Hata bildir" düğmesi önerildi (karar bekliyor).
 - 79-82. paketler (178 kelime): ciddi hata 0; 8 cümle yenilendi.
 - 75-82 kör testi (11. tuzak takımı): 12/12 tuzak, gerçek 357 soruda 2 zayıf şık (belief, buyer; düzeltildi).
 - 83-86. paketler (179 kelime): ciddi hata 0; 11 cümle yenilendi (eskilere benziyordu).
-- 87-90. paketler yazılıyor (`paket2.js` kök 87 4); kör testi 83-90 birlikte. Sonraki 100 kelimelik kontrol ~5.000'de.
+- 87-90. paketler (178 kelime): ciddi hata 0; 11 cümle yenilendi (eskilere benziyordu).
+- 83-90 kör testi (12. tuzak takımı): gerçek 357 soruda zayıf şık 0; tuzakların tamamına yakını yakalandı.
+- 91-94. paketler yazılıyor (`paket2.js` kök 91 4); kör testi 91-98 birlikte. Sonraki 100 kelimelik kontrol ~5.000'de.
 - 6-9. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme.
 - 10-13. paketler (200 kelime): ciddi hata 0, 12 kelimede küçük düzeltme, 11 seviye değişikliği. Kör test (yeni 12 tuzak): 11'i yakalandı, gerçek soruda hata 0;
   önceden yeniden yazılan sorular da geçti.
