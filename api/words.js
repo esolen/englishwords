@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport } = require('./_db');
 const { requireUser } = require('./_auth');
 const { levelOf } = require('./_levels');
 
@@ -7,6 +7,7 @@ module.exports = async function handler(req, res) {
 
   // GET  /api/words                         → kelimeler (kendi + kütüphane) + kullanıcının ilerleme kayıtları
   // POST /api/words { action: 'progress', items: [...], days: [...] } → hafıza motoru ilerlemesini kaydet
+  // POST /api/words { action: 'report', word, reason: 'anlam'|'cumle'|'yazim', sentence_no } → "Hata bildir"
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
@@ -29,6 +30,12 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = parseBody(req);
+      if (body.action === 'report') {
+        const r = await saveReport(pool, userId, body);
+        if (r === 'ok') return res.status(200).json({ success: true });
+        return r === 'cok' ? res.status(429).json({ success: false, error: 'Bugünlük bildirim sınırına ulaştınız. Yarın yeniden bildirebilirsiniz.' })
+          : res.status(400).json({ success: false, error: 'Bu kelime için bildirim gönderilemedi.' });
+      }
       if (body.action !== 'progress') {
         return res.status(400).json({ success: false, error: 'Geçersiz işlem.' });
       }

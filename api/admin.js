@@ -370,6 +370,25 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // ------------------------------------------------- kelime hata bildirimleri
+    // Kimin bildirdiği dönmez; yalnızca kaç kişi, hangi neden ve hangi cümle.
+    if (action === 'report_list') {
+      const r = await pool.query(`
+        SELECT r.word_key, r.reason, COUNT(*)::int AS people, MAX(r.created_at) AS last_at,
+               ARRAY_REMOVE(ARRAY_AGG(DISTINCT r.sentence_no), NULL) AS sentences,
+               (SELECT STRING_AGG(w.turkish, ' | ' ORDER BY w.id) FROM user_words w WHERE w.user_id = $1 AND LOWER(TRIM(w.english)) = r.word_key) AS turkish,
+               (SELECT MIN(w.id) FROM user_words w WHERE w.user_id = $1 AND LOWER(TRIM(w.english)) = r.word_key) AS word_id
+          FROM word_reports r GROUP BY r.word_key, r.reason ORDER BY MAX(r.created_at) DESC LIMIT 500`, [libraryId || 0]);
+      return ok({ reports: r.rows });
+    }
+    if (action === 'report_close') {
+      const key = String(body.word_key || '').slice(0, 255);
+      const r = await pool.query('DELETE FROM word_reports WHERE word_key = $1', [key]);
+      if (!r.rowCount) return fail(404, 'Bildirim bulunamadı.');
+      await logAction(pool, admin, 'report_close', key, `${r.rowCount} bildirim`);
+      return ok({ closed: r.rowCount });
+    }
+
     if (action === 'log') {
       const r = await pool.query('SELECT admin_username, action, target, detail, created_at FROM admin_log ORDER BY id DESC LIMIT 200');
       return ok({ log: r.rows });

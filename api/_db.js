@@ -159,6 +159,16 @@ async function ensureTables() {
       PRIMARY KEY (user_id, day, device)
     );
 
+    -- "Hata bildir": kütüphane kelimesinde anlam / cümle / yazım hatası. Serbest metin tutulmaz.
+    CREATE TABLE IF NOT EXISTS word_reports (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      word_key VARCHAR(255) NOT NULL,
+      reason VARCHAR(10) NOT NULL,
+      sentence_no SMALLINT,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, word_key, reason)
+    );
+
     -- Kaba kuvvet koruması için giriş/kayıt denemeleri
     CREATE TABLE IF NOT EXISTS auth_attempts (
       id SERIAL PRIMARY KEY,
@@ -506,6 +516,20 @@ async function saveStudyDays(pool, userId, days) {
   return saved;
 }
 
+// "Hata bildir". Yalnızca ortak kütüphanedeki kelime bildirilebilir (kişisel kelime yöneticiye görünmesin).
+// Dönen: 'ok' | 'gecersiz' | 'cok'. Aynı bildirimin tekrarı ikinci kez sayılmaz.
+const REPORT_REASONS = ['anlam', 'cumle', 'yazim'];
+async function saveReport(pool, userId, { word, reason, sentence_no: no }) {
+  const key = String(word || '').trim().toLowerCase(), libraryId = await getLibraryOwnerId(pool);
+  if (!libraryId || !key || key.length > 255 || !REPORT_REASONS.includes(reason)) return 'gecersiz';
+  if (!(await pool.query('SELECT 1 FROM user_words WHERE user_id = $1 AND LOWER(TRIM(english)) = $2 LIMIT 1', [libraryId, key])).rows.length) return 'gecersiz';
+  const today = await pool.query("SELECT COUNT(*)::int AS n FROM word_reports WHERE user_id = $1 AND created_at > CURRENT_TIMESTAMP - interval '1 day'", [userId]);
+  if (today.rows[0].n >= 30) return 'cok';
+  await pool.query('INSERT INTO word_reports (user_id, word_key, reason, sentence_no) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+    [userId, key, reason, reason === 'cumle' && Number.isInteger(no) && no >= 0 && no < 100 ? no : null]);
+  return 'ok';
+}
+
 function clampInt(v, lo, hi) {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
@@ -595,6 +619,7 @@ module.exports = {
   backfillYdsLevels,
   ydsDistribution,
   getLibraryOwnerId,
+  saveReport,
   fetchVisibleWords,
   fetchProgress,
   saveProgress

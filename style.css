@@ -1129,6 +1129,10 @@ body { margin: 0; }
 .sh-pair > button { flex: 1 1 8rem; }
 .hs-sheet .sh-pair .hs-go { margin-top: 0; min-height: 50px; }
 .hs-sheet button.sh-link { min-height: 44px; padding: 0 6px; text-decoration: underline; text-underline-offset: 3px; }
+#word-report { text-align: center; }
+#word-report:empty { display: none; }
+#word-report > .sh-link { margin-top: 8px; color: var(--hs-soluk); }
+#word-report h3 { margin-top: 18px; font-size: 1.0625rem; font-weight: 700; outline: none; }
 .hs-sheet button:disabled { opacity: .6; }
 
 /* ---- Bildirim: tek, üstte, dokunmayı geçirir (yeri: showToast / placeToast) ---- */

@@ -378,6 +378,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Cihazda `_<uid>` ile biten bütün anahtarlar ve internetsiz kopya silinir (`_deleted`); kişiye özel yeni anahtar bu biçimde adlandırılmalı.
 - `gizlilik.html` tek başına durur (girişsiz açılır, `#hesap-silme` bölümü Play Store'a verilen silme adresidir). Yeni bir bilgi saklanır ya da dış hizmet eklenirse bu sayfa da güncellenir. Test: `tests/oyunlar/hesap-silme.js`.
 
+## "Hata bildir" (`word_reports`)
+
+- Kelime kartı penceresinde (`#word-sheet` → `askReport` / `sendReport`): Anlamı / Örnek cümlesi / Yazımı yanlış. Serbest metin YOK; "ses" nedeni yok (sesi cihaz okur, düzeltilemez). Yalnızca kütüphane kelimesinde (`isLibrary`) çıkar.
+- `POST /api/words {action:'report', word, reason, sentence_no}` (günde 30, tekrar sayılmaz). Panel → Bildirimler: `report_list` (kimin bildirdiği DÖNMEZ, kişi sayısı döner) / `report_close`. Hiçbir kelime kendiliğinden değişmez. Test: `hata-bildir`.
+
 ## Ortak Kelime Kütüphanesi
 
 - Vercel ortam değişkeni `LIBRARY_OWNER_USERNAME` = kütüphane sahibinin kullanıcı adı. Tanımlıysa o hesabın

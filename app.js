@@ -1336,6 +1336,8 @@ const HomeScreen = {
       const btn = e.target.closest('button');
       if (e.target.id === 'word-sheet' || (btn && btn.id === 'word-sheet-close')) { this.closePool(); return; }
       if (!btn) return;
+      if (btn.id === 'word-report-open') { this.askReport(); return; }
+      if (btn.dataset.report) { this.sendReport(btn.dataset.report); return; }
       if (btn.dataset.do === 'dinle') { AudioService.speak(this.wordOpen); return; }
       toggleStudyListHandler(this.wordOpen);
       btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.wordOpen)));
@@ -1410,11 +1412,43 @@ const HomeScreen = {
     d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
     const box = this.el('word-sheet-sent');
     box.innerHTML = '';
+    this.sentOpen = null;
+    // Yalnızca ortak kütüphanedeki kelime bildirilir; kişisel kelime yöneticiye görünmesin
+    this.el('word-report').innerHTML = w.isLibrary ? '<button type="button" class="sh-link" id="word-report-open">Hata bildir</button>' : '';
     Sheet.open(d);
     SentenceBank.load().then(() => {
       const s = this.wordOpen === w.en && d.open ? SentenceBank.get(w) : null;
+      this.sentOpen = s;
       if (s) box.innerHTML = `<h3>Örnek cümle</h3><p lang="en">${SentenceBank.filled(s)}</p><p class="hs-sub">${escapeHtml(s.tr)}</p>`;
     });
+  },
+
+  // "Hata bildir": hazır nedenler, serbest metin yok. Kelimeyi değiştirmez; bildirim yönetim panelinde listelenir.
+  askReport() {
+    const box = this.el('word-report'), rows = [['anlam', 'Anlamı yanlış'], ['cumle', 'Örnek cümlesi yanlış'], ['yazim', 'Yazımı yanlış']];
+    box.innerHTML = `<h3 tabindex="-1">Hata nerede?</h3>${rows.filter(r => r[0] !== 'cumle' || this.sentOpen)
+      .map(([k, t]) => `<button type="button" class="sh-second sh-wide" data-report="${k}">${t}</button>`).join('')}<p class="sh-rule" role="status"></p>`;
+    TapGuard.arm(box);
+    box.querySelector('h3').focus({ preventScroll: true });
+    box.scrollIntoView({ block: 'end' });
+  },
+
+  async sendReport(reason) {
+    const box = this.el('word-report'), word = this.wordOpen, note = box.querySelector('[role="status"]'), btns = [...box.querySelectorAll('button')];
+    if (!note || btns.some(b => b.disabled)) return;
+    btns.forEach(b => { b.disabled = true; });
+    note.textContent = 'Gönderiliyor…';
+    let error = 'Gönderilemedi. İnternete bağlanınca yeniden deneyebilirsiniz.';
+    try {
+      const r = await apiFetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'report', word, reason, sentence_no: this.sentOpen ? this.sentOpen.no : null }) });
+      const j = await r.json().catch(() => ({}));
+      error = r.ok && j.success ? '' : r.status < 500 && j.error || error;
+    } catch (e) { /* bağlantı yok: hata yazısı kalır */ }
+    if (!note.isConnected) return;               // bu arada kart kapandı ya da başka kelime açıldı
+    btns.forEach(b => { if (error) b.disabled = false; else b.remove(); });
+    if (!error) box.querySelector('h3').remove();
+    note.textContent = error || 'Teşekkür ederiz, bildiriminiz ulaştı.';
   },
 
   poolText() {
@@ -4335,14 +4369,14 @@ const SentenceBank = {
     return this.loading;
   },
   // "access (to)" ile "access to" aynı girdidir; parantezin içi ATILMAZ ("aim (at)" ≠ "aim")
+  _key(word) { return String((word && word.en) || '').trim().toLowerCase().replace(/\s+/g, ' '); },
+  all(word) { const k = this._key(word); return this.map ? this.map.get(k) || this.map.get(k.replace(/[()]/g, '')) : null; },
   get(word) {
-    if (!this.map) return null;
-    const k = String((word && word.en) || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    const list = this.map.get(k) || this.map.get(k.replace(/[()]/g, ''));
+    const k = this._key(word), list = this.all(word);
     if (!list || !list.length) return null;
     // 4. alan (isteğe bağlı): kayıt edatlıysa ("accuse of", "abduct by, from") boşluğa gelen sözcük.
-    const [text, tr, distractors, answer] = list[Math.floor(Math.random() * list.length)];
-    return { text, tr, distractors, answer: answer || (this.map.has(k) ? k : k.replace(/[()]/g, '')) };
+    const no = Math.floor(Math.random() * list.length), [text, tr, distractors, answer] = list[no];
+    return { no, text, tr, distractors, answer: answer || (this.map.has(k) ? k : k.replace(/[()]/g, '')) };
   },
   // Boşluğu dolu, kelimesi kalın cümle (HTML)
   filled(s) {
@@ -9057,6 +9091,7 @@ const AdminPanel = {
           <div class="admin-tabs">
             <button data-tab="users">Kullanıcılar</button>
             <button data-tab="library">Kütüphane</button>
+            <button data-tab="reports">Bildirimler</button>
             <button data-tab="log">İşlem Kaydı</button>
           </div>
           <button type="button" class="admin-close" title="Kapat">✕</button>
@@ -9070,6 +9105,7 @@ const AdminPanel = {
     this._esc = (e) => { if (e.key === 'Escape' && !document.getElementById('admin-dialog')) this.close(); };
     document.addEventListener('keydown', this._esc);
     this.show(tab || 'users');
+    this.call('report_list').then(r => this.reportCount(r.reports)).catch(() => { /* sayı yan bilgi */ });
   },
 
   close() {
@@ -9095,6 +9131,7 @@ const AdminPanel = {
     this.el.querySelectorAll('.admin-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     if (tab === 'users') this.renderUsers();
     else if (tab === 'library') this.renderLibrary();
+    else if (tab === 'reports') this.renderReports();
     else this.renderLog();
   },
 
@@ -9726,9 +9763,48 @@ const AdminPanel = {
         ...(Number(g('#ed-lvl')) !== Number(w.yds_level) ? { yds_level: Number(g('#ed-lvl')) } : {})
       });
       showToast('Kelime güncellendi.', 'success');
-      await this.renderLibrary(true);
+      if (this.tab === 'reports') await this.renderReports(); else await this.renderLibrary(true);
       if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
     }, 'Kaydet');
+  },
+
+  // ------------------------------------------------------- KELİME HATA BİLDİRİMLERİ
+  reportCount(reports) {
+    const b = this.el && this.el.querySelector('[data-tab="reports"]'), n = new Set(reports.map(r => r.word_key)).size;
+    if (b) b.textContent = `Bildirimler${n ? ` (${n})` : ''}`;
+  },
+
+  async renderReports() {
+    this.loading();
+    try {
+      const [{ reports }] = await Promise.all([this.call('report_list'), SentenceBank.load()]);
+      if (this.tab !== 'reports' || !this.body()) return;
+      this.reportCount(reports);
+      const names = { anlam: 'Anlam', cumle: 'Cümle', yazim: 'Yazım' }, words = new Map();
+      reports.forEach(r => { if (!words.has(r.word_key)) words.set(r.word_key, []); words.get(r.word_key).push(r); });
+      const sent = (r) => {
+        const all = SentenceBank.all({ en: r.word_key }) || [];
+        return r.reason !== 'cumle' ? '' : (r.sentences || []).map(n => all[n]).filter(Boolean).map(s => `<div class="admin-note">${escapeHtml(s[0])}<br>${escapeHtml(s[1])}</div>`).join('');
+      };
+      this.body().innerHTML = words.size ? `<p class="admin-note">Kullanıcıların "Hata bildir" ile gönderdikleri. Hiçbir kelime kendiliğinden değişmez. Örnek cümleler panelden değil, cümle dosyasından düzeltilir.</p>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Kelime</th><th>Bildirilen</th></tr></thead>
+        <tbody>${[...words].map(([key, list]) => `<tr data-key="${escapeHtml(key)}" data-id="${list[0].word_id || ''}">
+          <td><b class="text-white">${escapeHtml(key)}</b><br>${list[0].word_id ? escapeHtml(list[0].turkish) : 'Kütüphaneden silinmiş'}</td>
+          <td>${list.map(r => `${names[r.reason] || escapeHtml(r.reason)}: ${r.people} kişi${sent(r)}`).join('<br>')}<div class="admin-note">${this.fmtDate(list[0].last_at)}</div>${list[0].word_id ? '<button class="admin-btn rp-edit">Düzenle</button> ' : ''}<button class="admin-btn rp-done">Kapat</button></td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="admin-empty">Bekleyen bildirim yok.</div>';
+      this.body().querySelectorAll('tr[data-key]').forEach(tr => {
+        const edit = tr.querySelector('.rp-edit'), done = tr.querySelector('.rp-done');
+        if (edit) edit.addEventListener('click', async () => {
+          edit.disabled = true;
+          try { this.library = (await this.call('library_list')).words; this.editWord(Number(tr.dataset.id)); } catch (e) { showToast(e.message, 'error'); }
+          edit.disabled = false;
+        });
+        done.addEventListener('click', async () => {
+          done.disabled = true;
+          try { await this.call('report_close', { word_key: tr.dataset.key }); await this.renderReports(); } catch (e) { showToast(e.message, 'error'); done.disabled = false; }
+        });
+      });
+    } catch (e) { this.error(e); }
   },
 
   // ------------------------------------------------------------ İŞLEM KAYDI
@@ -9741,7 +9817,7 @@ const AdminPanel = {
         view_user: 'İlerleme görüntülendi', set_password: 'Şifre belirlendi', send_reset: 'Yenileme maili',
         logout_user: 'Oturumlar kapatıldı', disable_user: 'Hesap donduruldu', enable_user: 'Hesap açıldı',
         delete_user: 'Hesap silindi', library_add: 'Kütüphaneye eklendi', library_update: 'Kelime düzenlendi',
-        library_delete: 'Kütüphaneden silindi'
+        library_delete: 'Kütüphaneden silindi', library_import: 'Sözlükten içe aktarıldı', report_close: 'Hata bildirimi kapatıldı'
       };
       this.body().innerHTML = log.length ? `<div class="admin-table-wrap"><table class="admin-table">
         <thead><tr><th>Zaman</th><th>İşlem</th><th>Hedef</th><th>Ayrıntı</th></tr></thead>
