@@ -25,7 +25,7 @@
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
   <script src="vendor/ikonlar.js?v=11.9"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=12.1">
+  <link rel="stylesheet" href="style.css?v=12.2">
   <link rel="stylesheet" href="yds/yds.css?v=1.0">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
   <link rel="stylesheet" href="vendor/tailwind.css?v=11.9">
@@ -157,7 +157,7 @@
           <input type="search" id="filter-words-input" class="hs-search" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off">
           <div class="hs-seg" role="group" aria-label="Hangi kelimeler görünsün?">
             <button type="button" data-list="hepsi" aria-pressed="true">Hepsi <span id="total-words-badge">0</span></button>
-            <button type="button" data-list="secilen" aria-pressed="false">Seçtiklerim <span id="study-list-count-badge">0</span></button>
+            <button type="button" data-list="secilen" aria-pressed="false">Favorilerim <span id="study-list-count-badge">0</span></button>
             <button type="button" data-list="zorlu" aria-pressed="false">Zorlu <span id="difficult-count-badge">0</span></button>
           </div>
           <button type="button" class="hs-more" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
@@ -243,7 +243,7 @@
       <div>
         <h2 id="pool-sheet-title">Hangi kelimelerle?</h2>
         <p class="hs-sub">İlk ikisini açmazsanız bütün kelimeleriniz sorulur.</p>
-        <div class="hs-row"><label for="custom-study-filter-toggle">Seçtiğim kelimeler<small><span id="study-list-count-badge-inline">0</span> kelime</small></label><input type="checkbox" role="switch" class="hs-switch" id="custom-study-filter-toggle"></div>
+        <div class="hs-row"><label for="custom-study-filter-toggle">Favorilerim<small><span id="study-list-count-badge-inline">0</span> kelime</small></label><input type="checkbox" role="switch" class="hs-switch" id="custom-study-filter-toggle"></div>
         <div class="hs-row"><label for="custom-difficult-filter-toggle">Zorlu kelimeler<small><span id="difficult-filter-count-badge">0</span> kelime</small></label><input type="checkbox" role="switch" class="hs-switch" id="custom-difficult-filter-toggle"></div>
         <div class="hs-row"><label for="synonym-mode-toggle">Eş anlamlısını sor<small><span id="synonym-count-badge">0</span> kelime, yalnızca uygun oyunlar görünür</small></label><input type="checkbox" role="switch" class="hs-switch" id="synonym-mode-toggle"></div>
         <div class="hs-row hidden" id="level-focus-box"><label for="level-focus-toggle">Yeni kelimeler seviyemden<small><span id="level-focus-badge">Seviye 1</span> ağırlıklı</small></label><input type="checkbox" role="switch" class="hs-switch" id="level-focus-toggle" checked></div>
@@ -256,7 +256,7 @@
     <dialog id="word-sheet" class="hs-sheet" aria-labelledby="word-sheet-en">
       <div>
         <div class="mn-card kr" id="word-sheet-card"><div class="hs-words hs-word-top"><h2 id="word-sheet-en" lang="en"></h2>
-          <button type="button" data-do="yildiz" aria-label="Seçtiklerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
+          <button type="button" data-do="yildiz" aria-label="Favorilerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
           <button type="button" data-do="dinle" aria-label="Dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button></div>
         <div id="word-sheet-tr"></div></div>
         <div id="word-sheet-sent"></div>
@@ -271,7 +271,7 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=12.1"></script>
+  <script src="app.js?v=12.2"></script>
   <!-- YDS sekmesi: ayrı durur, bkz. yds/OKU.md -->
   <script src="yds/yds.js?v=1.1"></script>
 </body>

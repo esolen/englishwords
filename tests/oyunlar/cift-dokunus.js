@@ -47,35 +47,30 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   const flashStart=async()=>{await open('flashcards'); await G(()=>{const s=g().settings; s.autoSpeak=false;}); await tap(await mid('#fc-start')); await wait(600);};
   const st=()=>G(()=>({i:g().currentIndex,f:g().isFlipped,n:LOG.length}));
   await flashStart();
-  const flipXY=await mid('#flip-card-btn');
-  const knowXY=[360*0.75,flipXY[1]];
-  await twice(flipXY,200,knowXY); await wait(700);
-  let s=await st(); ok(s.f&&s.i===0&&s.n===0,'kartlar: "Cevabı gör" + 200 ms sonra "Sıradaki" yeri: yalnızca kart açılır, kayıt yok',s);
+  const boxXY=await mid('[data-j="0"]'), nextXY=await mid('#mark-known-btn'), guessXY=await mid('#fc-guess-btn');
+  await twice(guessXY,200); await wait(500);
+  let s=await st(); ok(!s.f&&s.i===0&&s.n===0&&await G(()=>!!document.getElementById('fc-guess')),'kartlar: "Tahmin edeyim"e çift dokunuş kutuyu açıp kapatmaz',s);
+  await flashStart(); await twice(boxXY,200); await wait(500);
+  s=await st(); ok(s.f&&s.i===0&&s.n===0&&await G(()=>g().open.size===1),'kartlar: anlam kutusuna çift dokunuş yalnızca bir anlam açar',s);
+  await flashStart(); await tap(boxXY); await wait(600);
+  await twice(nextXY,200); await wait(700);
+  s=await st(); ok(s.i===1&&!s.f&&s.n===1,'kartlar: → düğmesine çift dokunuş tek kart ilerler',s);
   ok(await G(()=>!document.activeElement||document.activeElement.id!=='mark-known-btn'),'sayılmayan dokunuş düğmede odak bırakmaz');
-  await flashStart();
-  await twice(flipXY,600,knowXY); await wait(700);
-  s=await st(); ok(s.i===1&&s.n===1,'kartlar: 600 ms arayla iki dokunuş iki işlem',s);
-  // karar düğmesine çift dokunuş yeni kartı açmaz; kart geldikten sonra ise bekletilmez (kart zaten 0,48 sn uçar)
-  await flashStart(); await tap(flipXY); await wait(600); await twice(knowXY,250); await wait(700);
-  s=await st(); ok(s.i===1&&!s.f&&s.n===1,'kartlar: karar düğmesine çift dokunuş yeni kartı açmaz',s);
-  for(const [ad,hedef] of [['"Cevabı gör"',null],['kartın kendisi','card']]){
-    await flashStart(); await tap(flipXY); await wait(600);
-    await tap(knowXY); await G(()=>new Promise(r=>{const t=setInterval(()=>{if(g().currentIndex===1&&!g().busy){clearInterval(t);r();}},10);}));
-    const c=hedef?await mid('#wk-card'):flipXY;
-    await tap(c); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart gelince '+ad+' bekletmez',s);
-  }
+  await flashStart(); await tap(boxXY); await wait(600);
+  await tap(nextXY); await G(()=>new Promise(r=>{const t=setInterval(()=>{if(g().currentIndex===1&&!g().busy){clearInterval(t);r();}},10);}));
+  await wait(350); await tap(await mid('[data-j="0"]')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
   // geri düğmesi
-  await wait(300); await tap(await mid('#mark-known-btn')); await wait(1100); await tap(flipXY); await wait(600);
+  await wait(300); await tap(nextXY); await wait(900);
   const undo=await mid('#prev-card-btn'), i0=(await st()).i;
-  await twice(undo,200); await wait(500); s=await st(); ok(s.i===i0-1&&!s.f,'kartlar: geri düğmesine çift dokunuş tek adım, yeni kart açılmaz',s);
+  await twice(undo,200); await wait(600); s=await st(); ok(s.i===i0-1&&!s.f,'kartlar: geri düğmesine çift dokunuş tek adım',s);
   // klavye beklemez; kaydırma etkilenmez
   await flashStart(); await p.keyboard.press(' '); await p.keyboard.press('ArrowRight'); await wait(700);
   s=await st(); ok(s.i===1&&s.n===1,'kartlar: klavye hemen çalışır',s);
   await wait(300);   // yeni kartın koruması geçsin
-  await tap(flipXY); await wait(50);
-  const sc=await p.locator('#wk-scene').boundingBox(), y=sc.y+sc.height/2;
-  await p.mouse.move(100,y); await p.mouse.down(); await p.mouse.move(320,y,{steps:4}); await p.mouse.up(); await wait(700);
-  s=await st(); ok(s.i===2&&s.n===2,'kartlar: çevirdikten hemen sonra kaydırma çalışır',s);
+  await tap(await mid('[data-j="0"]')); await wait(50);
+  const sc=await p.locator('#wk-scene').boundingBox(), y=sc.y+sc.height*0.7;
+  await p.mouse.move(320,y); await p.mouse.down(); await p.mouse.move(60,y,{steps:4}); await p.mouse.up(); await wait(700);
+  s=await st(); ok(s.i===2&&s.n===2,'kartlar: açtıktan hemen sonra kaydırma çalışır',s);
   await p.keyboard.press(' '); await wait(50); await G(()=>document.getElementById('mark-known-btn').click()); await wait(700);
   s=await st(); ok(s.i===3,'ekran okuyucu tıklaması (detail 0) beklemez',s);
   });

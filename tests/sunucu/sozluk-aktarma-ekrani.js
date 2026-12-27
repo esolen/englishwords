@@ -38,11 +38,11 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   await p.waitForTimeout(600);
   await p.keyboard.press(' '); await p.waitForTimeout(900);
   await p.click('#wk-more-btn'); await p.waitForTimeout(450);
-  const back=await p.evaluate(()=>document.querySelector('.wk-back .wk-syn')&&document.querySelector('.wk-back .wk-syn').innerText);
+  const back=await p.evaluate(()=>document.querySelector('#wk-more .wk-syn')&&document.getElementById('wk-more').innerText);
   ok(back&&/discontinue/.test(back)&&/Zıt anlamlı/.test(back)&&/pursue/.test(back),'kartın arkasında eş ve zıt anlamlılar',back);
   await p.locator('#wk-card').screenshot({path:OUT+'imp_card.png'});
-  await p.click('.wk-back .wk-chip.has-tr'); await p.waitForTimeout(400);
-  ok(await p.evaluate(()=>currentGameInstance.isFlipped && /discontinue: son vermek, durdurmak/.test(document.body.innerText)),'eş anlamlı çipine dokununca anlamı gösterilir, kart dönmez');
+  await p.click('#wk-more .wk-chip.has-tr'); await p.waitForTimeout(400);
+  ok(await p.evaluate(()=>currentGameInstance.isFlipped && /discontinue: son vermek, durdurmak/.test(document.body.innerText)),'eş anlamlı çipine dokununca anlamı gösterilir, kart açık kalır');
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

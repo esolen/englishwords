@@ -52,26 +52,23 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,400).map
 
   // ---- Kelime Kartları
   await G(()=>{closeGame(); localStorage.setItem('flashcards_settings_v1',JSON.stringify({dir:'en-tr',size:10,autoSpeak:false,mode:'rastgele'})); launchGame('flashcards');}); await bas('#fc-start');
-  const yeni=()=>G(()=>{const G=g(); const i=G.queue.findIndex((e,k)=>k>=G.currentIndex&&!e.repeat&&!e.checked&&WordProgress.canClaim(e.word)); if(i<0) return null; G.currentIndex=i; G.render(); return {id:String(G.entry.word.id),en:G.entry.word.en,tr:G.entry.word.tr,i};});
-  let k=await yeni(); ok(!!k&&await G(()=>{const r=document.getElementById('fc-claim-btn').getBoundingClientRect(); return r.height>=44&&r.bottom<=innerHeight}),'kartta düğme görünür ve sığar',k);
-  await p.waitForTimeout(400); await p.screenshot({path:OUT+'bilirim-kart.png'});
-  const ust=()=>G(()=>document.querySelector('#wk-foot button').getBoundingClientRect().top); const y0=await ust(); await G(()=>g().flip()); const y1=await ust(); await G(()=>g().flip()); ok(y0===y1,'kart açılınca alt düğmeler yerinden oynamaz',[y0,y1]);
-  await bas('#fc-claim-btn');
-  const c=await G(()=>({n:document.querySelectorAll('.mq-opt').length,isaret:/correct|data-ok|data-correct/.test(document.getElementById('wk').innerHTML),tasma:[...document.querySelectorAll('.mq-opt,#fc-check-skip')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth}),kart:!!document.getElementById('wk-card')}));
-  ok(c.n===4&&!c.isaret&&c.tasma&&!c.kart,'tek soru, 4 şık, cevaptan önce işaret yok',c);
-  await p.waitForTimeout(400); await p.screenshot({path:OUT+'bilirim-soru.png'});
-  await bas(`.mq-opt[data-i="${await G(()=>g().checking.opts.findIndex(o=>o.ok))}"]`); ok(/30 gün/.test(await p.textContent('#fc-check-ask')),'doğruda ne olacağı yazar'); await p.screenshot({path:OUT+'bilirim-dogru.png'});
-  await p.waitForFunction(i=>g().currentIndex===i+1||g().queue.length===i+1,k.i);
-  ok(await G(id=>{const x=P(WordStore.getAllWords().find(w=>String(w.id)===id)); return x.stage===2&&x.interval===30&&g().knownCount===1},k.id),'doğru: 30 gün, bildiklerim sayılır');
-  k=await yeni(); await bas('#fc-claim-btn'); await p.waitForTimeout(450); await p.keyboard.press(String(await G(()=>g().checking.opts.findIndex(o=>!o.ok))*1+1)); await p.waitForTimeout(500); await p.screenshot({path:OUT+'bilirim-yanlis.png'});
-  await p.waitForSelector('#mark-known-btn');
-  const v=await G(id=>{const w=WordStore.getAllWords().find(w=>String(w.id)===id); return {seen:(P(w)||{}).seen||0,zor:w.wrongCount||0,open:g().isFlipped,ayni:String(g().entry.word.id)===id,dug:!!document.getElementById('fc-claim-btn')};},k.id);
-  ok(!v.seen&&!v.zor&&v.open&&v.ayni&&!v.dug,'yanlış: hata yazılmaz, aynı kart açılır',v);
-  await bas('#mark-unknown-btn'); await p.waitForTimeout(700);
-  k=await yeni(); if(k){ await bas('#fc-claim-btn'); await bas('#fc-check-skip'); ok(await G(id=>g().isFlipped&&String(g().entry.word.id)===id&&!(P(g().entry.word)||{}).seen,k.id),'"Emin değilim" kartı açar'); }
+  // Kelime Kartları'nda "Zaten biliyorum" yerine "Tahmin edeyim": hiç görülmemiş kelime doğru yazılırsa 30 gün gelmez
+  const yeni=()=>G(()=>{const G=g(); const i=G.queue.findIndex((e,k)=>k>=G.currentIndex&&!e.repeat&&!G.peeked.has(String(e.word.id))&&WordProgress.canClaim(e.word)); if(i<0) return null; G.currentIndex=i; G.render(); return {id:String(G.entry.word.id),en:G.entry.word.en,tr:G.entry.word.tr,i};});
+  const tahmin=async(x)=>{await bas('#fc-guess-btn'); await p.waitForTimeout(450); await p.fill('#fc-guess-in',x); await p.press('#fc-guess-in','Enter'); await p.waitForTimeout(450);};
+  const kayit=(id)=>G(id=>{const w=WordStore.getAllWords().find(w=>String(w.id)===id), x=P(w)||{}; return {seen:x.seen||0,stage:x.stage||0,interval:x.interval||0,zor:w.wrongCount||0,msg:(document.querySelector('.kd-msg')||{}).textContent||'',open:g().isFlipped,len:g().queue.length};},id);
+  let k=await yeni(); ok(!!k&&await G(()=>{const r=document.getElementById('fc-guess-btn').getBoundingClientRect(); return r.height>=44&&r.bottom<=innerHeight}),'"Tahmin edeyim" görünür ve sığar',k);
+  await tahmin(k.tr.split(/[,;]/)[0].toUpperCase());
+  let v=await kayit(k.id); ok(v.open&&v.stage===2&&v.interval===30&&/Doğru/.test(v.msg)&&/30 gün/.test(v.msg),'doğru tahmin: 30 gün, anlam açılır',v); await p.screenshot({path:OUT+'bilirim-dogru.png'});
+  await bas('#mark-known-btn'); await p.waitForTimeout(600);
+  v=await kayit(k.id); ok(v.stage===2&&v.interval===30&&await G(()=>g().knownCount===1),'sonraki karta geçince kayıt değişmez',v);
+  k=await yeni(); const len=await G(()=>g().queue.length); await tahmin('bambaska');
+  v=await kayit(k.id); ok(!v.seen&&!v.zor&&v.open&&/Siz: bambaska/.test(v.msg)&&v.len===len+1,'tutmayan tahmin: hata yazılmaz, anlam açılır, kelime yeniden kuyruğa girer',v); await p.screenshot({path:OUT+'bilirim-yanlis.png'});
+  // anlam görüldükten sonra geri dönüp aynısını yazmak 30 gün kazandırmaz
+  await G(()=>g().render()); await tahmin(k.tr.split(/[,;]/)[0]); v=await kayit(k.id); ok(!v.seen&&/Doğru/.test(v.msg)&&!/30 gün/.test(v.msg),'anlamı görülen kelime tahminle atlanamaz',v);
   // Türkçeden İngilizceye
-  const tr=await G(()=>{const G=g(), e=WordStore.getAllWords().find(w=>WordProgress.canClaim(w)); G.queue=[{word:e,dir:'tr-en',repeat:0}]; G.currentIndex=0; G.render(); G.check(); return {bas:document.querySelector('.fc-check h1').textContent.replace(/\u2060/g,''),en:e.en,var:G.checking.opts.some(o=>o.ok&&o.text===e.en)};});
-  ok(tr.var&&!tr.bas.toLowerCase().split(/\W+/).includes(tr.en.toLowerCase()),'Türkçe sorulan kartta şıklar İngilizce',tr);
+  const tr=await G(()=>{const G=g(), e=WordStore.getAllWords().find(w=>WordProgress.canClaim(w)); G.peeked.clear(); G.queue=[{word:e,dir:'tr-en',repeat:0}]; G.currentIndex=0; G.render(); return {id:String(e.id),en:e.en,head:document.getElementById('kd-head').textContent.toLowerCase().split(/\W+/)};});
+  ok(!tr.head.includes(tr.en.toLowerCase()),'Türkçe sorulan kartta İngilizce görünmez',tr);
+  await tahmin(tr.en); v=await kayit(tr.id); ok(v.stage===2&&v.interval===30,'İngilizcesini yazmak da sayılır',v);
   // Sunucuya ulaştı mı
   await G(()=>{closeGame(); return WordProgress.flush();}); await p.waitForTimeout(800); await p.reload(); await gir();
   ok(await G(id=>{const x=P(WordStore.getAllWords().find(w=>String(w.id)===id)); return x&&x.stage===2&&x.interval===30},w[0].id),'yeniden açılınca kayıt yerinde');

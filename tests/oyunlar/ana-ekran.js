@@ -106,7 +106,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   // "Hangi kelimelerle?"
   await nav('oyunlar'); await p.click('#hs-pool'); ok(await G(()=>document.getElementById('pool-sheet').open),'panel açılır'); await bekle(300); await p.screenshot({path:OUT+'ana-panel.png'});
   await p.click('label[for="custom-study-filter-toggle"]'); ok(/hiç kelime yok/.test(await t('pool-now')),'seçilmiş kelime yoksa söyler',await t('pool-now')); await p.keyboard.press('Escape');
-  ok(await G(()=>!document.getElementById('pool-sheet').open)&&await t('hs-pool-text')==='Seçtiğim kelimeler','Esc kapatır, seçim düğmede yazar');
+  ok(await G(()=>!document.getElementById('pool-sheet').open)&&await t('hs-pool-text')==='Favorilerim','Esc kapatır, seçim düğmede yazar');
   await p.click('[data-game="flashcards"] .hs-tile'); v=await gor(); ok(yer(v,'kelimeler')&&!v.oyun,'seçili kelime yokken oyun yerine kelime listesi açılır',v);
 
   // kelimelerim
@@ -126,10 +126,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(await G(()=>foldTr('VAZGEÇMEK')===foldTr('vazgecmek')&&foldTr('IŞIK İLE')===foldTr('ışık ile')&&foldTr('kâr')==='kar'&&foldTr(null)===''),'Türkçe harf farkı sayılmaz');
   v=await G(()=>{const w=WordStore.words.find(x=>/[çğışöü]/.test(x.tr));return w&&[w.en,foldTr(w.tr.split(/[,;]/)[0]).trim().toUpperCase()];}); ok(!!v,'Türkçe harfli örnek var'); if(v){await p.fill('#filter-words-input',v[1]); await bekle(350); ok(await G(e=>[...document.querySelectorAll('#words-list li')].some(l=>l.dataset.en===e),v[0]),'Türkçe harfsiz aranan bulunur',v);}
   await p.fill('#filter-words-input','zzqx'); await bekle(350); ok(/bulunamadı/.test(await t('words-list')),'sonuç yoksa söyler'); await p.fill('#filter-words-input',''); await bekle(350);
-  await p.click('[data-list="secilen"]'); ok(await G(()=>document.querySelectorAll('#words-list [data-en]').length===1),'Seçtiklerim'); await p.click('[data-list="zorlu"]'); ok(/Zorlu kelimeniz yok/.test(await t('words-list')),'zorlu yoksa söyler');
+  await p.click('[data-list="secilen"]'); ok(await G(()=>document.querySelectorAll('#words-list [data-en]').length===1),'Favorilerim'); await p.click('[data-list="zorlu"]'); ok(/Zorlu kelimeniz yok/.test(await t('words-list')),'zorlu yoksa söyler');
   await G(()=>{const d=WordStore.words.find(w=>w.en==='delay').id; WordStore.recordSuccess(d,'multiple-choice','practice'); WordStore.recordMistake(d,'multiple-choice'); HomeScreen.render();}); ok(await G(()=>document.querySelector('#words-list [data-en]').dataset.en==='delay')&&await t('nav-difficult-btn')!==null,'zorlu kelime ve çalışma düğmesi');
   await p.click('#nav-difficult-btn'); ok(await G(()=>currentGameInstance instanceof DifficultWordsGame),'zorlu kelimeler açılır'); await geri();
-  await p.click('[data-list="hepsi"]'); await p.screenshot({path:OUT+'ana-kelimeler.png'}); await nav('bugun'); ok(/Seçtiğim kelimeler/.test(await t('hs-pool-note')),'Bugün açık olan seçimi gösterir',await t('hs-pool-note'));
+  await p.click('[data-list="hepsi"]'); await p.screenshot({path:OUT+'ana-kelimeler.png'}); await nav('bugun'); ok(/Favorilerim/.test(await t('hs-pool-note')),'Bugün açık olan seçimi gösterir',await t('hs-pool-note'));
   await p.click('#hs-pool-note'); await p.click('#custom-study-filter-toggle'); await p.click('#pool-sheet-close'); ok(/Bütün kelimelerim/.test(await t('hs-pool-note')),'kapatınca "Bütün kelimelerim"');
   // seçimde hiç kelime yok: ana düğme paneli açar
   await G(()=>{window.S0=new Set(WordStore.studyList); WordStore.studyList.clear(); WordStore.useOnlyStudyList=true; document.getElementById('custom-study-filter-toggle').checked=true; HomeScreen.render();});
