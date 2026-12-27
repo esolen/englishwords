@@ -5112,6 +5112,7 @@ class FillBlanksGame extends MqScreen {
     if (!this.frame(2, `${this._headHtml('Tur bitti')}
       <div class="mq-page">
         <p class="mq-big" id="fb-score">${ok}/${total}</p>
+        <p class="mq-sum">İlk seferde bildiğiniz kelime</p>
         ${up ? `<p class="mq-sum">${up} kelime bir aşama ilerledi.</p>` : ''}
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
         ${list('Bildikleriniz', this.results.filter(r => r.correct))}
@@ -6124,12 +6125,8 @@ class WordWheelGame extends MqScreen {
     if (!play || !this.p) return;
     // Çarkın boyu ipucunun uzunluğuna bağlı değildir: ipucu değişince çark yerinden oynamaz, yalnızca tahta uyum sağlar
     const W = play.clientWidth, H = play.clientHeight, D = Math.round(Math.min(290, W * 0.66, this.root.clientHeight * (this.root.clientHeight < 620 ? 0.3 : 0.34))), R = D / 2, foot = 18;
-    const room = H - D - foot - 60, size = Math.floor(Math.min(50, (W - 28) / this.p.w, room / this.p.h));
-    const bx = (W - size * this.p.w) / 2, by = 2 + (room - size * this.p.h) / 2;
-    this.$('ww-board').querySelectorAll('.ww-cell').forEach((b, i) => {
-      const c = this.p.cells[i];
-      Object.assign(b.style, { left: bx + c.x * size + 'px', top: by + c.y * size + 'px', width: size - 3 + 'px', height: size - 3 + 'px', fontSize: size * 0.6 + 'px' });
-    });
+    this.space = { W, room: H - D - foot };
+    this._board();
     const wx = (W - D) / 2, wy = H - D - foot, n = this.p.letters.length;
     Object.assign(this.$('ww-wheel').style, { left: wx + 'px', top: wy + 'px', width: D + 'px', height: D + 'px' });
     this.$('ww-note').style.bottom = this.$('ww-word').style.bottom = D + foot + 7 + 'px';      // uzun yazı yukarı büyür, çarkın harflerini kapatmaz
@@ -6143,6 +6140,18 @@ class WordWheelGame extends MqScreen {
       b.style.left = (at[1] === 'l' ? side : W - side - 66) + 'px';
     });
     this._cells(); this._path();
+  }
+
+  // Bulmaca, altındaki nota (ör. iki üç satırlık örnek cümle) yer bırakır; not kareleri örtmez
+  _board() {
+    if (!this.space || !this.p) return;
+    const { W } = this.space, room = this.space.room - Math.max(60, this.$('ww-note').offsetHeight + 13);
+    const size = Math.max(20, Math.floor(Math.min(50, (W - 28) / this.p.w, room / this.p.h)));
+    const bx = (W - size * this.p.w) / 2, by = 2 + (room - size * this.p.h) / 2;
+    this.$('ww-board').querySelectorAll('.ww-cell').forEach((b, i) => {
+      const c = this.p.cells[i];
+      Object.assign(b.style, { left: bx + c.x * size + 'px', top: by + c.y * size + 'px', width: size - 3 + 'px', height: size - 3 + 'px', fontSize: size * 0.6 + 'px' });
+    });
   }
 
   _cells() {
@@ -6183,7 +6192,7 @@ class WordWheelGame extends MqScreen {
 
   _bar(part) { this.$('ww-bar').style.transform = `scaleX(${(this.round + part) / WordWheelGame.PUZZLES})`; }
 
-  _note(html) { this.$('ww-note').innerHTML = html; }
+  _note(html) { this.$('ww-note').innerHTML = html; this._board(); }
 
   _path() {
     const on = this.path.map(i => this.spots[i]);
@@ -6281,7 +6290,7 @@ class WordWheelGame extends MqScreen {
     const [x, y = ''] = s ? s.text.split('_') : [''];
     return `<div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>
       <button type="button" class="mq-round" data-say="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>${
-      s ? `<p class="ww-sent" lang="en">${escapeHtml(x)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, x))}</b>${escapeHtml(y)}</p>` : ''}`;
+      s ? `<p class="ww-sent" lang="en">${escapeHtml(x)}<b>${escapeHtml(FillBlanksGame.prototype._cased(s.answer, x))}</b>${escapeHtml(y)}</p>${s.tr ? `<p class="mq-note">${escapeHtml(s.tr)}</p>` : ''}` : ''}`;
   }
 
   _says(el) { el.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(b.dataset.say); })); }

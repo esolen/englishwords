@@ -492,7 +492,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   günlük hedefi aşmadan; ilk harfi açık). Filtre açıkken yalnızca filtredeki kelimeler sorulur. Yalnızca boşluksuz 3-7 harfli kelimeler; tahta en çok 8x6 (telefon).
 - Kayıt: açık ipucunun kelimesi `recall` (yeni kelimede `self`); "Harf aç" ile ya da başka ipucu açıkken bulunan `practice`. Yanlış dizilim hata DEĞİLDİR; yalnızca
   "Göster" `recordMistake` yazar ("Devam" beklenir). Havuzdaki başka kelime bonustur (5 puan, kayıtsız). `Confused` yazılmaz.
-- Tam ekran, `MqScreen` çerçevesi; tuval, kırmızı/yeşil yok. Yerleşim tek yerde: `_layout()`. Çarkın boyu ipucuna bağlı DEĞİLDİR (ipucu değişince çark yerinden oynamaz), yalnızca tahta uyum sağlar.
+- Tam ekran, `MqScreen` çerçevesi; tuval, kırmızı/yeşil yok. Yerleşim tek yerde: `_layout()`. Çarkın boyu ipucuna bağlı DEĞİLDİR (ipucu değişince çark yerinden oynamaz), yalnızca tahta uyum sağlar (`_board`; altındaki notun boyuna göre de küçülür, örnek cümle kareleri örtmez).
   Kurulan harfler çarkın üstünde yazar (`#ww-word`; parmak kapatmaz), o sırada not (`#ww-note`) gizlenir. Çerçeveli kareler = açık ipucu, dolu kareler = bulunan harfler.
 - `MqScreen.on(id, fn)` düğme içindir; pencere/çark olayları `_listen` ile bağlanır.
 - Eş anlamlı moduna uygun değil (`SYN_GAMES`'te yok). Test: `tests/oyunlar/kelime-carki.js`.

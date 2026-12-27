@@ -23,4 +23,7 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 - Her bulguda kanıt şart: görüntü + nasıl yinelenir. Kanıtsız bulgu işlenmez. En çok 5 iyileştirme yapılır, öğrenmeye katkısı en yüksek olandan başlanır.
 
 ## Yapılanlar ve sıradaki
-- [ ] Ajanların ilk raporu bekleniyor
+- [x] Görünüm raporu geldi (`tasarim/tasarim-raporu.md`). Yapılan: Çark'ta cümle bulmacayı örtmüyor, açıklamada cümlenin Türkçesi; anlam kartında ilk anlam kalın; Boşluk Doldurma sonucunda sayının açıklaması.
+- Yapılmayacak: bütün sonuç ekranlarının düğme sırası (Ö5), cümle Türkçesinin kapalı gelmesi (Ö8; kullanıcının kademeli öğrenme isteğine aykırı).
+- [ ] Soru ajanının raporu bekleniyor; soru sayısı kararı
+- Düzeltmeler ayrı kopyada (`scratchpad/gece-kopya`, dal `gece`) yapılır, uzak dala gönderilir; soru ajanı bitince asıl klasör `git merge --ff-only gece` ile güncellenir.

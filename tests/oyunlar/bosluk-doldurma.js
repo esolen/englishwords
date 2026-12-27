@@ -53,7 +53,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   while(await G(()=>currentGameInstance.phase==='play')){ const i=await G(()=>currentGameInstance.index); await pick(true); await p.waitForFunction(()=>currentGameInstance.awaitingContinue); await p.keyboard.press('Enter'); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
   await p.waitForTimeout(900); await p.screenshot({path:OUT+'fb_done.png'});
   ok(await G(()=>currentGameInstance.results.length===15&&currentGameInstance.fixed.size===1),'bitiş: 15 kelime, 1 düzeltildi');
-  ok(await G(()=>document.getElementById('fb-score').textContent==='14/15'&&!!document.getElementById('fb-home-btn')&&!!document.getElementById('blank-new-btn')),'sonuç ekranı: 14/15 ve üç düğme');
+  ok(await G(()=>document.getElementById('fb-score').textContent==='14/15'&&/İlk seferde bildiğiniz/.test(document.getElementById('fb-score').nextElementSibling.textContent)&&!!document.getElementById('fb-home-btn')&&!!document.getElementById('blank-new-btn')),'sonuç ekranı: 14/15 ve üç düğme');
   await p.waitForTimeout(450); await p.click('#blank-retry-btn'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance.queue.length===1&&currentGameInstance.q.word.en==='apart from'),'kaçırdıklarımı tekrar et');
   // açıklama beklenirken çıkış
   await pick(false); await p.waitForTimeout(80); await G(()=>{closeGame(); launchGame('matching');}); await p.waitForTimeout(1200);
