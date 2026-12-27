@@ -7,7 +7,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,200).map
   await fetch(ROOT+'/__karsilama?v=1'); const b=await chromium.launch();
   await post('auth/register',{username:'yonetici',password:'Yonetim2026',email:'y@x.com'}); const y=await post('auth/login',{username:'yonetici',password:'Yonetim2026'}); await post('admin',{action:'library_import',entries:dict},y.token);
   const p=await (await b.newContext({...devices['Pixel 5'],viewport:{width:320,height:568},serviceWorkers:'block'})).newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.setDefaultTimeout(8000);
-  let istek=0; p.on('request',r=>{if(/api\/auth/.test(r.url()))istek++;});
+  let istek=0; p.on('request',r=>{if(/api\/auth/.test(r.url())&&r.postData()!=='{"action":"wake"}')istek++;   /* uyandırma form gönderimi değildir */});
   await p.goto(ROOT+'/'); const G=(f,a)=>p.evaluate(f,a), git=()=>p.click('#gate-auth-submit-btn');
   const durum=()=>G(()=>{const e=document.getElementById('gate-auth-error'), i=document.activeElement, r=e.getBoundingClientRect(), k=(i.closest('.gate-pw')||i).getBoundingClientRect(); return {t:e.textContent,ac:!e.classList.contains('hidden'),kutu:i.id,isaret:i.getAttribute('aria-invalid'),altinda:r.top>=k.bottom&&r.top-k.bottom<20,sig:document.documentElement.scrollWidth<=innerWidth};});
   const bekle=async(kutu,re,ad)=>{await git(); const d=await durum(); ok(d.ac&&d.kutu===kutu&&d.isaret==='true'&&d.altinda&&d.sig&&re.test(d.t),ad,d);};
