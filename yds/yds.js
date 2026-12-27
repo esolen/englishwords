@@ -394,7 +394,7 @@ const YdsTab = {
     if (p.final) return [old];
     const sort = p.step === 'eleme'
       ? { on: 'n', name: 'Bildiklerinizi ayırın', text: `${p.undecided.length === PACKET ? `${p.no}. günün ${num(PACKET)} kelimesini` : `${p.no}. günden kalan ${num(p.undecided.length)} kelimeyi`} göreceksiniz. Her birine "Biliyorum" ya da "Bilmiyorum" deyin. Yalnızca bilmedikleriniz çalışılacak.`, button: p.decided ? 'Ayırmaya devam et' : `${p.no}. güne ${p.undecided.length === PACKET ? 'başla' : 'devam et'}` }
-      : p.paused ? { on: 'd', name: 'Bugün yeni gün açılmadı', text: 'Önce öğrenilmeyi bekleyen kelimelere bakılacak.' }
+      : p.paused ? { on: '', name: 'Bugün yeni gün açılmadı', text: 'Önce öğrenilmeyi bekleyen kelimelere bakılacak.' }
       : p.undecided.length ? { on: '', name: 'Bildiklerinizi ayırın', text: 'Yalnızca bilmedikleriniz çalışılacak.' }
       : { on: 'd', name: 'Bildiklerinizi ayırdınız', text: p.decided ? `${num(known)} bildiğiniz, ${num(fresh)} yeni kelime` : 'Önceki günlerden kalan kelimelerle devam ediyorsunuz.' };
     const bar = n.o > 0;
@@ -422,12 +422,12 @@ const YdsTab = {
     box.innerHTML = `
       <p class="hs-hello">${x ? (left ? `Sınava ${num(left)} gün` : 'Sınav bugün') : 'YDS'}</p>
       <h1 class="hs-big">${done ? (over && !p.final && !p.paused && p.step !== 'bitti' ? `${p.no}. gün tamam` : 'Bugünlük tamam') : p.final ? 'Sınav haftası' : p.paused ? 'Bekleyen kelimeler' : `${p.no}. gün`}</h1>
-      ${!done && p.paused ? `<p class="hs-lead yds-day">Önceki günlerden ${num(p.learn.length)} kelime öğrenilmeyi bekliyor.${p.next ? ` Azalınca ${p.next}. gün açılacak.` : ''}</p>` : ''}
+      ${!done && p.paused ? `<p class="hs-lead yds-day">Önceki günlerden ${num(p.learn.length)} kelime öğrenilmeyi bekliyor.${p.next ? ` Sayı ${WAIT_MAX}'ün altına inince ${p.next}. gün açılacak.` : ''}</p>` : ''}
       ${done || !day ? '' : `<p class="hs-lead yds-day">${num(day.total)} kelime${part ? `, ${part.source}` : ''}</p>`}
       <ol class="yds-steps">${this.steps(p).map((s, i) => `<li class="${s.on}" ${s.on === 'n' ? 'aria-current="step"' : ''}>
         <i aria-hidden="true">${s.on === 'd' ? svg(ICON.ok) : i + 1}</i>
         <h2>${s.name}</h2><p>${s.text}</p>
-        ${s.bar ? `<div class="yds-bar" aria-hidden="true"><b style="width:${Math.min(100, n.o / p.goal * 100)}%"></b></div><p class="yds-count">${n.o < p.goal ? `Bugün öğrenilen: ${num(n.o)} / ${p.goal}` : `Bugün ${num(n.o)} kelime öğrendiniz.`}</p>` : ''}
+        ${s.bar ? `<div class="yds-bar" aria-hidden="true"><b style="width:${Math.min(100, n.o / p.goal * 100)}%"></b></div><p class="yds-count">${n.o < p.goal ? `Bugün öğrenilen: ${num(n.o)} / ${p.goal}${p.met.length && p.step === 'kart' ? `. Bilemediğiniz ${word(p.met.length)} yeniden sorulacak.` : ''}` : `Bugün ${num(n.o)} kelime öğrendiniz.`}</p>` : ''}
         ${s.button ? `<button type="button" class="hs-go" data-yds="go">${s.button}</button>` : ''}</li>`).join('')}</ol>
       ${done ? `<p class="hs-lead">${done}</p>` : ''}
       ${p.step === 'getir' ? `<button type="button" class="hs-go" data-yds="go">${p.next}. güne geç</button>` : ''}
@@ -456,7 +456,7 @@ const YdsTab = {
       out += `<li><button type="button" class="${ok ? 'd' : now ? 'n' : ''}" data-view="day" data-day="${no}" ${now ? 'aria-current="date"' : ''}><i aria-hidden="true">${ok ? svg(ICON.ok) : no}</i><span class="hs-t"><b>${no}. gün</b><small>${this.dayText(no, p, o)}</small></span>${CHEV}</button></li>`;
     }
     return `<button type="button" class="yds-link sol" id="yds-sheet-close">‹ YDS</button><h2 id="yds-sheet-title">Gün gün plan</h2>
-      <p class="hs-sub">Her gün ${PACKET} kelime. Ara verirseniz kelimeler birikmez, kaldığınız günden devam edersiniz.</p>${out}</ol>`;
+      <p class="hs-sub">Her gün ${PACKET} kelime. Ara verirseniz yeni kelimeler birikmez, kaldığınız günden devam edersiniz.</p>${out}</ol>`;
   },
   dayHtml(no, p) {
     this.fixed = {};
