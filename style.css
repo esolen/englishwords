@@ -392,8 +392,8 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-mean { font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
 .wk-also { padding-top: 6px; font-size: 19px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
 .wk-mean span, .wk-also span { display: inline-block; max-width: 100%; }
-.wk-means { text-align: center; }
-.wk-body > .wk-means { margin: auto 0; padding: 6px 0; }   /* anlam ortada, cümle hep altta */
+.wk-means { background: #fff; border-radius: 16px; padding: 4px 14px; }
+.wk-body > .wk-means { margin: auto 0; }   /* anlam ortada, cümle hep altta */
 /* Kartın içindeki aç/kapat düğmesi */
 .wk-open { align-self: center; min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 600; color: var(--soluk); }
 .wk-open span { border-bottom: 2px solid var(--cizgi); padding-bottom: 2px; }
@@ -1322,3 +1322,27 @@ a.gate-switch { margin-top: 0; font-weight: 400; color: var(--hs-soluk); }
 #welcome-view :focus-visible { outline: 3px solid var(--hs-odak); outline-offset: 2px; }
 #welcome-view h1:focus-visible { outline: none; }
 @media (max-height: 640px) { .wl-say img { width: 76px; } .wl-say.big img { width: 150px; } .wl-say.big h1 { font-size: 1.625rem; } .wl button.wl-opt { min-height: 52px; padding: 7px 14px; } }
+
+/* Anlamlar (Meanings): beyaz kart, her anlamın başında renkli çizgi. Üstte kelime, seviyesinin rengindeki şeritte. */
+.mn, .mn-r { display: block; }
+.mn-r, .wk-mean, .wk-also { position: relative; padding: 7px 0 7px 20px; }
+.mn-r::before, .wk-mean::before, .wk-also::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 8px; border-radius: 4px; background: #7fb0e0; }
+.mn-r:nth-child(4n+2)::before, .wk-also:nth-child(4n+2)::before { background: #7dbb95; }
+.mn-r:nth-child(4n+3)::before, .wk-also:nth-child(4n+3)::before { background: #e0b653; }
+.mn-r:nth-child(4n+4)::before { background: #a892d6; }
+.mn-e { display: inline-block; max-width: 100%; padding: 2px 8px; border: 1px solid currentColor; border-radius: 8px; font-size: max(.68em, 14px); font-weight: 600; font-style: normal; line-height: 1.3; vertical-align: .12em; }
+.mn-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
+.mn-o { display: inline-block; width: 1.5em; height: .8em; border: 2px dashed currentColor; border-radius: 6px; vertical-align: -.02em; color: inherit; font-size: inherit; overflow: hidden; text-indent: 3em; white-space: nowrap; opacity: .6; }
+.mn-card { flex: none; overflow: hidden; border-radius: 18px; background: #fff; color: #17324d; padding: 0 16px 8px; }
+.mn-card .mn-e, .wk-means .mn-e { border-color: transparent; background: #e8eef4; }
+.mn-card .mn-r + .mn-r, .wk-also { border-top: 1px solid #dde6ef; }
+.mn-card .mn-r + .mn-r { font-size: .86em; font-weight: 600; }
+.mn-card > .mq-line, .mn-card > .hs-word-top, .mn-card > b { margin: 0 -16px; padding: 10px 16px; background: var(--kart); border-bottom: 3px solid var(--cizgi); }
+.mn-card > b { display: block; padding: 6px 16px; font-size: 20px; }
+.mn-card .mq-round { color: inherit; }
+.mq-why.kr p b { padding: 1px 4px; border-radius: 4px; text-decoration: none; color: #17324d; background: var(--cizgi); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+#word-sheet-card { margin-top: 4px; }
+@media (max-height: 640px) { .mn-card > .mq-line { padding-top: 5px; padding-bottom: 5px; } .mn-r { padding-top: 4px; padding-bottom: 4px; } }
+#word-sheet-card button { color: #17324d; }
+#word-sheet-card h2 { font-size: 1.75rem; }
+#word-sheet-sent p b { padding: 1px 4px; border-radius: 4px; color: #17324d; background: #a7c6e6; }

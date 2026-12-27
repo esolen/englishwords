@@ -25,7 +25,7 @@
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
   <script src="vendor/ikonlar.js?v=11.9"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=12.0">
+  <link rel="stylesheet" href="style.css?v=12.1">
   <link rel="stylesheet" href="yds/yds.css?v=1.0">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
   <link rel="stylesheet" href="vendor/tailwind.css?v=11.9">
@@ -255,10 +255,10 @@
     <!-- Kelime kartı (Kelimeler bölümünde satıra dokununca) -->
     <dialog id="word-sheet" class="hs-sheet" aria-labelledby="word-sheet-en">
       <div>
-        <div class="hs-words hs-word-top"><h2 id="word-sheet-en" lang="en"></h2>
+        <div class="mn-card kr" id="word-sheet-card"><div class="hs-words hs-word-top"><h2 id="word-sheet-en" lang="en"></h2>
           <button type="button" data-do="yildiz" aria-label="Seçtiklerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
           <button type="button" data-do="dinle" aria-label="Dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button></div>
-        <p id="word-sheet-tr"></p>
+        <div id="word-sheet-tr"></div></div>
         <div id="word-sheet-sent"></div>
         <button type="button" class="hs-go" id="word-sheet-close">Tamam</button>
         <div id="word-report"></div>
@@ -271,7 +271,7 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=12.0"></script>
+  <script src="app.js?v=12.1"></script>
   <!-- YDS sekmesi: ayrı durur, bkz. yds/OKU.md -->
   <script src="yds/yds.js?v=1.1"></script>
 </body>

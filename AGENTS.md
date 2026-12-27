@@ -515,6 +515,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kullanıcı bir kelimenin anlamlarını `turkish` alanına virgül/noktalı virgülle girer ("doğru, kesin; tam").
   Ekranda **her zaman tamamı** gösterilir: `split(',')[0]` gibi ilk anlamı alan ya da karakter sayısıyla
   kesen (`…`) kod EKLEMEYİN. Tek istisna kelime kartıdır (`WkCard.short`, kullanıcı isteği): kısa anlam görünür, tamamı "Daha fazla"dadır.
+- **Görünüm `Meanings.html(tr)` ile basılır (kullanıcı seçti: beyaz kart, her anlamın başında renkli çizgi):** `;` = yeni satır, baştaki/sondaki parantez = küçük etiket, `...` = boş kutu. Hiçbir anlam çıkarılmaz; işaretler `.mn-x` ile
+  yalnızca gözden gizlenir, `textContent` verinin aynısıdır. Açıklama ekranlarında, kelime kartı penceresinde ve cümle sonrasında `.mn-card.kr[data-level]`: üstte kelime seviye renginde şeritte, altında anlamlar; örnek cümlede aynı kelime aynı renkle
+  boyanır (`.mq-why.kr`). Sorularda, şıklarda ve uzun listelerde düz metin kalır. Test: `tests/oyunlar/anlam-gorunumu.js`.
 - Soru ve şıklarda Türkçe metin `askTr(word)` ile basılır: "(çoğul: diagnoses) teşhis" gibi parantezlerde İngilizce kelimenin kendisi "…"
   olur (cevabı ele vermesin). Açıklama, liste ve kart arkasında her zaman `w.tr` (tamamı).
 - `meaningSet(tr)` anlamları yalnızca KARŞILAŞTIRMA için ayrıştırır (virgül, `;`, `/`, parantez içi yok sayılır).

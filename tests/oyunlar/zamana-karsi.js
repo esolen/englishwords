@@ -39,7 +39,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // yanlış
   const w=await G(()=>{const g=currentGameInstance; const i=g.q.options.findIndex(o=>!o.correct); const r={en:g.q.word.en,tr:g.q.word.tr,c:g.q.options[i].word.en,ctr:g.q.options[i].word.tr,l:g.timeLeftMs()}; g.answer(i); return r;});
   await p.waitForTimeout(700); await p.screenshot({path:OUT+'ta_wrong.png'}); const l1=await G(()=>currentGameInstance.timeLeftMs()); await p.waitForTimeout(1500);
-  const x=await G(()=>({t:document.getElementById('mq').innerText,l:currentGameInstance.timeLeftMs(),a:currentGameInstance.awaitingContinue}));
+  const x=await G(()=>({t:document.getElementById('mq').innerText.replace(/\s*;\s*/g,'; '),l:currentGameInstance.timeLeftMs(),a:currentGameInstance.awaitingContinue}));
   ok(x.a&&x.l===l1&&Math.abs(w.l-3000-l1)<60&&x.t.includes(w.tr)&&x.t.includes(w.c)&&x.t.includes(w.ctr),'yanlış: süre durur, −3 sn, iki kelimenin anlamı, Devam bekler',{w,x});
   // Devam beklerken sekme gizlenip dönerse süre başlamaz
   const hid=v=>G(new Function(`Object.defineProperty(document,'hidden',{value:${v},configurable:true}); document.dispatchEvent(new Event('visibilitychange'));`));

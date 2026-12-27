@@ -48,7 +48,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(w0.n===1&&await G(()=>!key('Enter')&&g().currentIndex===0),'işaretlenirken ikinci dokunuş ve Enter sayılmaz');
   await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_mark.png'}); ok(await G(()=>{const c=s=>getComputedStyle(document.querySelector(s));return c('.mq-opt.correct').color==='rgb(31, 68, 104)'&&getComputedStyle(document.querySelector('.mq-opt.correct'),'::after').backgroundColor==='rgb(255, 255, 255)'&&c('.mq-opt.wrong').backgroundColor==='rgba(0, 0, 0, 0)'&&c('.mq-opt.wrong').borderTopColor==='rgb(143, 178, 212)'&&c('.mq').backgroundColor==='rgb(31, 68, 104)'}),'işaretlemede kırmızı/yeşil yok'); await why(); await p.waitForTimeout(350);
   const t=await G(()=>document.getElementById('mq').innerText);
-  ok([w0.en,w0.tr,w0.c.en,w0.c.tr,'Seçtiğiniz','Doğrusu'].every(x=>t.includes(x)),'yanlışta tüm anlam + seçilenin anlamı',t);
+  ok([w0.en,w0.tr,w0.c.en,w0.c.tr,'Seçtiğiniz','Doğrusu'].every(x=>t.replace(/\s*;\s*/g,'; ').includes(x)),'yanlışta tüm anlam + seçilenin anlamı',t);
   ok(await G(()=>/Yanlış\. Doğrusu/.test(document.getElementById('mq-live').textContent)),'ekran okuyucuya bildirilir');
   await p.screenshot({path:OUT+'mc_wrong.png'});
   await p.waitForTimeout(1800); ok(await G(()=>g().currentIndex===0),'yanlışta kendiliğinden geçmez');
@@ -64,7 +64,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{key('r');return !said.length&&!document.getElementById('quiz-listen-btn')&&g().currentDir==='tr-to-en'}),'TR→EN: ses cevabı ele vermez'); await p.waitForTimeout(350); await p.screenshot({path:OUT+'mc_tren.png'});
   await G(()=>{const i=g().currentQuestion.options.findIndex(o=>o.isCorrect);key('abcd'[i]);}); await p.waitForTimeout(500); await p.screenshot({path:OUT+'mc_right.png'}); await p.waitForTimeout(1000);
   ok(await G(()=>g().currentIndex===3&&g().score===10&&log[log.length-1][0]==='recordSuccess'&&log[log.length-1][2]==='recall'),'doğru kendiliğinden ilerler, hatırlama olarak kaydedilir',await G(()=>log));
-  await G(()=>{pick(false)}); await why(); ok(await G(()=>{const a=document.getElementById('mq').innerText,q=g().currentQuestion;key('r');unsay();return said.length===1&&a.includes(q.word.en)&&a.includes(q.word.tr)&&a.indexOf('Doğrusu')<a.indexOf(q.word.en)}),'TR→EN yanlış: doğrusu İngilizce, R dinletir'); await p.keyboard.press('ArrowRight');
+  await G(()=>{pick(false)}); await why(); ok(await G(()=>{const a=document.getElementById('mq').innerText.replace(/\s*;\s*/g,'; '),q=g().currentQuestion;key('r');unsay();return said.length===1&&a.includes(q.word.en)&&a.includes(q.word.tr)&&a.indexOf('Doğrusu')<a.indexOf(q.word.en)}),'TR→EN yanlış: doğrusu İngilizce, R dinletir'); await p.keyboard.press('ArrowRight');
   await G(()=>{g().settings.direction='en-to-tr';MultipleChoiceGame.CORRECT_DELAY=20;});
   for(let i=4;i<15;i++){ await G(()=>pick(true)); await p.waitForFunction(n=>g().currentIndex>n||g().phase==='done',i); }
   await p.waitForTimeout(200); ok(await G(()=>g().phase==='done'&&g().correctCount===12&&g().wrongCount===3&&/12\/15/.test(document.getElementById('mq').innerText)),'bitiş: 12/15');

@@ -1422,7 +1422,8 @@ const HomeScreen = {
     if (!d || !w) return;
     this.wordOpen = w.en;
     this.el('word-sheet-en').textContent = w.en;
-    this.el('word-sheet-tr').textContent = keepSuffix(w.tr);
+    this.el('word-sheet-tr').innerHTML = Meanings.html(w.tr);
+    this.el('word-sheet-card').dataset.level = WkCard.color(w);
     d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
     const box = this.el('word-sheet-sent');
     box.innerHTML = '';
@@ -2301,6 +2302,27 @@ const FlashcardSettings = {
 };
 
 // Kelime kartının (.wk-card) ortak parçaları: Kelime Kartları ve Kolaydan Zora'nın öğrenme kartı kullanır.
+// Anlamların görünümü (kullanıcı seçti: beyaz kart, her anlamın başında renkli çizgi). HİÇBİR anlam çıkarılmaz: ";" yeni satır,
+// parantez küçük etiket, "..." boş kutu olur; işaretler yalnızca gözden gizlenir, metin (ekran okuyucu, kopyalama) aynen kalır.
+const Meanings = {
+  cut(text, sep) {
+    const out = ['']; let d = 0;
+    for (const c of text) { if (c === '(') d++; else if (c === ')' && --d < 0) return null; if (c === sep && !d) out.push(''); else out[out.length - 1] += c; }
+    return d ? null : out.map(x => x.trim()).filter(Boolean);
+  },
+  // Tek karşılık: baştaki ya da sondaki parantez etikettir; "..." geçen ya da parantezi ek alan "(bir şey)'e" olduğu gibi kalır
+  part(x) {
+    const tag = (t) => `<em class="mn-e"><i class="mn-x">(</i>${escapeHtml(t)}<i class="mn-x">)</i></em>`, dots = /\.\.\.|…/;
+    const a = !dots.test(x) && x.match(/^\(([^()]*)\)\s+([^()]+)$/), b = !a && x.match(/^([^()]+)\s+\(([^()]*)\)$/);
+    const text = (t) => trHtml(t).replace(/\.\.\.|…/g, '<i class="mn-o">$&</i>');
+    return a ? `${tag(a[1])} ${text(a[2])}` : b ? `${text(b[1])} ${tag(b[2])}` : text(x);
+  },
+  html(tr) {
+    const full = String(tr == null ? '' : tr).trim(), rows = this.cut(full, ';') || [full];
+    return `<span class="mn">${rows.map((row, i) => `<span class="mn-r">${(this.cut(row, ',') || [row]).map(x => this.part(x)).join(', ')}${i < rows.length - 1 ? '<i class="mn-x">; </i>' : ''}</span>`).join('')}</span>`;
+  }
+};
+
 const WkCard = {
   // Bütün kartlar aynı boydadır (genişliğe göre, dikey kart); yalnızca sığmayan içerik kartı uzatır
   base(width) { return Math.max(330, Math.min(470, Math.round(width * 1.28))); },
@@ -2342,6 +2364,8 @@ const WkCard = {
       for (const c of text) { if (c === '(') d++; else if (c === ')') d--; if (c === sep && !d) out.push(''); else out[out.length - 1] += c; }
       return out.map(x => x.trim()).filter(Boolean);
     };
+    // Kısa anlam zaten okunaklıdır: hiçbir şey gizlenmeden tamamı görünür
+    if (full && full.length <= 60 && !/[=:]/.test(full) && cut(full, ';').length <= 4 && !/\([^()]{23,}\)/.test(full)) { const all = cut(full, ';'); if (all.length) return { lines: all, more: false }; }
     const clean = (m) => {
       const x = m.replace(/\s*\((?:[^()]|\([^()]*\))*\)(?![’'])/g, g => (g.trim().length > 24 || /[:=]/.test(g) ? '' : g)).trim();
       return /^[\p{L}\p{N}(-]/u.test(x) ? x : m;
@@ -2361,7 +2385,7 @@ const WkCard = {
   meanHtml(tr, sizes) {
     const [first, ...rest] = this.short(tr).lines;
     // Satır sonu anlamların arasına gelsin ("elde / etmek" bölünmesin)
-    const parts = (x) => x.split(/, (?![^()]*\))/).map((m, i, all) => `<span>${trHtml(m)}${i < all.length - 1 ? ',' : ''}</span>`).join(' ');
+    const parts = (x) => x.split(/, (?![^()]*\))/).map((m, i, all) => `<span>${Meanings.part(m)}${i < all.length - 1 ? ',' : ''}</span>`).join(' ');
     return `<div class="wk-mean" style="font-size:${this.fit(first, sizes)}px">${parts(first)}</div>${rest.map(x => `<div class="wk-also">${parts(x)}</div>`).join('')}`;
   },
 
@@ -2381,12 +2405,12 @@ const WkCard = {
   back(word, listen, extra = '', foot = '') {
     const more = this.short(word.tr).more;
     const label = more && extra ? 'Daha fazla' : more ? 'Anlamın tamamı' : 'Eş ve zıt anlamlılar';
-    return `<div class="wk-strip"><b lang="en" style="font-size:${this.fit(word.en, [26, 21, 20, 19, 18])}px">${escapeHtml(word.en)}</b>${listen}</div>
+    return `<div class="wk-strip"><b lang="en" style="font-size:${this.fit(word.en, [32, 26, 23, 21, 20])}px">${escapeHtml(word.en)}</b>${listen}</div>
               <div class="wk-body">
                 <div class="wk-means">${this.meanHtml(word.tr, [34, 27, 24, 22, 20])}</div>
                 <div id="wk-sent"></div>
                 ${more || extra ? `<button type="button" class="wk-open" id="wk-more-btn" aria-expanded="false" aria-controls="wk-more"><span>${label}</span></button>
-                <div id="wk-more" hidden>${more ? `<h3>Anlamın tamamı</h3><p class="wk-full">${trHtml(word.tr)}</p>` : ''}${extra}</div>` : ''}
+                <div id="wk-more" hidden>${more ? `<h3>Anlamın tamamı</h3><p class="wk-full">${Meanings.html(word.tr)}</p>` : ''}${extra}</div>` : ''}
                 ${foot}
               </div>`;
   },
@@ -3427,7 +3451,7 @@ class MqScreen {
   }
 
   // Sonuç listesinin satırı
-  _missHtml(w, note = '') { return `<div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>${note ? `<small>${note}</small>` : ''}</div></div>`; }
+  _missHtml(w, note = '') { return `<div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b>${Meanings.html(w.tr)}${note ? `<small>${note}</small>` : ''}</div></div>`; }
 
   // Cevaptan sonra şıklar: doğrusu dolar (✓), seçilen yanlışın üstü çizilir (✗). DOM'da cevaptan önce işaret yoktur.
   _mark(id, options, i) {
@@ -3449,7 +3473,7 @@ class MqScreen {
     this.root.querySelectorAll('.mq-opt.dim, .ls-need').forEach(b => b.remove());
     h.innerHTML = `<span lang="en">${SentenceBank.filled(sentence)}</span>`;
     ask.innerHTML = `<span>${note}</span>${this._listenHtml(listenId)}`;
-    ask.insertAdjacentHTML('beforebegin', `<div class="ls-tr"><p>${escapeHtml(sentence.tr)}</p><p><b lang="en">${escapeHtml(word.en)}</b> = ${trHtml(word.tr)}</p></div>`);
+    ask.insertAdjacentHTML('beforebegin', `<div class="ls-tr"><p>${escapeHtml(sentence.tr)}</p><div class="mn-card kr" data-level="${WkCard.color(word)}"><b lang="en">${escapeHtml(word.en)}</b>${Meanings.html(word.tr)}</div></div>`);
     this.root.insertAdjacentHTML('beforeend', `<button type="button" class="mq-main" id="${mainId}">Devam</button>`);
     bind();
     // Uzun cümle küçük ekrana sığmazsa şık kalkar (cevap zaten cümlede altı çizili); yazı kesilmez
@@ -3797,16 +3821,16 @@ class MultipleChoiceGame extends MqScreen {
     const label = '<small>Doğrusu</small>';
     const right = q.syn
       ? `<div class="mq-right">${label}<span lang="en">${escapeHtml(q.syn.correct)}</span></div>`
-      : `<div class="mq-right">${q.isEnToTr ? label : ''}${trHtml(w.tr)}</div>`;
+      : `<div class="mq-right">${q.isEnToTr ? label : ''}${Meanings.html(w.tr)}</div>`;
     this.frame(this.levelOf(w), `
       <div class="mq-up">${this._topHtml()}
         <div class="mq-word">
           ${q.isEnToTr ? '' : '<p class="mq-over">Doğrusu</p>'}
-          <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml()}</div>
-          ${right}
+          <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml()}</div>
+          ${right}</div>
         </div>
       </div>
-      <div class="mq-why" id="mc3d-back">
+      <div class="mq-why kr" data-level="${WkCard.color(w)}" id="mc3d-back">
         ${q.syn ? `<p id="quiz-syn-note">${trHtml(synonymExplainText(q.syn))}</p>` : '<div id="mq-sent"></div>'}
         <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>
       </div>
@@ -4404,7 +4428,7 @@ class MatchingGame extends MqScreen {
     if (this.phase !== 'explain' || !box) return;
     box.innerHTML = `
       <div class="mq-page"><h2>Bu ikisi eş değil</h2>
-        ${pairs.map(p => `<div class="mq-miss"><div><b lang="en">${escapeHtml(p.word.en)}${this.synMode ? ` ≈ ${escapeHtml(p.right)}` : ''}</b><span>${trHtml(p.word.tr)}</span></div>
+        ${pairs.map(p => `<div class="mq-miss"><div><b lang="en">${escapeHtml(p.word.en)}${this.synMode ? ` ≈ ${escapeHtml(p.right)}` : ''}</b>${Meanings.html(p.word.tr)}</div>
           <button type="button" class="mq-round mt-say" data-word="${escapeHtml(p.word.en)}" aria-label="${escapeHtml(p.word.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
         <p class="mq-note">Süreye 3 saniye eklendi. Siz okurken süre durur.</p></div>
       <button type="button" class="mq-main" id="mt-continue">Devam</button>`;
@@ -4870,11 +4894,11 @@ class FillBlanksGame extends MqScreen {
         <div class="mq-up">${this._topHtml()}
           <div class="mq-word">
             ${q.kind === 'meaning' ? '<p class="mq-over">Doğrusu</p>' : ''}
-            <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('fb-listen')}</div>
-            <div class="mq-right">${q.kind === 'meaning' ? '' : '<small>Doğrusu</small>'}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : trHtml(w.tr)}</div>
+            <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('fb-listen')}</div>
+            <div class="mq-right">${q.kind === 'meaning' ? '' : '<small>Doğrusu</small>'}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : Meanings.html(w.tr)}</div></div>
           </div>
         </div>
-        <div class="mq-why" id="fb-why">
+        <div class="mq-why kr" data-level="${WkCard.color(w)}" id="fb-why">
           <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : ''}${s ? this._sentencePair(s) : ''}</div>
           ${this._chosenHtml(q.options[i], q.met)}
           ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
@@ -6524,11 +6548,11 @@ class ReviewCenterGame extends MqScreen {
         <div class="mq-up">${this._topHtml()}
           <div class="mq-word">
             ${english ? '' : '<p class="mq-over">Doğrusu</p>'}
-            <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('review-listen')}</div>
-            <div class="mq-right">${english ? '<small>Doğrusu</small>' : ''}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : trHtml(w.tr)}</div>
+            <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('review-listen')}</div>
+            <div class="mq-right">${english ? '<small>Doğrusu</small>' : ''}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : Meanings.html(w.tr)}</div></div>
           </div>
         </div>
-        <div class="mq-why" id="rv-why">
+        <div class="mq-why kr" data-level="${WkCard.color(w)}" id="rv-why">
           <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : q.s ? this._sentencePair(q.s) : ''}</div>
           ${this._chosenHtml(q.options[i], q.met)}
           ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
@@ -7052,11 +7076,11 @@ class TimeAttackGame extends MqScreen {
       <div class="mq-up">${this._topHtml()}
         <div class="mq-word">
           <p class="mq-over">Doğrusu</p>
-          <div class="mq-line"><h1 lang="en">${escapeHtml(word.en)}</h1><button type="button" class="mq-round" id="ta-listen" aria-label="Dinle">${this.icon('sound')}</button></div>
-          <div class="mq-right">${syn ? `<span lang="en">${escapeHtml(syn.correct)}</span>` : trHtml(word.tr)}</div>
+          <div class="mn-card kr" data-level="${WkCard.color(word)}"><div class="mq-line"><h1 lang="en">${escapeHtml(word.en)}</h1><button type="button" class="mq-round" id="ta-listen" aria-label="Dinle">${this.icon('sound')}</button></div>
+          <div class="mq-right">${syn ? `<span lang="en">${escapeHtml(syn.correct)}</span>` : Meanings.html(word.tr)}</div></div>
         </div>
       </div>
-      <div class="mq-why" id="ta-explain">
+      <div class="mq-why kr" data-level="${WkCard.color(word)}" id="ta-explain">
         ${syn ? `<p>${trHtml(synonymExplainText(syn))}</p>` : ''}
         ${chosen ? `<div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>` : '<p><strong>Süre doldu.</strong></p>'}
         <p class="ta-note">${note}${last ? '' : ' Bu kelime birazdan yine sorulacak.'}</p>
@@ -7716,11 +7740,11 @@ class StepByStepLessonsGame extends MqScreen {
         <div class="mq-up">${this._quizTop(q)}
           <div class="mq-word">
             ${tr ? '<p class="mq-over">Doğrusu</p>' : ''}
-            <div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('lesson-back-listen')}</div>
-            <div class="mq-right">${tr ? '' : '<small>Doğrusu</small>'}${trHtml(w.tr)}</div>
+            <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('lesson-back-listen')}</div>
+            <div class="mq-right">${tr ? '' : '<small>Doğrusu</small>'}${Meanings.html(w.tr)}</div></div>
           </div>
         </div>
-        <div class="mq-why">
+        <div class="mq-why kr" data-level="${WkCard.color(w)}">
           <div>${q.kind === 'sentence' ? this._sentencePair(q.s) : ''}</div>
           ${this._chosenHtml(o)}
         </div>
