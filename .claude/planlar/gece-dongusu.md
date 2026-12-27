@@ -27,5 +27,7 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 - Yapılmayacak: bütün sonuç ekranlarının düğme sırası (Ö5), cümle Türkçesinin kapalı gelmesi (Ö8; kullanıcının kademeli öğrenme isteğine aykırı).
 - [x] Soru sayısı: Çoktan Seçmeli ve Boşluk Doldurma 10/15/25/60 (60 = bir günün kelimeleri tek turda; büyük takımda aralık açılır, kalıcılık artar: Kornell 2009). Mini deneme 20'de kaldı, ajan raporuna göre yeniden bakılacak.
 - `ana-ekran` testi tam çalıştırmada bir kez zamanlama yüzünden takıldı, tek başına geçti; son tam testte yeniden bakılacak.
-- [ ] Soru ajanının raporu bekleniyor
+- [x] Soru ajanının raporu geldi (`iki-oyun/sonnet-raporu.md`, `soru-hatalari.md`: 1000 soruda iki doğru şık yok, 8 küçük dil notu). Yapılan: Mini Deneme'de çıkış oku soruyor, art arda denemede aynı kelime yok, kaç kelimeden sorulduğu ve kaçının kaldığı yazıyor.
+- Kullanıcıya sorulacak (yapılmadı): YDS'den açılan Boşluk Doldurma'da cümlenin Türkçesi kapalı gelsin mi; kolay elenen çeldiriciler (veri, değiştirilmez).
+- [ ] İkinci tur başladı: 7 günlük öğrenci (`iki-oyun/yedi-gun.md`) ve düzeltme denetimi (`tasarim/denetim.md`). Sonra tam test, iki PDF, bildirim, görevi kapat.
 - Düzeltmeler ayrı kopyada (`scratchpad/gece-kopya`, dal `gece`) yapılır, uzak dala gönderilir; soru ajanı bitince asıl klasör `git merge --ff-only gece` ile güncellenir.

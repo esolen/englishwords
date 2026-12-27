@@ -3600,7 +3600,7 @@ class MqScreen {
     root.dataset.level = level;
     root.innerHTML = html;
     TapGuard.arm(root);
-    this.on('mq-exit', () => closeGame());
+    this.on('mq-exit', () => (this.leave ? this.leave() : closeGame()));
     return true;
   }
 
@@ -3846,14 +3846,18 @@ class MultipleChoiceGame extends MqScreen {
         <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
         <h2>Soru sayısı</h2>
         <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>
+        <p class="mq-note" id="quiz-from"></p>
         ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
       </div>
       <button type="button" class="mq-main" id="quiz-start">Başla</button>`)) return;
+    const from = () => { document.getElementById('quiz-from').textContent = `${uniqueWords(this.modeWords(this.activeMode())).length.toLocaleString('tr')} kelime arasından sorulur.`; };
+    from();
     this.root.querySelectorAll('[data-group]').forEach(btn => btn.addEventListener('click', () => {
       const g = btn.dataset.group, v = btn.dataset.value;
       this.root.querySelectorAll(`[data-group="${g}"]`).forEach(x => { x.classList.toggle('on', x === btn); x.setAttribute('aria-pressed', x === btn); });
       if (g === 'mode') s.mode = v; else if (g === 'dir') s.direction = v; else s.size = Number(v);
       s.save();
+      from();
     }));
     const keys = document.getElementById('quiz-shortcuts-toggle');
     if (keys) keys.addEventListener('change', () => { s.shortcutsEnabled = keys.checked; s.save(); });
@@ -4070,6 +4074,13 @@ class MultipleChoiceGame extends MqScreen {
     this.render();
   }
 
+  // Küçük havuzda (ör. günün 60 kelimesi) kaç kelimenin henüz sorulmadığı
+  _leftText() {
+    if (this.retryOnly || this.allWords.length > 500) return '';
+    const n = uniqueWords(this.allWords).filter(w => !this.seenSessionWordIds.has(String(w.id))).length;
+    return `<br>${n ? `Sorulmayan ${n} kelime kaldı` : 'Bütün kelimeler soruldu, yeni test baştan başlar'}`;
+  }
+
   // ------------------------------------------------------------------ Sonuç
   renderComplete() {
     this.phase = 'done';
@@ -4078,7 +4089,7 @@ class MultipleChoiceGame extends MqScreen {
     if (!this.frame(2, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.retryOnly ? 'Tekrar bitti' : 'Test bitti'}</h1></div>
         <div class="mq-word"><p class="mq-big">${this.correctCount}/${total}</p>
-          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğiniz kelime' : 'İlk seferde bildiğiniz kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}</p></div>
+          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğiniz kelime' : 'İlk seferde bildiğiniz kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}${this._leftText()}</p></div>
       </div>
       <div class="mq-page">
         ${wrong.length ? `<h2>Bir daha bakalım</h2>${wrong.map(w => `
@@ -4808,7 +4819,7 @@ class FillBlanksGame extends MqScreen {
       <div class="mq-page fb-menu">
         <section>
           <h2>Alıştırma</h2>
-          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. Kaç soru olsun?</p>
+          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. ${uniqueWords(WordStore.getWords()).length.toLocaleString('tr')} kelimeden kaç soru olsun?</p>
           <div class="mq-seg" role="group" aria-label="Soru sayısı">${QuizSettings.SIZES.map(n => `<button type="button" data-size="${n}" class="${n === FillBlanksGame.size() ? 'on' : ''}" aria-pressed="${n === FillBlanksGame.size()}">${n}</button>`).join('')}</div>
           <button type="button" id="fb-practice-btn" class="mq-main">Alıştırmaya başla</button>
         </section>
@@ -5156,6 +5167,7 @@ class FillBlanksGame extends MqScreen {
 // yarıda çıkışta ve sayfa kapanırken. Boş soru kaydedilmez. Doğru şık DOM'a işaretlenmez.
 class MiniExamGame extends MqScreen {
   static SIZE = 20;
+  static last = new Set();   // bir önceki denemenin kelimeleri
   static MIN = 5;
   static MINUTE = 60000;   // süreli denemede soru başına
   static WARN_MS = 60000;
@@ -5206,8 +5218,11 @@ class MiniExamGame extends MqScreen {
       this.on('me-home-btn', () => closeGame());
       return;
     }
-    this.questions = WordProgress.order(pool, { gameType: 'fill-blanks', skill: 'context', limit: MiniExamGame.SIZE })
+    // Arka arkaya iki denemede aynı cümleler gelmesin (yeterince başka kelime varsa)
+    const other = pool.filter(w => !MiniExamGame.last.has(WordProgress.key(w)));
+    this.questions = WordProgress.order(other.length >= MiniExamGame.SIZE ? other : pool, { gameType: 'fill-blanks', skill: 'context', limit: MiniExamGame.SIZE })
       .map(word => this._build(word));
+    MiniExamGame.last = new Set(this.questions.map(q => WordProgress.key(q.word)));
     this.phase = 'exam';
     this.startTime = Date.now();
     this.endTime = this.timed ? this.startTime + this.questions.length * MiniExamGame.MINUTE : 0;
@@ -5264,7 +5279,7 @@ class MiniExamGame extends MqScreen {
     this.on('me-flag', () => this._flag());
     this.on('me-finish', () => this._ask());
     this.on('me-cancel', () => this._closeAsk());
-    this.on('me-yes', () => this._finish());
+    this.on('me-yes', () => (this.leaving ? closeGame() : this._finish()));
     this.root.querySelectorAll('#me-map button').forEach(b => b.addEventListener('click', (e) => {
       if (e.detail) b.blur();
       this._go(Number(b.dataset.q));
@@ -5365,12 +5380,17 @@ class MiniExamGame extends MqScreen {
     this._marks();
   }
 
-  _ask() {
+  // Üstteki çıkış oku: cevap verildiyse yanlışlıkla çıkılmasın diye sorar (telefonun geri tuşu doğrudan çıkar, cevaplar yine kaydedilir)
+  leave() { if (this.phase === 'exam' && this.questions.some(q => q.choice !== null)) this._ask(true); else closeGame(); }
+
+  _ask(leave = false) {
     if (this._tick()) return;
+    this.leaving = leave;
     const blank = this.questions.filter(q => q.choice === null).length;
     const flagged = this.questions.filter(q => q.flag).length;
     const parts = [blank ? `${blank} boş` : '', flagged ? `${flagged} işaretli` : ''].filter(Boolean).join(', ');
-    document.getElementById('me-confirm-text').textContent = parts ? `${parts} sorunuz var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
+    document.getElementById('me-yes').textContent = leave ? 'Evet, çık' : 'Evet, bitir';
+    document.getElementById('me-confirm-text').textContent = leave ? 'Denemeden çıkılsın mı? Cevaplarınız kaydedilir, sonuç gösterilmez.' : parts ? `${parts} sorunuz var. Bitirilsin mi?` : 'Bütün soruları cevapladınız. Bitirilsin mi?';
     this.confirming = true;
     const box = document.getElementById('me-confirm');
     this._inert(true);

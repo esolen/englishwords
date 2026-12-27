@@ -131,6 +131,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false}))); ok((await logs()).log.length===1,'pagehide: cevaplanan kaydedilir');
   await G(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false})); currentGameInstance._finish(); closeGame();}); ok(!(await logs()).log.length,'sonra bitiş/çıkışta ikinci kayıt yok');
   // launchGame ile başka oyuna geçiş
+  // çıkış oku: cevap yoksa hemen çıkar, varsa sorar; Vazgeç denemede bırakır, çıkınca cevap kaydedilir
+  await exam(); await p.click('#mq-exit'); ok(await G(()=>!currentGameInstance),'cevap yokken çıkış oku sormaz'); await p.waitForTimeout(450);
+  await exam(); r=await G(()=>{const a=new Set(currentGameInstance.questions.map(q=>q.word.id)); choose(true); document.getElementById('mq-exit').click(); const t=[document.getElementById('me-confirm-text').textContent,document.getElementById('me-yes').textContent]; document.getElementById('me-cancel').click(); const stay=currentGameInstance.phase==='exam'&&!currentGameInstance.confirming; document.getElementById('me-finish').click(); const t2=document.getElementById('me-yes').textContent; document.getElementById('me-cancel').click(); window.ESKI=a; document.getElementById('mq-exit').click(); return [...t,stay,t2];});
+  ok(/Denemeden çıkılsın mı/.test(r[0])&&r[1]==='Evet, çık'&&r[2]&&r[3]==='Evet, bitir','çıkış oku sorar, Vazgeç denemede bırakır',r); await p.waitForTimeout(450); await p.click('#me-yes'); ok(await G(()=>!currentGameInstance)&&(await logs()).log.length===1,'onaylanınca çıkar, cevap kaydedilir'); await G(()=>{LOG.length=0;STATS.length=0;}); await p.waitForTimeout(450);
+  await exam(); ok(await G(()=>MiniExamGame.pool().length<40||currentGameInstance.questions.every(q=>!ESKI.has(q.word.id))),'art arda iki denemede aynı kelime gelmez'); await G(()=>closeGame()); await p.waitForTimeout(300);
   await exam(); await G(()=>{choose(true); launchGame('multiple-choice');}); ok((await logs()).log.length===1&&await G(()=>currentGameInstance.constructor.name==='MultipleChoiceGame'),'başka oyuna geçişte de kaydedilir'); await G(()=>closeGame());
   // gerçek yeniden yükleme
   await G(()=>fresh()); await exam(); const kept=await G(()=>choose(true));

@@ -149,7 +149,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
   seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
   Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır).
-- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
+- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru, kaç kelime arasından sorulduğu (sonuçta küçük havuzda kalan kelime sayısı); `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
 - Soru YALNIZCA `_ensureQuestion()` ile üretilir; yıldız şıkları karıştırmaz. Çeldiriciler `pickDistractorWords()`.
@@ -182,7 +182,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## YDS Mini Deneme (`MiniExamGame`, Boşluk Doldurma seçim ekranından)
 
 - Ayrı kart yok. `.mq.me`: üstte çıkış, kalan süre, "Bitir"; altında yatay kayan soru haritası; son soruda "Sonraki"nin yerini "Denemeyi bitir" alır. Onay ekran içi paneldir (arkası `inert`).
-  Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
+  Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Çıkış oku cevap verildiyse aynı panelle sorar (`leave`); art arda iki denemede yeterli kelime varsa aynı kelime gelmez (`last`). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
   1 dk) ya da süresiz. 5'ten az cümleli kelime ya da cümle dosyası yoksa düğme pasif, nedeni yazılı.
 - 4 şık = cevap + elle yazılmış 3 çeldirici; 5. şık eklemeyin, `pickDistractorWords` KULLANMAYIN (iki doğru şık). Cümle ve şık sırası soru başına bir kez.
 - **Sınav:** bitene kadar doğru/yanlış, aşama, ipucu, çeviri, dinle, skor gösterilmez; DOM'da `data-correct` benzeri işaret OLMAZ.
