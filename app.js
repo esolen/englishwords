@@ -6017,11 +6017,11 @@ class WordWheelGame extends MqScreen {
 
   _empty() {
     this.phase = 'empty';
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
+    const scope = !!WordStore.scope, filtered = scope || WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
     if (!this.frame(1, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime Çarkı</h1></div></div>
       <div class="mq-page"><h2>Bu kelimelerle bulmaca kurulamadı</h2>
-        <p class="mq-note">${filtered ? 'Seçtiğiniz kelimeler ortak harflerle kesişmiyor. Bütün kelimelerle yeniden deneyebilirsiniz.'
+        <p class="mq-note">${scope ? 'Bu kelimeler ortak harflerle kesişmiyor. Biraz daha kelime öğrenince yeniden deneyebilirsiniz.' : filtered ? 'Seçtiğiniz kelimeler ortak harflerle kesişmiyor. Bütün kelimelerle yeniden deneyebilirsiniz.'
         : 'Çark, daha önce gördüğünüz kısa kelimeleri sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.'}</p></div>
       <button type="button" class="mq-main" id="${filtered ? 'ww-back' : 'ww-lesson'}">${filtered ? 'Menüye dön' : 'Derse başla'}</button>`)) return;
     this.on('ww-back', () => closeGame());
