@@ -346,6 +346,33 @@ const LevelFocus = {
   // Seviyesi ölçülmemiş ve henüz az kelime görmüş kullanıcı: ilk kelimeler en kolaylardan gelsin.
   // Bu bir seviye bilgisi değildir (current() 0 kalır); 100 kelimeden sonra eski düzen sürer.
   NEWCOMER: 100,
+  WINDOW: 25,
+  // Çalışılan seviye: ölçüldüyse o; ölçülmediyse ilk 100 kelimede 1, sonra görülen kelimelerin orta seviyesi (0 = söylenemez).
+  // Anahtar kapalıysa ya da kelimeyi kullanıcı seçtiyse 0.
+  working() {
+    if (WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope) return 0;
+    if (this.level) return this.current();
+    if (this.newcomer()) return 1;
+    const n = [0, 0, 0, 0, 0, 0];
+    let all = 0;
+    WordStore.getAllWords().forEach(w => { const p = WordProgress.get(w); if (p && p.seen) { n[Number(w.ydsLevel) || 1]++; all++; } });
+    if (all < this.NEWCOMER) return 0;
+    let k = 1;
+    for (let sum = n[1]; sum < all / 2; sum += n[++k]);
+    return k;
+  },
+
+  // Başlangıç düzeyi: oyunlar önce öğretilmiş kelimeleri sorar, örnek cümlenin Türkçesi açık gelir
+  beginner() { const L = this.working(); return L === 1 || L === 2; },
+
+  // 1. seviyede üst seviyenin payı sıfırdan başlar, seviye bittikçe %30'a çıkar
+  mix(L) {
+    if (L !== 1) return this.MIX;
+    let all = 0, seen = 0;
+    WordStore.getAllWords().forEach(w => { if ((Number(w.ydsLevel) || 1) !== 1) return; all++; const p = WordProgress.get(w); if (p && p.seen) seen++; });
+    const up = all ? 0.3 * seen / all : 0;
+    return { 0: 1 - up, 1: up };
+  },
   newcomer() { return !this.level && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult && WordProgress.map.size < this.NEWCOMER; },
 
   render() {
@@ -357,10 +384,12 @@ const LevelFocus = {
 
   // Karışık listeyi seviyeye göre yeniden dizer. Yakın üç seviye MIX oranında çekilir; onlar bitince diğerleri en yakından başlar.
   arrange(list) {
-    const L = this.current() || (this.newcomer() ? 1 : 0);
+    const L = this.working();
     if (!L) return list;
-    const by = [1, 2, 3, 4, 5].map(n => list.filter(w => (Number(w.ydsLevel) || 1) === n));
-    const near = Object.keys(this.MIX).map(d => ({ words: by[L + Number(d) - 1] || [], share: this.MIX[d], i: 0 }));
+    // Seviye içinde de kolaydan zora; WINDOW kadar oynama her turun aynı olmasını önler
+    const at = new Map(list.map(w => [w, (w.ease == null ? 1e6 : w.ease) + Math.random() * this.WINDOW]));
+    const by = [1, 2, 3, 4, 5].map(n => list.filter(w => (Number(w.ydsLevel) || 1) === n).sort((a, b) => at.get(a) - at.get(b)));
+    const mix = this.mix(L), near = Object.keys(mix).map(d => ({ words: by[L + Number(d) - 1] || [], share: mix[d], i: 0 }));
     const out = [];
     for (;;) {
       const open = near.filter(x => x.i < x.words.length);
@@ -561,6 +590,8 @@ const WordProgress = {
     'twin-bridge': 'self',             // iki şık: şans yüksek, en çok "Tanıdık"
     'lessons': 'recognition'           // cümle ve TR→EN sorularda 'recall'
   },
+
+  TEACHES: ['flashcards', 'lessons', 'twin-bridge'],   // kelimeyi sormadan önce gösterenler
 
   map: new Map(),
   dirty: new Map(),        // gönderilmeyi bekleyenler: kelime → { rec, base, bad }
@@ -805,11 +836,13 @@ const WordProgress = {
     due.sort((a, b) => this.get(a).due - this.get(b).due);
     rest.sort((a, b) => this.get(a).seen - this.get(b).seen); // en uzun süredir görülmeyen önce
 
+    // Başlangıç düzeyinde soru soran oyun yeni kelimeyle başlamaz: önce görülmüşler (az önce öğrenilenler dahil), yetmezse yeniler
+    const taught = !!gameType && !this.TEACHES.includes(gameType) && LevelFocus.beginner();
     const n = Math.min(limit, arr.length);
     const head = Math.min(size > 0 ? size : Math.min(limit, 50), n);
     const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope;
     const ratio = !filtered && due.length > this.BACKLOG_LIMIT ? this.BACKLOG_NEW_RATIO : this.NEW_PER_SESSION_RATIO;
-    let allowed = DailyGoal.left();   // bu turda verilebilecek yeni (sınır yoksa Infinity)
+    let allowed = taught ? 0 : DailyGoal.left();   // bu turda verilebilecek yeni (sınır yoksa Infinity)
     const out = [];
     const take = (list, max) => { while (out.length < max && list.length) out.push(list.shift()); };
     const takeNew = (k) => {
@@ -2243,7 +2276,8 @@ const FlashcardSettings = {
 
 // Kelime kartının (.wk-card) ortak parçaları: Kelime Kartları ve Kolaydan Zora'nın öğrenme kartı kullanır.
 const WkCard = {
-  MIN_H: 250,             // kartın en kısa boyu (px)
+  // Bütün kartlar aynı boydadır (genişliğe göre, dikey kart); yalnızca sığmayan içerik kartı uzatır
+  base(width) { return Math.max(330, Math.min(470, Math.round(width * 1.28))); },
 
   // Uzun metin küçülür ama kesilmez
   fit(text, sizes) {
@@ -2313,7 +2347,7 @@ const WkCard = {
   // İngilizce ön yüz: kelime, okunuş, dinle
   wordFront(word, listen) {
     const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
-    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [58, 40, 32, 28, 24])}px">${escapeHtml(word.en)}</div>
+    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [46, 38, 32, 28, 24])}px">${escapeHtml(word.en)}</div>
       <div class="wk-say">${word.ipa ? `<span class="wk-ipa">[${escapeHtml(word.ipa)}]</span>` : ''}${listen}</div><div id="wk-hint"></div></div>`;
   },
 
@@ -2321,9 +2355,9 @@ const WkCard = {
   back(word, listen, extra = '', foot = '') {
     const more = this.short(word.tr).more;
     const label = more && extra ? 'Daha fazla' : more ? 'Anlamın tamamı' : 'Eş ve zıt anlamlılar';
-    return `<div class="wk-strip"><b lang="en">${escapeHtml(word.en)}</b>${listen}</div>
+    return `<div class="wk-strip"><b lang="en" style="font-size:${this.fit(word.en, [26, 21, 20, 19, 18])}px">${escapeHtml(word.en)}</b>${listen}</div>
               <div class="wk-body">
-                <div class="wk-means">${this.meanHtml(word.tr, [34, 30, 26, 22, 20])}</div>
+                <div class="wk-means">${this.meanHtml(word.tr, [34, 27, 24, 22, 20])}</div>
                 <div id="wk-sent"></div>
                 ${more || extra ? `<button type="button" class="wk-open" id="wk-more-btn" aria-expanded="false" aria-controls="wk-more"><span>${label}</span></button>
                 <div id="wk-more" hidden>${more ? `<h3>Anlamın tamamı</h3><p class="wk-full">${trHtml(word.tr)}</p>` : ''}${extra}</div>` : ''}
@@ -2331,9 +2365,9 @@ const WkCard = {
               </div>`;
   },
 
-  // Çeviri istenince açılır; açık bırakılırsa sonraki kartlarda da açık gelir
+  // Çeviri istenince açılır, tercih hatırlanır. Hiç seçilmemişse başlangıç düzeyinde açık gelir (cümledeki öbür kelimeler de yenidir)
   TR_KEY: 'wk_ceviri_v1',
-  get trOpen() { try { return localStorage.getItem(this.TR_KEY) === '1'; } catch (e) { return false; } },
+  get trOpen() { try { const v = localStorage.getItem(this.TR_KEY); return v === null ? LevelFocus.beginner() : v === '1'; } catch (e) { return false; } },
 
   sentence(s) {
     const box = document.getElementById('wk-sent');
@@ -2386,7 +2420,7 @@ const WkCard = {
       part.style.flex = '';
       return h;
     };
-    const max = scene.clientHeight, fit = (h) => `${Math.min(max, Math.max(this.MIN_H, Math.ceil(h)))}px`;
+    const max = scene.clientHeight, base = this.base(scene.clientWidth), fit = (h) => `${Math.min(max, Math.max(base, Math.ceil(h)))}px`;
     const front = need('.wk-front', '.wk-ask');
     scene.style.setProperty('--h0', fit(front));
     if (flipped) card.style.setProperty('--h', fit(Math.max(front, need('.wk-back', '.wk-body'))));   // açılan kart küçülmez
@@ -2702,7 +2736,7 @@ class FlashcardsGame {
     const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
     const front = `${WkCard.info(word, this.levelOf(word), entry.repeat)}
               ${enFront ? WkCard.wordFront(word, listen)
-                : `<div class="wk-ask"><div>${WkCard.meanHtml(askTr(word), [40, 34, 28, 22, 20])}</div><div id="wk-hint"></div></div>`}`;
+                : `<div class="wk-ask"><div>${WkCard.meanHtml(askTr(word), [36, 32, 28, 22, 20])}</div><div id="wk-hint"></div></div>`}`;
     const next = [1, 2].map(d => this.queue[this.currentIndex + d] && this.queue[this.currentIndex + d].word);
     const ok = this.frame(this.barHtml(),
       `<button type="button" class="wk-round" id="fc-star-btn" aria-label="Özel listeye ekle ya da çıkar">${this.icon('star')}</button>`,
@@ -7266,6 +7300,13 @@ class StepByStepLessonsGame extends MqScreen {
 
   _open(n) { const l = this.levels[n - 1]; return !!l && l.total > 0; }
 
+  // Basamak: seviyenin 100 kelimelik dilimi. 2.000 kelimelik seviye göz korkutmasın, hedef hep yakın olsun.
+  static STEP = 100;
+  static step(l) {
+    const S = this.STEP, of = Math.max(1, Math.ceil(l.total / S)), n = Math.min(of, Math.floor(l.done / S) + 1), from = (n - 1) * S;
+    return { n, of, done: l.done - from, size: Math.min(S, l.total - from) };
+  }
+
   // En son çalışılan seviye (bitmediyse harita onunla açılır; kullanıcı her seferinde yeniden seçmesin)
   get _lastKey() { return `lesson_last_level_v1_${this._uid}`; }
   _last() {
@@ -7292,7 +7333,7 @@ class StepByStepLessonsGame extends MqScreen {
         <div class="ls-levels" role="radiogroup" aria-label="Seviye">
           ${this.levels.map((l, i) => `<button type="button" class="ls-level" data-level="${l.level}" role="radio" ${l.total ? '' : 'disabled'}>
               <span class="ls-name">Seviye ${l.level} · ${StepByStepLessonsGame.LEVELS[i]}</span>
-              <span class="ls-count">${l.total ? `${l.done} / ${l.total}` : 'kelime yok'}</span>
+              <span class="ls-count">${l.total ? (s => l.done >= l.total ? 'Tamam' : s.of > 1 ? `Basamak ${s.n} / ${s.of}` : `${l.done} / ${l.total}`)(StepByStepLessonsGame.step(l)) : 'kelime yok'}</span>
               <span class="ls-line" aria-hidden="true"><i style="width:${l.done ? Math.max(2, (l.done / l.total) * 100) : 0}%"></i></span>
             </button>`).join('')}
         </div>
@@ -7318,10 +7359,10 @@ class StepByStepLessonsGame extends MqScreen {
     if (this.phase !== 'map' || !this._open(n)) return;
     this.level = n;
     this.root.querySelectorAll('.ls-level').forEach(b => { const on = Number(b.dataset.level) === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn'), left = l.total - l.done;
+    const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn'), s = StepByStepLessonsGame.step(l), left = s.size - s.done;
     if (go) go.textContent = this._openHere() ? 'Derse devam et' : left > 0 ? 'Derse başla' : 'Tekrar dersine başla';
     const hint = document.getElementById('lesson-hint');
-    if (hint) hint.textContent = left > 0 ? `Kalan ${left} kelime, yaklaşık ${Math.ceil(left / 10)} ders` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
+    if (hint) hint.textContent = left > 0 ? `${s.of > 1 ? 'Bu basamakta' : 'Bu seviyede'} ${left} kelime kaldı, yaklaşık ${Math.ceil(left / 10)} ders` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
   }
 
   async reset() {
@@ -7670,8 +7711,17 @@ class StepByStepLessonsGame extends MqScreen {
     AuthStore.recordStatToBackend('lessons', this.score * 10, []);
     const res = await this._sync();
     if (run !== this.run || this.phase === 'destroyed') return;
+    const was = this.levels[this.level - 1];
+    this.stepWas = was ? StepByStepLessonsGame.step(was).n : 0;
     if (res) this._setLevels(res.levels, res.new_level, res.level_ready);
     this._renderResult(passed, res);
+  }
+
+  _stepText(lv) {
+    const s = StepByStepLessonsGame.step(lv), left = s.size - s.done;
+    if (lv.done >= lv.total) return `Seviye ${this.level} tamam: ${lv.total} kelime.`;
+    if (s.of < 2) return `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.`;
+    return s.n > this.stepWas && this.stepWas ? `Seviye ${this.level}, ${this.stepWas}. basamak tamam. Sırada ${s.n}. basamak var.` : `Seviye ${this.level}, ${s.n}. basamak: ${s.done} / ${s.size} kelime tamam.`;
   }
 
   _renderResult(passed, res) {
@@ -7689,7 +7739,7 @@ class StepByStepLessonsGame extends MqScreen {
       <div class="mq-page">
         <p class="mq-big" id="ls-score">${this.score}/${this.total}</p>
         <p class="mq-sum">${passed
-          ? `${res ? `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.` : ''}${up ? ` Seviye ${res.new_level} açıldı.` : ''}`
+          ? `${res ? this._stepText(lv) : ''}${up ? ` Seviye ${res.new_level} açıldı.` : ''}`
           : `Geçmek için ${need} doğru gerekiyor. Aynı kelimeler bir kez daha sorulacak.`}</p>
         ${passed && soon ? `<p class="mq-sum" id="ls-soon">Unutmamanız için ${soon} kelime yarın akşama kadar Günlük Tekrar'da sorulacak.</p>` : ''}
         ${res ? '' : '<div class="ls-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lesson-resend">Şimdi dene</button></div>'}
@@ -9069,6 +9119,7 @@ const AuthStore = {
       example_tr: w.example_tr || '',
       pos: w.pos || w.part_of_speech || '',
       ydsLevel: Number(w.yds_level) >= 1 && Number(w.yds_level) <= 5 ? Number(w.yds_level) : 1,
+      ease: w.ease == null ? 1e6 : Number(w.ease),   // seviye içi sıra: küçük = daha kolay
       partOfSpeech: w.part_of_speech || w.pos || '',
       synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
       antonyms: Array.isArray(w.antonyms) ? w.antonyms : [],

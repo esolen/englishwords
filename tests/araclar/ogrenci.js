@@ -1,0 +1,63 @@
+// Öğrenci telefonu: bir ajanın uygulamayı gerçek bir kullanıcı gibi, GÖREREK ve dokunarak kullanması için.
+// Önce:  OGRENCI=1 [KELIME_LISTESI=/yol/liste.json] node tests/araclar/gez-sunucusu.js
+// Sonra: node tests/araclar/ogrenci.js            (ADRES, KAPI, CIKTI, GENISLIK, YUKSEKLIK ile değişir)
+// Komut: curl -s localhost:12390 -d '{"dokun":"Başla"}'   → ekrandaki yazı, düğmeler, ekran görüntüsünün yolu
+//   {"bak":1}  {"dokun":"yazı"}  {"dokunNo":3}  {"xy":[200,400]}  {"yaz":["#kutu","metin"]}  {"tus":"Enter"}  {"kaydir":400}
+//   {"geri":1}  {"bekle":1500}  {"gun":1} (takvimi ileri alır, sayfayı yeniler)  {"yenile":1}  {"olc":".secici"} (boy, yazı boyu)
+//   {"boy":[360,640]}  Birden çok adım: {"adimlar":[{...},{...}]}
+// Yalnızca localhost açılır; canlı siteye ASLA bağlanmaz.
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const ADRES = process.env.ADRES || 'http://localhost:12300/', KAPI = +(process.env.KAPI || 12390);
+if (!/^(localhost|127\.0\.0\.1)$/.test(new URL(ADRES).hostname)) { console.error('Yalnızca yerel sunucu.'); process.exit(1); }
+const CIKTI = process.env.CIKTI || path.join(__dirname, '../.cikti/ogrenci');
+fs.mkdirSync(CIKTI, { recursive: true });
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ viewport: { width: +(process.env.GENISLIK || 390), height: +(process.env.YUKSEKLIK || 760) }, hasTouch: true, isMobile: true, deviceScaleFactor: 1, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
+  await c.addInitScript(() => {
+    const D = Date, kay = () => Number(localStorage.getItem('__gun') || 0) * 86400000;
+    const F = function (...a) { return new.target ? (a.length ? new D(...a) : new D(D.now() + kay())) : new D(D.now() + kay()).toString(); };
+    F.prototype = D.prototype; F.UTC = D.UTC; F.parse = D.parse; F.now = () => D.now() + kay(); window.Date = F;
+  });
+  const p = await c.newPage(), hatalar = [];
+  p.setDefaultTimeout(4000);
+  p.on('pageerror', e => hatalar.push('HATA ' + e.message)); p.on('console', m => { if (m.type() === 'error') hatalar.push(m.text().slice(0, 200)); });
+  await p.goto(ADRES);
+  let n = 0;
+  const SEC = 'button, a[href], input, select, summary, [role=button], [role=tab], label';
+  const liste = () => p.evaluate((SEC) => {
+    document.querySelectorAll('[data-ogr]').forEach(e => e.removeAttribute('data-ogr'));
+    const ust = (e) => { const r = e.getBoundingClientRect(), x = Math.min(innerWidth - 1, Math.max(0, r.x + r.width / 2)), y = r.y + r.height / 2; if (r.width < 2 || y < 0 || y > innerHeight) return false; const t = document.elementFromPoint(x, y); return !!t && (e.contains(t) || t.contains(e)); };
+    let i = 0;
+    return [...document.querySelectorAll(SEC)].filter(ust).map(e => { e.dataset.ogr = ++i; const r = e.getBoundingClientRect(); return `${i}. ${(e.innerText || e.getAttribute('aria-label') || e.placeholder || e.id || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 90)}${e.id ? ' #' + e.id : ''} [${Math.round(r.width)}x${Math.round(r.height)}]${e.disabled ? ' KAPALI' : ''}`; });
+  }, SEC);
+  const yazi = () => p.evaluate(() => {
+    const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t; (t = w.nextNode());) { const s = t.textContent.trim(), e = t.parentElement; if (!s || /^(SCRIPT|STYLE)$/.test(e.tagName)) continue; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if (r.width < 2 || r.bottom < 0 || r.top > innerHeight || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; const k = document.elementFromPoint(r.x + r.width / 2, Math.min(innerHeight - 1, Math.max(0, r.y + r.height / 2))); if (k && !(k.contains(e) || e.contains(k))) continue; out.push(`${s} {${Math.round(parseFloat(getComputedStyle(e).fontSize))}}`); }
+    return out.join(' | ').slice(0, 3000);
+  });
+  const adim = async (k) => {
+    if (k.boy) await p.setViewportSize({ width: k.boy[0], height: k.boy[1] });
+    if (k.yaz) await p.fill(k.yaz[0], k.yaz[1]);
+    if (k.dokun) { const l = p.locator(SEC).filter({ hasText: k.dokun }).filter({ visible: true }); const tam = p.getByRole('button', { name: k.dokun, exact: true }).filter({ visible: true }); await ((await tam.count()) ? tam : l).first().tap(); }
+    if (k.dokunNo) await p.locator(`[data-ogr="${k.dokunNo}"]`).tap();
+    if (k.xy) await p.touchscreen.tap(...k.xy);
+    if (k.tus) await p.keyboard.press(k.tus);
+    if (k.kaydir) { await p.mouse.move(195, 400); await p.mouse.wheel(0, k.kaydir); }
+    if (k.geri) await p.goBack().catch(() => 0);
+    if (k.yenile) await p.reload();
+    if (k.gun) { await p.evaluate(g => localStorage.setItem('__gun', Number(localStorage.getItem('__gun') || 0) + g), k.gun); await p.reload(); }
+    await p.waitForTimeout(k.bekle || 700);
+    if (k.olc) return p.evaluate(s => [...document.querySelectorAll(s)].slice(0, 20).map(e => { const r = e.getBoundingClientRect(), y = getComputedStyle(e); return { yazi: e.textContent.trim().slice(0, 50), en: Math.round(r.width), boy: Math.round(r.height), ust: Math.round(r.y), punto: y.fontSize, renk: y.color }; }), k.olc);
+  };
+  http.createServer((q, r) => {
+    let raw = ''; q.on('data', d => { raw += d; }); q.on('end', async () => {
+      const cevap = {};
+      try { const k = JSON.parse(raw || '{}'); for (const a of k.adimlar || [k]) { const o = await adim(a); if (o) cevap.olcum = o; } } catch (e) { cevap.sorun = String(e.message).split('\n')[0]; }
+      try { const f = path.join(CIKTI, String(++n).padStart(4, '0') + '.png'); await p.screenshot({ path: f }); Object.assign(cevap, { goruntu: f, yazi: await yazi(), dugmeler: await liste() }); } catch (e) { cevap.sorun = String(e.message).split('\n')[0]; }
+      if (hatalar.length) cevap.hatalar = hatalar.splice(0);
+      r.setHeader('Content-Type', 'application/json; charset=utf-8'); r.end(JSON.stringify(cevap, null, 1) + '\n');
+    });
+  }).listen(KAPI, '127.0.0.1', () => console.log('HAZIR ' + KAPI));
+})();

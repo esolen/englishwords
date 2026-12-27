@@ -1,6 +1,6 @@
 const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences } = require('./_db');
 const { requireUser } = require('./_auth');
-const { levelOf } = require('./_levels');
+const { levelOf, easeOf } = require('./_levels');
 const ydsSekme = require('./_yds-sekme');
 
 module.exports = async function handler(req, res) {
@@ -81,6 +81,7 @@ module.exports = async function handler(req, res) {
       example_tr: r.example_tr || '',
       pos: r.part_of_speech || r.pos || '',
       yds_level: levelOf(r),
+      ease: easeOf(r),
       part_of_speech: r.part_of_speech || r.pos || '',
       synonyms: Array.isArray(r.synonyms) ? r.synonyms : [],
       antonyms: Array.isArray(r.antonyms) ? r.antonyms : [],

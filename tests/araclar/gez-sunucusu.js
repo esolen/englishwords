@@ -3,6 +3,8 @@
 //   http://localhost:12300/?ekran=bugun        bugun | oyunlar | kelimeler | istatistik | ben
 //   http://localhost:12300/?ekran=oyun:flashcards   bir oyunu açar (kimlikler: app.js GAMES)
 //   http://localhost:12300/?ekran=giris        giriş ekranı (oturumsuz)
+// OGRENCI=1: oturum açılmaz, yeni üyeye karşılama ekranı gelir (üyelikten başlayarak denemek için; bkz. ogrenci.js).
+// KELIME_LISTESI=/yol/liste.json: uydurma kelimeler yerine bu yds-1 listesi kütüphane olur. Dosya repoya KONMAZ.
 // Canlı siteye ve canlı veritabanına ASLA bağlanmaz. Kapatınca (Ctrl+C) geçici veritabanı silinir.
 const http = require('http'), path = require('path'), { spawn, execFileSync } = require('child_process');
 const HOST = process.env.PGHOST || '/tmp', PGPORT = process.env.PGPORT || '5433', USER = process.env.PGUSER || 'postgres';
@@ -26,7 +28,24 @@ const post = async (yol, veri, token = '') => (await fetch(ROOT + '/api/' + yol,
   for (let i = 0; ; i++) { try { await fetch(ROOT + '/'); break; } catch (e) { if (i > 60) { console.error('Sunucu açılmadı'); return kapat(1); } await new Promise(r => setTimeout(r, 250)); } }
   await post('auth/register', { username: 'yonetici', password: 'Yonetim2026', email: 'y@example.com' });
   const y = await post('auth/login', { username: 'yonetici', password: 'Yonetim2026' });
-  const kelimeler = require('../ornek-sozluk').entries.filter(e => e.core).slice(0, 700).map(e => ({ english: e.en, turkish: e.tr, synonyms: e.syn, antonyms: e.ant }));
+  const liste = process.env.KELIME_LISTESI ? JSON.parse(require('fs').readFileSync(process.env.KELIME_LISTESI, 'utf8')).words : null;
+  if (liste) {
+    await post('admin', { action: 'yds_list', step: 'start' }, y.token);
+    for (let i = 0; i < liste.length; i += 500) await post('admin', { action: 'yds_list', step: 'add', from: i, words: liste.slice(i, i + 500) }, y.token);
+    await post('admin', { action: 'yds_list', step: 'finish', total: liste.length }, y.token);
+    const r = await post('admin', { action: 'yds_list', step: 'replace', total: liste.length }, y.token);
+    console.log('liste', JSON.stringify(r).slice(0, 200));
+  }
+  if (process.env.OGRENCI) {
+    await fetch(ROOT + '/__karsilama?v=1');
+    http.createServer((req, res) => {
+      if (req.url.startsWith('/sw.js')) { res.statusCode = 404; return res.end(); }
+      const p = http.request(ROOT + req.url, { method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+      p.on('error', () => { res.statusCode = 502; res.end(); }); req.pipe(p);
+    }).listen(KAPI, '127.0.0.1', () => console.log(`HAZIR (öğrenci) http://localhost:${KAPI}/`));
+    return;
+  }
+  const kelimeler = liste ? [] : require('../ornek-sozluk').entries.filter(e => e.core).slice(0, 700).map(e => ({ english: e.en, turkish: e.tr, synonyms: e.syn, antonyms: e.ant }));
   for (let i = 0; i < kelimeler.length; i += 400) await post('admin', { action: 'library_import', entries: kelimeler.slice(i, i + 400) }, y.token);
   await post('auth/register', { username: 'gezgin', password: 'Deneme12345', email: 'g@example.com' });
   // Her sayfa açılışında yeni oturum: ölçüm aracı "Çıkış yap"a da basar, öteki sayfaların oturumu kapanmasın.

@@ -60,7 +60,9 @@ async function masaustu(b){
   ok(await page.evaluate(()=>[...document.querySelectorAll('.wk-next')].every(n=>n.dataset.level===String(currentGameInstance.colorLevel(currentGameInstance.queue[currentGameInstance.currentIndex+Number(n.style.getPropertyValue('--d'))].word)))),'arkadaki kartlar kendi kelimesinin rengini taşır');
   ok(await page.evaluate(()=>__spoken.length===1),'otomatik seslendirme');
   const boy=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(), b=document.querySelector('.wk-body'); return {oran:c.height/s.height, orta:Math.abs((c.top+c.bottom)/2-(s.top+s.bottom)/2), h:c.height, kayar:b.scrollHeight-b.clientHeight};});
-  const k0=await boy(); ok(k0.oran<0.6&&k0.h>=240&&k0.orta<2,'kapalı kart ekranı kaplamaz, ortada durur',k0);
+  const k0=await boy(); ok(k0.oran<0.88&&k0.h>=330&&k0.h<=470&&k0.orta<2,'kapalı kart ekranı kaplamaz, ortada durur',k0);
+  ok(await page.evaluate(()=>WkCard.trOpen===true&&LevelFocus.beginner()),'başlangıç düzeyinde cümlenin Türkçesi açık gelir'); await page.evaluate(()=>{LevelFocus.beginner=()=>false});
+  const esit=await page.evaluate(()=>{const g=currentGameInstance,o=[];for(let i=0;i<5;i++){g.currentIndex=i;g.render();o.push(document.getElementById('wk-card').offsetHeight)}g.currentIndex=0;g.render();return o}); ok(new Set(esit).size===1,'bütün kartlar aynı boyda',esit); await page.waitForTimeout(500);
   // cevap görülmeden karar yok
   ok(f.foot==='Cevabı gör'&&f.inert,'önce yalnızca "Cevabı gör"',f);
   await press(page,'ArrowRight'); await swipe(page,220); s=await W(page);
@@ -102,7 +104,7 @@ async function masaustu(b){
   ok(await page.evaluate(()=>/:practice$/.test(__rs[__rs.length-1]) && currentGameInstance.learned.size===1),'tekrarda geçmek hafıza motorunu ilerletmez (practice), öğrenildi işaretlenir');
 { // hareketler: yeni kart ekran boyuna sıçramaz; Tekrar göster kartı destenin arkasına sokar
     await press(page,' '); const boylar=await page.evaluate(()=>new Promise(r=>{const o=[], t=performance.now(); let alt=false; currentGameInstance.answer('hard'); const f=()=>{const c=document.getElementById('wk-card'), s=document.getElementById('wk-scene'); if(c){o.push(c.offsetHeight/s.clientHeight); alt=alt||c.classList.contains('wk-under');} performance.now()-t<1000?requestAnimationFrame(f):r({en:Math.max(...o),alt,busy:currentGameInstance.busy});}; f();}));
-    ok(boylar.en<0.75&&boylar.alt&&!boylar.busy,'Tekrar göster: kart destenin arkasına girer, geçişte boy sıçramaz',boylar); }
+    ok(boylar.en<0.88&&boylar.alt&&!boylar.busy,'Tekrar göster: kart destenin arkasına girer, geçişte boy sıçramaz',boylar); }
 ok(await page.evaluate(()=>{const g=currentGameInstance; return document.querySelector('.wk-bar').textContent.trim()===(g.currentIndex+1)+'/'+g.queue.length;}),'üstteki sayı kartla birlikte ilerler');
   // hepsini bitir
   await page.evaluate(async()=>{const g=currentGameInstance; g.reduced=true; while(document.getElementById('wk-card')){ const kind=g.entry.repeat?'known':'hard'; g.flip(); g.answer(kind); await new Promise(r=>setTimeout(r,150)); }});
