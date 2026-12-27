@@ -101,3 +101,4 @@
 .hs .yds-games button:active { background: var(--hs-cizgi); }
 .hs .yds-games button:disabled, .hs .yds-pool button:disabled { opacity: .5; }
 .yds-play .hs-sub { margin-top: 10px; }
+.hs-sheet .yds-words li button { flex: none; min-height: 44px; margin: -8px 0; font-size: .9375rem; text-decoration: underline; text-underline-offset: 3px; color: var(--hs-yazi); }
