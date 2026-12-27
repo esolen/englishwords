@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody } = require('../_db');
+const { getPool, ensureTables, parseBody, fetchWrongWords } = require('../_db');
 const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
@@ -21,24 +21,9 @@ module.exports = async function handler(req, res) {
         return res.status(401).json({ success: false, error: 'user_id gereklidir.', wrongWords: [] });
       }
 
-      const result = await pool.query(
-        'SELECT wrong_words FROM user_statistics WHERE user_id = $1',
-        [userId]
-      );
-
-      const allWrongSet = new Set();
-      result.rows.forEach(row => {
-        if (Array.isArray(row.wrong_words)) {
-          row.wrong_words.forEach(w => {
-            if (typeof w === 'string') allWrongSet.add(w.toLowerCase());
-            else if (w && w.english) allWrongSet.add(w.english.toLowerCase());
-          });
-        }
-      });
-
       return res.status(200).json({
         success: true,
-        wrongWords: Array.from(allWrongSet)
+        wrongWords: await fetchWrongWords(pool, userId)
       });
     }
 

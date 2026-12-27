@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences, fetchWrongWords, fetchStudyList } = require('./_db');
 const { requireUser } = require('./_auth');
 const { levelOf, easeOf } = require('./_levels');
 const ydsSekme = require('./_yds-sekme');
@@ -21,6 +21,12 @@ module.exports = async function handler(req, res) {
       words: [],
       message: 'Veritabanı bağlantısı bekleniyor.'
     });
+  }
+
+  // Giriş ekranı açılınca: uykudaki sunucu ve veritabanı uyansın diye. Oturum istemez, hiçbir veri dönmez.
+  if (req.method === 'GET' && req.query && req.query.wake) {
+    await ensureTables().catch(() => {});
+    return res.status(200).json({ success: true });
   }
 
   try {
@@ -119,8 +125,15 @@ module.exports = async function handler(req, res) {
       console.warn('Fresh account check skipped:', frErr && frErr.message);
     }
 
+    // Listeler ayrı istek olmasın (ayrı uçlar ayrı ayrı uyanır). null = okunamadı, boş liste DÖNMEYİN.
+    const listOf = (job, name) => job.catch(e => { console.warn(name + ' skipped:', e && e.message); return null; });
+    const wrongWords = await listOf(fetchWrongWords(pool, userId), 'Wrong words');
+    const studyList = await listOf(fetchStudyList(pool, userId), 'Study list');
+
     return res.status(200).json({
       success: true,
+      wrong_words: wrongWords,
+      study_list: studyList,
       words: userWords,
       count: userWords.length,
       lesson_level: lessonLevel,

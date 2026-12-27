@@ -36,6 +36,9 @@ module.exports = async function handler(req, res) {
     const body = parseBody(req);
     const action = String(body.action || 'login');
 
+    // Giriş ekranı açılınca yalnızca uyandırır (bkz. AuthStore.wake); deneme sayılmaz, veri dönmez
+    if (action === 'wake') return res.status(200).json({ success: true });
+
     if (action === 'logout') {
       await auth.deleteSession(pool, req);
       return res.status(200).json({ success: true });

@@ -9009,7 +9009,19 @@ const AuthStore = {
     } catch (e) { /* çevrimdışı: kayıtlı değer kalır */ }
   },
 
+  // Sunucu ve veritabanı kullanılmayınca uyur, ilk istek 1-2 sn sürer. Giriş ekranı açılınca (ve form uzun süre bekleyip
+  // yeniden dokunulunca) uyandırılır; şifre yazılana kadar hazır olur. Kimlik göndermez, sonucu önemsizdir.
+  WAKE_MS: 240000,
+  _wokeAt: 0,
+  wake() {
+    if (this.user || Date.now() - this._wokeAt < this.WAKE_MS) return;
+    this._wokeAt = Date.now();
+    fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"wake"}' }).catch(() => {});
+    fetch('/api/words?wake=1').catch(() => {});
+  },
+
   showGate() {
+    this.wake();
     Sheet.closeAll();
     Welcome.close();
     if (typeof AdminPanel !== 'undefined') AdminPanel.close();
@@ -9044,6 +9056,7 @@ const AuthStore = {
     const logoutBtn = document.getElementById('app-logout-btn');
 
     let isRegisterMode = false;
+    if (form) form.addEventListener('focusin', () => this.wake());
 
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
@@ -9189,9 +9202,9 @@ const AuthStore = {
 
   // --- Kelimelerin yüklenmesi -------------------------------------------------
   wordState: null,     // null (oturum yok) | 'yukleniyor' | 'ulasilamadi' | 'hazir'
-  degraded: null,      // kayıtlı kelimelerle çalışılıyorsa nedeni: 'ag' | 'sunucu' | 'yavas'
+  degraded: null,      // kayıtlı kelimelerle çalışılıyorsa nedeni: 'kopya' (sunucu yanıtı yolda, şerit yok) | 'yavas' | 'ag' | 'sunucu'
   deferred: false,     // oyun açıkken ertelenen tazeleme
-  SLOW_MS: 4000,       // bu sürede yanıt yoksa cihaz kopyasından açılır (istek sürer)
+  SLOW_MS: 10000,      // kopyayla açıkken bu sürede yanıt gelmezse "Bağlantı yavaş" yazılır (istek sürer)
   RETRY_MS: 30000,     // eksik veriyle çalışırken kendiliğinden yeniden deneme aralığı
   _retryTimer: null,
 
@@ -9219,7 +9232,7 @@ const AuthStore = {
       if (retry) { retry.hidden = state !== 'ulasilamadi'; retry.onclick = () => this.fetchUserWords(); }
     }
     if (strip) {
-      strip.hidden = !(this.degraded && state === 'hazir');
+      strip.hidden = !(this.degraded && this.degraded !== 'kopya' && state === 'hazir');
       const why = { sunucu: 'Sunucuya ulaşılamadı', yavas: 'Bağlantı yavaş' }[this.degraded] || 'İnternet yok';
       strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsunuz`;
     }
@@ -9274,18 +9287,24 @@ const AuthStore = {
     const uid = this.user.id, token = this.user.token;
     const same = () => !!this.user && this.user.id === uid && this.user.token === token;   // await sırasında kullanıcı değişmiş olabilir
     const inMemory = () => WordStore.owner === uid && WordStore.words.length > 0;
-    // Zayıf bağlantı: ekranda liste yokken yanıt gecikirse cihaz kopyasından aç, isteği iptal etme
+    // Ekranda liste yoksa sunucu beklenmeden cihaz kopyasından aç; istek arkada sürer, yanıt gelince liste tazelenir
     let answered = false, slow = null;
     const settle = () => { answered = true; clearTimeout(slow); };
     if (!inMemory()) {
       this.wordState = 'yukleniyor';
       this.renderWordState();
-      slow = setTimeout(async () => {
-        const copy = await OfflineCopy.read(uid);
-        if (!copy || answered || !same() || inMemory()) return;
+      let late = false;
+      slow = setTimeout(() => {
+        late = true;
+        if (answered || !same() || this.degraded !== 'kopya') return;
         this.degraded = 'yavas';
-        this._applyWords(uid, copy.words, copy.wrong, copy.study, copy, copy.progress, true);
+        this.renderWordState();
       }, this.SLOW_MS);
+      OfflineCopy.read(uid).then((copy) => {
+        if (!copy || answered || !same() || inMemory()) return;
+        this.degraded = late ? 'yavas' : 'kopya';
+        this._applyWords(uid, copy.words, copy.wrong, copy.study, copy, copy.progress, true);
+      }).catch(e => console.warn('Offline copy skipped:', e));
     }
 
     // 0. Önceki açılışta gönderilememiş yıldız/zorlu işaretleri önce gitsin (bağlantı yavaşsa bekletme)
@@ -9305,7 +9324,8 @@ const AuthStore = {
     if (!same()) return settle();
     if (!data || !data.success || !Array.isArray(data.words)) { settle(); return this._openCopy(uid, same, reason); }
 
-    // 2. Zorlu (yanlış bilinen) kelimeler ve özel çalışma listesi; okunamazsa null
+    // 2. Zorlu (yanlış bilinen) kelimeler ve özel çalışma listesi kelimelerle aynı yanıtta gelir
+    //    (ayrı uçların her biri uykudan ayrı uyanır). Gelmediyse kendi ucundan; o da okunamazsa null.
     const getList = async (url, field) => {
       try {
         const r = await apiFetch(url, { signal: requestTimeout() });
@@ -9314,9 +9334,10 @@ const AuthStore = {
       } catch (e) { console.warn('List fetch error:', e); }
       return null;
     };
-    let wrong = await getList(`/api/words/wrong?user_id=${uid}`, 'wrongWords');
+    const lower = (list) => Array.isArray(list) ? list.map(w => String(w || '').toLowerCase()) : null;
+    let wrong = lower(data.wrong_words) || await getList(`/api/words/wrong?user_id=${uid}`, 'wrongWords');
     if (!same()) return settle();
-    let study = await getList(`/api/study-list?user_id=${uid}`, 'studyList');
+    let study = lower(data.study_list) || await getList(`/api/study-list?user_id=${uid}`, 'studyList');
     if (!same()) return settle();
 
     // Okunamayan parça boş sayılmaz: cihaz kopyasından (yoksa bellekten) alınır

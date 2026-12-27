@@ -671,9 +671,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `#offline-strip`). Zorlu/yıldız listesinden biri okunamazsa kopyadaki kullanılır, boş sayılmaz. `wordState`: `yukleniyor` /
   `ulasilamadi` (`#words-state`, "Tekrar dene") / `hazir`; "Kelimeler henüz hazır değil" yalnızca `hazir` ve liste boşken.
   Her `await`'ten sonra oturumun aynı olduğu denetlenir.
-- Zayıf bağlantı: bellekte liste yokken `SLOW_MS` (4 sn, başlangıçtaki `ListSync.flush` dahil) içinde liste gelmezse kopyadan açılır
-  (`degraded='yavas'`), istek iptal edilmez; geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer.
+- **Kopya beklemeden açılır** (kullanıcı: "Kelimeler yükleniyor" büyük sorun): bellekte liste yokken cihaz kopyası hemen gösterilir (`degraded='kopya'`, şerit yok), istek arkada sürer. `SLOW_MS` (10 sn)
+  içinde yanıt gelmezse `'yavas'` olur ve şerit çıkar. Geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer. Sunucuyu yeniden bekletmeyin.
   Geç yanıt eski olabilir: bekleyen kuyruklar + istekten sonra onaylanan yıldız/zorlu (`ListSync.recent`) üstüne uygulanır.
+- **Açılışta tek istek:** `/api/words` yanıtı `wrong_words` ve `study_list`'i de taşır (`null` = okunamadı; istemci o zaman kendi ucuna sorar). Vercel'de her uç uykudan ayrı uyanır (1-2 sn): açılışa sırayla beklenen yeni istek EKLEMEYİN.
+- **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).
 - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
 - SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
 - `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).

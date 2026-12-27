@@ -439,6 +439,23 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
   return r.rows.filter(w => !w.is_library || !own.has(key(w)));
 }
 
+// Kullanıcının zorlu kelimeleri (bütün istatistik satırlarından, küçük harf, tekrarsız)
+async function fetchWrongWords(pool, userId) {
+  const r = await pool.query('SELECT wrong_words FROM user_statistics WHERE user_id = $1', [userId]);
+  const set = new Set();
+  r.rows.forEach(row => (Array.isArray(row.wrong_words) ? row.wrong_words : []).forEach(w => {
+    if (typeof w === 'string') set.add(w.toLowerCase());
+    else if (w && w.english) set.add(w.english.toLowerCase());
+  }));
+  return Array.from(set);
+}
+
+// Kullanıcının yıldızlı (özel) çalışma listesi
+async function fetchStudyList(pool, userId) {
+  const r = await pool.query('SELECT english FROM user_study_list WHERE user_id = $1 ORDER BY id DESC', [userId]);
+  return r.rows.map(x => x.english.toLowerCase());
+}
+
 // Kütüphanenin ve kullanıcının kendi kelimelerine yazılı cümleler: [[english, [cümle, çeviri, çeldiriciler, cevap]]]
 async function fetchSentences(pool, userId) {
   const libraryId = await getLibraryOwnerId(pool);
@@ -632,6 +649,8 @@ module.exports = {
   saveReport,
   fetchVisibleWords,
   fetchSentences,
+  fetchWrongWords,
+  fetchStudyList,
   fetchProgress,
   saveProgress
 };

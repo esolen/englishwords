@@ -70,12 +70,17 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await down(0); await G(p,()=>document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(()=>!AuthStore.degraded,null,{timeout:8000});
   ok(!(await view(p)).strip,'sunucu düzelince şerit kaybolur');
 
-  // 5. Tek liste ucu bozuk
-  for(const [re,ad] of [[/api\/study-list\?/,'yıldız'],[/api\/words\/wrong\?/,'zorlu']]){
-    await p.route(re,r=>r.fulfill({status:500,body:'x'})); await reload(p); await ready(p);
+  // Olağan açılışta zorlu ve yıldız listesi kelimelerle aynı yanıtta gelir, ayrı istek yapılmaz
+  net.calls.length=0; await reload(p); await p.waitForFunction(()=>AuthStore.wordState==='hazir'&&!AuthStore.degraded&&!AuthStore._loading,null,{timeout:8000});
+  ok(net.calls.filter(u=>/api\/words\?user_id/.test(u)).length===1&&!net.calls.some(u=>/words\/wrong|study-list/.test(u))&&(await st(p,'brief')).study&&(await st(p,'notion')).wrong===1,'üç liste tek istekte gelir',net.calls);
+
+  // 5. Tek liste okunamadı (yanıtta null, yedek uç da bozuk)
+  let bos=null; await p.route(/api\/words\?user_id/,async r=>{const x=await r.fetch(),d=await x.json();d[bos]=null;await r.fulfill({response:x,json:d});});
+  for(const [re,ad,alan] of [[/api\/study-list\?/,'yıldız','study_list'],[/api\/words\/wrong\?/,'zorlu','wrong_words']]){
+    bos=alan; await p.route(re,r=>r.fulfill({status:500,body:'x'})); await reload(p); await ready(p); await p.waitForFunction(()=>!AuthStore.degraded&&!AuthStore._loading,null,{timeout:8000});
     const a=await st(p,'brief'), z=await st(p,'notion'); ok(a.study&&z.wrong===1,ad+' ucu bozukken liste boşalmaz',[a,z]); await p.unroute(re);
   }
-  k=await copy(p,uid); ok(k.study.includes('brief')&&k.wrong.includes('notion'),'bozuk uç kopyayı da boşaltmaz',[k.study,k.wrong]);
+  await p.unroute(/api\/words\?user_id/); k=await copy(p,uid); ok(k.study.includes('brief')&&k.wrong.includes('notion'),'bozuk uç kopyayı da boşaltmaz',[k.study,k.wrong]);
 
   // 6. Oyun açıkken liste değişmez
   net.on=false; await reload(p); await ready(p); await G(p,()=>launchGame('multiple-choice'));
@@ -109,7 +114,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   ok(!(await copy(p,uid))&&(await view(p)).n===0,'401: kopya silinir, giriş ekranı'); await p.unroute(/api\/words\?user_id/);
   ok(!p.errs.length,'sayfa hatası yok',p.errs); await c.close();
 
-  // 13. Zayıf bağlantı: 4 sn içinde yanıt yoksa kopyadan aç, istek sürsün
+  // 13. Yanıt gecikirken: kopya beklemeden açılır, istek sürer; 10 sn sonra "Bağlantı yavaş" yazar
   const w=await device(b), wp=w.p; await open(wp); await login(wp,'ayse'); await ready(wp); await wp.waitForTimeout(500);
   const wordsRe=/api\/words\?user_id/, studyRe=/api\/study-list\?/, wrongRe=/api\/words\/wrong\?/, addRe=/api\/study-list\/add/;
   const before=await G(wp,()=>WordStore.words.length);
@@ -119,23 +124,24 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   const hang=async()=>{let go; const gate=new Promise(r=>go=r); await wp.route(wordsRe,async r=>{const res=await r.fetch(); await gate; await r.fulfill({response:res})});
     await wp.route(studyRe,r=>r.fulfill({json:oldStudy})); await wp.route(wrongRe,r=>r.fulfill({json:oldWrong})); return go;};
   const unhang=async()=>{for(const re of [wordsRe,studyRe,wrongRe]) await wp.unroute(re);};
-  // bekleyen bir yıldız + asılı kalan gönderimi: açılıştaki 3 sn bekleme 4 sn'ye dahildir
+  // bekleyen bir yıldız + asılı kalan gönderimi: kopyadan açılışı bekletmez
   w.net.on=false; await G(wp,()=>WordStore.toggleStudyList('cease')); w.net.on=true;
   let stuck; await wp.route(addRe,r=>{stuck=r}); let release2=await hang(); let t0=Date.now(); await reload(wp);
-  await wp.waitForFunction(()=>AuthStore.degraded==='yavas'&&WordStore.words.length>20,null,{timeout:9000}); let ms=Date.now()-t0; v=await view(wp);
-  ok(ms<6000&&v.n===before&&/^Bağlantı yavaş, kayıtlı kelimelerle/.test(v.strip),'yavaş bağlantı: ~4 sn içinde kopya ekranda',[ms,v]);
+  await wp.waitForFunction(()=>AuthStore.degraded==='kopya'&&WordStore.words.length>20,null,{timeout:9000}); let ms=Date.now()-t0; v=await view(wp);
+  ok(ms<2500&&v.n===before&&!v.box&&!v.strip,'kopya hemen ekranda, uyarı yok',[ms,v]);
   ok((await st(wp,'cease')).study&&await G(wp,()=>!!AuthStore._loading),'bekleyen yıldız görünür, istek iptal edilmedi');
   await wp.unroute(addRe); await stuck.continue();
   await G(wp,()=>{WordStore.recordSuccess(WordStore.words.find(x=>x.en==='sufficient').id,'multiple-choice');WordStore.toggleStudyList('hinder');ListSync.flush();return WordProgress.flush()});
   await wp.waitForFunction(()=>!Object.keys(ListSync.pending()).length&&!WordProgress.dirty.size&&!WordProgress.sending.size,null,{timeout:25000});
   ok((await get('study-list')).studyList.includes('hinder')&&!oldStudy.studyList.includes('hinder'),'yıldız yanıt beklenirken onaylandı');
+  await wp.waitForFunction(()=>AuthStore.degraded==='yavas',null,{timeout:12000}); v=await view(wp); ok(/^Bağlantı yavaş, kayıtlı kelimelerle/.test(v.strip)&&v.n===before,'10 sn yanıt yoksa şerit çıkar, liste durur',v);
   release2(); await wp.waitForFunction(()=>!AuthStore._loading&&!AuthStore.degraded,null,{timeout:8000}); v=await view(wp);
   ok(v.n===before+1&&!v.strip,'geç gelen yanıt uygulanır, şerit kalkar',v);
   ok((await st(wp,'hinder')).study&&(await st(wp,'cease')).study&&(await st(wp,'sufficient')).stage===1,'eski yanıt cevabı ve yıldızı geri almaz',[await st(wp,'hinder'),await st(wp,'cease'),await st(wp,'sufficient')]);
   await unhang(); await idle(wp); await wp.waitForTimeout(400); ok((await copy(wp,uid)).study.includes('hinder'),'kopya da yıldızı korur');
   // yanıt oyun açıkken gelirse
   await send('words/add',{words:[{english:'zzoyun',turkish:'oyun sırasında'}]});
-  release2=await hang(); await reload(wp); await wp.waitForFunction(()=>AuthStore.degraded==='yavas',null,{timeout:9000});
+  release2=await hang(); await reload(wp); await wp.waitForFunction(()=>AuthStore.degraded==='kopya',null,{timeout:9000});
   await G(wp,()=>{launchGame('multiple-choice');window.__w=WordStore.words}); release2(); await wp.waitForFunction(()=>!AuthStore._loading,null,{timeout:8000});
   ok(await G(wp,()=>WordStore.words===window.__w&&AuthStore.deferred),'oyun açıkken gelen yanıt listeyi değiştirmez');
   await unhang(); await G(wp,()=>closeGame()); await wp.waitForFunction(n=>WordStore.words.length===n&&!AuthStore.degraded,before+2,{timeout:8000}); ok(true,'oyundan çıkınca taze liste');
@@ -144,7 +150,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   ok(v.n===0&&/yükleniyor/.test(v.box)&&!v.strip,'kopya yoksa "yükleniyor" sürer',v); release2(); await ready(wp); await unhang();
 
   // 14. Kendiliğinden yeniden deneme (süre testte kısaltılır)
-  ok(await G(wp,()=>AuthStore.RETRY_MS===30000&&AuthStore.SLOW_MS===4000&&!AuthStore._retryTimer),'sorun yokken zamanlayıcı yok');
+  ok(await G(wp,()=>AuthStore.RETRY_MS===30000&&AuthStore.SLOW_MS===10000&&!AuthStore._retryTimer),'sorun yokken zamanlayıcı yok');
   await down(1); await G(wp,()=>{AuthStore.RETRY_MS=400;return AuthStore.fetchUserWords()});
   await G(wp,()=>launchGame('multiple-choice')); w.net.calls.length=0; await wp.waitForTimeout(1200);
   ok(await G(wp,()=>AuthStore.deferred&&!!AuthStore._retryTimer)&&!w.net.calls.some(u=>wordsRe.test(u)),'oyun açıkken istek yok, ertelenir',w.net.calls);
@@ -234,6 +240,15 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   console.log('INFO asılı ağda açılış '+took+' ms, bekletilen SW CDN isteği '+held);
   ok(held>0&&took>2500&&took<9000&&await G(d.pg,()=>!!window.lucide),'asılı ağ: sayfa saklı kopyadan kelimelerle açılır',[took,held]);
   await fetch(ROOT+'/__bekle'); await d.x.close();
+  // 18. Giriş ekranı sunucuyu uyandırır: kimlik göndermez, veri dönmez, oturum açıkken yapılmaz
+  const g=await device(b), uy=u=>/\?wake=1|auth\/login/.test(u); const basliklar=[]; g.p.on('request',r=>{if(uy(r.url()))basliklar.push([r.url(),r.headers().authorization||'',r.postData()||''])});
+  await open(g.p); await g.p.waitForTimeout(400);
+  ok(basliklar.length===2&&basliklar.every(x=>!x[1])&&basliklar.some(x=>x[2]==='{"action":"wake"}'),'giriş ekranı iki ucu bir kez uyandırır',basliklar);
+  await g.p.locator('#gate-auth-form input').first().click(); await g.p.waitForTimeout(200); ok(basliklar.length===2,'forma dokunmak hemen yeniden uyandırmaz');
+  const bosluk=await (await fetch(U+'words?wake=1')).json(), giris=await post('login',{action:'wake'});
+  ok(JSON.stringify(bosluk)==='{"success":true}'&&giris[0]===200&&JSON.stringify(giris[1])==='{"success":true}','uyandırma yanıtında veri yok',[bosluk,giris]);
+  await login(g.p,'ayse'); await ready(g.p); basliklar.length=0; await reload(g.p); await ready(g.p); ok(!basliklar.some(x=>/wake/.test(x[0]+x[2])),'oturum açıkken uyandırma yok',basliklar);
+  await g.c.close();
   await b.close();
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })().catch(e=>{console.log('FAIL beklenmeyen hata',e.stack);process.exit(1)});
