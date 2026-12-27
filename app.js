@@ -3493,7 +3493,7 @@ const QuizSettings = {
   shortcutsEnabled: true,
   size: 15,
   mode: 'rastgele',         // FlashcardSettings.MODES'tan biri
-  SIZES: [10, 15, 25],
+  SIZES: [10, 15, 25, 60],   // 60 = bir günün yeni kelimeleri tek turda
   load() {
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -4757,7 +4757,13 @@ const SentenceBank = {
 //  * Eş anlamlı modunda cümledeki kelimenin eş anlamlısı sorulur ('recognition').
 //  * Cümle sorusunda çeviri okunabilsin diye doğruda da "Devam" beklenir.
 class FillBlanksGame extends MqScreen {
-  static SIZE = 15;
+  static SIZE = 15;           // seçilmediyse
+  static SIZE_KEY = 'fb_size_v1';
+  static size() {
+    let n = 0;
+    try { n = Number(localStorage.getItem(this.SIZE_KEY)); } catch (e) { /* yoksay */ }
+    return QuizSettings.SIZES.includes(n) ? n : this.SIZE;
+  }
   static REPEAT_GAP = 4;
   static MAX_REPEATS = 2;
   static CORRECT_DELAY = 1300;
@@ -4802,7 +4808,8 @@ class FillBlanksGame extends MqScreen {
       <div class="mq-page fb-menu">
         <section>
           <h2>Alıştırma</h2>
-          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur.</p>
+          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. Kaç soru olsun?</p>
+          <div class="mq-seg" role="group" aria-label="Soru sayısı">${QuizSettings.SIZES.map(n => `<button type="button" data-size="${n}" class="${n === FillBlanksGame.size() ? 'on' : ''}" aria-pressed="${n === FillBlanksGame.size()}">${n}</button>`).join('')}</div>
           <button type="button" id="fb-practice-btn" class="mq-main">Alıştırmaya başla</button>
         </section>
         <section>
@@ -4817,10 +4824,10 @@ class FillBlanksGame extends MqScreen {
         </section>
       </div>`)) return;
     this.on('fb-practice-btn', () => this._startPractice());
-    const seg = [...this.root.querySelectorAll('.mq-seg button')];
-    seg.forEach(b => b.addEventListener('click', () => {
+    this.root.querySelectorAll('.mq-seg button').forEach(b => b.addEventListener('click', () => {
+      [...b.parentNode.children].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      if (b.dataset.size) { try { localStorage.setItem(FillBlanksGame.SIZE_KEY, b.dataset.size); } catch (e) { /* yoksay */ } return; }
       this.timed = b.dataset.timed === '1';
-      seg.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       this._menuNote();
     }));
     this.on('fb-exam-btn', () => {
@@ -4869,10 +4876,10 @@ class FillBlanksGame extends MqScreen {
     if (this.retryWords) return shuffleArray(uniqueWords(this.retryWords));
     const active = WordStore.getWords();
     const pool = uniqueWords(synonymModeWords(active) || active);
-    const size = FillBlanksGame.SIZE;
+    const size = FillBlanksGame.size();
     const withSentence = [], without = [];
     pool.forEach(w => (SentenceBank.get(w) ? withSentence : without).push(w));
-    const out = WordProgress.order(withSentence, { gameType: 'fill-blanks', skill: 'context', limit: size });
+    const out = WordProgress.order(withSentence, { gameType: 'fill-blanks', skill: 'context', limit: size, size });
     if (out.length < size) out.push(...WordProgress.order(without, { gameType: 'fill-blanks', limit: size - out.length }));
     return out;
   }

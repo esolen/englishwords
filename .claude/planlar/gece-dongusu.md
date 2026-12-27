@@ -25,5 +25,7 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 ## Yapılanlar ve sıradaki
 - [x] Görünüm raporu geldi (`tasarim/tasarim-raporu.md`). Yapılan: Çark'ta cümle bulmacayı örtmüyor, açıklamada cümlenin Türkçesi; anlam kartında ilk anlam kalın; Boşluk Doldurma sonucunda sayının açıklaması.
 - Yapılmayacak: bütün sonuç ekranlarının düğme sırası (Ö5), cümle Türkçesinin kapalı gelmesi (Ö8; kullanıcının kademeli öğrenme isteğine aykırı).
-- [ ] Soru ajanının raporu bekleniyor; soru sayısı kararı
+- [x] Soru sayısı: Çoktan Seçmeli ve Boşluk Doldurma 10/15/25/60 (60 = bir günün kelimeleri tek turda; büyük takımda aralık açılır, kalıcılık artar: Kornell 2009). Mini deneme 20'de kaldı, ajan raporuna göre yeniden bakılacak.
+- `ana-ekran` testi tam çalıştırmada bir kez zamanlama yüzünden takıldı, tek başına geçti; son tam testte yeniden bakılacak.
+- [ ] Soru ajanının raporu bekleniyor
 - Düzeltmeler ayrı kopyada (`scratchpad/gece-kopya`, dal `gece`) yapılır, uzak dala gönderilir; soru ajanı bitince asıl klasör `git merge --ff-only gece` ile güncellenir.

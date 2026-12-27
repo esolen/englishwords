@@ -149,7 +149,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
   seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
   Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır).
-- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
+- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
 - Soru YALNIZCA `_ensureQuestion()` ile üretilir; yıldız şıkları karıştırmaz. Çeldiriciler `pickDistractorWords()`.
@@ -174,7 +174,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Cümle ekleme kuralları: boşluğa kelimenin SÖZLÜK HÂLİ aynen gelir (ek almaz; cevap ek yüzünden belli olmaz); çeldiriciler elle
   seçilir ve cümleye anlamca uymamalıdır; `a/an` cevabı ele vermemeli; anlam sözlükteki anlamla aynı olmalı.
   Cümlede çeldirici olarak `pickDistractorWords` KULLANMAYIN: rastgele kelime cümleye uyabilir (iki doğru şık).
-- Alıştırma turu 15 soru: önce cümlesi olan kelimeler (`order`, skill `context`), yetmezse anlamdan (TR→EN, `recall`). Cümle
+- Alıştırma turu 10/15/25/60 soru (`fb_size_v1`, varsayılan 15; kullanıcı günde 60 kelime öğreniyor): önce cümlesi olan kelimeler (`order`, skill `context`), yetmezse anlamdan (TR→EN, `recall`). Cümle
   yüklenemezse hepsi anlamdan sorulur. İpucu (cümlenin Türkçesi) alınırsa soru `recall` sayılır.
 - Cümle (ve eş anlamlı) sorusunda doğruda da "Devam" beklenir; anlamdan sorulan doğru 1,3 sn sonra ilerler. Yanlışta 0,65 sn sonra açıklama + "Devam"; ilk tanışmada "Yeni bir kelime".
   Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki altı çizili kelimenin eş anlamlısı sorulur. Sonuç ekranı Günlük Tekrar'ınki gibidir. `destroy()` zamanlayıcıları temizler.
