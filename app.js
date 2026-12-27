@@ -347,12 +347,16 @@ const LevelFocus = {
   // Bu bir seviye bilgisi değildir (current() 0 kalır); 100 kelimeden sonra eski düzen sürer.
   NEWCOMER: 100,
   WINDOW: 25,
-  // Çalışılan seviye: ölçüldüyse o; ölçülmediyse ilk 100 kelimede 1, sonra görülen kelimelerin orta seviyesi (0 = söylenemez).
-  // Anahtar kapalıysa ya da kelimeyi kullanıcı seçtiyse 0.
+  // Oyunun kelime seçerken kullanacağı seviye; anahtar kapalıysa ya da kelimeyi kullanıcı seçtiyse 0
   working() {
-    if (WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope) return 0;
-    if (this.level) return this.current();
-    if (this.newcomer()) return 1;
+    if (WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope || (this.level && !this.on)) return 0;
+    return this.reached();
+  },
+
+  // Kullanıcının seviyesi: ölçüldüyse o; ölçülmediyse ilk 100 kelimede 1, sonra görülen kelimelerin orta seviyesi (0 = söylenemez)
+  reached() {
+    if (this.level) return this.level;
+    if (WordProgress.map.size < this.NEWCOMER) return 1;
     const n = [0, 0, 0, 0, 0, 0];
     let all = 0;
     WordStore.getAllWords().forEach(w => { const p = WordProgress.get(w); if (p && p.seen) { n[Number(w.ydsLevel) || 1]++; all++; } });
@@ -362,8 +366,14 @@ const LevelFocus = {
     return k;
   },
 
-  // Başlangıç düzeyi: oyunlar önce öğretilmiş kelimeleri sorar, örnek cümlenin Türkçesi açık gelir
+  // Başlangıç düzeyi: oyunlar önce öğretilmiş kelimeleri sorar
   beginner() { const L = this.working(); return L === 1 || L === 2; },
+
+  // Desteğin kademesi: 1 = ilk 100 kelime (tek kelime sorulur), 2 = seviye 1-2 (cümle, Türkçesi yanında), 3 = destek yok
+  rung() {
+    const L = this.reached();
+    return !L || L > 2 ? 3 : L === 1 && WordProgress.map.size < this.NEWCOMER ? 1 : 2;
+  },
 
   // 1. seviyede üst seviyenin payı sıfırdan başlar, seviye bittikçe %30'a çıkar
   mix(L) {
@@ -1534,7 +1544,7 @@ const HomeScreen = {
     } else if (due) {
       const many = due > WordProgress.BACKLOG_LIMIT;
       title = many ? 'Tekrar zamanı geldi' : `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`;
-      sub = many ? 'Kısa turlarla ilerleyebilirsiniz, hepsini bugün bitirmeniz gerekmiyor.' : 'Şimdi tekrar ederseniz unutmazsınız.';
+      sub = many ? 'Kısa turlarla ilerleyebilirsiniz, hepsini bugün bitirmeniz gerekmiyor.' : due > 20 ? 'Kısa bir turla başlamanız yeterli, gerisi sizi bekler.' : 'Şimdi tekrar ederseniz unutmazsınız.';
       go = 'Tekrara başla'; start = 'review-center';
       nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
     } else if (!goalDone && pool.fresh) {
@@ -1547,12 +1557,14 @@ const HomeScreen = {
       nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-quick'];
     }
     if (!lesson) next = next.filter(id => id !== 'hs-lesson');
+    if (seen < 20) next = next.filter(id => id !== 'hs-quick');      // ilk günde süre baskısı önerilmez
     if (findLevel && words.length && !next.includes('hs-find-level')) {      // liste uzamasın: en çok iki satır
       next = [...next.slice(0, 1), 'hs-find-level'];
       nextTitle = half || !nextTitle ? 'Ya da' : nextTitle;
     }
     this.startGame = start;
     this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
+    this.renderFan(half ? half.words.map(id => half.byId.get(id)) : start === 'review-center' ? words.filter(w => WordProgress.isDue(WordProgress.get(w))) : start === 'step-by-step-lessons' ? words.filter(w => !WordProgress.get(w) && (!LevelFocus.reached() || w.ydsLevel === LevelFocus.reached())) : words);
     this.el('hs-review-sub').textContent = `${WordProgress.dueText(due)} kelime bekliyor`;
     this.el('hs-title').innerHTML = title;
     this.el('hs-sub').textContent = sub;
@@ -1564,9 +1576,23 @@ const HomeScreen = {
     const n = DailyGoal.count();
     this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevirin, anlamına bakın' : `Bugün ${n} yeni kelime`)
       : n >= DailyGoal.goal ? 'Bugünkü yeni kelime hedefi tamam' : n ? `Bugün ${n} / ${DailyGoal.goal} yeni kelime` : `Bugünkü hedef ${DailyGoal.goal} yeni kelime`;
+    const showGoal = DailyGoal.limited() && !filtered && !!words.length;
+    this.el('hs-day').hidden = !showGoal;
+    if (showGoal) {
+      this.el('hs-day-n').textContent = `${n} / ${DailyGoal.goal}`;
+      this.el('hs-day-bar').style.width = `${Math.min(100, Math.round(n / DailyGoal.goal * 100))}%`;
+    }
     // Kelime havuzu düğmesi: ilk kez girende yalnızca bir seçim açıksa görünür
     this.el('hs-pool-note').hidden = !seen && !filtered;
     this.el('hs-pool-note-text').textContent = this.poolText();
+  },
+
+  // Ana işin kelimelerinden üç küçük kart (süs değil, gerçek kelimeler; kısa olanlar seçilir, kart rengi seviyedendir)
+  renderFan(list) {
+    const at = (w) => (w.ease == null ? 1e6 : w.ease), three = uniqueWords(list.filter(w => String(w.en || '').length <= 8)).sort((a, b) => at(a) - at(b)).slice(0, 3);
+    const box = this.el('hs-fan');
+    box.hidden = three.length < 3;
+    box.innerHTML = box.hidden ? '' : three.map(w => `<span class="kr" data-level="${Number(w.ydsLevel) || 2}" lang="en">${escapeHtml(w.en)}</span>`).join('');
   },
 
   // today: bugünün sırası (0 = gelecek 7 gün, 6 = geçen 7 gün)
@@ -1665,7 +1691,7 @@ function hardWordLearnButtonHtml(word, extraClass = '') {
   return `
     <button type="button" class="learned-hard-btn ${extraClass}" data-word="${escapeHtml(en)}" onclick="learnHardWordHandler(this)" title="Bu kelimeyi Zorlu Kelimeler listesinden kalıcı olarak çıkar">
       <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-      <span>Bunu Öğrendim (Zorlu Listesinden Çıkar)</span>
+      <span>Zorlu listesinden çıkar</span>
     </button>`;
 }
 
@@ -2341,7 +2367,7 @@ const WkCard = {
 
   info(word, level, repeat) {
     const s = WordProgress.stageOf(word);
-    return `<div class="wk-info"><span>Seviye ${level}${repeat ? ' · Tekrar' : ''}</span><span class="wk-stage"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= s ? 'on' : ''}"></b>`).join('')}</i>${WordProgress.STAGE_NAMES[s]}</span></div>`;
+    return `<div class="wk-info"><span>Seviye ${level}${repeat ? ' · Tekrar' : ''}</span><span class="wk-stage"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= s ? 'on' : ''}"></b>`).join('')}</i>${!s && (WordProgress.get(word) || {}).seen ? 'Öğreniliyor' : WordProgress.STAGE_NAMES[s]}</span></div>`;
   },
 
   // İngilizce ön yüz: kelime, okunuş, dinle
@@ -2367,7 +2393,7 @@ const WkCard = {
 
   // Çeviri istenince açılır, tercih hatırlanır. Hiç seçilmemişse başlangıç düzeyinde açık gelir (cümledeki öbür kelimeler de yenidir)
   TR_KEY: 'wk_ceviri_v1',
-  get trOpen() { try { const v = localStorage.getItem(this.TR_KEY); return v === null ? LevelFocus.beginner() : v === '1'; } catch (e) { return false; } },
+  get trOpen() { try { const v = localStorage.getItem(this.TR_KEY); return v === null ? LevelFocus.rung() < 3 : v === '1'; } catch (e) { return false; } },
 
   sentence(s) {
     const box = document.getElementById('wk-sent');
@@ -3134,7 +3160,9 @@ function pickDistractorWords(pool, correctWord, count, side) {
   if (samePos.length + otherPos.length < count) consider(WordStore.getAllWords());
   // Çeldiriciler birbirleriyle de anlam paylaşmasın (aynı anlamlı iki yanlış şık olmasın)
   const out = [];
-  for (const w of [...shuffleArray(samePos), ...shuffleArray(otherPos)]) {
+  // Yakın seviyeden şık: kolay kelimenin yanında çok ileri kelime durursa cevap eleyerek bulunur
+  const L = Number(correctWord.ydsLevel) || 0, near = (list) => { const s = shuffleArray(list); return L ? [...s.filter(w => Math.abs((w.ydsLevel || L) - L) < 2), ...s.filter(w => Math.abs((w.ydsLevel || L) - L) > 1)] : s; };
+  for (const w of [...near(samePos), ...near(otherPos)]) {
     const ms = meaningSet(w.tr);
     if (meaningsOverlap(ms, usedMeanings)) continue;
     ms.forEach(m => usedMeanings.add(m));
@@ -4717,6 +4745,7 @@ class FillBlanksGame extends MqScreen {
       <div id="fb-hard" class="ls-hard"></div>`)) return;
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.i))));
     this.on('fb-hint', () => this._hint());
+    if (kind === 'sentence' && LevelFocus.rung() < 3 && WordProgress.stageOf(word) < 2) this._hint();     // başlangıçta cümlenin Türkçesi görünür; kelime "Biliyor" olunca destek kalkar
     this.fit();
     document.getElementById('blank-options-container').classList.add('mq-enter');
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play' && this.q === q && !this.answered) this.fit(); });
@@ -4779,7 +4808,8 @@ class FillBlanksGame extends MqScreen {
         // Yalnızca anlam soruları: cümle sorusunun çeldiricileri elle yazılmıştır
         if (kind === 'meaning') Confused.add(word, chosen.word);
       }
-      if (entry.repeat < FillBlanksGame.MAX_REPEATS) {
+      q.again = entry.repeat < FillBlanksGame.MAX_REPEATS && this.queue.filter(e => e.repeat).length < Math.max(4, Math.ceil(this.queue.filter(e => !e.repeat).length / 2));   // tur en çok yarısı kadar uzar
+      if (q.again) {
         this.queue.splice(Math.min(this.queue.length, this.index + FillBlanksGame.REPEAT_GAP), 0, { word, repeat: entry.repeat + 1 });
       }
     }
@@ -4791,7 +4821,7 @@ class FillBlanksGame extends MqScreen {
     const move = after > before ? `${WordProgress.STAGE_NAMES[after]} aşamasına geçti`
       : after < before ? `${WordProgress.STAGE_NAMES[after]} aşamasına döndü` : '';
     if (!correct) {
-      q.note = [move, entry.repeat < FillBlanksGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
+      q.note = [move, q.again ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
       this._later(() => this._explain(i), FillBlanksGame.WRONG_DELAY);
     } else {
       // Kelimenin kendi anlamı hemen üstte yazar: notta yalnızca eş anlamlısı
@@ -5698,7 +5728,8 @@ const WheelMaker = {
   },
 
   // used: bu oturumda sorulmuş kelimeler (anahtar). null: bu havuzdan bulmaca kurulamıyor
-  make(words, used = new Set()) {
+  // extra: hedef dolduğu için kurulamıyorsa en çok 2 yeni kelimeyle bir kez daha denenir
+  make(words, used = new Set(), extra = false) {
     const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult, level = LevelFocus.level || 1;
     const all = uniqueWords(words).map(w => ({ w, en: normEn(w.en) })).filter(x => /^[a-z]{3,7}$/.test(x.en) && String(x.w.tr || '').trim());
     all.forEach(x => {
@@ -5706,7 +5737,7 @@ const WheelMaker = {
       x.c = this.counts(x.en); x.seen = !!(p && p.seen);
       x.need = WordProgress.isDue(p) || (x.w.wrongCount || 0) > 0 ? 1 : 0;
     });
-    const room = filtered ? Infinity : Math.min(this.NEW_PER_PUZZLE, DailyGoal.left());
+    const room = filtered ? Infinity : extra ? this.NEW_PER_PUZZLE : Math.min(this.NEW_PER_PUZZLE, DailyGoal.left());
     const ask = all.filter(x => !used.has(x.en) && (x.seen || (room > 0 && (filtered || (Number(x.w.ydsLevel) || 1) <= level))));
     // Çarkın harfleri: filtre açıkken bile bütün kelimelerden (harf kaynağı; sorulmaz)
     const seeds = shuffleArray(uniqueWords(WordStore.getAllWords()).map(w => normEn(w.en)).filter(k => /^[a-z]{6,7}$/.test(k)));
@@ -5725,7 +5756,7 @@ const WheelMaker = {
       const score = l.slots.length * 10 + l.slots.filter(s => s.seen).length * 4 + l.slots.filter(s => s.need).length * 3 - l.h * 0.5;
       if (!best || score > best.score) best = { ...l, letters: shuffleArray([...seeds[i]]), score };
     }
-    return best;
+    return best || filtered || extra || DailyGoal.left() >= this.NEW_PER_PUZZLE ? best : this.make(words, used, true);
   }
 };
 
@@ -6208,6 +6239,11 @@ class ReviewCenterGame extends MqScreen {
       const seen = picked.filter(w => isSeen(w) || (w.wrongCount || 0) > 0);   // ilerleme kaydı olmayan eski zorlu kelime yeni değildir
       if (seen.length >= ReviewCenterGame.SEEN_MIN) picked = seen;
     }
+    // Başlangıç düzeyinde tur yeni kelimeyle dolmaz (order); az önce çalışılanla şişirmek yerine kısa kalır
+    if (LevelFocus.beginner()) {
+      const p = (w) => WordProgress.get(w) || {}, k = picked.filter(w => dueIds.has(String(w.id)) || hardIds.has(String(w.id)) || (p(w).seen && now - p(w).seen >= WordProgress.RECENT_MS));
+      if (k.length >= ReviewCenterGame.SEEN_MIN) picked = k;
+    }
     const nDue = picked.filter(w => dueIds.has(String(w.id))).length;
     const nHard = picked.filter(w => hardIds.has(String(w.id))).length;
     const nNew = picked.filter(w => !dueIds.has(String(w.id)) && !hardIds.has(String(w.id)) && !isSeen(w)).length;
@@ -6427,7 +6463,8 @@ class ReviewCenterGame extends MqScreen {
         // Eş anlamlı sorusu ve elle yazılmış cümle çeldiricisi karıştırma sayılmaz
         if (dir !== 'syn' && dir !== 'sentence') Confused.add(word, o.word);
       }
-      if (entry.repeat < ReviewCenterGame.MAX_REPEATS) {
+      q.again = entry.repeat < ReviewCenterGame.MAX_REPEATS && this.queue.filter(e => e.repeat).length < Math.max(4, Math.ceil(this.queue.filter(e => !e.repeat).length / 2));   // tur en çok yarısı kadar uzar
+      if (q.again) {
         this.queue.splice(Math.min(this.queue.length, this.index + ReviewCenterGame.REPEAT_GAP), 0,
           { word, dir, s: dir === 'sentence' ? q.s : undefined, repeat: entry.repeat + 1 });
       }
@@ -6440,7 +6477,7 @@ class ReviewCenterGame extends MqScreen {
     const move = after > before ? `${WordProgress.STAGE_NAMES[after]} aşamasına geçti`
       : after < before ? `${WordProgress.STAGE_NAMES[after]} aşamasına döndü` : '';
     if (!correct) {
-      q.note = [move, entry.repeat < ReviewCenterGame.MAX_REPEATS ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
+      q.note = [move, q.again ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
       this.timer = setTimeout(() => this._explain(i), ReviewCenterGame.WRONG_DELAY);
     } else this._right([q.syn ? trHtml(synonymExplainText(q.syn)) : '', move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ') || 'Doğru');
   }
@@ -6813,7 +6850,7 @@ class TimeAttackGame extends MqScreen {
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
     this.asked = 0;
     this.synMode = !!synonymModeWords(WordStore.getWords());
-    this.queue = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
+    this.queue = this._order();
     this.endTime = Date.now() + seconds * 1000;
     this.pausedLeft = null;
     if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
@@ -6873,11 +6910,19 @@ class TimeAttackGame extends MqScreen {
     // Önce zamanı gelmiş tekrarlar (kaçırılan kelimeler 3 soru sonra geri gelir)
     const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
     if (i >= 0) return this.retryQueue.splice(i, 1)[0].word;
-    if (!this.queue.length) this.queue = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
+    if (!this.queue.length) this.queue = this._order();
     return this.queue.shift();
   }
 
   // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler
+  // Süre baskısında yeni kelime öğretilmez: başlangıç düzeyinde en az 10 görülmüş kelime varsa yalnızca onlar sorulur
+  _order() {
+    const all = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
+    if (!LevelFocus.beginner()) return all;
+    const seen = all.filter(w => { const p = WordProgress.get(w); return p && p.seen; });
+    return seen.length < 10 ? all : seen;
+  }
+
   roundPool() {
     return uniqueWords((this.synMode && synonymModeWords(WordStore.getWords())) || WordStore.getWords());
   }
@@ -7126,6 +7171,7 @@ GAMES['time-attack'] = TimeAttackGame;
 // Kolaydan Zora: seviyeler → öğrenme kartları → test → sonuç. Tam ekran 2D, Kelime Kartları / Çoktan Seçmeli ile aynı çerçeve (.ls).
 class StepByStepLessonsGame extends MqScreen {
   static LEVELS = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Zirve'];
+  static ABOUT = ['Günlük hayatın ilk kelimeleri', 'Sık kullanılan temel kelimeler', 'Okuduğunuzu anlamak için', 'Sınav metinlerinin kelimeleri', 'Nadir ve ileri kelimeler'];
   static PASS = 0.8;
   static CORRECT_DELAY = 1300;   // anlam sorusunda doğru bu kadar görünür
   static WRONG_DELAY = 650;      // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
@@ -7332,9 +7378,10 @@ class StepByStepLessonsGame extends MqScreen {
         ${filtered ? '<p class="mq-note ls-note">Yalnızca seçtiğiniz (özel / zorlu) kelimelerle çalışıyorsunuz.</p>' : ''}
         <div class="ls-levels" role="radiogroup" aria-label="Seviye">
           ${this.levels.map((l, i) => `<button type="button" class="ls-level" data-level="${l.level}" role="radio" ${l.total ? '' : 'disabled'}>
-              <span class="ls-name">Seviye ${l.level} · ${StepByStepLessonsGame.LEVELS[i]}</span>
+              <span class="ls-no kr" data-level="${l.level}" aria-hidden="true">${l.level}</span>
+              <span class="ls-name">Seviye ${l.level} · ${StepByStepLessonsGame.LEVELS[i]}<small>${StepByStepLessonsGame.ABOUT[i]}</small></span>
               <span class="ls-count">${l.total ? (s => l.done >= l.total ? 'Tamam' : s.of > 1 ? `Basamak ${s.n} / ${s.of}` : `${l.done} / ${l.total}`)(StepByStepLessonsGame.step(l)) : 'kelime yok'}</span>
-              <span class="ls-line" aria-hidden="true"><i style="width:${l.done ? Math.max(2, (l.done / l.total) * 100) : 0}%"></i></span>
+              ${l.total ? this._stairs(l) : ''}
             </button>`).join('')}
         </div>
       </div>
@@ -7536,10 +7583,12 @@ class StepByStepLessonsGame extends MqScreen {
     this.score = 0;                 // ilk seferde doğru sayısı = çıkılan basamak
     this.answers = [];
     this.known = [];
-    let flip = Math.random() < 0.5;
+    // Kademe: ilk 100 kelimede cümle sorulmaz, üç sorunun ikisi anlamı tanımadır; sonra cümle Türkçesiyle, en son tek başına
+    this.rung = this.level > 2 ? 3 : LevelFocus.rung();
+    let n = Math.floor(Math.random() * 6);
     this.queue = shuffleArray(this.lessonWords.slice()).map(word => {
-      const s = SentenceBank.get(word);
-      return { word, repeat: false, kind: s ? 'sentence' : (flip = !flip) ? 'en-tr' : 'tr-en' };
+      const s = this.rung > 1 && SentenceBank.get(word);
+      return { word, repeat: false, kind: s ? 'sentence' : (++n % (this.rung > 1 ? 2 : 3)) ? 'en-tr' : 'tr-en' };
     });
     this.total = this.queue.length;
     this.index = 0;
@@ -7595,6 +7644,7 @@ class StepByStepLessonsGame extends MqScreen {
         <div class="mq-word">
           ${this.index === 0 ? `<p class="ls-need">Geçmek için ${Math.ceil(this.total * StepByStepLessonsGame.PASS)} doğru</p>` : ''}
           ${h1}
+          ${q.kind === 'sentence' && this.rung < 3 ? `<div class="ls-need fb-help" id="ls-help"><p class="fb-tr">${escapeHtml(q.s.tr)}</p></div>` : ''}
           <div class="mq-ask" id="ls-ask"><span>Seviye ${this.levelOf(w)} · ${q.repeat ? 'Tekrar · ' : ''}${label}</span>${q.kind === 'en-tr' ? this._listenHtml('lesson-listen-btn') : ''}</div>
         </div>
       </div>
@@ -7605,9 +7655,15 @@ class StepByStepLessonsGame extends MqScreen {
     this._bindStar(q);
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
     this._on('lesson-listen-btn', () => AudioService.speak(w.en));
-    this.fit();
+    // Çok küçük ekranda uzun cümle Türkçesiyle sığmazsa Türkçesi kalkar (cevaptan sonra zaten yazar)
+    const fit = () => {
+      this.fit();
+      const help = document.getElementById('ls-help'), box = this.root.querySelector('.mq-word'), list = document.getElementById('ls-opts');
+      if (help && (box.scrollHeight > box.clientHeight + 1 || list.scrollHeight > list.clientHeight + 1)) { help.remove(); this.fit(); }
+    };
+    fit();
     document.getElementById('ls-opts').classList.add('mq-enter');
-    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'quiz' && this.q === q && !this.explained) this.fit(); });
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'quiz' && this.q === q && !this.explained) fit(); });
   }
 
   answer(i) {
@@ -7717,6 +7773,12 @@ class StepByStepLessonsGame extends MqScreen {
     this._renderResult(passed, res);
   }
 
+  // Seçili seviyenin basamağı: her çubuk bir ders (10 kelime), soldan sağa yükselir; dolu = bitti, çerçeveli = sıradaki
+  _stairs(l) {
+    const s = StepByStepLessonsGame.step(l), n = Math.max(1, Math.ceil(s.size / 10)), done = Math.floor(s.done / 10);
+    return `<span class="ls-stairs" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done || s.done >= s.size ? 'done' : i === done ? 'now' : ''}" style="height:${Math.round(30 + 70 * (i + 1) / n)}%"></i>`).join('')}</span>`;
+  }
+
   _stepText(lv) {
     const s = StepByStepLessonsGame.step(lv), left = s.size - s.done;
     if (lv.done >= lv.total) return `Seviye ${this.level} tamam: ${lv.total} kelime.`;
@@ -7747,7 +7809,7 @@ class StepByStepLessonsGame extends MqScreen {
         ${words.map(row).join('')}
       </div>
       <div class="ls-foot">
-        ${passed ? '<button type="button" id="lesson-next-btn" class="wk-main">Sonraki ders</button>' : '<button type="button" id="lesson-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button>'}
+        ${passed ? '<button type="button" id="lesson-next-btn" class="wk-main">Sonraki ders</button>' : '<button type="button" id="lesson-retry-btn" class="wk-main">Dersi tekrar et</button>'}
         <button type="button" id="lesson-home-btn" class="wk-dark">Ana ekrana dön</button>
         <div class="ls-links">
           <button type="button" id="lesson-map-btn" class="wk-link">Seviyeler</button>

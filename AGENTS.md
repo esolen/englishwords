@@ -108,6 +108,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Bir oyunu/ucu değiştirince onun testini, kayıt sistemine dokununca `kayip-korumasi` ve `hafiza-motoru`'nu da çalıştırın; yeni davranışa test ekleyin.
 - `tests/` ve `.claude/` siteye yüklenmez (`.vercelignore`).
 
+## Öğrenci denemesi (`.claude/agents/ogrenci.md`)
+
+- Sıfır bilgili öğrenci gibi üye olup her şeyi deneyen, kodu okumayan Sonnet ajanı; rapor verir, kod yazmaz. Kararı ana ajan verir. Yalnızca yerelde: `OGRENCI=1 node tests/araclar/gez-sunucusu.js`
+  (istenirse `KELIME_LISTESI=dosya`) + `node tests/araclar/ogrenci.js` (telefon; `dokun`, `yaz`, `bak`, `boy`, `gun` komutları). Canlı sitede ASLA. Büyük ekran/öğrenme değişikliğinden sonra yeniden çalıştırılır.
+
 ## Ses (`AudioService.speak`)
 
 - **Ses efekti YOKTUR, geri EKLENMEZ** (kullanıcı kararı): düğme, kart, doğru/yanlış, bitiş hiçbir yerde ses çıkarmaz; anahtarı da yoktur. Geri bildirim kısa hareket, işaret ve yazıyla verilir.
@@ -226,6 +231,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   "Seviyemi bul" (`#hs-find-level`) seviyesi ölçülmemiş kullanıcıda ikinci iş olarak ilk ders bitene kadar kalır (`lesson_done_v1_<uid>`; en çok 100 kelimeye dek). Test: `ilk-gun`.
   50'den çok birikmiş tekrar sayıyla yazılmaz (`WordProgress.dueText`: "50+", "Tekrar zamanı geldi"): borç gibi görünmesin.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
+- Ana iş `.hs-hero` panelindedir (kullanıcı eski hâli "çok sade" buldu): üstte o işin GERÇEK kelimelerinden üç küçük kart (`renderFan`, kısa ve kolay olanlar), altta günün yeni kelime çubuğu (`#hs-day`; `#hs-goal` Ben'deki ayardır). 20 kelimeden önce Zamana Karşı önerilmez.
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Seçtiklerim / Zorlu; aşama adı
   kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben yalnızca ayardır: seviye, günlük hedef,
@@ -251,7 +257,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   bile zorlu kelimeler oyunlarda öne çıksın. Tüm oyun constructor'larında `shuffleArray` yerine kullanılır.
 - Çeldirici/soru üretiminde asla `getWords()` (filtreli) yerine sabit havuz kullanmayın.
 
-## "Bunu Öğrendim (Zorlu Listesinden Çıkar)" butonu
+## "Zorlu listesinden çıkar" butonu
 
 - **Yalnızca doğru cevapta çıkar** (kartlarda her zaman); yeni yanlış yapılan kelimenin açıklamasına EKLEMEYİN.
 - `hardWordLearnButtonHtml(word)` yalnızca kelime zorlu ise buton HTML'i döner; `isWordInHardList()` kontrol eder.
@@ -270,6 +276,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Eski otomatik seviye (harf uzunluğu/ek) güvenilir değildi: edatlı her kelime 5, "sloth" 1 idi. Bütün liste elden geçirildi: 1 = A1-A2,
   2 = B1, 3 = B2, 4 = C1/YDS, 5 = nadir/ileri. Deyimde sözcüklerin kolaylığına değil anlama bakılır ("make off" = 5, "agree with" = 1).
+- `_ease.json`: seviye içi kolaylık sırası (yalnızca özet; CEFR-J + NGSL + sınav sayımı, lisansı `yds/OKU.md`). `easeOf` → `/api/words` `ease`, `difficultyOf` → ders sırası. Seviyeyi değiştirmez.
 - `_levels.json` seviye başına kolaydan zora SIRALI, kelimenin kendisi yerine FNV-1a özeti (7 karakter base36) tutar: kelime listesi repoya
   açık yazılmaz. Teknik terimler listede en az 4. seviyededir (elle gözden geçirilmedi).
 - Seviye okunurken hesaplanır (`levelOf(satır)`), **veritabanına YAZILMAZ**. `yds_level` sütununu doğrudan istemciye göndermeyin; kelime dönen her uç
@@ -288,6 +295,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kelime tekrar edilir (önce kaçırılanların kartları); ikinci denemenin doğruları `practice`.
 - Ders seçimi seviye içinde de kolaydan zora: bitmemişlerin en kolay 25'inden 10'u (yanlış yapılmışlar öncelikli). Seviyenin son dersi, bitmiş
   kelimelerden tekrarlarla 10'a tamamlanır (`new_words`). Hafızada "Biliyor"+ olan (ve zorlu olmayan) kelimeye kart gösterilmez, testte sorulur.
+- **Basamak** (`step`, 100 kelime): 2.000 kelimelik seviye göz korkutmasın diye listede "Basamak 1 / 21", ders sonunda "1. basamak: 10 / 100" yazar. Seçili seviye beyaz açılır, on çubuk o basamağın derslerini gösterir (`_stairs`); öbür seviyelerde kelime sayısı YAZILMAZ (kullanıcı isteği), kısa açıklama yazar (`ABOUT`). Yalnızca gösterimdir; seviye yine TÜM kelimeler bitince yükselir.
 - Seviye listesi en son çalışılan seviyeyle açılır (`lesson_last_level_v1_<uid>`); seviyeler kilitli değildir.
 - **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
   bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
@@ -343,7 +351,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   çıkmaz; tekrar zamanı gelenler ve öğrenilmekte olanlar etkilenmez. Yeni oyun `WordProgress.order` kullanırsa kendiliğinden uyar.
 - Seviye bilinmiyorsa (`level_ready` false: test çözülmemiş ve 1. seviyede) çalışmaz, anahtar (`#level-focus-box`) gizlidir. `level_ready` =
   `lesson_progress.level_set` (testle belirlendi; `reset` siler) ya da seviye > 1; `/api/words` ve `/api/lessons` döner.
-- Seviyesi ölçülmemiş ve 100'den az kelime görmüş kullanıcıda (`newcomer`) yeni kelimeler 1. seviyedeymiş gibi dizilir; `current()` 0 kalır.
+- Seviyesi ölçülmemiş kullanıcıda ilk 100 kelimede seviye 1 sayılır, sonra görülen kelimelerin orta seviyesi (`reached`); `current()` 0 kalır.
+- **Kademeli öğrenme (kullanıcı isteği: düşük seviyede adım adım).** Dört kural, hepsi `LevelFocus`'ta:
+  1. *Sıra:* seviye içinde de kolaydan zora (`w.ease`, `api/_ease.json`), 25'lik oynama payıyla (`WINDOW`). İlk kelimeler elle seçildi (water, house, go…).
+  2. *Üst seviye:* 1. seviyedeyken üst seviyenin payı `0,3 × (görülen seviye-1 kelimesi / hepsi)`; başta sıfır (`mix`).
+  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. Zamana Karşı en az 10 görülmüş
+     kelime varsa yalnızca onları sorar; Günlük Tekrar az önce çalışılanla şişirilmez, kısa kalır. Görülmüş yetmezse yeni gelir (tur eksik kalmaz). Filtre / kapsam açıkken bu kurallar yoktur.
+  4. *Destek (`rung`):* 1 = ilk 100 kelime (derste cümle sorulmaz, üç sorunun ikisi EN→TR), 2 = seviye 1-2 (cümle, Türkçesi yanında), 3 = desteksiz. Boşluk Doldurma'da kendiliğinden açılan Türkçe,
+     kelime "Biliyor" olunca kalkar (yoksa `context` hiç kazanılmaz). Kart cümlesinin Türkçesi 1-2'de açık gelir.
 - Özel / Zorlu filtresi açıkken devre dışıdır (kullanıcı kelimesini kendi seçmiştir). Anahtar cihazda: `level_focus_v1_<uid>` (varsayılan açık).
 
 ## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)
@@ -507,6 +522,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kelime olamaz ve doğru kelimeyle **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
+- Çeldirici önce aynı ya da komşu seviyeden seçilir (kolay kelimenin yanında çok ileri kelime cevabı eleyerek buldurur).
+- Boşluk Doldurma ve Günlük Tekrar'da yanlış tekrarları turu en çok yarısı kadar uzatır (`q.again`).
 - Kelime Kulesi turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
@@ -534,7 +551,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   **Kart açık renklidir, ince iç çerçevesi vardır; renk kelimenin seviyesine göredir** (kullanıcı seçti; `[data-level]`, `--kart/--cizgi/--murekkep/--soluk`; bilinmeyen seviye = 2). Renk tek başına bilgi taşımaz, "Seviye N" yazısı kalır.
   Seçim ve sonuç ekranı deniz mavisidir; vurgu sarısı yalnızca ana düğmede.
   `#wk` `position: fixed`; `main` `:has(.wk)` ile üst menünün önüne alınır, sayfa kaymaz, bildirimler üste taşınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
-- **Kart ekranı KAPLAMAZ** (kullanıcı isteği): boyu içeriği kadardır ve ortada durur (`size()`, en kısa `CARD_H`); açılınca anlam + cümle kadar uzar, sığmazsa kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
+- **Kart ekranı KAPLAMAZ, bütün kartlar aynı boydadır** (kullanıcı isteği): boy genişlikten hesaplanır (`WkCard.base`: genişlik x 1,28, 330-470 px) ve ortada durur; yalnızca açılınca içerik sığmazsa uzar, o da yetmezse kart içinde kayar. Dönme efekti yok, cevap yerinde açılır.
   Kart parçaları (çizim, boy, çevirme, kaydırma) `WkCard`'dadır; Kolaydan Zora'nın öğrenme kartı ve İnatçı öğretme kartı da onu kullanır, değişiklik hepsini etkiler.
 - Yazı: İngilizce (`lang="en"`) Atkinson Hyperlegible Next (OFL, `vendor/atkinson-*`; "burn/bum", "I/l" karışmaz), Türkçe Inter. Harf arası SIKIŞTIRILMAZ. `sw.js` önceden saklar.
 - **Düğmeler bilgi SORMAZ, istek sorar** (kullanıcı onayı: "Biliyorum / Zorlandım" her kartı sınava, kullanıcıyı itirafa çeviriyordu; geri getirmeyin). **Önce "Cevabı gör":** Tekrar göster / Geri / Sıradaki, kaydırma ve ← → yalnızca arka yüz açıkken çalışır (`answer()` da denetler). Boşluk/Enter = çevir, S = dinle

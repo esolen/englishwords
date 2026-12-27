@@ -95,9 +95,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(r[0]===50&&r[1]==='Bugün 30/50 yeni kelime'&&r[2]>0,'hedef Ben\'den değişince tur ona göre kurulur',r);
 
   // 10b) Günlük Tekrar: hedef doluyken görülmüş en az 5 kelime varsa yeni eklenmez
-  r=await G(()=>{const f=(n,count=30,filtre=false)=>{closeGame(); DailyGoal.set(30); clean(30,count); const u=U(); seed(u.slice(0,n),5); if(filtre){WordStore.useOnlyStudyList=true;} const box=document.getElementById('custom-study-filter-toggle'); const list=WordStore.studyList; if(filtre){WordStore.studyList=new Set(u.slice(0,40).map(w=>w.en.toLowerCase())); box.checked=true;}
+  r=await G(()=>{LevelFocus.level=3; const f=(n,count=30,filtre=false)=>{closeGame(); DailyGoal.set(30); clean(30,count); const u=U(); seed(u.slice(0,n),5); if(filtre){WordStore.useOnlyStudyList=true;} const box=document.getElementById('custom-study-filter-toggle'); const list=WordStore.studyList; if(filtre){WordStore.studyList=new Set(u.slice(0,40).map(w=>w.en.toLowerCase())); box.checked=true;}
       launchGame('review-center'); const g=currentGameInstance; const o=[g.words.length,news(g.words),g.plan.fresh,document.getElementById('rv-count').textContent]; if(filtre){box.checked=false; WordStore.useOnlyStudyList=false; WordStore.studyList=list;} closeGame(); return o;};
-    return [f(8),f(5),f(4),f(8,29),f(8,30,true)];});
+    const o=[f(8),f(5),f(4),f(8,29),f(8,30,true)]; LevelFocus.level=0; return o;});
   ok(JSON.stringify(r[0])==='[8,0,0,"8 kelime"]'&&JSON.stringify(r[1])==='[5,0,0,"5 kelime"]','hedef dolu, 5 ve üstü görülmüş: yeni yok, tur kısa, girişte gerçek sayı',r);
   ok(r[2][0]===20&&r[2][1]===16,'hedef dolu ama görülmüş 5\'ten az: bugünkü gibi yeniyle dolar',r[2]);
   ok(r[3][0]===20&&r[3][1]===12&&r[4][0]===20&&r[4][1]===12,'hedef dolmadıysa ya da filtre açıksa tur kısalmaz',r);

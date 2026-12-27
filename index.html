@@ -25,7 +25,7 @@
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
   <script src="vendor/ikonlar.js?v=11.9"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=11.9">
+  <link rel="stylesheet" href="style.css?v=12.0">
   <link rel="stylesheet" href="yds/yds.css?v=1.0">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
   <link rel="stylesheet" href="vendor/tailwind.css?v=11.9">
@@ -101,9 +101,13 @@
           <h1 class="hs-sr" id="hs-h1-empty" hidden>Bugün</h1>
           <div id="hs-today">
             <p class="hs-hello" id="hs-hello"></p>
+            <div class="hs-hero">
+            <div class="hs-fan" id="hs-fan" aria-hidden="true"></div>
             <h1 class="hs-big" id="hs-title"></h1>
             <p class="hs-lead" id="hs-sub"></p>
             <button type="button" class="hs-go" id="hs-start"></button>
+            <div class="hs-goal" id="hs-day" hidden><span>Bugünkü yeni kelimeler</span><b id="hs-day-n"></b><i aria-hidden="true"><i id="hs-day-bar"></i></i></div>
+            </div>
             <div id="hs-next">
               <h2 class="hs-h" id="hs-next-title"></h2>
               <button type="button" class="hs-item" id="hs-review"><i data-lucide="repeat" aria-hidden="true"></i><span class="hs-t"><b>Günlük Tekrar</b><small id="hs-review-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
@@ -267,7 +271,7 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=11.9"></script>
+  <script src="app.js?v=12.0"></script>
   <!-- YDS sekmesi: ayrı durur, bkz. yds/OKU.md -->
   <script src="yds/yds.js?v=1.1"></script>
 </body>

@@ -38,6 +38,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>WordProgress.get({en:'delay'}).stage===3&&document.querySelector('.mq-word h1 b').textContent==='delay'&&/geciktirebilir/.test(document.querySelector('.ls-tr').textContent)&&/Bağlamda/.test(document.getElementById('fb-ask').textContent)&&!!document.getElementById('fb-continue')),'cümlede doğru → Bağlamda aşaması + çeviri + Devam');
   await p.waitForTimeout(1500); ok(await G(()=>currentGameInstance.index===0),'cümle sorusunda Devam beklenir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance.index===1),'Enter tek soru ilerletir');
+  // başlangıç düzeyi: tanınmayan kelimede Türkçesi kendiliğinden açık; seviye 3 ve üstünde kapalı
+  { const help=async(L)=>{await p.evaluate(L=>{LevelFocus.level=L;WordProgress.map.delete('escape')},L); await fix('escape'); await p.waitForTimeout(100); return G(()=>!document.getElementById('fb-hint')&&/tünel/.test(document.getElementById('fb-help').textContent));};
+    const h1=await help(1), h3=await help(3); ok(h1&&!h3,'cümlenin Türkçesi yalnızca başlangıç düzeyinde kendiliğinden görünür',[h1,h3]); await G(()=>{LevelFocus.level=0}); }
   // ipucu → context sayılmaz
   await G(()=>{WordProgress.map.set('escape',Object.assign(WordProgress._blank(),{stage:2,interval:3,seen:Date.now()-4*864e5,due:Date.now()-1000,advDay:'2020-01-01'}));});
   await fix('escape'); await p.keyboard.press('h'); await p.waitForTimeout(150); ok(await G(()=>/tünel kazarak/.test(document.getElementById('fb-help').textContent)&&!document.getElementById('fb-hint')),'H ile ipucu: cümlenin Türkçesi'); await p.screenshot({path:OUT+'fb_hint.png'});

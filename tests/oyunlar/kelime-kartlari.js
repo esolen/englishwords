@@ -59,9 +59,9 @@ async function masaustu(b){
   ok(cols.r.every(x=>x.zemin>=7&&x.yazi>=4.5&&x.soluk>=4.5&&x.cerceve==='2px solid'&&x.cizgi!==x.bg),'kart zeminden belirgin ayrışır, iç çerçeve var, yazılar okunur (≥4,5:1)',cols);
   ok(await page.evaluate(()=>[...document.querySelectorAll('.wk-next')].every(n=>n.dataset.level===String(currentGameInstance.colorLevel(currentGameInstance.queue[currentGameInstance.currentIndex+Number(n.style.getPropertyValue('--d'))].word)))),'arkadaki kartlar kendi kelimesinin rengini taşır');
   ok(await page.evaluate(()=>__spoken.length===1),'otomatik seslendirme');
-  const boy=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(), b=document.querySelector('.wk-body'); return {oran:c.height/s.height, orta:Math.abs((c.top+c.bottom)/2-(s.top+s.bottom)/2), h:c.height, kayar:b.scrollHeight-b.clientHeight};});
+  const boy=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(), b=document.querySelector('.wk-body'); return {oran:c.height/s.height, orta:Math.abs((c.top+c.bottom)/2-(s.top+s.bottom)/2), h:Math.round(c.height), kayar:b.scrollHeight-b.clientHeight};});
   const k0=await boy(); ok(k0.oran<0.88&&k0.h>=330&&k0.h<=470&&k0.orta<2,'kapalı kart ekranı kaplamaz, ortada durur',k0);
-  ok(await page.evaluate(()=>WkCard.trOpen===true&&LevelFocus.beginner()),'başlangıç düzeyinde cümlenin Türkçesi açık gelir'); await page.evaluate(()=>{LevelFocus.beginner=()=>false});
+  ok(await page.evaluate(()=>WkCard.trOpen===true&&LevelFocus.beginner()),'başlangıç düzeyinde cümlenin Türkçesi açık gelir'); await page.evaluate(()=>{LevelFocus.rung=()=>3});
   const esit=await page.evaluate(()=>{const g=currentGameInstance,o=[];for(let i=0;i<5;i++){g.currentIndex=i;g.render();o.push(document.getElementById('wk-card').offsetHeight)}g.currentIndex=0;g.render();return o}); ok(new Set(esit).size===1,'bütün kartlar aynı boyda',esit); await page.waitForTimeout(500);
   // cevap görülmeden karar yok
   ok(f.foot==='Cevabı gör'&&f.inert,'önce yalnızca "Cevabı gör"',f);

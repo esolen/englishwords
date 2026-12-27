@@ -24,8 +24,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // 40 zorlu kelime az önce görülmüş, 5 zamanı gelmiş
   const ses=await G(()=>{const P=WordProgress,ws=WordStore.getWords(),now=Date.now(); ws.slice(0,40).forEach(w=>{w.wrongCount=1; P.map.set(P.key(w),Object.assign(P._blank(),{stage:1,seen:now-60000,due:now+9e5}));});
     ws.slice(40,45).forEach(w=>P.map.set(P.key(w),Object.assign(P._blank(),{stage:2,interval:3,seen:now-4*864e5,due:now-1000,advDay:'2020-01-01'})));
-    ws.slice(45,85).forEach(w=>{w.wrongCount=1;}); launchGame('review-center'); const g=currentGameInstance; return {n:g.words.length,plan:g.plan,recent:g.words.filter(w=>ws.indexOf(w)<40).length,uniq:new Set(g.words.map(w=>P.key(w))).size};});
+    ws.slice(45,85).forEach(w=>{w.wrongCount=1;}); LevelFocus.level=1; const kisa=new ReviewCenterGame(); window.__kisa=[kisa.words.length,kisa.plan.fresh,kisa.words.filter(w=>ws.indexOf(w)<40).length]; LevelFocus.level=3; launchGame('review-center'); const g=currentGameInstance; return {n:g.words.length,plan:g.plan,recent:g.words.filter(w=>ws.indexOf(w)<40).length,uniq:new Set(g.words.map(w=>P.key(w))).size};});
   ok(ses.n===20&&ses.uniq===20&&ses.plan.due===5&&ses.plan.hard===6&&ses.plan.fresh===9&&ses.recent===0,'tur: 5 zamanı gelen + 6 zorlu + 9 yeni; az önce sorulan yok',ses);
+  ok(await G(()=>__kisa.join()==='11,0,0'),'başlangıç düzeyinde tur öğretilmemiş kelimeyle dolmaz, kısa kalır',await G(()=>__kisa));
   // Şık, DOM'da işaret olmadığı için oyun durumundan bulunur
   const HELP=()=>{window.pick=(ok)=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>o.correct===ok)}"]`);
     window.step=async(ok)=>{const g=currentGameInstance,n=g.index; pick(ok).click(); while(g.index===n&&g.phase==='play'){const c=document.getElementById('review-continue'); if(c)c.click(); await new Promise(r=>setTimeout(r,20));}};};
