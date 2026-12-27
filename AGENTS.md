@@ -686,11 +686,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
 - Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
+- **Gün gün plan (kullanıcı isteği):** N. gün = yüklenen listenin N. yüzlüğü (`dayWords`); sıra dosyadan gelir, karıştırılmaz, seviyeye göre dizilmez, seviye atlatılmaz. Ekranda takvim tarihi değil gün numarası yazar: ara verilince kaldığı günden sürer (`packet`, `nextDay`).
+  Kalan kelimeler günün 100'ünden düşmez; öğrenilmeyi bekleyen 100'ü bulursa o gün yeni gün açılmaz (`WAIT_MAX`, `hold`). Gün erken biterse "N. güne geç" (`openNext`). "Gün gün plan" penceresi (`sheet('days'|'day')`) günleri ve kelimelerini gösterir.
+  Bölüm başlıkları (`PARTS`: 1-69 çıkmış sınavlar, 70-83 dersler, 84+ yedek) yalnızca 11.287 kelimelik listede yazar; liste değişirse `PARTS` da güncellenir.
 - **Ekran sade (kullanıcı isteği):** yalnızca günün üç adımı (`steps`: Eskileri hatırlayın → Bildiklerinizi ayırın → Yenilerini öğrenin; ilk gün hatırlama sona geçer). Açıklama ve tek sarı düğme sırası gelen adımdadır.
-  Toplam, hedef, oyunlar, sınav tarihi, "nasıl çalışır", özet `#yds-sheet` penceresindedir (`sheet(view)`: info / games / exam / how); ana sayfaya sayı kutusu EKLEMEYİN. Ekranda "eleme" değil "ayırma" yazar.
-  Kelimeleri sınav sıklığına göre sıralama ve günlük sayıyı otomatik belirleme önerisi BEKLİYOR (kullanıcı "dursun" dedi).
+  Toplam, hedef, oyunlar, sınav tarihi, "nasıl çalışır", özet `#yds-sheet` penceresindedir (`sheet(view)`: days / day / info / games / exam / how); ana sayfaya sayı kutusu EKLEMEYİN. Ekranda "eleme" değil "ayırma" yazar.
+  Günlük sayıyı otomatik belirleme önerisi BEKLİYOR (kullanıcı "dursun" dedi). Kelime sırası liste dosyasındadır.
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
-- Günlük paket 100 (dünden kalanlar başta; kaçan gün birikmez), hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 200, sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
+- Kaçan gün birikmez, hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 200, sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).
 - Kayıt: `yds_v1_<uid>` + `yds_state` (`GET /api/words?yds=1&since=`, `POST {action:'yds'}`; son yazan kazanır). Liste: `yds_words`, yönetici panelden `yds_list` ile yükler; yüklemek kütüphaneye dokunmaz, `step: 'replace'` (onaylı düğme) kütüphane sahibinin kelimelerini listeyle değiştirir ve cümleleri `user_words.sentence`'a yazar (istemci `GET /api/words?sentences=1`, `sentences.json`'un önüne geçer); kararlar kelime adıyla durur, liste değişince kaybolmaz. Liste dosyası depoya KONMAZ.
 - `yds/sira.json` yalnızca özet + sıra (CC BY-SA 4.0, kaynaklar `yds/OKU.md`). Sınav tarihleri yalnızca `yds/takvim.json`; gün Türkiye saatine göre.

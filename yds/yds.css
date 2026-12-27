@@ -33,6 +33,26 @@
 .yds-tip > div { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
 .hs .yds-tip button { flex: 1 1 130px; min-height: 48px; padding: 6px 12px; border: 2px solid var(--hs-kenar); border-radius: 12px; font-weight: 700; }
 
+/* Gün gün plan: pencere tam boy açılır */
+.hs p.yds-day { margin-top: 4px; }
+.hs button.yds-more + .yds-more { margin-top: 0; }
+#yds-sheet.yds-tam { background: var(--hs-zemin); }
+#yds-sheet.yds-tam h2 { font-size: 1.875rem; font-weight: 800; line-height: 1.2; }
+#yds-sheet h3 { padding-top: 26px; font-size: 1.125rem; font-weight: 700; }
+.yds-days, .yds-words { margin: 8px 0 0; padding: 0; list-style: none; }
+.hs-sheet .yds-days button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--hs-cizgi); text-align: left; }
+.yds-days i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hs-kenar); font-style: normal; font-size: .9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.yds-days i svg { width: 20px; height: 20px; }
+.yds-days .d i { background: #fff; box-shadow: none; color: var(--hs-zemin); }
+.yds-days .n i { background: var(--hs-vurgu); box-shadow: none; color: var(--hs-zemin); }
+.yds-days b { display: block; font-size: 1.0625rem; font-weight: 700; }
+.yds-days small, .yds-words small { font-size: .9375rem; color: var(--hs-soluk); }
+.yds-words li { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--hs-cizgi); }
+.yds-words div { min-width: 0; overflow-wrap: break-word; }
+.yds-words b, .yds-words span { display: block; font-size: 1.0625rem; line-height: 1.4; }
+.yds-words small { flex: none; }
+@media (max-width: 899px) { #yds-sheet.yds-tam { height: 100vh; height: 100dvh; max-height: none; border-radius: 0; } #yds-sheet.yds-tam > div { padding-top: calc(22px + env(safe-area-inset-top, 0px)); } }
+
 /* Sınav Takvimi kartı */
 .hs button.yds-exam { display: block; width: 100%; margin-top: 24px; padding: 16px 18px; border-radius: 18px; background: var(--hs-yuzey); text-align: left; }
 .hs button.yds-exam[hidden] { display: none; }
