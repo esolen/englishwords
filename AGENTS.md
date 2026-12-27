@@ -600,6 +600,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   (kullanıcı adını yazarak onay; CASCADE). Yönetici kendini donduramaz/silemez; kütüphane sahibi panelden silinemez.
 - Kütüphane işlemleri: listele / tekli-toplu ekle (aynı EN|TR atlanır, YDS sınıflandırması) / düzenle / sil —
   SQL her zaman `user_id = kütüphane sahibi` koşulludur; başka kullanıcının kelimesine dokunamaz (404 / 0 satır).
+- Kütüphane sekmesi listeyi beklemeden açılır (`openLibrary`; ilk görünen liste `WordStore`'dandır ve eksiktir). Kelimeyi değiştiren, silen ya da dosyaya yazan her yeni işlem önce `await this.libraryReady()` çağırmalı.
 - "Listeyi indir" (`exportLibrary`, yalnızca istemci): kütüphaneyi `kelime-listesi.json` olarak indirir; cümle bankasına cümle
   yazılırken anlamlar bu dosyadan alınır. Dosya repoya KONMAZ.
 - Değişiklik yapan her işlem ve ilerleme görüntüleme `admin_log` tablosuna yazılır. Yanıtlarda şifre özeti asla yoktur.
@@ -675,6 +676,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   içinde yanıt gelmezse `'yavas'` olur ve şerit çıkar. Geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer. Sunucuyu yeniden bekletmeyin.
   Geç yanıt eski olabilir: bekleyen kuyruklar + istekten sonra onaylanan yıldız/zorlu (`ListSync.recent`) üstüne uygulanır.
 - **Açılışta tek istek:** `/api/words` yanıtı `wrong_words` ve `study_list`'i de taşır (`null` = okunamadı; istemci o zaman kendi ucuna sorar). Vercel'de her uç uykudan ayrı uyanır (1-2 sn): açılışa sırayla beklenen yeni istek EKLEMEYİN.
+- **Ortak kütüphane cihazda kalır** (`OfflineCopy.library`, özet `library_hash_v1`; kişisel değildir, çıkışta silinmez): istek `&lib=<özet>` taşır, sunucu aynıysa yalnızca kişisel kelimeleri gönderir (`library.same`). Kopya okunamazsa tamamı istenir. İçine kişisel kelime YAZMAYIN.
+  `GET /api/words` sorguları aynı anda çalışır; sıraya dizmeyin. "Yükleniyor" yazıları `.late` ile ancak 1,2 sn sonra görünür.
 - **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).
 - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
 - SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
@@ -696,5 +699,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kaçan gün birikmez, hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 200, sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).
 - Kayıt: `yds_v1_<uid>` + `yds_state` (`GET /api/words?yds=1&since=`, `POST {action:'yds'}`; son yazan kazanır). Liste: `yds_words`, yönetici panelden `yds_list` ile yükler; yüklemek kütüphaneye dokunmaz, `step: 'replace'` (onaylı düğme) kütüphane sahibinin kelimelerini listeyle değiştirir ve cümleleri `user_words.sentence`'a yazar (istemci `GET /api/words?sentences=1`, `sentences.json`'un önüne geçer); kararlar kelime adıyla durur, liste değişince kaybolmaz. Liste dosyası depoya KONMAZ.
+- Cihazdaki liste sunucu beklenmeden açılır (`load(null, true)`); yenisi arkadan gelir, oyun açıksa kapanınca uygulanır (`next`). Panelden yükleme biter bitmez liste bu cihaza alınır (`download`).
 - `yds/sira.json` yalnızca özet + sıra (CC BY-SA 4.0, kaynaklar `yds/OKU.md`). Sınav tarihleri yalnızca `yds/takvim.json`; gün Türkiye saatine göre.
 - `yds/` dosyası değişince `index.html`'deki `?v=` ve `sw.js` `CACHE_VERSION` artar (`yds/…?v=` SW'de depodan verilir). Test: `tests/oyunlar/yds-sekmesi.js`.

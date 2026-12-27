@@ -112,42 +112,59 @@ const YdsTab = {
   // Oturum değişince kayıt açılır. Sekmesi kapalı kullanıcıda cihaz başına yalnızca bir kez sorulur (başka cihazda açmış olabilir).
   attach() {
     const uid = AuthStore.user && AuthStore.user.token ? AuthStore.user.id : null;
-    if (uid !== Store.uid) { Store.open(uid); this.ready = false; this.list = null; this.words = []; this.all = []; this.builtFrom = null; }
+    if (uid !== Store.uid) { Store.open(uid); this.ready = false; this.list = null; this.next = null; this.words = []; this.all = []; this.builtFrom = null; }
     if (!uid) return;
+    if (this.next && !currentGameInstance) { this.list = this.next; this.next = null; this.builtFrom = null; }
     if (!Store.pullAt && (this.on || !Store.pulled)) this.refresh();
-    else if (this.on && !this.ready && !this.loading) this.load();
+    else if (this.on && !this.ready && !this.loading && !this.asking) this.load();
   },
+  // Cihazdaki liste sunucu beklenmeden açılır; yenisi varsa arkadan gelir
   async refresh() {
-    const version = await Store.pull();
+    const first = this.on && !this.ready ? this.load(null, true) : null;
+    this.asking = true;
+    let version = null;
+    try { version = await Store.pull(); await first; } finally { this.asking = false; }
     if (this.on) await this.load(version);
     HomeScreen.render();
   },
 
-  async load(version = null) {
+  // device: yalnızca cihazdaki kopya (yoksa beklenir; önce uygulamanın kelimeleri gösterilip sonra değişmesin)
+  async load(version = null, device = false) {
     if (this.loading) { if (version !== null) this.waiting = version; return; }   // sürmekte olan yükleme bitince listeye bakılır
     const uid = Store.uid;
     this.loading = true;
     try {
-      if (!this.exams.length) try { this.exams = (await (await fetch('yds/takvim.json')).json()).sinavlar; } catch (e) { /* kart çıkmaz */ }
-      if (!this.order) try {
+      if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
+      let copy = this.next || this.list || await ListCopy.read();
+      if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();
         Object.keys(o).sort((a, b) => a - b).forEach(b => { for (let i = 0; i < o[b].length; i += 7) m.set(o[b].slice(i, i + 7), { band: Number(b), i: m.size }); });
         this.order = m;
       } catch (e) { /* sıra yalnızca seviyeye göre olur */ }
-      let copy = this.list || await ListCopy.read();
       if (version !== null && (version || copy) && (!copy || copy.version !== version)) {
-        if (!version) copy = null;
-        else try {
-          const j = await (await apiFetch('/api/words?yds=liste')).json();
-          if (j.success && j.words.length) { copy = { version: j.version, words: j.words }; ListCopy.write(copy); }
-        } catch (e) { /* eldeki kopya ya da uygulamanın kelimeleri */ }
+        if (!version) copy = null; else copy = await this.download() || copy;
       }
-      if (Store.uid === uid) { this.list = copy; this.ready = true; this.builtFrom = null; }
+      // Oyunun ortasında liste değişmez: kapanınca attach() uygular
+      if (Store.uid === uid && !(device && !copy)) {
+        if (this.ready && copy && currentGameInstance) { if (copy !== this.list) this.next = copy; }
+        else if (!this.ready || copy !== this.list) { this.list = copy; this.next = null; this.ready = true; this.builtFrom = null; }
+      }
     } finally { this.loading = false; }
     const next = this.waiting;
     this.waiting = null;
     if (next !== null && next !== undefined && Store.uid === uid) return this.load(next);
     HomeScreen.render();
+  },
+
+  // Listeyi indirir ve cihaza yazar (kişisel değildir: bu cihazdaki öteki hesap da beklemeden açar)
+  async download() {
+    try {
+      const j = await (await apiFetch('/api/words?yds=liste')).json();
+      if (!j.success || !j.words.length) return null;
+      const copy = { version: j.version, words: j.words };
+      ListCopy.write(copy);
+      return copy;
+    } catch (e) { return null; }
   },
 
   // Çalışılacak kelimeler (sıralı) + listede olmayıp kararı bulunanlar (liste değişse de tekrarı sürsün)
@@ -356,8 +373,8 @@ const YdsTab = {
   render() {
     const box = $('yds-page');
     if (!box || box.hidden) return;
-    const wait = (text) => { box.innerHTML = `<h1 class="hs-big">YDS</h1><p class="hs-lead">${text}</p>`; this.shownStep = ''; };
-    if (!this.ready || AuthStore.wordState === 'yukleniyor') return wait('Kelimeler hazırlanıyor…');
+    const wait = (text, late) => { box.innerHTML = `<h1 class="hs-big">YDS</h1><p class="hs-lead${late ? ' late' : ''}">${text}</p>`; this.shownStep = ''; };
+    if (!this.ready || AuthStore.wordState === 'yukleniyor') return wait('Kelimeler hazırlanıyor…', true);
     const p = this.plan();
     if (!this.all.length) return wait('Kelimelere ulaşılamadı. Bağlantınız gelince burada görünecek.');
     const x = Exams.target(), left = x ? between(Exams.day(), x.sinav) : 0, tip = this.advice(p), n = p.n;
@@ -719,6 +736,7 @@ async function replaceLibrary(panel) {
     total = (d.words || []).length;
   } catch (e) { /* aşağıda söylenir */ }
   if (!total) { out.textContent = 'Önce listeyi yükleyin.'; return; }
+  try { await panel.libraryReady(); } catch (e) { out.textContent = e.message; return; }   // yedek dosyası tam listeden yazılır
   const old = panel.library;
   panel.dialog('Kelimeleri değiştir', `
     <p>Kütüphanedeki <b>${num(old.length)}</b> kelime silinecek, yerine listedeki <b>${num(total)}</b> kelime gelecek. Bütün kullanıcılar için geçerli.</p>
@@ -754,9 +772,24 @@ AdminPanel.renderLibrary = async function () {
         try { j = JSON.parse(await file.text()); } catch (err) { /* aşağıda söylenir */ }
         if (!j || j.format !== 'yds-1' || !Array.isArray(j.words) || !j.words.length) throw new Error('Bu dosya YDS listesi değil.');
         await this.call('yds_list', { step: 'start' });
-        for (let i = 0; i < j.words.length; i += 400) { await this.call('yds_list', { step: 'add', from: i, words: j.words.slice(i, i + 400) }); say(`Yükleniyor… ${Math.min(j.words.length, i + 400)} / ${j.words.length}`); }
+        // Aynı anda üç paket. Biri hata verirse ötekiler de bitmeden dönülmez (geç kalan paket sonraki denemeye karışmasın).
+        let at = 0, sent = 0, fail = null;
+        const lane = async () => {
+          while (at < j.words.length && !fail) {
+            const part = j.words.slice(at, at + 400), from = at;
+            at += 400;
+            try { await this.call('yds_list', { step: 'add', from, words: part }); } catch (err) { fail = fail || err; return; }
+            sent += part.length; say(`Yükleniyor… ${sent} / ${j.words.length}`);
+          }
+        };
+        await Promise.all([lane(), lane(), lane()]);
+        if (fail) throw fail;
         await this.call('yds_list', { step: 'finish', total: j.words.length });
-        say(`${num(j.words.length)} kelime yüklendi. YDS sekmesi bir sonraki açılışta bu listeyi kullanır.`);
+        say(`${num(j.words.length)} kelime yüklendi. YDS sekmesine alınıyor…`);
+        // Bu oturumda ve bu cihazda hemen hazır olsun
+        const copy = await YdsTab.download();
+        if (copy && YdsTab.on) await YdsTab.load(copy.version);
+        say(`${num(j.words.length)} kelime yüklendi. ${copy ? 'YDS sekmesinde hazır.' : 'YDS sekmesi bir sonraki açılışta bu listeyi kullanır.'}`);
       } catch (err) { say(`Yüklenemedi: ${err.message} Eski liste kullanılmaya devam ediyor.`); }
       e.target.disabled = false; e.target.value = '';
     });

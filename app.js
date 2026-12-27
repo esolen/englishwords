@@ -1073,6 +1073,20 @@ const OfflineCopy = {
     return { words: c.words, wrong: [...lists.wrong], study: [...lists.study], progress, level, ready };
   },
 
+  // Ortak kütüphane (kişisel değildir): çıkışta silinmez, sonraki girişte birkaç MB yeniden inmesin.
+  // Özeti localStorage'dadır (istek depoyu beklemesin); istekle yalnızca o gider, sunucu aynısını bir daha göndermez.
+  LIB: '@kutuphane',
+  HASH: 'library_hash_v1',
+  libraryHash() { try { return localStorage.getItem(this.HASH) || ''; } catch (e) { return ''; } },
+  async library() {
+    const out = await this._run('readonly', (tx, o) => { const r = tx.objectStore('kopya').get(this.LIB); r.onsuccess = () => { o.v = r.result; }; });
+    return (out && out.v) || null;
+  },
+  async saveLibrary(hash, words) {
+    const done = await this._run('readwrite', (tx) => { tx.objectStore('kopya').put({ hash, words }, this.LIB); });
+    try { if (done) localStorage.setItem(this.HASH, hash); } catch (e) { /* yalnızca hız */ }
+  },
+
   remove(uid) {
     if (!uid) return Promise.resolve();
     return this._run('readwrite', (tx) => {
@@ -9228,6 +9242,7 @@ const AuthStore = {
     if (box) {
       box.hidden = !(noWords && (state === 'yukleniyor' || state === 'ulasilamadi'));
       const text = byId('words-state-text'), retry = byId('words-retry-btn');
+      box.classList.toggle('late', state === 'yukleniyor');   // kısa beklemede yazı hiç görünmez
       if (text) text.textContent = state === 'ulasilamadi' ? 'Kelimelere ulaşılamadı' : 'Kelimeler yükleniyor…';
       if (retry) { retry.hidden = state !== 'ulasilamadi'; retry.onclick = () => this.fetchUserWords(); }
     }
@@ -9313,13 +9328,26 @@ const AuthStore = {
 
     // 1. Kullanıcının Kelimelerini Çek
     const since = Date.now();
-    let data = null, reason = 'sunucu';
-    try {
-      const resp = await apiFetch(`/api/words?user_id=${uid}`, { signal: requestTimeout(45000) });
-      if (resp.status === 401) return settle();
-      if (resp.ok) data = await resp.json();
-    } catch (e) {
-      if (!e || e.name !== 'SyntaxError') reason = 'ag';
+    let data = null, reason = 'sunucu', hash = OfflineCopy.libraryHash();
+    for (let again = true; again;) {
+      again = false;
+      try {
+        const resp = await apiFetch(`/api/words?user_id=${uid}${hash ? `&lib=${hash}` : ''}`, { signal: requestTimeout(45000) });
+        if (resp.status === 401) return settle();
+        if (resp.ok) data = await resp.json();
+      } catch (e) {
+        if (!e || e.name !== 'SyntaxError') reason = 'ag';
+      }
+      if (!same()) return settle();
+      // Kütüphane değişmemiş: cihazdakiyle birleştirilir. Cihazdaki okunamazsa tamamı istenir.
+      if (data && data.library && data.library.same && Array.isArray(data.words)) {
+        const lib = await OfflineCopy.library();
+        if (lib && lib.hash === data.library.hash && Array.isArray(lib.words)) {
+          data.words = [...data.words, ...lib.words.map(w => ({ ...w, library: !data.library.own }))].sort((a, b) => b.id - a.id);
+        } else { data = null; hash = ''; again = true; }
+      } else if (data && data.library && Array.isArray(data.words)) {
+        OfflineCopy.saveLibrary(data.library.hash, data.library.own ? data.words : data.words.filter(w => w.library));
+      }
     }
     if (!same()) return settle();
     if (!data || !data.success || !Array.isArray(data.words)) { settle(); return this._openCopy(uid, same, reason); }
@@ -9508,6 +9536,7 @@ const AdminPanel = {
     this._esc = (e) => { if (e.key === 'Escape' && !document.getElementById('admin-dialog')) this.close(); };
     document.addEventListener('keydown', this._esc);
     this.show(tab || 'users');
+    this.fetchLibrary().catch(() => { /* Kütüphane sekmesi açılınca söylenir */ });   // sekmeye basılana kadar insin
     this.call('report_list').then(r => this.reportCount(r.reports)).catch(() => { /* sayı yan bilgi */ });
   },
 
@@ -9533,7 +9562,7 @@ const AdminPanel = {
     if (!this.el) return;
     this.el.querySelectorAll('.admin-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     if (tab === 'users') this.renderUsers();
-    else if (tab === 'library') this.renderLibrary();
+    else if (tab === 'library') this.openLibrary();
     else if (tab === 'reports') this.renderReports();
     else this.renderLog();
   },
@@ -9713,11 +9742,43 @@ const AdminPanel = {
   },
 
   // ------------------------------------------------------------- KÜTÜPHANE
+  // Liste birkaç MB'tır: ekran onu beklemez. Aynı anda tek istek; değişiklikten sonra "fresh" ile yenisi istenir, eskisinin yanıtı yok sayılır.
+  libJob: null, libLoaded: false, libAt: 0,
+  fetchLibrary(fresh = false) {
+    if (!fresh && this.libJob) return this.libJob;
+    if (!fresh && this.libLoaded && Date.now() - this.libAt < 60000) return Promise.resolve();
+    const job = this.call('library_list').then((r) => {
+      if (this.libJob === job) { this.library = r.words; this.libLoaded = true; this.libAt = Date.now(); }
+    }).finally(() => { if (this.libJob === job) this.libJob = null; });
+    this.libJob = job;
+    return job;
+  },
+  // Kelimeleri değiştiren, silen ya da dosyaya yazan her işlem önce bunu bekler: ekrandaki ilk liste geçicidir (eş anlamlılar eksik olabilir)
+  async libraryReady() {
+    if (!this.libJob && this.libLoaded) return;
+    showToast('Kelimeler hazırlanıyor, birkaç saniye…', 'info');
+    while (this.libJob || !this.libLoaded) await this.fetchLibrary();
+  },
+  async openLibrary() {
+    const job = this.fetchLibrary();
+    if (!this.libLoaded) this.library = WordStore.getAllWords().filter(w => w.isLibrary)
+      .map(w => ({ id: Number(w.id), english: w.en, turkish: w.tr, yds_level: w.ydsLevel })).sort((a, b) => (a.english < b.english ? -1 : 1));
+    this.renderLibrary(false);
+    let failed = null;
+    try { await job; } catch (e) { failed = e; }
+    if (this.tab !== 'library' || !this.body()) return;
+    const search = this.body().querySelector('#lib-search'), list = this.body().querySelector('#lib-list');
+    if (!search || !list) return;
+    if (failed && !this.libLoaded) { list.innerHTML = `<div class="admin-empty">${escapeHtml(failed.message)}</div>`; return; }
+    search.placeholder = `Kütüphanede ara (${this.library.length} kelime)…`;
+    this.drawLibrary();
+  },
+
   async renderLibrary(reload = true) {
     if (reload) {
       this.loading();
       try {
-        this.library = (await this.call('library_list')).words;
+        await this.fetchLibrary(true);
       } catch (e) { this.error(e); return; }
       if (this.tab !== 'library') return;
     }
@@ -9793,9 +9854,9 @@ const AdminPanel = {
       this.addWords(words);
     });
     b.querySelector('#lib-del-sel').addEventListener('click', () => this.deleteWords(Array.from(this.libSelected)));
-    b.querySelector('#lib-sel-all').addEventListener('click', () => { this.filteredLibrary().forEach(w => this.libSelected.add(w.id)); this.drawLibrary(); });
+    b.querySelector('#lib-sel-all').addEventListener('click', async () => { try { await this.libraryReady(); } catch (e) { showToast(e.message, 'error'); return; } this.filteredLibrary().forEach(w => this.libSelected.add(w.id)); this.drawLibrary(); });
     b.querySelector('#lib-sel-none').addEventListener('click', () => { this.libSelected.clear(); this.drawLibrary(); });
-    b.querySelector('#lib-export').addEventListener('click', () => this.exportLibrary());
+    b.querySelector('#lib-export').addEventListener('click', () => this.libraryReady().then(() => this.exportLibrary()).catch(e => showToast(e.message, 'error')));
     this.bindImport(b);
     const cleanFile = b.querySelector('#lib-clean-file'), cleanEl = b.querySelector('#lib-clean');
     cleanFile.addEventListener('change', async () => {
@@ -9806,6 +9867,7 @@ const AdminPanel = {
         const data = JSON.parse(await f.text());
         const entries = Array.isArray(data) ? data : data.entries;
         if (!Array.isArray(entries) || !entries.length) throw new Error('bu, sözlük dosyası değil.');
+        await this.libraryReady();
         this.drawCleanup(cleanEl, entries);
       } catch (e) {
         cleanEl.innerHTML = `<p class="admin-note danger-text">Dosya okunamadı: ${escapeHtml(e.message)}</p>`;
@@ -9848,6 +9910,7 @@ const AdminPanel = {
     const run = async (dryRun) => {
       const list = selected();
       if (!list.length) { setStatus('<p class="admin-note">Seçimde kelime yok.</p>'); return null; }
+      try { await this.libraryReady(); } catch (e) { setStatus(`<p class="admin-note danger-text">${escapeHtml(e.message)}</p>`); return null; }
       prevBtn.disabled = runBtn.disabled = true; fileEl.disabled = termsEl.disabled = simEl.disabled = true;
       const { rest, similar, enrich } = simEl.checked ? this.splitSimilar(list) : { rest: list, similar: [], enrich: [] };
       const sum = { added: 0, enriched: 0, unchanged: 0, invalid: 0, similar, samples: { added: [], enriched: [] } };
@@ -9920,7 +9983,7 @@ const AdminPanel = {
         report(sum, false, n);
         runBtn.disabled = true;
         showToast(`Sözlük içe aktarıldı: ${sum.added} yeni, ${sum.enriched} zenginleştirildi.`, 'success');
-        this.library = (await this.call('library_list')).words;
+        await this.fetchLibrary(true);
         this.drawLibrary();
         const sb = this.body() && this.body().querySelector('#lib-search');
         if (sb) sb.placeholder = `Kütüphanede ara (${this.library.length} kelime)…`;
@@ -10014,7 +10077,7 @@ const AdminPanel = {
       btn.disabled = true;
       try {
         // Panel açıkken başka yerden değişen kelime olabilir: silinecekler güncel listeden yeniden hesaplanır.
-        this.library = (await this.call('library_list')).words;
+        await this.fetchLibrary(true);
         const now = this.findExtras(entries), dbl = useDoubles ? now.doubles : [];
         const ids = [].concat(useTerms ? now.terms : [], dbl).map(w => w.id);
         if (!ids.length) { showToast('Silinecek fazlalık kalmadı.', 'success'); await this.renderLibrary(true); return; }
@@ -10036,8 +10099,9 @@ const AdminPanel = {
   },
 
   // Toplu silme geri alınamaz: yedek dosyası (içe aktarılabilir biçimde) indirilir, 100+ kelimede yazılı onay istenir.
-  deleteWords(ids, before = null) {
+  async deleteWords(ids, before = null) {
     if (!ids.length) return;
+    try { await this.libraryReady(); } catch (e) { showToast(e.message, 'error'); return; }
     let rest = ids.slice(), deleted = 0;   // bağlantı koparsa "Sil"e yeniden basınca kaldığı yerden sürer
     const chosen = new Set(ids);
     const words = this.library.filter(w => chosen.has(w.id));
@@ -10104,7 +10168,7 @@ const AdminPanel = {
     const pages = Math.max(1, Math.ceil(list.length / PER));
     this.libPage = Math.min(this.libPage, pages - 1);
     const slice = list.slice(this.libPage * PER, this.libPage * PER + PER);
-    if (!list.length) { box.innerHTML = '<div class="admin-empty">Kelime bulunamadı.</div>'; this.updateSelection(list); return; }
+    if (!list.length) { box.innerHTML = `<div class="admin-empty">${this.libLoaded || this.library.length ? 'Kelime bulunamadı.' : 'Kelimeler geliyor…'}</div>`; this.updateSelection(list); return; }
     box.innerHTML = `<div class="admin-table-wrap"><table class="admin-table">
       <thead><tr><th style="width:28px"><input type="checkbox" id="lib-check-page" title="Bu sayfadakileri seç" aria-label="Bu sayfadakileri seç"></th><th>İngilizce</th><th>Türkçe</th><th>YDS</th><th></th></tr></thead>
       <tbody>${slice.map(w => `
@@ -10145,7 +10209,8 @@ const AdminPanel = {
     if (next) next.addEventListener('click', () => { this.libPage++; this.drawLibrary(); });
   },
 
-  editWord(id) {
+  async editWord(id) {
+    try { await this.libraryReady(); } catch (e) { showToast(e.message, 'error'); return; }
     const w = this.library.find(x => x.id === id);
     if (!w) return;
     const v = (x) => escapeHtml(x || '');
@@ -10199,7 +10264,7 @@ const AdminPanel = {
         const edit = tr.querySelector('.rp-edit'), done = tr.querySelector('.rp-done');
         if (edit) edit.addEventListener('click', async () => {
           edit.disabled = true;
-          try { this.library = (await this.call('library_list')).words; this.editWord(Number(tr.dataset.id)); } catch (e) { showToast(e.message, 'error'); }
+          try { await this.fetchLibrary(true); this.editWord(Number(tr.dataset.id)); } catch (e) { showToast(e.message, 'error'); }
           edit.disabled = false;
         });
         done.addEventListener('click', async () => {

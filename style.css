@@ -1471,3 +1471,7 @@ a.gate-switch { margin-top: 0; font-weight: 400; color: var(--hs-soluk); }
 #word-sheet-card button { color: #17324d; }
 #word-sheet-card h2 { font-size: 1.75rem; }
 #word-sheet-sent p b { padding: 1px 4px; border-radius: 4px; color: #17324d; background: #a7c6e6; }
+
+/* Bekleme yazısı ancak bekleme uzarsa görünür: çoğu açılış 1 sn'den kısa, yazı yanıp sönmesin */
+.late { animation: late-in 1ms linear 1.2s both !important; }
+@keyframes late-in { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }

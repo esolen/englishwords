@@ -112,6 +112,26 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await login(p,'ayse'); await ready(p); await p.waitForTimeout(500); ok(!!(await copy(p,uid)),'kopya yeniden oluşur');
   await p.route(/api\/words\?user_id/,r=>r.fulfill({status:401,json:{}})); await reload(p); await p.waitForFunction(()=>!AuthStore.user,null,{timeout:8000}); await p.waitForTimeout(400);
   ok(!(await copy(p,uid))&&(await view(p)).n===0,'401: kopya silinir, giriş ekranı'); await p.unroute(/api\/words\?user_id/);
+
+  // 10. Ortak kütüphane cihazda kalır: yeniden girişte yalnızca kişisel kısım iner, sonuç birebir aynıdır
+  {
+    const yanit=[]; await p.route(/api\/words\?user_id/,async r=>{const x=await r.fetch(),j=await x.json();yanit.push({lib:/&lib=/.test(r.request().url()),same:j.library.same,n:j.words.length});r.fulfill({json:j});});
+    const hepsi=()=>G(p,()=>JSON.stringify(WordStore.words.map(w=>[w.id,w.en,w.tr,w.ydsLevel,w.ease,w.synonyms,w.isLibrary,w.wrongCount])));
+    await login(p,'ayse'); await ready(p); await p.waitForTimeout(500); const w1=await hepsi(); await logout(p); await login(p,'ayse'); await ready(p); let son=yanit[yanit.length-1];
+    ok(son.lib&&son.same&&son.n<total&&w1===await hepsi(),'yeniden girişte kütüphane inmez, liste aynı',son);
+    await logout(p); await login(p,'zeki'); await ready(p); son=yanit[yanit.length-1];
+    ok(son.same&&await G(p,()=>WordStore.words.some(w=>w.en==='zekionly'&&!w.isLibrary)&&!WordStore.words.some(w=>w.en==='zzyeni')&&!WordStore.studyList.size&&!WordProgress.map.size),'öteki hesap yalnızca ortak kelimeleri devralır',son);
+    ok(await G(p,async()=>!(await OfflineCopy.library()).words.some(w=>w.english==='zekionly'||w.english==='zzyeni')),'kütüphane kopyasında kişisel kelime yok');
+    await logout(p); await G(p,()=>OfflineCopy._run('readwrite',tx=>{tx.objectStore('kopya').delete(OfflineCopy.LIB);})); yanit.length=0; await login(p,'ayse'); await ready(p);
+    ok(yanit[0].same&&yanit[1]&&!yanit[1].lib&&yanit[1].n>=total&&w1===await hepsi(),'cihazdaki kütüphane okunamazsa tamamı istenir',yanit);
+    await logout(p); await G(p,()=>localStorage.setItem('library_hash_v1','eskiozet')); yanit.length=0; await login(p,'ayse'); await ready(p); ok(yanit.length===1&&!yanit[0].same&&w1===await hepsi(),'kütüphane değiştiyse yenisi iner',yanit);
+    await p.unroute(/api\/words\?user_id/);
+    // Kısa beklemede "yükleniyor" yazısı görünmez, uzarsa görünür
+    await logout(p); let birak; const kapi=new Promise(r=>birak=r); await p.route(/api\/words\?user_id/,async r=>{await kapi;await r.continue();});
+    await p.fill('#gate-username','ayse'); await p.fill('#gate-password','Cevrimdisi2026x'); await p.click('#gate-auth-submit-btn'); await p.waitForFunction(()=>AuthStore.wordState==='yukleniyor');
+    const gorunur=()=>G(p,()=>getComputedStyle(document.getElementById('words-state')).visibility==='visible'); const once=await gorunur(); await p.waitForTimeout(1500);
+    ok(!once&&await gorunur(),'"yükleniyor" yazısı ancak bekleme uzarsa çıkar',once); birak(); await ready(p); await p.unroute(/api\/words\?user_id/);
+  }
   ok(!p.errs.length,'sayfa hatası yok',p.errs); await c.close();
 
   // 13. Yanıt gecikirken: kopya beklemeden açılır, istek sürer; 10 sn sonra "Bağlantı yavaş" yazar
