@@ -47,15 +47,17 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   await G(()=>YdsTab.load()); q=await plan(); ok(q.pk===100&&q.und===100&&await G(()=>YdsTab.packet().keys[0]===YdsTab.list.words[0].en),'yeni liste gelince paket ondan kurulur',q);
 
   // ---------- 1. gün: eleme
-  ok(/eleyin/.test(await bas()),'tek iş: eleme',await bas()); await p.screenshot({path:OUT+'yds-1-ilk.png',fullPage:true});
+  ok(/üç adımı/.test(await bas()),'günün üç adımı yazar',await bas());
+  const adim=()=>G(()=>[...document.querySelectorAll('.yds-steps li')].map(l=>l.className.trim()+':'+l.querySelector('h2').textContent)), sari=()=>G(()=>document.querySelectorAll('#yds-page .hs-go').length);
+  let ad=await adim(); ok(ad.length===3&&ad[0]==='n:Bildiklerinizi ayırın'&&ad[2]===':Eskileri hatırlayın'&&await sari()===1,'ilk gün: sırası gelen adım ayırma, hatırlama yarın başlar, tek sarı düğme',ad); await p.screenshot({path:OUT+'yds-1-ilk.png',fullPage:true});
   await p.click('[data-yds=go]'); await p.waitForSelector('#yds-en'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-2-eleme.png'});
   await p.click('#yds-evet'); await p.waitForTimeout(220); await p.click('#yds-geri'); await p.waitForTimeout(220); q=await plan(); ok(q.und===100&&q.n.e===0,'"Geri al" kararı siler',q);
   const ele=async(n,bil)=>{for(let i=0;i<n;i++){await G(()=>{currentGameInstance.at=0;}); await p.keyboard.press(bil(i)?'ArrowRight':'ArrowLeft');}};
   await ele(40,i=>i%5===0); await p.reload(); await hazir(); await yds(); q=await plan(); ok(q.und===60&&q.n.e===40&&q.learn===32,'yarıda yenileyince karar kaybolmaz',q);
   await G(()=>HomeScreen.go('yds')); await p.reload(); await hazir(); await yds(); ok(await G(()=>HomeScreen.page)==='yds','sekmedeyken yenileyince aynı sekme');
   await p.click('[data-yds=go]'); await p.waitForSelector('#yds-en'); await ele(60,i=>i%5!==1&&i%5!==2); await p.waitForTimeout(300); await p.screenshot({path:OUT+'yds-3-eleme-bitti.png'});
-  q=await plan(); ok(q.n.e===100&&q.learn===56&&q.canAdd,'60\'tan az bilinmeyen: sıradakiler teklif edilir',q);
-  await G(()=>closeGame()); await p.waitForTimeout(450); ok(await p.isVisible('[data-yds=more]'),'teklif düğmesi görünür'); await p.screenshot({path:OUT+'yds-4-kart.png',fullPage:true});
+  q=await plan(); ok(q.n.e===100&&q.learn===56,'ayrılanlar öğrenme sırasına girer',q);
+  await G(()=>closeGame()); await p.waitForTimeout(450); ad=await adim(); ok(ad[0]==='d:Bildiklerinizi ayırdınız'&&ad[1]==='n:Yenilerini öğrenin'&&await sari()===1,'ayırma bitince sıra öğrenmede',ad); await p.screenshot({path:OUT+'yds-4-kart.png',fullPage:true});
   // kartlar → sorular
   await p.click('[data-yds=go]'); await p.waitForSelector('#wk'); ok(await G(()=>currentGameInstance.constructor.name==='YdsCardsGame'&&currentGameInstance.queue.length===10),'10 öğrenme kartı'); await p.waitForTimeout(700); await p.screenshot({path:OUT+'yds-5-kart.png'});
   await G(async()=>{const g=currentGameInstance; for(let i=0;i<60&&g.card;i++){g.busy=false; if(!g.isFlipped)g.turn(); g.pendingTurn&&g.pendingTurn(); g.busy=false; g.next(); await new Promise(r=>setTimeout(r,650));}});
@@ -71,7 +73,7 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   let once=(await plan()).n.o; await ogren(20); q=await plan(); ok(q.n.o===once+20,'doğru bilinen kelime öğrenilmiş sayılır',q);
   // ---------- bitmeyen paket
   let kalan=q.learn; await ileri(1); q=await plan(); ok(q.left===kalan&&q.pk===100-kalan&&q.und===100-kalan&&q.n.o===0,'ertesi gün: kalanlar başta, paket yine 100',{q,kalan});
-  ok(q.step==='tekrar'&&q.rev>0,'gün tekrarla başlar',q); await G(()=>HomeScreen.go('yds')); await p.screenshot({path:OUT+'yds-8-ikinci-gun.png',fullPage:true});
+  ok(q.step==='tekrar'&&q.rev>0,'gün tekrarla başlar',q); await G(()=>HomeScreen.go('yds')); ad=await adim(); ok(ad[0]==='n:Eskileri hatırlayın'&&ad.length===3,'ikinci gün hatırlama ilk adımdır',ad); await p.screenshot({path:OUT+'yds-8-ikinci-gun.png',fullPage:true});
   // ---------- kaçırılan günler
   await ileri(3); q=await plan(); ok(q.left===kalan&&q.pk===100-kalan&&q.und===100-kalan,'3 gün kaçınca paket birikmez',q); ok(!/kaçır|geciken|borç/i.test(await G(()=>document.getElementById('yds-page').textContent)),'borç yazılmaz');
   const tekrarla=async(bil)=>G((oran)=>{let i=0; for(let t=0;t<20;t++){const l=YdsTab.plan().reviews; if(!l.length)break; WordStore.setScope(YdsTab.scope(l)); l.forEach(w=>{(i++%100)/100<oran?WordStore.recordSuccess(w.id,'review-center','recognition'):WordStore.recordMistake(w.id,'review-center','recognition');}); WordStore.setScope(null);} HomeScreen.render(); return i;},bil);
@@ -79,10 +81,15 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   // ---------- 60 hedefi
   await G(()=>{YdsTab.plan().undecided.forEach(w=>{YdsTab.decide(w,'l');YdsTab.count('e');});}); await ogren(59); q=await plan(); ok(q.step!=='tamam'&&q.n.o===59,'59\'da gün bitmez',q); await ogren(1); q=await plan(); ok(q.step==='tamam','60\'ta "Bugünlük tamam"',q);
   await G(()=>HomeScreen.go('yds')); await p.waitForTimeout(450); ok(/Bugünlük tamam/.test(await bas()),'yazısı görünür'); await p.screenshot({path:OUT+'yds-9-tamam.png',fullPage:true});
+  ad=await adim(); ok(ad.every(x=>x.startsWith('d:'))&&await sari()===1,'üç adım da bitti görünür',ad);
   await p.click('[data-yds=go]'); q=await plan(); ok(q.step==='kart','isteyen devam eder',q);
-  await p.waitForTimeout(450); await p.click('[data-yds=copy]'); let pano=await G(()=>navigator.clipboard.readText()); ok(/^YDS özeti, .*\nElenen: \d+\nÖğrenilen: 60 \/ 60\nTekrar: \d+\nTekrar başarısı: %100$/.test(pano),'özet kopyalanır',pano);
+  await p.waitForTimeout(450); await p.click('[data-yds=info]'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-9b-bilgi.png'});
+  for(const v of ['how','info','exam','info']){ await p.click(`#yds-sheet [data-view=${v}]`); await p.waitForTimeout(450); if(v==='how') await p.screenshot({path:OUT+'yds-9c-nasil.png'}); }
+  await p.click('#yds-sheet [data-yds=copy]'); let pano=await G(()=>navigator.clipboard.readText()); ok(/^YDS özeti, .*\nAyrılan: \d+\nÖğrenilen: 60 \/ 60\nTekrar: \d+\nTekrar başarısı: %100$/.test(pano),'özet kopyalanır',pano);
+  await p.waitForTimeout(100); await p.click('#yds-sheet [data-view=games]'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-9d-oyunlar.png'}); await p.click('[data-yds=play][data-game=flashcards]'); await p.waitForSelector('#wk'); await p.waitForTimeout(300); ok(await G(()=>!document.getElementById('yds-sheet').open),'oyun açılınca pencere kapanır');
+  await p.goBack(); await p.waitForTimeout(500); ok(await G(()=>!currentGameInstance&&HomeScreen.page==='yds'),'geri tuşu oyundan YDS ekranına döner'); await p.click('[data-yds=info]'); await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(300); ok(await G(()=>!document.getElementById('yds-sheet').open&&HomeScreen.page==='yds'),'geri tuşu yalnızca pencereyi kapatır');
   // oyunlar yalnızca bugünün kelimeleriyle
-  for(const id of ['flashcards','multiple-choice','fill-blanks','matching','time-attack']){ ok(await G((id)=>{const w=new Set(YdsTab.playWords(YdsTab.plan()).map(x=>x.id)); const b=document.querySelector(`[data-yds=play][data-game="${id}"]`); if(!b)return false; b.click(); const l=WordStore.getWords(); const iyi=!!currentGameInstance&&l.length===w.size&&l.every(x=>w.has(x.id)); closeGame(); return iyi&&!WordStore.scope;},id),id+' günün kelimeleriyle açılır'); await p.waitForTimeout(80); }
+  for(const id of ['flashcards','multiple-choice','fill-blanks','matching','time-attack']){ ok(await G(async(id)=>{YdsTab.sheet('games'); await new Promise(r=>setTimeout(r,450)); const w=new Set(YdsTab.playWords(YdsTab.plan()).map(x=>x.id)); const b=document.querySelector(`[data-yds=play][data-game="${id}"]`); if(!b)return false; b.click(); await new Promise(r=>setTimeout(r,120)); const l=WordStore.getWords(); const iyi=!!currentGameInstance&&l.length===w.size&&l.every(x=>w.has(x.id)); closeGame(); return iyi&&!WordStore.scope;},id),id+' günün kelimeleriyle açılır'); await p.waitForTimeout(200); }
   // ---------- 7 gün sonra "Biliyorum" kontrolü
   await ileri(3); q=await plan(); ok(q.checks>0,'"Biliyorum" denenler 7 gün sonra sorulur',q);
   const kont=await G(()=>{const c=YdsTab.plan().checks, a=c[0], z=c[1]; WordStore.setScope(YdsTab.scope(c)); WordStore.recordSuccess(a.id,'review-center','recognition'); WordStore.recordMistake(z.id,'review-center','recognition'); WordStore.setScope(null); const again=YdsTab.plan().checks.map(w=>w.en); return [YdsTab.state(a),YdsTab.state(z),WordProgress.stageOf(a),again.includes(a.en)||again.includes(z.en)];});
@@ -90,7 +97,7 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   // ---------- öneriler
   await tekrarla(0.5); await G(()=>{const it='d:'+YdsTab.today()+':x'; YdsTab.Store.set(it,{e:0,o:0,t:400,d:200}); HomeScreen.go('yds'); HomeScreen.render();}); ok(await p.isVisible('[data-yds=goal][data-goal="30"]')&&(await plan()).goal===60,'başarı %70 altı: 30 önerilir, kendiliğinden değişmez'); await p.screenshot({path:OUT+'yds-10-oneri.png'});
   await p.waitForTimeout(450); await p.click('[data-yds=goal]'); ok((await plan()).goal===30&&!await p.$('[data-yds=goal]'),'kabul edilince 30 olur, öneri kalkar');
-  await G(()=>{YdsTab.Store.set('d:'+YdsTab.today()+':x',{e:0,o:0,t:4000,d:3900}); YdsTab.Store.set('s:oneri',''); HomeScreen.render();}); ok(await p.isVisible('[data-yds=goal][data-goal="60"]'),'başarı %85 üstü ve hedef 30: 60 önerilir'); await p.selectOption('#yds-goal','60'); ok((await plan()).goal===60,'hedef elle değişir');
+  await G(()=>{YdsTab.Store.set('d:'+YdsTab.today()+':x',{e:0,o:0,t:4000,d:3900}); YdsTab.Store.set('s:oneri',''); HomeScreen.render();}); ok(await p.isVisible('[data-yds=goal][data-goal="60"]'),'başarı %85 üstü ve hedef 30: 60 önerilir'); await p.click('[data-yds=info]'); await p.selectOption('#yds-goal','60'); await G(()=>document.getElementById('yds-sheet').close()); await p.waitForTimeout(200); ok((await plan()).goal===60,'hedef elle değişir');
   // ---------- kolay seviye
   await ogren(60); await ileri(1); await tekrarla(1); await G(()=>{YdsTab.plan().undecided.forEach(w=>{YdsTab.decide(w,'k');YdsTab.count('e');}); HomeScreen.go('yds'); HomeScreen.render();}); q=await plan(); if(q.easy){await p.waitForTimeout(450); await p.click('[data-yds=skip]'); q=await plan(); ok(q.level===2&&q.und>0,'seviye kolaysa sonrakine geçilir, kalan sona kalır',q);} else ok(false,'kolay seviye önerisi',q);
   // ---------- kapat / aç / ikinci cihaz

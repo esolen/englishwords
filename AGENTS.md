@@ -684,6 +684,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
 - Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
+- **Ekran sade (kullanıcı isteği):** yalnızca günün üç adımı (`steps`: Eskileri hatırlayın → Bildiklerinizi ayırın → Yenilerini öğrenin; ilk gün hatırlama sona geçer). Açıklama ve tek sarı düğme sırası gelen adımdadır.
+  Toplam, hedef, oyunlar, sınav tarihi, "nasıl çalışır", özet `#yds-sheet` penceresindedir (`sheet(view)`: info / games / exam / how); ana sayfaya sayı kutusu EKLEMEYİN. Ekranda "eleme" değil "ayırma" yazar.
+  Kelimeleri sınav sıklığına göre sıralama ve günlük sayıyı otomatik belirleme önerisi BEKLİYOR (kullanıcı "dursun" dedi).
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
 - Günlük paket 100 (dünden kalanlar başta; kaçan gün birikmez), hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 200, sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).
