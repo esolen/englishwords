@@ -9535,8 +9535,8 @@ const AdminPanel = {
     el.querySelectorAll('.admin-tabs button').forEach(b => b.addEventListener('click', () => this.show(b.dataset.tab)));
     this._esc = (e) => { if (e.key === 'Escape' && !document.getElementById('admin-dialog')) this.close(); };
     document.addEventListener('keydown', this._esc);
+    this.fetchLibrary(true).catch(() => { /* Kütüphane sekmesi açılınca söylenir */ });   // sekmeye basılana kadar insin
     this.show(tab || 'users');
-    this.fetchLibrary().catch(() => { /* Kütüphane sekmesi açılınca söylenir */ });   // sekmeye basılana kadar insin
     this.call('report_list').then(r => this.reportCount(r.reports)).catch(() => { /* sayı yan bilgi */ });
   },
 
