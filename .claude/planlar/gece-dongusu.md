@@ -1,6 +1,6 @@
 # Gece döngüsü (kullanıcı onayı: 27 Aralık 2026)
 
-Her gece 22.00-08.00 (Türkiye), kullanıcı "dur" diyene kadar. Limit biterse sonraki saatlik uyanışta kaldığı yerden sürer.
+Yalnızca 27-28 Aralık 2026 gecesi, en geç 08.00 (Türkiye); iş erken biterse erken kapanır (kullanıcı kararı). Limit biterse sonraki saatlik uyanışta kaldığı yerden sürer.
 
 **Yetki:** kararı ana ajan verir; yapıyı çok bozmayan iyileştirmeler için yeniden onay sorulmaz.
 **Yetki dışında kalanlar:** ana dala geçiş ("Ana dala birleştir" sözü), kelime ve anlam verisi, ücretli/lisansı belirsiz kaynak, yeni oyun, yeni sekme, kaldırılmış özelliklerin geri gelmesi, yeni tasarım dili, kullanıcının "dursun" dedikleri.
