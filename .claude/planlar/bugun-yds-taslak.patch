@@ -1,0 +1,54 @@
+diff --git a/yds/yds.js b/yds/yds.js
+index 569fb7c..bb49498 100644
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -441,6 +441,26 @@ const YdsTab = {
+     this.shownStep = p.step;
+   },
+ 
++  // Bugün ekranı da aynı planı gösterir: iki ekran farklı iş söylemesin. YDS kapalıyken Bugün'e dokunulmaz.
++  home() {
++    this.homeGo = null;
++    const box = $('hs-today');
++    if (!this.on || !this.ready || !this.list || !box || box.hidden || HomeScreen.page !== 'bugun') return;
++    const p = this.plan(), now = this.steps(p).find(s => s.on === 'n'), due = !$('hs-review').hidden;
++    if (!this.all.length) return;
++    const list = { tekrar: p.reviews, eleme: p.undecided, kart: p.cards, soru: p.quiz }[p.step];
++    const left = list ? { tekrar: p.reviews.length, eleme: p.undecided.length, kart: p.cards.length, soru: p.quiz.length }[p.step] : 0;
++    this.homeGo = list ? 'is' : 'oyun';
++    HomeScreen.renderFan(list || this.playWords('hepsi'));
++    $('hs-title').textContent = !list ? 'Bugünkü YDS işi tamam' : p.final ? 'Sınav haftası' : p.paused ? 'YDS, bekleyen kelimeler' : `YDS, ${p.no}. gün`;
++    $('hs-sub').textContent = list ? `Sırada: ${now.name} (${word(left)})` : this.playWords('hepsi').length ? 'İsterseniz öğrendiklerinizi oyunlarla pekiştirin.' : 'Yarın kaldığınız yerden devam edersiniz.';
++    $('hs-start').textContent = !list ? 'YDS\'yi aç' : p.n.t || p.n.e || p.n.o ? 'YDS\'ye devam et' : 'YDS\'ye başla';
++    $('hs-day').hidden = true;      // genel yeni kelime hedefi YDS'nin hedefiyle karışmasın
++    ['hs-cards', 'hs-quick', 'hs-find-level'].forEach(id => { $(id).hidden = true; });
++    $('hs-next-title').textContent = 'YDS dışında';
++    $('hs-next').hidden = !due && $('hs-lesson').hidden;
++  },
++
+   // Ayrıntılar ana sayfada durmaz; hepsi aynı pencerede açılır (geri tuşu pencereyi kapatır)
+   dayText(no, p, o = this.dayStats(no)) {
+     const now = no === p.no && !p.final && !p.paused ? 'Bugün' : '', left = o.free ? (o.free === o.total && !now ? `${num(o.total)} kelime` : `${num(o.free)} kelime ayrılacak`) : o.wait ? `${num(o.wait)} kelime öğrenilecek` : `${num(o.known)} bildiğiniz, ${num(o.learned)} yeni kelime`;
+@@ -608,6 +628,13 @@ const YdsTab = {
+     this.tab.addEventListener('click', () => HomeScreen.go('yds'));
+     home.insertAdjacentHTML('afterend', '<div class="hs-page yds" data-page="yds" id="yds-page" hidden></div>');
+     $('yds-page').addEventListener('click', (e) => this.click(e));
++    $('hs-start').addEventListener('click', (e) => {
++      if (!this.homeGo) return;
++      e.stopImmediatePropagation();
++      const play = this.homeGo === 'oyun';
++      HomeScreen.go('yds');
++      if (play) document.querySelector('.yds-play')?.scrollIntoView({ block: 'start' });
++    }, true);
+     home.insertAdjacentHTML('beforeend', '<button type="button" class="yds-exam" id="yds-exam" aria-haspopup="dialog" hidden></button>');
+     $('yds-exam').addEventListener('click', () => Exams.openList());
+     me.insertAdjacentHTML('afterend', '<div class="hs-row"><label for="yds-toggle">YDS sekmesini göster<small>Günlük paket ve sınav takvimi</small></label><input type="checkbox" role="switch" class="hs-switch" id="yds-toggle"></div>');
+@@ -799,7 +826,7 @@ const homeRender = HomeScreen.render;
+ HomeScreen.render = function () {
+   homeRender.apply(this, arguments);
+   if (document.body.classList.contains('in-game') || !$('yds-page')) return;
+-  safe(() => { YdsTab.attach(); YdsTab.mount(); Exams.render(); if (this.page === 'yds') YdsTab.render(); });
++  safe(() => { YdsTab.attach(); YdsTab.mount(); Exams.render(); if (this.page === 'yds') YdsTab.render(); else YdsTab.home(); });
+ };
+ 
+ const record = WordProgress.record;

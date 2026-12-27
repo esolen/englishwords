@@ -33,5 +33,6 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 - Düzeltmeler ayrı kopyada (`scratchpad/gece-kopya`, dal `gece`) yapılır, uzak dala gönderilir; soru ajanı bitince asıl klasör `git merge --ff-only gece` ile güncellenir.
 - [x] Düzeltme denetimi bitti (`tasarim/denetim.md`); bulduğu üç küçük sorun düzeltildi (Çark'ta harf seçiliyken örtüşme, Günlük Tekrar sonuç açıklaması, 320 px'te kesik satır). Kalan: 7 günlük öğrenci, tam test, rapor.
 - [x] Yedi günlük deneme bitti (`iki-oyun/yedi-gun.md`): sayılar tutuyor, kayıp yok. Yapılan: bekleyen kelimeler gününde ne zaman yeni gün açılacağı (100'ün altı) yazıyor, yapılmamış adımda onay işareti kalktı, "yeni kelimeler birikmez" düzeltildi, sayaçta kaç kelimenin yeniden sorulacağı yazıyor.
-- **Dala konmadı, kullanıcıya görselle sorulacak:** YDS açıkken Bugün ekranının YDS'deki sıradaki işi göstermesi (açık duran soru; taslak `scratchpad/bugun-taslak/`).
+- **Dala konmadı, kullanıcıya görselle sorulacak:** YDS açıkken Bugün ekranının YDS'deki sıradaki işi göstermesi (açık duran soru; taslak `bugun-yds-taslak.patch`, onaylanmadan UYGULANMAZ; onaylanınca test ve AGENTS.md satırı eklenir).
 - Yapılmadı: tekrar sayısını sınırlamak (sınırı 300 kullanıcı seçti; atlanan tekrar unutmayı artırır), gün sonundaki tek kelimelik tur (plan sayımını değiştirir).
+- [x] Tam test: 50/50 (`ana-ekran` dahil). Raporlar kullanıcıya gönderildi, gece döngüsü BİTTİ, zamanlanmış görev kapatıldı. Bekleyen kararlar: Bugün taslağı, YDS'den açılan Boşluk Doldurma'da Türkçenin kapalı gelmesi, ana dala geçiş.
