@@ -457,10 +457,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## "Zaten biliyorum" (`WordProgress.canClaim`, beceri `known`)
 
-- Düğme yalnızca Kolaydan Zora kartında: **hiç görülmemiş** ve zorlu olmayan kelimede, anlam açılmadan önce. Kelime gizlenmez: **bir kez sorulur**. Kelime Kartları'nda yerini "Tahmin edeyim" aldı (yukarıda).
+- Düğme yalnızca Kolaydan Zora kartında: **hiç görülmemiş** ve zorlu olmayan kelimede, anlam açılmadan önce. Kelime gizlenmez: **bir kez sorulur**. Kelime Kartları'nda yoktur.
 - Doğruysa "Biliyor" + 30 gün (`KNOWN_DAYS`), sonra 60, 120; günlük yeni kelime hedefinden düşmez. `known` daha önce görülmüş kelimeyi zıplatmaz (sıradan doğru sayılır).
 - Ders: kart geçilir, kelime `claimed`'e girer (yarım ders kaydında da durur), karar dersin testinde verilir. Yanlışsa ilk tanışma sayılır (Zorlu'ya girmez).
-- Kelime Kartları: doğru yazılan tahmin aynı kaydı (`known`) yapar; tutmayan hiçbir şey yazmaz.
 - Test: `tests/oyunlar/zaten-biliyorum.js`.
 
 ## Günlük yeni kelime hedefi (`DailyGoal`)
@@ -553,23 +552,24 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`). **Kart açık renklidir, rengi kelimenin seviyesine göredir** (`[data-level]`; bilinmeyen = 2), "Seviye N" yazısı kalır. `#wk` `position: fixed`;
   `main` `:has(.wk)` ile üst menünün önüne alınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
 - **Kart ekranı KAPLAMAZ, bütün kartlar aynı boydadır:** boy = genişlik x 1,618 (altın oran; kullanıcı isteği), yer yetmezse sahneye kadar. Arkadaki deste düğmelere binmez (`.kd-scene` alt boşluğu). Tasarım dik telefon içindir.
-- **Kartın iki yüzü vardır (kullanıcı isteği):** önde yalnızca kelime ve "Tahmin edeyim"; karta dokununca ya da çift dokununca (bir kez) döner (`turn`, 2D daralma), arkada bütün anlamlar **dallar** hâlinde ve "Cümlede gör". "Anlamını gör" düğmesi, kapalı anlam kutuları ve ön yüzde anlamla ilgili yazı EKLENMEZ.
+- **Kartın iki yüzü vardır (kullanıcı isteği):** önde yalnızca kelime; karta dokununca ya da çift dokununca (bir kez) döner (`turn`, 2D daralma), arkada bütün anlamlar **dallar** hâlinde ve "Cümlede gör". "Anlamını gör" düğmesi, kapalı anlam kutuları ve ön yüzde anlamla ilgili yazı EKLENMEZ.
   Her `;` grubu ayrı dal; hiçbir anlam kısaltılmaz. TR→EN'de dal İngilizce kelimedir; çevrilmeden İngilizce hiçbir yerde yoktur ve ses çalmaz. Bu düzen yalnızca Kelime Kartları'ndadır (kullanıcı: diğerlerinde farklı şeyler yapılacak).
-- **Düğmeler 2x2, hepsi aynı boyda, yerleri değişmez:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta "Tahmin edeyim"/"Vazgeç" (önde) ya da "Cümlede gör"/"Cümleyi gizle" (arkada)
-  ve "Favorilere ekle"/"Favorilerde". "Biliyorum / Zorlandım", "Sıradaki" yazısı ve "Tekrar göster" **kaldırıldı**, geri getirmeyin. → her zaman ilerler; sola kaydırma = sıradaki, sağa = önceki.
-- **Cümle görünümü (arka yüz):** anlamların yerine iki dal ("İngilizce cümle" / "Türkçe karşılığı", aynı boyda Literata, OFL, `vendor/literata-*`; sığana kadar birlikte küçülür, `fitSentence`). Fosforlu kalem hem kelimenin hem **Türkçe karşılığının** üstünden geçer:
+- **Düğmeler:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta önde tek başına "Favorilere ekle"/"Favorilerde", arkada solunda
+  "Cümlede gör"/"Cümleyi gizle" (dördü aynı boyda). "Biliyorum / Zorlandım", "Sıradaki" yazısı ve "Tekrar göster" **kaldırıldı**, geri getirmeyin. → her zaman ilerler; sola kaydırma = sıradaki, sağa = önceki.
+- **Cümle görünümü (arka yüz):** anlamların yerine iki dal ("İngilizce cümle" / "Türkçe karşılığı", aynı boyda Literata, OFL, `vendor/literata-*`; sığana kadar birlikte küçülür). Fosforlu kalem hem kelimenin hem **Türkçe karşılığının** üstünden geçer:
   `TrMark` anlamları cümlede ekli hâliyle arar (listede ~%97); emin değilse hiçbir yer boyanmaz. Cümle yoksa düğme kapalı.
-- **Tahmin:** yazı kutusu (mikrofon düğmesi YOK; klavyeninki kullanılır). Anlamlardan biri (Türkçe harf farkı sayılmaz) ya da TR→EN'de İngilizcesi doğruysa "✓ Doğru"; hiç görülmemiş kelimede `known` (30 gün).
-  Tutmazsa suçlanmaz ve **hiçbir şey kaydedilmez**, anlam açılır, kelime 4 kart sonra tekrar gelir (en çok 3). Anlamı bir kez görülen (`peeked`) kelime tahminle atlanamaz.
-- **Kart ölçmez:** anlamı açılıp geçilen kart `card` (yeni kelime Tanıdık; aşama düşmez, Zorlu değişmez), tekrar gelişinde `practice`. Açılmadan geçilen kart hiçbir şey kaydetmez. Geri dönmek ikinci kez kaydettirmez (`saved`).
-- **Geçiş sakin** (kullanıcı: ekran sarsılıyordu): kart 28 px kayıp solar, yenisi aynı yerde belirir (`leave`, `kd-in-*`); boy, çubuk ve düğmeler oynamaz. Kart savurma (`WkCard.fly`/`enter`) burada kullanılmaz.
-  Çift dokunuş koruması basıştan sayılır; değişen düğme `guard(id)` ile korunur, ← → bekletilmez.
+- **Sığdırma tek yerde: `fitCard`.** Kelime bölünmez, kendi yerine sığana kadar küçülür (en az 16); arka yüz uzunsa önce cümle yazısı, sonra kelimenin yeri daralır (`dar`), sığmayan Türkçe soru daha çok yer alır (`uzun`), yine olmazsa kart içi kayar ve alt kenar solar.
+  Kart düzenine dokununca gerçek listeyle bütün kelimeleri birkaç ekran boyunda ölçün; örnek kelimeler yetmez.
+- **"Tahmin edeyim" KALDIRILDI** (kullanıcı: hızlı geçmek istiyor, kart boğulmasın). Karta soru, yazı kutusu, tekrar kuyruğu eklemeyin; tahmin istenirse ayrı bir bölüm olarak düşünülecek.
+- **Kart ölçmez:** anlamı açılıp geçilen kart `card` (yeni kelime Tanıdık; aşama düşmez, Zorlu değişmez), Açılmadan geçilen kart hiçbir şey kaydetmez. Geri dönmek ikinci kez kaydettirmez (`saved`).
+- **Geçişler kesintisiz ve tek uyumda** (kullanıcı: ekran sarsılmasın, kopma olmasın): hepsi `FlashcardsGame.MOVE` / `EASE` (CSS'te `--kd-t` / `--kd-e`). Yeni kart hemen altta durur, eskisi üstünden 28 px kayıp solar (`leave`, `.kd-ghost`); boş an olmaz.
+  Anlam ↔ cümle ↔ eş anlamlı `show` ile değişir: kelime zıplamaz, yeni yerine kayar. Boy, çubuk ve düğmeler oynamaz. Kart savurma (`WkCard.fly`/`enter`) burada kullanılmaz. Çift dokunuş koruması basıştan sayılır; değişen düğme `guard(id)` ile korunur, ← → bekletilmez.
 - **Eş / zıt anlamlılar** (kullanıcı seçti: "işaret ve not"): kartın altındaki sabit bağlantı (`#fc-syn-btn`, yeri baştan ayrılır) anlamların yerine iki dal açar: mavi ≈ "Anlamı yakın olan kelimeler", kiremit ↔ "Anlamı ters olan kelimeler". Satırda İngilizcesi ve Türkçesinin tamamı aynı boyda;
   Türkçesi listede yoksa UYDURULMAZ, yalnız İngilizcesi yazar. Zıddı yoksa her eş anlamlı ayrı dalda, ikisi de yoksa bağlantı yok. Zorlu kelimede açık kartta "Zorlu listesinden çıkar".
-- Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Yazı kutusundayken, basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
+- Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
 - `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu, Kolaydan Zora ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
-- Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte bilgi yargısı yazılmaz; tahmini tutmayanlar "Tekrar et".
+- Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte bilgi yargısı yazılmaz.
 - `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar. Test: `tests/oyunlar/kelime-kartlari.js`.
 
 ## E-posta ve "Şifremi unuttum"

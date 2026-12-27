@@ -133,8 +133,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // launchGame ile başka oyuna geçiş
   await exam(); await G(()=>{choose(true); launchGame('multiple-choice');}); ok((await logs()).log.length===1&&await G(()=>currentGameInstance.constructor.name==='MultipleChoiceGame'),'başka oyuna geçişte de kaydedilir'); await G(()=>closeGame());
   // gerçek yeniden yükleme
-  await G(()=>fresh()); await exam(); const kept=await G(()=>choose(true)); await p.reload(); await css(p); await p.waitForFunction(()=>AuthStore.user&&WordStore.words.length>3000);
-  await p.waitForFunction(w=>WordProgress.get({en:w})&&WordProgress.get({en:w}).correct===1,kept); ok(true,'sekme yenilenince cevap kaybolmaz, bir kez sayılır'); await G(helpers);
+  await G(()=>fresh()); await exam(); const kept=await G(()=>choose(true));
+  // Kelime önceki adımlarda da cevaplanmış olabilir: sunucudaki sayı neyse ona göre bakılır
+  const once=await G(async w=>{const q=(await (await apiFetch('/api/words?progress=1')).json()).progress||{}; const x=q[w.toLowerCase()]||{}; return {c:Math.max(1,x.correct||0),seen:x.seen||0};},kept); await p.reload(); await css(p); await p.waitForFunction(()=>AuthStore.user&&WordStore.words.length>3000);
+  await p.waitForFunction(([w,o])=>{const x=WordProgress.get({en:w}); return x&&x.correct===o.c&&x.seen>o.seen;},[kept,once]); ok(true,'sekme yenilenince cevap kaybolmaz, bir kez sayılır'); await G(helpers);
 
   // 6) filtre ve havuz büyüklüğü
   r=await G(()=>{fresh(); bank(60); const list=WordStore.studyList; window.LIST=list; WordStore.studyList=new Set(PICK.slice(30,38).map(w=>w.en.toLowerCase())); document.getElementById('custom-study-filter-toggle').checked=true; return 1;});

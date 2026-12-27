@@ -2681,30 +2681,29 @@ const TrMark = {
 };
 
 class FlashcardsGame {
-  // Kelime Kartları: kartın iki yüzü var. Önde yalnızca kelime ve "Tahmin edeyim"; karta dokununca döner, arkada
+  // Kelime Kartları: kartın iki yüzü var. Önde yalnızca kelime; karta dokununca (çift dokunuş da) döner, arkada
   // anlamlar dallar hâlinde ve "Cümlede gör". Altta hep ← → ve Favorilere ekle. Anlamı açılmadan geçilen
-  // kart hiçbir şey kaydetmez. Tahmini tutmayan kelime birkaç kart sonra yeniden gelir. Kelime türü GÖSTERİLMEZ.
+  // kart hiçbir şey kaydetmez. Burada soru sorulmaz (kullanıcı kararı). Kelime türü GÖSTERİLMEZ.
   constructor(words, opts = {}) {
     this.settings = FlashcardSettings.load();
     this.sourceWords = Array.isArray(words) && words.length ? words.slice() : null;
     this.isRetry = !!this.sourceWords;
     this.skipSetup = !!opts.skipSetup || this.isRetry;
-    this.queue = [];               // { word, dir, repeat, res: 'k' | 'h', sentence }
+    this.queue = [];               // { word, dir, sentence }
     this.currentIndex = 0;
     this.isFlipped = false;
     this.looked = new Set();       // anlamı açılıp geçilen kelimeler
-    this.peeked = new Set();       // anlamı görülen kelimeler: geri dönüp "tahmin" 30 gün kazandırmaz
+    this.peeked = new Set();       // arka yüzü görülen kelimeler
     this.saved = new Set();        // geri dönülünce aynı kart ikinci kez kaydedilmez
-    this.missed = new Set();       // tahmini tutmayanlar
     this.stageBefore = new Map();  // id → destenin başındaki hafıza aşaması
     this.busy = false;
     this.keyHandler = (e) => this.onKey(e);
-    this.resizeHandler = () => this.size();
+    this.resizeHandler = () => { this.size(); this.fitCard(); };
     this.reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
   }
 
-  static MAX_REPEAT = 3;
-  static REPEAT_GAP = 4;
+  static MOVE = 240;                          // bütün geçişler aynı süre ve aynı yumuşaklıkta (style.css --kd-t / --kd-e ile aynı)
+  static EASE = 'cubic-bezier(.2, 0, 0, 1)';
   static ICONS = {
     back: '<path d="M15 5l-7 7 7 7"/>',
     left: '<path d="M20 12H5M11 5.500L4.500 12l6.500 6.500"/>',
@@ -2722,6 +2721,8 @@ class FlashcardsGame {
     SentenceBank.load().then(() => { if (!this.closed) this.fillSentence(); });
     // Yazı tipi geç inerse satırlar değişir: kartın boyu yeniden ölçülür
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!this.closed) this.size(); });
+    // Cümle yazı tipi önceden iner: ilk "Cümlede gör"de yazı gözün önünde değişmesin
+    if (document.fonts && document.fonts.load) ['500', '700'].forEach(w => document.fonts.load(`${w} 20px Literata`, 'ağ').catch(() => {}));
     if (this.skipSetup) this.startDeck();
     else this.renderSetup();
   }
@@ -2832,12 +2833,11 @@ class FlashcardsGame {
     const words = this.sourceWords
       ? uniqueByEn(this.sourceWords)
       : uniqueByEn(WordProgress.order(uniqueByEn(this.modeWords(this.activeMode())), { gameType: 'flashcards', limit: this.settings.size }));
-    this.queue = words.map(w => ({ word: w, dir: this.pickDir(), repeat: 0 }));
+    this.queue = words.map(w => ({ word: w, dir: this.pickDir() }));
     this.currentIndex = 0;
     this.looked.clear();
     this.peeked.clear();
     this.saved.clear();
-    this.missed.clear();
     this.stageBefore = new Map(words.map(w => [String(w.id), WordProgress.stageOf(w)]));
     // Eş anlamlıların Türkçesini göstermek için tüm geçerli kelimeler (filtreden bağımsız)
     this.meaningOf = new Map();
@@ -2890,21 +2890,20 @@ class FlashcardsGame {
     }
     const entry = this.entry, word = entry.word;
     this.isFlipped = false;
-    this.view = 'mean';          // 'mean' | 'guess' | 'sent' | 'syn'
-    this.msg = '';
+    this.view = 'mean';          // 'mean' | 'sent' | 'syn'
     updateGameScore(this.knownCount);
     const bar = this.barAt || 0, from = this.from || '';
     this.from = '';
     const behind = [2, 1].map(d => { const n = this.queue[this.currentIndex + d]; return n ? `<div class="wk-next" style="--d:${d}" data-level="${this.colorLevel(n.word)}"></div>` : ''; }).join('');
     const ok = this.frame(this.barHtml(), '', `<div class="wk-scene kd-scene" id="wk-scene">${behind}
         <div class="wk-card kd ${from}" id="wk-card" data-level="${this.colorLevel(word)}">
-          <div class="kd-top">${WkCard.info(word, this.levelOf(word), entry.repeat)}<div class="kd-head" id="kd-head"></div></div>
+          <div class="kd-top">${WkCard.info(word, this.levelOf(word))}<div class="kd-head" id="kd-head"></div></div>
           <div class="kd-area" id="kd-area"></div>
           <button type="button" class="kd-turn-btn" id="fc-turn-btn" aria-label="Kartı çevir">${this.icon('turn')}${this.currentIndex || this.peeked.size ? '' : '<span>Karta dokunun</span>'}</button>
           ${this.relatives(word) ? '<button type="button" class="wk-open kd-syn-btn" id="fc-syn-btn"><span></span></button>' : ''}
         </div></div>`, '');
     this.on('fc-turn-btn', () => this.turn());
-    this.on('fc-syn-btn', () => { this.view = this.view === 'syn' ? 'mean' : 'syn'; this.draw(this.view === 'syn'); this.guard('fc-syn-btn'); });
+    this.on('fc-syn-btn', () => this.show(this.view === 'syn' ? 'mean' : 'syn', 'fc-syn-btn'));
     if (!ok) return;
     this.fillSentence();
     this.size();
@@ -2932,7 +2931,6 @@ class FlashcardsGame {
   draw(fresh) {
     if (!this.card) return;
     this.card.classList.toggle('front', !this.isFlipped);
-    this.card.classList.toggle('guess', this.view === 'guess');
     this.renderHead();
     this.renderArea(fresh);
     this.renderFoot();
@@ -2951,7 +2949,7 @@ class FlashcardsGame {
       box.innerHTML = `<div class="wk-word" lang="en" style="--len:${len};--max:${WkCard.fit(word.en, [58, 46, 36, 30, 26])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<span class="wk-ipa">[${escapeHtml(word.ipa)}]</span>` : ''}${listen}`;
     } else {
       const ask = askTr(word);
-      box.innerHTML = `<div class="kd-ask" style="font-size:${WkCard.fit(ask, [32, 28, 23, 19, 17])}px">${Meanings.html(ask)}</div>${this.isFlipped ? listen : ''}`;   // İngilizcesi görülünce dinlenebilir
+      box.innerHTML = `<div class="kd-ask" style="font-size:${WkCard.fit(ask, [32, 28, 23, 19, 17])}px">${Meanings.html(ask)}</div>`;   // İngilizcesi arka yüzde, dinleme düğmesi onun yanında (renderArea)
     }
     this.on('fc-say', () => AudioService.speak(word.en));
   }
@@ -2961,16 +2959,7 @@ class FlashcardsGame {
     if (!area) return;
     const entry = this.entry, word = entry.word, s = entry.sentence, top = area.scrollTop;
     const row = (j, body) => `<div class="kd-r" style="--n:${FlashcardsGame.BRANCH[j % 5]};z-index:${40 - j}">${body}</div>`;
-    if (this.view === 'guess') {
-      area.innerHTML = `<form class="kd-form" id="fc-guess" autocomplete="off">
-        <label for="fc-guess-in">${this.toTr ? 'Bu kelime ne demek?' : 'İngilizcesi ne?'}</label>
-        <input id="fc-guess-in" type="text" ${this.toTr ? 'lang="tr"' : 'lang="en"'} autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="fc-guess-go" placeholder="${this.toTr ? 'Türkçesini yazın' : 'İngilizcesini yazın'}">
-        <button type="submit" id="fc-guess-go" disabled>Kontrol et</button></form>`;
-      const form = document.getElementById('fc-guess'), input = document.getElementById('fc-guess-in');
-      form.addEventListener('submit', (e) => { e.preventDefault(); this.guess(input.value); });
-      input.addEventListener('input', () => { document.getElementById('fc-guess-go').disabled = !input.value.trim(); });
-      input.focus();
-    } else if (this.view === 'sent' && s) {
+    if (this.view === 'sent' && s) {
       area.innerHTML = `<div class="kd-list kd-sent ${fresh ? 'new' : ''}">
         ${row(0, `<div class="kd-label"><span>İngilizce cümle</span><button type="button" class="wk-sound" id="wk-sent-say" aria-label="Cümleyi dinle" title="Cümleyi dinle">${this.icon('sound')}</button></div><p class="wk-en" lang="en">${SentenceBank.filled(s)}</p>`)}
         ${row(1, `<div class="kd-label"><span>Türkçe karşılığı</span></div><p class="wk-tr">${TrMark.html(word.tr, s.tr)}</p>`)}</div>`;
@@ -2981,36 +2970,52 @@ class FlashcardsGame {
       const list = (l) => l.map(x => this.relativeRow(x)).join('');
       const branch = (n, color, body) => `<div class="kd-r" style="--n:${color};z-index:${40 - n}">${body}</div>`;
       // Zıddı yoksa her eş anlamlı kendi dalında durur
-      area.innerHTML = `<div class="kd-list kd-syn">${!ant.length
+      area.innerHTML = `<div class="kd-list kd-syn ${fresh ? 'new' : ''}">${!ant.length
         ? syn.map((x, i) => branch(i, FlashcardsGame.BRANCH[i % 4], (i ? '' : head(false)) + this.relativeRow(x))).join('')
         : (syn.length ? branch(0, blue, head(false) + list(syn)) : '') + branch(1, brick, head(true) + list(ant))}</div>`;
     } else {
       const groups = this.groups;
       const mean = (g) => this.toTr ? (Meanings.cut(g, ',') || [g]).map(x => Meanings.part(x)).join(', ') : `<span lang="en">${escapeHtml(g)}</span>`;
+      const say = this.toTr ? '' : `<button type="button" class="wk-sound" id="fc-say" aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
       // Ön yüzde anlam DOM'da da yoktur
-      area.innerHTML = !this.isFlipped ? '' : `${this.msg ? `<p class="kd-msg" role="status">${this.msg}</p>` : ''}
-        <div class="kd-list">${groups.map((g, j) => row(j, `<span class="kd-mean">${mean(g)}</span>`)).join('')}</div>
+      area.innerHTML = !this.isFlipped ? '' : `<div class="kd-list ${fresh ? 'new' : ''}">${groups.map((g, j) => row(j, `<span class="kd-mean">${mean(g)}</span>${j ? '' : say}`)).join('')}</div>
         ${hardWordLearnButtonHtml(word)}`;
+      if (!this.toTr) this.on('fc-say', () => AudioService.speak(word.en));
       if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     }
     area.scrollTop = fresh === true ? 0 : top;
     area.onscroll = () => area.classList.toggle('more', area.scrollHeight - area.clientHeight - area.scrollTop > 6);
-    this.fitSentence();
-    // Cümlenin yazı tipi ilk kez iniyorsa satırlar değişir
-    if (this.view === 'sent' && document.fonts) document.fonts.ready.then(() => { if (!this.closed) this.fitSentence(); });
+    this.fitCard();
+    // Yazı tipi ilk kez iniyorsa satırlar değişir
+    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (!this.closed) this.fitCard(); });
   }
 
-  // İki dilin yazısı aynı boyda, karta sığana kadar birlikte küçülür (en az 16); yine sığmazsa kart içi kayar
-  fitSentence() {
-    const area = document.getElementById('kd-area'), list = area && area.querySelector('.kd-sent');
-    if (list) for (const s of [21, 19.5, 18, 17, 16]) {
-      list.style.setProperty('--s', `${s}px`);
-      if (area.scrollHeight <= area.clientHeight + 1) break;
-    }
-    if (area && area.onscroll) area.onscroll();
+  // Hiçbir şey kesilmesin, üst üste binmesin: kelime kendi yerine sığana kadar küçülür; arka yüz uzunsa önce cümle yazısı
+  // (iki dil birlikte, en az 16), sonra kelimenin yeri daralır (`dar`). Yine sığmazsa kart içi kayar.
+  fitCard() {
+    const area = document.getElementById('kd-area'), head = document.getElementById('kd-head'), card = this.card;
+    if (!area || !head || !card) return;
+    const list = area.querySelector('.kd-sent'), full = () => area.scrollHeight > area.clientHeight + 1;
+    const fits = () => [21, 19.5, 18, 17, 16].some(s => { list.style.setProperty('--s', `${s}px`); return !full(); });
+    const word = () => {
+      const el = head.firstElementChild;
+      if (!el) return;
+      const over = () => head.scrollHeight > head.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, base = el.dataset.px || (el.dataset.px = parseFloat(getComputedStyle(el).fontSize));
+      el.style.fontSize = '';
+      if (!this.toTr) el.style.fontSize = `${base}px`;
+      let px = parseFloat(getComputedStyle(el).fontSize);
+      while (px > 16 && over()) el.style.fontSize = `${px = Math.max(16, px - 2)}px`;
+      card.classList.toggle('uzun', over());   // en küçük yazıyla da sığmayan soru daha çok yer alır
+    };
+    card.classList.remove('dar', 'uzun', 'cumle');
+    word();
+    if (this.isFlipped && (list ? !fits() : full())) { card.classList.add('dar'); card.classList.toggle('cumle', !!list); word(); if (list) fits(); }
+    // Kelime ve Türkçesi yan yana sığmıyorsa Türkçesi alt satıra iner
+    area.querySelectorAll('.kd-w').forEach(w => { w.classList.remove('alt'); if (w.scrollWidth > w.clientWidth + 1) w.classList.add('alt'); });
+    if (area.onscroll) area.onscroll();
   }
 
-  // Düğmeler yerinden oynamaz: üstte ← →, altta (kapalıyken) Tahmin edeyim / (açıkken) Cümlede gör ve Favorilere ekle
+  // Düğmeler yerinden oynamaz: üstte ← →, altta Favorilere ekle (önde tek başına), arkada solunda Cümlede gör
   renderFoot() {
     const foot = document.getElementById('wk-foot'), entry = this.entry;
     if (!foot || !entry) return;
@@ -3021,12 +3026,11 @@ class FlashcardsGame {
       <button type="button" id="mark-known-btn" class="kd-arrow" aria-label="Sıradaki kart" title="Sıradaki (→)">${this.icon('right')}</button>
       ${this.isFlipped
         ? `<button type="button" id="fc-sent-btn" class="wk-dark" aria-pressed="${this.view === 'sent'}" ${entry.sentence ? '' : 'disabled'}>${this.view === 'sent' ? 'Cümleyi gizle' : 'Cümlede gör'}</button>`
-        : `<button type="button" id="fc-guess-btn" class="wk-dark" aria-expanded="${this.view === 'guess'}">${this.view === 'guess' ? 'Vazgeç' : 'Tahmin edeyim'}</button>`}
+        : ''}
       <button type="button" id="fc-star-btn" class="wk-dark ${fav ? 'on' : ''}" aria-pressed="${fav}">${this.icon('star')}<span>${fav ? 'Favorilerde' : 'Favorilere ekle'}</span></button>`;
     this.on('prev-card-btn', () => this.back());
     this.on('mark-known-btn', () => this.next());
-    this.on('fc-guess-btn', () => { this.view = this.view === 'guess' ? 'mean' : 'guess'; this.draw(); this.guard('fc-guess-btn'); });
-    this.on('fc-sent-btn', () => { this.view = this.view === 'sent' ? 'mean' : 'sent'; this.draw(this.view === 'sent'); this.guard('fc-sent-btn'); });
+    this.on('fc-sent-btn', () => this.show(this.view === 'sent' ? 'mean' : 'sent', 'fc-sent-btn'));
     this.on('fc-star-btn', () => { toggleStudyListHandler(entry.word.en); this.renderFoot(); });
     if (had && document.getElementById(had)) document.getElementById(had).focus({ preventScroll: true });
   }
@@ -3047,7 +3051,7 @@ class FlashcardsGame {
     // Sahneye bağlanır: dönerken daralan kartın yanına düşen parmak da sayılır
     WkCard.bind(document.getElementById('wk-scene'), { busy: () => this.busy, flipped: () => true,
       swipe: (right) => { if (!right) this.next(); else if (this.currentIndex) this.back(); else WkCard.pull(0, 0); },
-      tap: () => { if (this.view !== 'guess') this.turn(); } });
+      tap: () => this.turn() });
   }
 
   // Kart kendi ekseninde döner (2D: daralır, yüz değişir, açılır). Ön ↔ arka; yeri ve boyu değişmez.
@@ -3058,15 +3062,16 @@ class FlashcardsGame {
       this.isFlipped = back;
       this.view = 'mean';
       if (back) this.peeked.add(String(this.entry.word.id));
-      else this.msg = '';
       this.draw(true);
-      this.guard(back ? 'fc-sent-btn' : 'fc-guess-btn');
+      this.guard('fc-sent-btn');
+      this.softFoot();
       // Türkçeden İngilizceye: cevap açılınca seslendir
       if (back && this.settings.autoSpeak && !this.toTr) this.speakSoon(this.entry.word);
     };
     if (this.reduced) { swap(); return; }
     const card = this.card;
-    card.classList.remove('kd-in-next', 'kd-in-prev', 'kd-open');
+    card.querySelectorAll('.new').forEach(e => e.classList.remove('new'));   // kd-open kalkınca yeniden oynamasın
+    card.classList.remove('kd-in', 'kd-open');
     card.classList.add('kd-close');
     // Dönerken basılan ← → boşa gitmez: dönüş hemen tamamlanır (next / back çağırır)
     this.pendingTurn = () => {
@@ -3080,50 +3085,6 @@ class FlashcardsGame {
     this.turnTimer = setTimeout(this.pendingTurn, 140);
   }
 
-  // "Tahmin edeyim": yazılan cevap anlamlardan biriyle aynıysa doğrudur. Tutmayan cevaba "yanlış" denmez (eş anlamlı
-  // olabilir): kayıtlı anlam gösterilir, hiçbir şey kaydedilmez, kelime birkaç kart sonra yeniden gelir.
-  claimable() { return true; }   // YDS kartları kapatır: orada kelime zaten "bilmiyorum" denmiş olandır
-
-  guess(value) {
-    const entry = this.entry, word = entry.word, id = String(word.id);
-    const typed = String(value || '').trim().replace(/[.!?]+$/, '').trim();
-    if (this.busy || !typed) return;
-    const same = (x) => foldTr(x).replace(/\s+/g, ' ').trim() === foldTr(typed).replace(/\s+/g, ' ');
-    const ok = this.toTr ? [...meaningSet(word.tr)].some(same) : normEn(typed) === normEn(word.en);
-    const claim = ok && !entry.repeat && !this.peeked.has(id) && this.claimable() && WordProgress.canClaim(word);
-    if (claim) {
-      WordStore.recordSuccess(word.id, 'flashcards', 'known');
-      this.saved.add(id);
-    }
-    if (!ok) {
-      this.missed.add(id);
-      this.requeue();
-    }
-    this.msg = ok
-      ? `<b>✓ Doğru:</b> ${escapeHtml(typed)}${claim ? `. ${WordProgress.KNOWN_DAYS} gün sorulmayacak.` : ''}`
-      : `Siz: <b>${escapeHtml(typed)}</b>. Kayıtlı ${this.toTr ? 'anlamı' : 'kelime'} aşağıda.`;
-    const active = document.activeElement;
-    if (active && active.blur) active.blur();
-    this.turn();
-  }
-
-  // Bu kelime için mevcut karttan sonra bekleyen tekrar var mı?
-  pendingRepeatIndex(id) {
-    for (let i = this.currentIndex + 1; i < this.queue.length; i++) {
-      if (String(this.queue[i].word.id) === id) return i;
-    }
-    return -1;
-  }
-
-  requeue() {
-    const entry = this.entry;
-    if (entry.repeat >= FlashcardsGame.MAX_REPEAT || this.pendingRepeatIndex(String(entry.word.id)) !== -1) return;
-    const at = Math.min(this.queue.length, this.currentIndex + 1 + FlashcardsGame.REPEAT_GAP);
-    this.queue.splice(at, 0, { word: entry.word, dir: entry.dir, repeat: entry.repeat + 1 });
-    const bar = this.root.querySelector('.wk-bar');
-    if (bar) { bar.setAttribute('aria-label', `Kart ${this.currentIndex + 1} / ${this.queue.length}`); bar.querySelector('span').textContent = `${this.currentIndex + 1}/${this.queue.length}`; }
-  }
-
   next() {
     if (this.pendingTurn) this.pendingTurn();
     const entry = this.entry;
@@ -3133,32 +3094,67 @@ class FlashcardsGame {
     // Kart ölçmez: anlamı açılmadan geçilen kelime hiç kaydedilmez
     if (this.peeked.has(id)) {
       this.looked.add(id);
-      if (!entry.repeat) {
-        if (!this.saved.has(id)) { this.saved.add(id); WordStore.recordSuccess(word.id, 'flashcards', 'card'); }
-      } else if (!entry.practiced) {
-        entry.practiced = true;
-        WordStore.recordSuccess(word.id, 'flashcards', 'practice');
-      }
+      if (!this.saved.has(id)) { this.saved.add(id); WordStore.recordSuccess(word.id, 'flashcards', 'card'); }
     }
     updateGameScore(this.knownCount);
 
     const card = this.card;
     const go = () => { this.busy = false; this.advance(); };
     if (!card || this.reduced) { this.flyTimer = setTimeout(go, 120); return; }
-    this.leave('kd-out-next', go);
+    this.leave(-1, go);
   }
 
-  // Sakin geçiş: eski kart kısaca kayıp solar, yenisi aynı yerde belirir. Kartın boyu ve arkadakiler oynamaz.
-  leave(cls, go) {
-    document.getElementById('wk-scene').classList.remove('dragging');
-    this.card.classList.add(cls);
-    this.from = cls === 'kd-out-next' ? 'kd-in-next' : 'kd-in-prev';
-    const pressed = performance.now();
-    this.flyTimer = setTimeout(() => {
-      go();
-      // Koruma basıştan sayılır: çift dokunuş iki kart atlatmaz, yeni kart da fazladan bekletmez
-      if (this.card) this.root.tapGuardAt = pressed;
-    }, 130);
+  // Kesintisiz geçiş: yeni kart hemen altta durur, eski kart onun üstünden 28 px kayıp solar. Arada boşluk kalmaz;
+  // kartın boyu, çubuk ve düğmeler oynamaz.
+  leave(dir, go) {
+    const old = this.card, x = getComputedStyle(old).getPropertyValue('--x').trim() || '0px', side = this.isFlipped;
+    const ghost = old.cloneNode(true), pressed = performance.now();
+    [ghost, ...ghost.querySelectorAll('[id]')].forEach(e => e.removeAttribute('id'));
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
+    ghost.classList.remove('kd-close', 'kd-open', 'kd-in');
+    ghost.classList.add('kd-ghost');
+    ghost.querySelectorAll('.new').forEach(e => e.classList.remove('new'));
+    const scroll = document.getElementById('kd-area').scrollTop;
+    this.from = 'kd-in';
+    go();
+    const scene = document.getElementById('wk-scene');
+    if (!scene || !this.card || this.card === old) return;
+    scene.appendChild(ghost);
+    ghost.querySelector('.kd-area').scrollTop = scroll;
+    this.root.tapGuardAt = pressed;
+    if (side) this.softFoot();
+    const end = () => ghost.remove();
+    ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' });
+    ghost.animate([{ transform: `translateX(${x})` }, { transform: `translateX(calc(${x} ${dir < 0 ? '-' : '+'} 28px))` }],
+      { duration: FlashcardsGame.MOVE, easing: FlashcardsGame.EASE, fill: 'forwards' }).finished.then(end, end);
+  }
+
+  // Alttaki ikinci sıra yüz değişince birden değil, kartla birlikte yumuşakça değişir
+  softFoot() {
+    if (this.reduced) return;
+    document.querySelectorAll('#wk-foot .wk-dark').forEach(b => b.animate([{ opacity: .25 }, { opacity: 1 }], { duration: FlashcardsGame.MOVE, easing: FlashcardsGame.EASE }));
+  }
+
+  // Arka yüzde görünüm değişince (anlam / cümle / eş anlamlı) kelime yerinden zıplamaz, yeni yerine kayar; içerik solarak gelir
+  show(view, id) {
+    const spots = () => [...document.querySelectorAll('#kd-head > *')].map(e => ({ e, r: e.getBoundingClientRect() }));
+    const from = spots();
+    this.view = view;
+    this.card.classList.remove('kd-in', 'kd-open');
+    this.draw(true);
+    this.guard(id);
+    if (this.reduced) return;
+    const head = document.getElementById('kd-head');
+    spots().forEach(({ e, r: b }, n) => {
+      const a = from[n] && from[n].r;
+      if (!a || !a.width || !b.width) return;
+      const k = a.height / b.height || 1, dx = a.left - b.left, dy = a.top - b.top;
+      if (Math.abs(dx) + Math.abs(dy) <= 1 && Math.abs(k - 1) <= .02) return;
+      head.style.overflow = 'visible';   // kayarken kesilmesin
+      const end = () => { head.style.overflow = ''; };
+      e.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: FlashcardsGame.MOVE, easing: FlashcardsGame.EASE }).finished.then(end, end);
+    });
   }
 
   back() {
@@ -3166,8 +3162,7 @@ class FlashcardsGame {
     if (this.busy || this.currentIndex === 0) return;
     const go = () => { this.busy = false; this.currentIndex--; this.render(); };
     if (!this.card || this.reduced) { this.currentIndex--; this.render(); return; }
-    this.busy = true;
-    this.leave('kd-out-prev', go);
+    this.leave(1, go);
   }
 
   advance() {
@@ -3212,24 +3207,18 @@ class FlashcardsGame {
     const words = [];
     const seen = new Set();
     this.queue.forEach(e => { const id = String(e.word.id); if (!seen.has(id)) { seen.add(id); words.push(e.word); } });
-    const isHard = (w) => this.missed.has(String(w.id));
-    const hard = words.filter(isHard);
     const { moved, dueSoon } = this.progressSummary(words);
-    const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
-      ${isHard(w) ? '<em>Tahmin tutmadı</em>' : ''}</div>`;
+    const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>`;
     const ok = this.frame('<h1 class="wk-mid wk-title">Deste bitti</h1>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
       <div class="wk-page wk-end">
         <div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>
-        <dl>${hard.length ? `<div><dt>Tahmini tutmayan</dt><dd>${hard.length}</dd></div>` : ''}<div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
+        <dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
         <h2>Bu destedeki kelimeler</h2>
-        <div class="wk-rows">${hard.map(row).join('')}${words.filter(w => !isHard(w)).map(row).join('')}</div>
+        <div class="wk-rows">${words.map(row).join('')}</div>
         <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>
-      </div>`, hard.length
-      ? `<button type="button" id="fc-new-deck" class="wk-dark">Yeni deste</button><button type="button" id="fc-retry-hard" class="wk-main">Tekrar et (${hard.length})</button>`
-      : '<button type="button" id="fc-new-deck" class="wk-main">Yeni deste</button>');
+      </div>`, '<button type="button" id="fc-new-deck" class="wk-main">Yeni deste</button>');
     if (!ok) return;
-    this.on('fc-retry-hard', () => this.restart(shuffleArray(hard.slice()), { skipSetup: true }));
     this.on('fc-new-deck', () => this.restart(null, { skipSetup: true }));
     this.on('fc-settings', () => this.restart(null, {}));
   }

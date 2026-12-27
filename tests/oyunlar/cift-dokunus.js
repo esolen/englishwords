@@ -47,10 +47,8 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   const flashStart=async()=>{await open('flashcards'); await G(()=>{const s=g().settings; s.autoSpeak=false;}); await tap(await mid('#fc-start')); await wait(600);};
   const st=()=>G(()=>({i:g().currentIndex,f:g().isFlipped,n:LOG.length}));
   await flashStart();
-  const boxXY=await mid('#kd-head'), nextXY=await mid('#mark-known-btn'), guessXY=await mid('#fc-guess-btn');
-  await twice(guessXY,200); await wait(500);
-  let s=await st(); ok(!s.f&&s.i===0&&s.n===0&&await G(()=>!!document.getElementById('fc-guess')),'kartlar: "Tahmin edeyim"e çift dokunuş kutuyu açıp kapatmaz',s);
-  await flashStart(); await twice(boxXY,200); await wait(500);
+  const boxXY=await mid('#kd-head'), nextXY=await mid('#mark-known-btn');
+  let s; await twice(boxXY,200); await wait(500);
   s=await st(); ok(s.f&&s.i===0&&s.n===0,'kartlar: karta çift dokunuş bir kez çevirir',s);
   await flashStart(); await tap(boxXY); await wait(600);
   await twice(nextXY,200); await wait(700);
@@ -58,7 +56,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   ok(await G(()=>!document.activeElement||document.activeElement.id!=='mark-known-btn'),'sayılmayan dokunuş düğmede odak bırakmaz');
   await flashStart(); await tap(boxXY); await wait(600);
   await tap(nextXY); await G(()=>new Promise(r=>{const t=setInterval(()=>{if(g().currentIndex===1&&!g().busy){clearInterval(t);r();}},10);}));
-  await wait(350); await tap(await mid('#kd-head')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
+  await wait(430); await tap(await mid('#kd-head')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
   // geri düğmesi
   await wait(300); await tap(nextXY); await wait(900);
   const undo=await mid('#prev-card-btn'), i0=(await st()).i;

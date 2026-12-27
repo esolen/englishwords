@@ -574,13 +574,11 @@ class YdsCardsGame extends FlashcardsGame {
   constructor(words, opts) { super(words || [], opts || { skipSetup: true }); this.skipSetup = true; }
   init(opts) { if (opts && opts.words) this.sourceWords = opts.words.slice(); super.init(); }
   pickDir() { return 'en-tr'; }           // ilk tanışma her zaman İngilizceden
-  claimable() { return false; }           // "bilmiyorum" denmiş kelime
   restart(words) { this.destroy(); currentGameInstance = new YdsCardsGame(words); currentGameInstance.init(); }
   renderComplete() {
     super.renderComplete();
     ['fc-settings', 'fc-new-deck'].forEach(id => $(id)?.remove());
-    const again = $('fc-retry-hard'), foot = document.querySelector('#wk .wk-foot');
-    if (again) again.className = 'wk-dark';
+    const foot = document.querySelector('#wk .wk-foot');
     if (!foot) return;
     foot.insertAdjacentHTML('beforeend', '<button type="button" class="wk-main" id="yds-next">Sorulara geç</button>');
     $('yds-next').addEventListener('click', () => {
