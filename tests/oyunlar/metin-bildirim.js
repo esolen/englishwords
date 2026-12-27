@@ -86,7 +86,7 @@ function tara(){
   await G(()=>{window.scrollTo(0,0); currentGameInstance.startQuiz();}); await bekle(500);
   iyi(await kesisen('.mq-opt, .mq-top button',UZUN),'Kolaydan Zora testi 320x568');
   await G(()=>closeGame()); await bekle(300);
-  await G(()=>{launchGame('flashcards'); currentGameInstance.startDeck(); currentGameInstance.flip();}); await bekle(500);
+  await G(()=>{launchGame('flashcards'); currentGameInstance.startDeck(); currentGameInstance.turn(); currentGameInstance.pendingTurn&&currentGameInstance.pendingTurn();}); await bekle(500);
   iyi(await kesisen('.wk-foot button, .wk-top button',UZUN),'Kelime Kartları');
   await G(()=>closeGame()); await bekle(300);
   await G(()=>{launchGame('multiple-choice'); currentGameInstance.start();}); await bekle(600);

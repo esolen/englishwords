@@ -29,7 +29,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.restart(null,{skipSetup:true}); launchGame('time-attack');}); await p.waitForTimeout(250); await geri(); s=await st();
   ok(!s.oyun&&s.ana&&s.n<=n0+1,'oyundan oyuna geçince tek geri yeter',s);
   // geri tuşuyla çıkışta verilmiş cevap kaybolmaz
-  const k=await p.evaluate(()=>{launchGame('flashcards'); const g=currentGameInstance; g.startDeck(); const w=g.entry.word; g.flip(); g.next(); return WordProgress.key(w);}); await geri();
+  const k=await p.evaluate(()=>{launchGame('flashcards'); const g=currentGameInstance; g.startDeck(); const w=g.entry.word; g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); return WordProgress.key(w);}); await geri();
   ok(await p.evaluate(k=>WordProgress.map.has?WordProgress.map.get(k).seen>0:WordProgress.map[k].seen>0,k),'geri tuşuyla çıkınca verilen cevap durur');
   await p.reload(); await p.waitForTimeout(800); await p.evaluate(()=>launchGame('flashcards')); await p.waitForTimeout(200); await geri(); s=await st();
   ok(!s.oyun&&s.ana,'sayfa yenilendikten sonra da çalışır',s);

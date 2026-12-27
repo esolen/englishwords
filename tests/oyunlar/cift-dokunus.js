@@ -47,18 +47,18 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   const flashStart=async()=>{await open('flashcards'); await G(()=>{const s=g().settings; s.autoSpeak=false;}); await tap(await mid('#fc-start')); await wait(600);};
   const st=()=>G(()=>({i:g().currentIndex,f:g().isFlipped,n:LOG.length}));
   await flashStart();
-  const boxXY=await mid('[data-j="0"]'), nextXY=await mid('#mark-known-btn'), guessXY=await mid('#fc-guess-btn');
+  const boxXY=await mid('#kd-head'), nextXY=await mid('#mark-known-btn'), guessXY=await mid('#fc-guess-btn');
   await twice(guessXY,200); await wait(500);
   let s=await st(); ok(!s.f&&s.i===0&&s.n===0&&await G(()=>!!document.getElementById('fc-guess')),'kartlar: "Tahmin edeyim"e çift dokunuş kutuyu açıp kapatmaz',s);
   await flashStart(); await twice(boxXY,200); await wait(500);
-  s=await st(); ok(s.f&&s.i===0&&s.n===0&&await G(()=>g().open.size===1),'kartlar: anlam kutusuna çift dokunuş yalnızca bir anlam açar',s);
+  s=await st(); ok(s.f&&s.i===0&&s.n===0,'kartlar: karta çift dokunuş bir kez çevirir',s);
   await flashStart(); await tap(boxXY); await wait(600);
   await twice(nextXY,200); await wait(700);
   s=await st(); ok(s.i===1&&!s.f&&s.n===1,'kartlar: → düğmesine çift dokunuş tek kart ilerler',s);
   ok(await G(()=>!document.activeElement||document.activeElement.id!=='mark-known-btn'),'sayılmayan dokunuş düğmede odak bırakmaz');
   await flashStart(); await tap(boxXY); await wait(600);
   await tap(nextXY); await G(()=>new Promise(r=>{const t=setInterval(()=>{if(g().currentIndex===1&&!g().busy){clearInterval(t);r();}},10);}));
-  await wait(350); await tap(await mid('[data-j="0"]')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
+  await wait(350); await tap(await mid('#kd-head')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
   // geri düğmesi
   await wait(300); await tap(nextXY); await wait(900);
   const undo=await mid('#prev-card-btn'), i0=(await st()).i;
@@ -67,7 +67,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   await flashStart(); await p.keyboard.press(' '); await p.keyboard.press('ArrowRight'); await wait(700);
   s=await st(); ok(s.i===1&&s.n===1,'kartlar: klavye hemen çalışır',s);
   await wait(300);   // yeni kartın koruması geçsin
-  await tap(await mid('[data-j="0"]')); await wait(50);
+  await tap(await mid('#kd-head')); await wait(50);
   const sc=await p.locator('#wk-scene').boundingBox(), y=sc.y+sc.height*0.7;
   await p.mouse.move(320,y); await p.mouse.down(); await p.mouse.move(60,y,{steps:4}); await p.mouse.up(); await wait(700);
   s=await st(); ok(s.i===2&&s.n===2,'kartlar: açtıktan hemen sonra kaydırma çalışır',s);

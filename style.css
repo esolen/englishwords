@@ -430,13 +430,20 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 /* Kelime Kartları "kelimenin dalları": kart altın oranlı (boyu FlashcardsGame.size), kelime üstte, anlamlar renkli dallarda */
 @font-face { font-family: 'Literata'; src: url('vendor/literata-latin-ext.woff2') format('woff2'); font-weight: 200 900; font-display: swap; unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1E9F, U+20A0-20C0; }
 @font-face { font-family: 'Literata'; src: url('vendor/literata-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02DC, U+2000-206F, U+20AC, U+2122; }
-.kd-scene { margin: 8px 20px 13px; }
+.kd-scene { margin: 8px 20px 31px; }   /* alttaki deste 18px iner: düğmelere 13px kalır */
 /* Boy değişimi canlandırılmaz (ekran sarsılıyor gibi görünüyordu); yalnızca kart kayar ve solar */
 .kd-scene .wk-next, .kd-scene .wk-card.kd { transition: none; }
-.kd-scene .wk-card.kd { transition: transform .13s ease-in, opacity .13s linear; }
-.kd-scene .wk-card.kd.dragging { transition: none; }
-.wk-card.kd.kd-out-next { transform: translateX(-28px); opacity: 0; }
-.wk-card.kd.kd-out-prev { transform: translateX(28px); opacity: 0; }
+/* Yalnızca yana kayar: aşağı inip düğmelerin üstüne gelmez, eğilmez */
+.kd-scene .wk-card.kd { transform: translateX(var(--x, 0px)); transition: transform .16s ease-out, opacity .13s linear; }
+.kd-scene { touch-action: pan-y; }
+.kd-scene.dragging .wk-card.kd { transition: none; cursor: grabbing; }
+.kd-scene .wk-card.kd.kd-out-next { transform: translateX(calc(var(--x, 0px) - 28px)); opacity: 0; }
+.kd-scene .wk-card.kd.kd-out-prev { transform: translateX(calc(var(--x, 0px) + 28px)); opacity: 0; }
+/* Çevirme */
+.wk-card.kd.kd-close { animation: kd-close .14s cubic-bezier(.4,0,1,1) forwards; }
+.wk-card.kd.kd-open { animation: kd-open .22s cubic-bezier(0,0,.2,1); }
+@keyframes kd-close { to { transform: scaleX(.02); } }
+@keyframes kd-open { from { transform: scaleX(.02); } }
 .wk-card.kd.kd-in-next { animation: kd-next .2s cubic-bezier(.2,0,0,1) backwards; }
 .wk-card.kd.kd-in-prev { animation: kd-prev .2s cubic-bezier(.2,0,0,1) backwards; }
 @keyframes kd-next { from { opacity: 0; transform: translateX(28px); } }
@@ -454,13 +461,19 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .kd-ask { width: 100%; font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .kd-area { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 4px 13px 13px; }
 .kd-area > * { flex: none; }
+/* Ön yüz: yalnızca kelime, kartın ortasında */
+.kd.front .kd-top { flex: 1; }
+.kd.front .kd-head { justify-content: center; text-align: center; }
+.kd.front .kd-area, .kd.front .kd-syn-btn, .kd:not(.front) .kd-turn-btn, .kd.guess .kd-turn-btn { display: none; }
+.kd-turn-btn { flex: none; align-self: center; min-width: 48px; min-height: 48px; margin-bottom: 10px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--soluk); font-size: 15px; font-weight: 600; }
+/* Tahmin: kelime üstte, kutu hemen altında (telefon klavyesi örtmesin) */
+.kd.front.guess .kd-top { flex: 0 0 34%; }
+.kd.front.guess .kd-area { display: flex; }
 /* aşağıda devamı varsa alt kenar solar */
 .kd-area.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
 .kd-area > .kd-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding-left: 46px; position: relative; overflow: clip; overflow-clip-margin: 0; }
-.kd-r { position: relative; flex: 1 0 auto; max-height: 170px; min-height: 55px; width: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 14px; background: #fff; text-align: left; color: inherit; }
+.kd-r { position: relative; flex: 1 0 auto; max-height: 112px; min-height: 55px; width: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 14px; background: #fff; text-align: left; color: inherit; }
 .kd-r::before { content: ""; position: absolute; box-sizing: border-box; left: -32px; width: 32px; height: 600px; bottom: calc(50% - 2px); border: solid var(--n); border-width: 0 0 4px 4px; border-bottom-left-radius: 18px; pointer-events: none; }
-button.kd-r.x { background: none; border: 2px dashed var(--cizgi); font-size: 16px; font-weight: 600; color: var(--soluk); }
-button.kd-r.x::before { left: -34px; }
 .kd-mean { font-size: 22px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
 .kd-mean .mn-e { display: block; border: 0; padding: 0; margin: 0; background: none; text-align: left; font-style: normal; font-size: 15px; font-weight: 500; color: var(--soluk); }
 .kd-mean .mn-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -485,19 +498,21 @@ button.kd-r.x::before { left: -34px; }
 .kd-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: #2f679f; }
 .kd-r + .kd-r .kd-label { color: #2f7248; min-height: 26px; }
 .kd-label .wk-sound { width: 44px; height: 44px; margin: -10px -12px -10px 0; color: var(--murekkep); }
-.wk .kd-sent .wk-en, .wk .kd-sent .wk-tr { margin: 0; padding: 0; font-family: 'Literata', Georgia, serif; font-size: 21px; font-weight: 500; line-height: 1.45; text-wrap: balance; overflow-wrap: anywhere; }
+.wk .kd-sent .wk-en, .wk .kd-sent .wk-tr { margin: 0; padding: 0; font-family: 'Literata', Georgia, serif; font-size: var(--s, 21px); font-weight: 500; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
 .wk .kd-sent .wk-tr { color: var(--soluk); }
-.kd-sent .wk-en b { font-weight: 700; padding: 0 2px; margin: 0 -2px; border-radius: 4px; background: linear-gradient(var(--kalem), var(--kalem)) no-repeat 0 75% / 100% 72%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.kd-list.new .kd-r { animation: kd-in .4s cubic-bezier(.2,0,0,1) backwards; }
-.kd-list.new .kd-r + .kd-r { animation-delay: .95s; }
-.kd-list.new .wk-en b { animation: kd-kalem .6s .4s cubic-bezier(.4,0,.2,1) backwards; }
-.kd-r.new { animation: kd-in .3s cubic-bezier(.2,0,0,1) backwards; }
-@keyframes kd-in { from { opacity: 0; transform: translateY(-14px); } }
+.kd-sent .wk-en b, .kd-sent .wk-tr b { font-weight: 700; padding: 0 2px; margin: 0 -2px; border-radius: 4px; background: linear-gradient(var(--kalem), var(--kalem)) no-repeat 0 75% / 100% 72%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.kd-list.new .kd-r { animation: kd-in .26s cubic-bezier(.2,0,0,1) backwards; }
+.kd-list.new .kd-r + .kd-r { animation-delay: .18s; }
+.kd-list.new .wk-en b { animation: kd-kalem .45s .3s cubic-bezier(.4,0,.2,1) backwards; }
+.kd-sent .wk-tr b { color: var(--murekkep); }
+.kd-list.new .wk-tr b { animation: kd-kalem .45s .55s cubic-bezier(.4,0,.2,1) backwards; }
+@keyframes kd-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes kd-kalem { from { background-size: 0% 72%; } }
-.kd-form { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 8px; }
+.kd-form { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 0 8px; }
 .kd-form label { font-size: 17px; font-weight: 700; }
 .kd-form input { width: 100%; min-width: 0; height: 55px; flex: none; border: 2px solid var(--cizgi); border-radius: 13px; background: #fff; color: var(--murekkep); font: 600 18px Inter, system-ui, sans-serif; padding: 0 14px; user-select: text; -webkit-user-select: text; }
 .kd-form button { min-height: 55px; border-radius: 13px; background: var(--hs-zemin); color: #fff; font-weight: 700; font-size: 17px; }
+.kd-form button:disabled { opacity: .45; }
 .wk .wk-foot.kd-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wk .kd-foot button { min-width: 0; min-height: 55px; padding: 0 4px; border-radius: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .kd-foot .kd-arrow { background: var(--hs-vurgu); color: var(--hs-zemin); }
@@ -506,14 +521,13 @@ button.kd-r.x::before { left: -34px; }
 .kd-arrow svg { width: 30px; height: 30px; }
 .kd-foot #fc-star-btn.on svg { fill: currentColor; }
 @media (max-width: 374px) {
-  .kd-scene { margin: 6px 14px 8px; }
+  .kd-scene { margin: 6px 14px 26px; }
   .wk .wk-foot.kd-foot { gap: 8px; padding: 0 14px 10px; }
   .wk .kd-foot button { font-size: 14px; min-height: 50px; gap: 6px; }
   .kd-top { padding: 12px 14px 4px; }
   .kd-area { padding: 2px 8px 8px; }
   .kd-mean { font-size: 19px; }
   .kd-area > .kd-list { gap: 6px; }
-  .wk .kd-sent .wk-en, .wk .kd-sent .wk-tr { font-size: 16px; line-height: 1.35; }
   .kd-label { font-size: 12.5px; }
   .kd-list.kd-syn .kd-r { padding: 8px 12px; }
   .kd-h { gap: 8px; }
@@ -521,7 +535,23 @@ button.kd-r.x::before { left: -34px; }
   .kd-h p { font-size: 13px; }
   .kd-w { font-size: 16px; gap: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .wk-card.kd, .kd-r.new, .kd-list.new .kd-r, .kd-list.new .wk-en b { animation: none !important; } }
+/* Kısa pencere (dizüstü): cümlenin iki dili birlikte sığsın */
+@media (max-height: 720px) {
+  .kd:not(.front) .kd-top { flex-basis: 30%; }
+  .kd-list.kd-sent .kd-r { padding: 6px 14px; }
+}
+/* Yan tutulan telefon: kelime solda, anlamlar sağda; düğmeler tek sıra */
+@media (max-height: 480px) and (min-width: 560px) {
+  .wk-in:has(.kd-scene) { max-width: 780px; }
+  .wk .wk-foot.kd-foot { grid-template-columns: repeat(4, 1fr); padding-bottom: 10px; }
+  .wk .kd-foot button { min-height: 48px; font-size: 14.5px; }
+  .kd-scene { margin-bottom: 26px; }
+  .wk-card.kd:not(.front), .wk-card.kd.front.guess { display: grid; grid-template-columns: 38% 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .kd:not(.front) .kd-area, .kd.front.guess .kd-area { grid-column: 2; grid-row: 1 / 3; padding-top: 12px; }
+  .kd-syn-btn { grid-column: 1; grid-row: 2; justify-self: center; }
+  .kd-top { padding: 12px 18px 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .wk-card.kd, .kd-list.new .kd-r, .kd-list.new .wk-en b, .kd-list.new .wk-tr b { animation: none !important; } }
 
 .wk-foot { flex: none; display: flex; gap: 10px; padding: 0 20px 20px; }
 .wk-foot button { flex: 1; min-height: 60px; border-radius: 14px; font-weight: 800; font-size: 19px; }

@@ -58,7 +58,7 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   await G(()=>closeGame()); await p.waitForTimeout(450); ok(await p.isVisible('[data-yds=more]'),'teklif düğmesi görünür'); await p.screenshot({path:OUT+'yds-4-kart.png',fullPage:true});
   // kartlar → sorular
   await p.click('[data-yds=go]'); await p.waitForSelector('#wk'); ok(await G(()=>currentGameInstance.constructor.name==='YdsCardsGame'&&currentGameInstance.queue.length===10&&!currentGameInstance.claimable()),'10 öğrenme kartı'); await p.waitForTimeout(700); await p.screenshot({path:OUT+'yds-5-kart.png'});
-  await G(async()=>{const g=currentGameInstance; for(let i=0;i<60&&g.card;i++){g.busy=false; if(!g.isFlipped)g.flip(); g.busy=false; g.next(); await new Promise(r=>setTimeout(r,650));}});
+  await G(async()=>{const g=currentGameInstance; for(let i=0;i<60&&g.card;i++){g.busy=false; if(!g.isFlipped)g.turn(); g.pendingTurn&&g.pendingTurn(); g.busy=false; g.next(); await new Promise(r=>setTimeout(r,650));}});
   await p.waitForSelector('#yds-next'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-6-deste.png'}); q=await plan(); ok(q.step==='soru'&&q.n.o===0,'kart görmek öğrenmek sayılmaz',q);
   await p.click('#yds-next'); await p.waitForFunction(()=>currentGameInstance&&currentGameInstance.constructor.name==='YdsReviewGame'&&currentGameInstance.phase!=='intro'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'yds-7-soru.png'});
   ok(await G(()=>currentGameInstance.queue.length===10&&WordStore.getWords().length===10),'soruda yalnızca o 10 kelime');

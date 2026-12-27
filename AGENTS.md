@@ -552,13 +552,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`). **Kart açık renklidir, rengi kelimenin seviyesine göredir** (`[data-level]`; bilinmeyen = 2), "Seviye N" yazısı kalır. `#wk` `position: fixed`;
   `main` `:has(.wk)` ile üst menünün önüne alınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
-- **Kart ekranı KAPLAMAZ, bütün kartlar aynı boydadır:** boy = genişlik x 1,618 (altın oran; kullanıcı isteği), yer yetmezse sahneye kadar. Kelime üst %38,2'de, anlamlar altında **dallar** olarak durur
-  (renkli L bağlantıları). Sığmayan içerik kart içinde kayar (`.kd-area`, `touch-action: pan-y`).
-- **Anlamlar kapalı kutularda gelir** ("Anlamı için dokunun / İkinci anlamı…"); her `;` grubu ayrı dal. Karta dokunmak sıradaki kutuyu, kutuya dokunmak onu açar; Boşluk/Enter hepsini açar/kapatır.
-  Hiçbir anlam kısaltılmaz (`Meanings.cut` yalnızca görünüm). TR→EN'de dal İngilizce kelimedir; açılmadan İngilizce hiçbir yerde yoktur ve ses çalmaz.
-- **Düğmeler 2x2, hepsi aynı boyda, yerleri değişmez:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta "Tahmin edeyim"/"Vazgeç" (kapalıyken) ya da "Cümlede gör"/"Cümleyi gizle" (açıkken)
+- **Kart ekranı KAPLAMAZ, bütün kartlar aynı boydadır:** boy = genişlik x 1,618 (altın oran; kullanıcı isteği), yer yetmezse sahneye kadar. Arkadaki deste düğmelere binmez (`.kd-scene` alt boşluğu). Tasarım dik telefon içindir.
+- **Kartın iki yüzü vardır (kullanıcı isteği):** önde yalnızca kelime ve "Tahmin edeyim"; karta dokununca ya da çift dokununca (bir kez) döner (`turn`, 2D daralma), arkada bütün anlamlar **dallar** hâlinde ve "Cümlede gör". "Anlamını gör" düğmesi, kapalı anlam kutuları ve ön yüzde anlamla ilgili yazı EKLENMEZ.
+  Her `;` grubu ayrı dal; hiçbir anlam kısaltılmaz. TR→EN'de dal İngilizce kelimedir; çevrilmeden İngilizce hiçbir yerde yoktur ve ses çalmaz. Bu düzen yalnızca Kelime Kartları'ndadır (kullanıcı: diğerlerinde farklı şeyler yapılacak).
+- **Düğmeler 2x2, hepsi aynı boyda, yerleri değişmez:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta "Tahmin edeyim"/"Vazgeç" (önde) ya da "Cümlede gör"/"Cümleyi gizle" (arkada)
   ve "Favorilere ekle"/"Favorilerde". "Biliyorum / Zorlandım", "Sıradaki" yazısı ve "Tekrar göster" **kaldırıldı**, geri getirmeyin. → her zaman ilerler; sola kaydırma = sıradaki, sağa = önceki.
-- **Cümle görünümü:** anlamların yerine iki dal ("İngilizce cümle" / "Türkçe karşılığı", aynı boyda Literata, OFL, `vendor/literata-*`); kelimenin üstünden fosforlu kalem geçer (seviye rengi). Cümle yoksa düğme kapalı.
+- **Cümle görünümü (arka yüz):** anlamların yerine iki dal ("İngilizce cümle" / "Türkçe karşılığı", aynı boyda Literata, OFL, `vendor/literata-*`; sığana kadar birlikte küçülür, `fitSentence`). Fosforlu kalem hem kelimenin hem **Türkçe karşılığının** üstünden geçer:
+  `TrMark` anlamları cümlede ekli hâliyle arar (listede ~%97); emin değilse hiçbir yer boyanmaz. Cümle yoksa düğme kapalı.
 - **Tahmin:** yazı kutusu (mikrofon düğmesi YOK; klavyeninki kullanılır). Anlamlardan biri (Türkçe harf farkı sayılmaz) ya da TR→EN'de İngilizcesi doğruysa "✓ Doğru"; hiç görülmemiş kelimede `known` (30 gün).
   Tutmazsa suçlanmaz ve **hiçbir şey kaydedilmez**, anlam açılır, kelime 4 kart sonra tekrar gelir (en çok 3). Anlamı bir kez görülen (`peeked`) kelime tahminle atlanamaz.
 - **Kart ölçmez:** anlamı açılıp geçilen kart `card` (yeni kelime Tanıdık; aşama düşmez, Zorlu değişmez), tekrar gelişinde `practice`. Açılmadan geçilen kart hiçbir şey kaydetmez. Geri dönmek ikinci kez kaydettirmez (`saved`).
@@ -566,7 +566,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Çift dokunuş koruması basıştan sayılır; değişen düğme `guard(id)` ile korunur, ← → bekletilmez.
 - **Eş / zıt anlamlılar** (kullanıcı seçti: "işaret ve not"): kartın altındaki sabit bağlantı (`#fc-syn-btn`, yeri baştan ayrılır) anlamların yerine iki dal açar: mavi ≈ "Anlamı yakın olan kelimeler", kiremit ↔ "Anlamı ters olan kelimeler". Satırda İngilizcesi ve Türkçesinin tamamı aynı boyda;
   Türkçesi listede yoksa UYDURULMAZ, yalnız İngilizcesi yazar. Zıddı yoksa her eş anlamlı ayrı dalda, ikisi de yoksa bağlantı yok. Zorlu kelimede açık kartta "Zorlu listesinden çıkar".
-- Klavye: Boşluk/Enter aç-kapa, → sıradaki, ← / B önceki, S dinle. Yazı kutusundayken, basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
+- Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Yazı kutusundayken, basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
 - `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu, Kolaydan Zora ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
 - Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte bilgi yargısı yazılmaz; tahmini tutmayanlar "Tekrar et".

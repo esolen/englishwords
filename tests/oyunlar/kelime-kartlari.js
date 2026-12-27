@@ -9,8 +9,8 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
   await page.waitForTimeout(200);
   return {page,errs};}
-// Kelime Kartları "kelimenin dalları": anlamlar kapalı kutularda, karta dokununca açılır; altta ← → , Tahmin edeyim / Cümlede gör, Favorilere ekle.
-const W=(p)=>p.evaluate(()=>{const g=currentGameInstance, e=g.queue[g.currentIndex]; return {idx:g.currentIndex, len:g.queue.length, en:e&&e.word.en, tr:e&&e.word.tr, id:e&&String(e.word.id), rep:e&&e.repeat, known:g.knownCount, flipped:g.isFlipped, open:g.open&&g.open.size, view:g.view};});
+// Kelime Kartları: önde kelime ve "Tahmin edeyim"; karta dokununca (çift dokunuş da) döner, arkada anlamlar dallarda ve "Cümlede gör".
+const W=(p)=>p.evaluate(()=>{const g=currentGameInstance, e=g.queue[g.currentIndex]; return {idx:g.currentIndex, len:g.queue.length, en:e&&e.word.en, tr:e&&e.word.tr, id:e&&String(e.word.id), rep:e&&e.repeat, known:g.knownCount, flipped:g.isFlipped, view:g.view};});
 const ready=(p)=>p.waitForFunction(()=>!currentGameInstance.busy);
 const box=(p)=>p.locator('#wk-scene').boundingBox();
 const swipe=async(p,dx)=>{await p.waitForTimeout(450); const b=await box(p), x=b.x+b.width/2, y=b.y+b.height*0.2; await p.mouse.move(x,y); await p.mouse.down(); await p.mouse.move(x+dx,y,{steps:8}); await p.mouse.up(); await p.waitForTimeout(200); await ready(p);};
@@ -46,10 +46,10 @@ async function masaustu(b){
   await IZLE(page);
   await page.click('#fc-start'); await page.waitForTimeout(600);
   let s=await W(page);
-  const f=await page.evaluate(()=>{const q=(x)=>document.querySelector(x), g=currentGameInstance, lv=g.levelOf(g.entry.word); return {word:q('#kd-head .wk-word').textContent, boxes:document.querySelectorAll('.kd-r.x').length, groups:g.groups.length, first:q('.kd-r.x').textContent, all:q('.kd-area').textContent, top:q('.kd-top').textContent, lv, card:q('#wk-card').dataset.level, next:document.querySelectorAll('.wk-next').length, bar:q('.wk-bar').textContent.trim(), foot:[...document.querySelectorAll('.wk-foot button')].map(b=>b.textContent.trim()||b.getAttribute('aria-label')), prev:q('#prev-card-btn').disabled, meaning:g.entry.word.tr};});
+  const f=await page.evaluate(()=>{const q=(x)=>document.querySelector(x), g=currentGameInstance, lv=g.levelOf(g.entry.word); return {word:q('#kd-head .wk-word').textContent, front:q('#wk-card').classList.contains('front'), hint:q('#fc-turn-btn').textContent.trim(), rows:document.querySelectorAll('.kd-r').length, all:q('#wk-card').innerText, top:q('.kd-top').textContent, lv, card:q('#wk-card').dataset.level, next:document.querySelectorAll('.wk-next').length, bar:q('.wk-bar').textContent.trim(), foot:[...document.querySelectorAll('.wk-foot button')].map(b=>b.textContent.trim()||b.getAttribute('aria-label')), prev:q('#prev-card-btn').disabled, meaning:g.entry.word.tr};});
   ok(s.len===10&&f.bar==='1/10'&&f.next===2,'deste 10 kart, üstte çubuk ve sayı, arkada 2 kart',{s,f});
   ok(await page.evaluate(()=>{const e=currentGameInstance.queue.map(x=>x.word.en.toLowerCase()); return new Set(e).size===e.length;}),'destede aynı kelime iki kez yok');
-  ok(f.word===s.en&&f.boxes===f.groups&&f.first==='Anlamı için dokunun'&&!f.all.includes(f.meaning),'kapalı kart: kelime ve anlam sayısı kadar boş kutu, anlam görünmez',f);
+  ok(f.word===s.en&&f.front&&f.rows===0&&f.hint==='Karta dokunun'&&!f.all.includes(f.meaning)&&!/[Aa]nlam/.test(f.all),'ön yüz: yalnızca kelime; anlam ve "anlam" yazısı yok',f);
   ok(f.top.includes('Seviye '+f.lv)&&Number(f.card)===f.lv&&!/Fiil|İsim|Sıfat|Zarf|Bağlaç|Edat/.test(f.top),'seviye yazılı, kelime türü YOK',f);
   ok(f.foot.join('|')==='Önceki kart|Sıradaki kart|Tahmin edeyim|Favorilere ekle'&&f.prev,'altta dört düğme; ilk kartta ← kapalı',f.foot);
   const olcu=()=>page.evaluate(()=>{const s=document.getElementById('wk-scene').getBoundingClientRect(), c=document.getElementById('wk-card').getBoundingClientRect(); return {oran:c.height/c.width, h:Math.round(c.height), w:Math.round(c.width), sh:Math.round(s.height), boylar:[...document.querySelectorAll('.wk-foot button')].map(b=>b.offsetWidth+'x'+b.offsetHeight)};});
@@ -59,7 +59,7 @@ async function masaustu(b){
   const cols=await page.evaluate(()=>{const c=document.getElementById('wk-card'), k=c.dataset.level;
     const rgb=(v)=>v.match(/[\d.]+/g).slice(0,3).map(Number), lum=(v)=>rgb(v).map(x=>{x/=255; return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);
     const cr=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((m,n)=>n-m); return (x+.05)/(y+.05);}, zemin=getComputedStyle(document.getElementById('wk')).backgroundColor;
-    const r=[1,2,3,4,5].map(l=>{c.dataset.level=l; const bg=getComputedStyle(c).backgroundColor; return {bg, zemin:cr(bg,zemin), yazi:cr(getComputedStyle(c.querySelector('.wk-word')).color,bg), soluk:cr(getComputedStyle(c.querySelector('.kd-r.x')).color,bg)};});
+    const r=[1,2,3,4,5].map(l=>{c.dataset.level=l; const bg=getComputedStyle(c).backgroundColor; return {bg, zemin:cr(bg,zemin), yazi:cr(getComputedStyle(c.querySelector('.wk-word')).color,bg), soluk:cr(getComputedStyle(c.querySelector('#fc-turn-btn')).color,bg)};});
     c.dataset.level=k; return r;});
   ok(new Set(cols.map(x=>x.bg)).size===5&&cols.every(x=>x.zemin>=7&&x.yazi>=4.5&&x.soluk>=4.5),'kart rengi seviyeye göre; yazılar okunur (≥4,5:1)',cols);
   ok(await page.evaluate(()=>__spoken.length===1),'otomatik seslendirme');
@@ -76,9 +76,9 @@ async function masaustu(b){
   await KART(page,{en:'issue',tr:TR});
   const i1=(await W(page)).idx;
   await tik(page,'#wk-card .kd-top'); s=await W(page);
-  ok(s.open===1&&s.flipped&&await page.evaluate(()=>document.querySelectorAll('.kd-r.x').length===2),'karta dokunmak ilk anlamı açar',s);
-  await tik(page,'.kd-r.x >> nth=1'); ok(await page.evaluate(()=>/yayımlamak/.test(document.querySelector('.kd-list').textContent)&&!/sayı/.test(document.querySelector('.kd-list').textContent)),'istenen kutu tek başına açılır');
-  await tik(page,'#wk-card .kd-top');
+  ok(s.flipped&&await page.evaluate(()=>document.querySelectorAll('.kd-mean').length===3),'karta dokununca arka yüz: bütün anlamlar',s);
+  await tik(page,'#wk-card .kd-top'); ok(!(await W(page)).flipped&&await page.evaluate(()=>!document.querySelector('.kd-mean')),'yeniden dokununca ön yüz');
+  const kx=await box(page); await page.waitForTimeout(450); await page.mouse.dblclick(kx.x+kx.width/2,kx.y+80); await page.waitForTimeout(600); ok((await W(page)).flipped,'çift tıklama kartı bir kez çevirir');
   const all=await page.evaluate(()=>({rows:[...document.querySelectorAll('.kd-mean')].map(e=>e.textContent.replace(/\u2060/g,'')), tag:!!document.querySelector('.kd-mean .mn-e'), border:getComputedStyle(document.querySelector('.kd-mean .mn-e')).borderTopWidth, gizli:getComputedStyle(document.querySelector('.kd-mean .mn-x')).position}));
   ok(all.rows.join('; ')===TR&&all.tag&&all.border==='0px'&&all.gizli==='absolute','bütün anlamlar eksiksiz; parantez küçük etiket',all);
   await page.screenshot({path:OUT+'fc_back.png'});
@@ -90,7 +90,7 @@ async function masaustu(b){
   ok(await page.evaluate(()=>__rs.length===1),'geri dönüp yeniden geçmek ikinci kez kaydetmez',await page.evaluate(()=>__rs));
 
   // klavye: boşluk açar/kapatır; basılı tuş ve kısayollar sayılmaz
-  await press(page,' '); s=await W(page); ok(s.flipped&&s.open===await page.evaluate(()=>currentGameInstance.groups.length),'boşluk bütün anlamları açar',s);
+  await press(page,' '); s=await W(page); ok(s.flipped,'boşluk çevirir',s);
   await press(page,' '); ok(!(await W(page)).flipped,'boşluk yeniden kapatır');
   const i2=(await W(page)).idx;
   await page.evaluate(()=>{for(const o of [{repeat:true},{ctrlKey:true},{altKey:true},{metaKey:true}]) window.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',...o}));}); await page.waitForTimeout(200);
@@ -108,6 +108,12 @@ async function masaustu(b){
   ok(await page.evaluate(async()=>{await document.fonts.load('500 20px Literata','ığş'); return document.fonts.check('500 20px Literata','ığşİ');}),'cümle yazı tipi sitenin kendi dosyasından');
   await tik(page,'#wk-sent-say'); ok(await page.evaluate(()=>/^The issue is .*closed\.$/.test(__spoken[__spoken.length-1]))&&(await W(page)).view==='sent','cümle dinlenir, görünüm değişmez');
   await page.screenshot({path:OUT+'fc_cumle.png'});
+  // uzun cümle: iki dil aynı boyda küçülür, telefonda kesilmez
+  await page.setViewportSize({width:390,height:780}); await page.evaluate(()=>{const g=currentGameInstance; g.size(); g.entry.sentence={text:'Rain is so _ in this region that farmers never need to water their fields.',tr:'Bu bölgede yağmur o kadar bol ki çiftçilerin tarlalarını sulaması hiç gerekmez.',answer:'abundant'}; g.draw(true);}); await page.waitForTimeout(700);
+  const uzc=await page.evaluate(()=>{const a=document.getElementById('kd-area'),z=q=>parseFloat(getComputedStyle(document.querySelector(q)).fontSize); return [a.scrollHeight-a.clientHeight,z('.wk-en'),z('.wk-tr'),a.classList.contains('more')];}); ok(uzc[0]<=1&&uzc[1]>=16&&uzc[1]===uzc[2]&&!uzc[3],'uzun cümle telefonda sığar, iki dil aynı boyda',uzc); await page.setViewportSize({width:1100,height:900}); await page.waitForTimeout(150);
+  // Türkçe karşılığı da boyanır; bulunamazsa hiçbir yer boyanmaz
+  const tm=await page.evaluate(()=>[['sorun, mesele','En acil sorundur.'],['(dergi) sayı; yemek','Kahvaltı bir öğündür.'],['kitap','Kitabını <b> unuttu.'],['ters tepmek','Hilesi ters tepip kaçırdı.'],['başlamak','Film başlıyor.'],['öğrenci yurdu, yatakhane','Birinci sınıf öğrencilerinin çoğu orada.'],['ani artış','Ani bir artış oldu.']].map(x=>TrMark.html(...x)));
+  ok(JSON.stringify(tm)===JSON.stringify(['En acil <b>sorundur</b>.','Kahvaltı bir öğündür.','<b>Kitabını</b> &lt;b&gt; unuttu.','Hilesi <b>ters tepip</b> kaçırdı.','Film <b>başlıyor</b>.','Birinci sınıf öğrencilerinin çoğu orada.','<b>Ani</b> bir <b>artış</b> oldu.']),'Türkçe cümlede kelimenin karşılığı boyanır, emin değilse boyanmaz',tm);
   await tik(page,'#fc-sent-btn'); ok(await page.evaluate(()=>!document.querySelector('.kd-sent')&&document.querySelectorAll('.kd-mean').length===3),'"Cümleyi gizle" anlamları geri getirir');
   await KART(page,{en:'qqq',tr:'deneme'}); await press(page,' ');
   ok(await page.evaluate(()=>document.getElementById('fc-sent-btn').disabled),'cümlesi olmayan kelimede düğme kapalı');
@@ -137,8 +143,8 @@ async function masaustu(b){
   await tik(page,'#fc-star-btn'); ok(await page.evaluate(()=>{const b=document.getElementById('fc-star-btn'); return b.textContent.trim()==='Favorilerde'&&b.getAttribute('aria-pressed')==='true'&&WordStore.isInStudyList(currentGameInstance.entry.word.en)&&!currentGameInstance.isFlipped;}),'favoriye ekler, kart kapalı kalır');
   await tik(page,'#fc-star-btn'); ok(await page.evaluate(()=>document.getElementById('fc-star-btn').textContent.trim()==='Favorilere ekle'&&!WordStore.isInStudyList(currentGameInstance.entry.word.en)),'favoriden çıkarır');
   const syn=()=>page.evaluate(()=>{const b=document.getElementById('fc-syn-btn'); return {btn:b&&getComputedStyle(b).visibility, name:b&&b.textContent.trim(), top:b&&Math.round(b.getBoundingClientRect().top), heads:[...document.querySelectorAll('.kd-syn h3')].map(x=>x.textContent).join(), rows:[...document.querySelectorAll('.kd-w')].map(x=>[x.querySelector('b').textContent,...[...x.querySelectorAll('i')].map(y=>y.textContent.replace(/\u2060/g,''))].join('|')).join(), dal:document.querySelectorAll('.kd-syn .kd-r').length, mean:document.querySelectorAll('.kd-mean').length, foot:[...document.querySelectorAll('#wk-foot button')].map(x=>x.textContent.trim()).join()};});
-  let sy=await syn(); ok(sy.btn==='hidden'&&await page.$('.learned-hard-btn')===null,'kapalı kartta eş anlamlı ve listeden çıkarma yok',sy); const synTop=sy.top;
-  await press(page,' '); sy=await syn(); ok(sy.btn==='visible'&&sy.top===synTop&&sy.name==='Eş ve zıt anlamlılar'&&!sy.rows&&await page.$('.kd-area .learned-hard-btn')!==null,'açılınca: bağlantı görünür, kart içi oynamaz, zorlu kelimede listeden çıkarma var',sy); const foot0=sy.foot;
+  let sy=await syn(); ok(sy.top===0&&await page.$('.learned-hard-btn')===null,'kapalı kartta eş anlamlı ve listeden çıkarma yok',sy);
+  await press(page,' '); sy=await syn(); ok(sy.top>0&&sy.name==='Eş ve zıt anlamlılar'&&!sy.rows&&await page.$('.kd-area .learned-hard-btn')!==null,'açılınca: bağlantı görünür, zorlu kelimede listeden çıkarma var',sy); const foot0=sy.foot;
   await tik(page,'#fc-syn-btn'); sy=await syn();
   ok(sy.heads==='Eş anlamlıları,Zıt anlamlıları'&&sy.rows==='profuse|bol|çok,copious,scarce|kıt'&&sy.dal===2&&!sy.mean&&sy.foot===foot0&&sy.name==='Anlamlara dön','eş ve zıt anlamlılar iki dalda, Türkçesi bilinen tam yazılır, bilinmeyen uydurulmaz',sy);
   await tik(page,'#fc-syn-btn'); sy=await syn(); ok(!sy.rows&&sy.mean===1,'anlamlara döner',sy);
@@ -153,8 +159,8 @@ async function masaustu(b){
   // Türkçeden İngilizceye
   await KART(page,{en:'liberty',tr:'özgürlük; (liberty ile) serbestlik'},{dir:'tr-en',sentence:{text:'We value _.',tr:'Özgürlüğe değer veririz.',answer:'liberty'}});
   const n0=await page.evaluate(()=>__spoken.length);
-  m=await page.evaluate(()=>({t:document.getElementById('wk-card').textContent, say:!!document.getElementById('fc-say'), box:document.querySelector('.kd-r.x').textContent}));
-  ok(/özgürlük/.test(m.t)&&!/liberty/i.test(m.t)&&!m.say&&m.box==='İngilizcesi için dokunun','TR→EN: kapalıyken İngilizce hiçbir yerde yok',m);
+  m=await page.evaluate(()=>({t:document.getElementById('wk-card').textContent, say:!!document.getElementById('fc-say')}));
+  ok(/özgürlük/.test(m.t)&&!/liberty/i.test(m.t)&&!m.say,'TR→EN: kapalıyken İngilizce hiçbir yerde yok',m);
   await press(page,'s'); ok(await page.evaluate((n)=>__spoken.length===n,n0),'TR→EN: cevap görülmeden S söylemez');
   await press(page,' '); await page.waitForTimeout(500);
   m=await page.evaluate((n)=>({t:document.querySelector('.kd-mean').textContent, say:!!document.getElementById('fc-say'), s:__spoken.slice(n), auto:FlashcardSettings.autoSpeak}),n0);
@@ -163,7 +169,7 @@ async function masaustu(b){
   // bitiş
   await page.evaluate(()=>{FlashcardSettings.autoSpeak=false; currentGameInstance.restart(null,{skipSetup:true}); currentGameInstance.reduced=true;});
   const bitir=await page.evaluate(async()=>{const g=currentGameInstance, bekle=()=>new Promise(r=>setTimeout(r,170)); let i=0; const n=g.queue.length;
-    while(document.getElementById('wk-card')){ if(i===0&&!g.entry.repeat){g.view='guess'; g.draw(); g.guess('zzzz');} else if(i<3) g.flip(); g.next(); i++; await bekle(); } return {n,i,t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length, num:document.querySelector('.wk-num').textContent};});
+    while(document.getElementById('wk-card')){ if(i===0&&!g.entry.repeat){g.view='guess'; g.draw(); g.guess('zzzz');} else if(i<3) g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); i++; await bekle(); } return {n,i,t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length, num:document.querySelector('.wk-num').textContent};});
   ok(bitir.i===bitir.n+1&&bitir.rows===bitir.n&&bitir.num==='3'&&/kelimeye baktınız/.test(bitir.t)&&/Tahmini tutmayan/.test(bitir.t)&&/Tahmin tutmadı/.test(bitir.t)&&!/[Bb]ildi|Zorlan|[Yy]anlış/.test(bitir.t),'bitiş: yalnızca anlamı açılanlar sayılır; tutmayan tahmin yazar, yargı yok',bitir);
   await page.screenshot({path:OUT+'fc_end.png'});
   await tik(page,'#fc-retry-hard'); ok(await page.evaluate(()=>!!document.getElementById('wk-card')&&currentGameInstance.queue.length===1&&currentGameInstance.isRetry),'Tekrar et: yalnızca tutmayanlarla yeni deste');
@@ -189,7 +195,7 @@ async function telefon(b){
   await p.screenshot({path:OUT+'fc_phone.png'});
   const cdp=await p.context().newCDPSession(p);
   const tp=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
-  await p.tap('[data-j="0"]'); await p.waitForTimeout(500); ok((await W(p)).flipped,'telefonda dokunuş anlamı açar');
+  await p.tap('#fc-turn-btn'); await p.waitForTimeout(500); ok((await W(p)).flipped,'telefonda dokunuş anlamı açar');
   const c=await box(p), x=c.x+c.width/2, y=c.y+c.height*0.2;
   await tp('touchStart',x,y); for(let i=1;i<=8;i++) await tp('touchMove',x-i*20,y+i); await tp('touchEnd'); await p.waitForTimeout(400); await ready(p);
   ok(await p.evaluate(()=>currentGameInstance.currentIndex===1&&currentGameInstance.knownCount===1),'telefonda parmakla kaydırma');
@@ -209,16 +215,16 @@ async function telefon(b){
     const bad=await p.evaluate(async()=>{const g=currentGameInstance, out=[], L='ağırbaşlı, ölçülü; bir işi sonuna kadar götürmekte kararlı olan, '; SentenceBank.map=new Map();
       for(const [en,tr] of [['a','bir'],['commitment','bağlılık'],['internationalization','uluslararasılaştırma'],['take something into consideration','göz önünde bulundurmak'],['put up with, come to terms with someone','(bir şey)’e katlanmak; ...den ...e kadar'],['resolute',L.repeat(5)],['many','bir; iki; üç; dört; beş; altı; yedi']])
         for(const dir of ['en-tr','tr-en']) for(const view of ['kapali','acik','cumle','tahmin']){ g.entry.word={id:'x'+en+dir+view,en,tr,ydsLevel:3,synonyms:['steadfast','determined','unwavering','steady','firm'],antonyms:['weak','hesitant']}; g.entry.dir=dir; g.entry.sentence={text:'She was _ in her decision to leave the company after ten long years.',tr:'On uzun yılın ardından şirketten ayrılma kararında kararlıydı.',answer:en}; g.busy=false; g.render();
-          if(view==='acik'||view==='cumle') g.flip(); if(view==='cumle'){g.view='sent'; g.draw(true);} if(view==='tahmin'){g.view='guess'; g.draw(); document.activeElement.blur();}
+          if(view==='acik'||view==='cumle') g.turn(); g.pendingTurn&&g.pendingTurn(); if(view==='cumle'){g.view='sent'; g.draw(true);} if(view==='tahmin'){g.view='guess'; g.draw(); document.activeElement.blur();}
           await new Promise(r=>requestAnimationFrame(r));
           const say=(m)=>out.push([innerWidth,en.slice(0,20),dir,view,m]);
           for(const q of ['#kd-head','.kd-top','.kd-area','#wk-card','.wk']) { const e=document.querySelector(q); if(e&&e.scrollWidth>e.clientWidth+1) say(q+' yana taşıyor'); }
           for(const e of document.querySelectorAll('.wk-foot button')){const r=e.getBoundingClientRect(); if(r.bottom>innerHeight||r.right>innerWidth||r.left<0||r.height<44||e.scrollWidth>e.clientWidth+1) say(e.id);}
-          const cr=document.getElementById('wk-card').getBoundingClientRect(); if(cr.height<290) say('kart '+cr.height); if(cr.bottom>document.querySelector('.wk-foot').getBoundingClientRect().top+1) say('kart düğmelere biniyor');
+          const cr=document.getElementById('wk-card').getBoundingClientRect(); if(cr.height<290) say('kart '+cr.height); const alt=Math.max(cr.bottom,...[...document.querySelectorAll('.wk-next')].map(e=>e.getBoundingClientRect().bottom)); if(alt>document.querySelector('.wk-foot').getBoundingClientRect().top-5) say('kart ya da deste düğmelere biniyor');
           if(view==='tahmin'){const i=document.getElementById('fc-guess-go').getBoundingClientRect(); if(i.bottom>cr.bottom+1) say('Kontrol et kartın dışında');} } return out;});
     ok(!bad.length,`${w}x${h}: her durumda taşma yok, düğmeler ekranda`,bad.slice(0,8));
     // uzun anlam parmakla kayar, kayınca kart geçmez
-    await p.evaluate(()=>{const g=currentGameInstance; g.entry.word={id:'y',en:'resolute',tr:Array(8).fill('ağırbaşlı, ölçülü, bir işi sonuna kadar götüren').join('; '),ydsLevel:3,synonyms:[],antonyms:[]}; g.entry.dir='en-tr'; g.render(); g.flip();}); await p.waitForTimeout(600);
+    await p.evaluate(()=>{const g=currentGameInstance; g.entry.word={id:'y',en:'resolute',tr:Array(8).fill('ağırbaşlı, ölçülü, bir işi sonuna kadar götüren').join('; '),ydsLevel:3,synonyms:[],antonyms:[]}; g.entry.dir='en-tr'; g.render(); g.turn(); g.pendingTurn&&g.pendingTurn();}); await p.waitForTimeout(600);
     const r=await p.locator('.kd-area').boundingBox(), cx=r.x+r.width/2, i0=(await W(p)).idx;
     await tp('touchStart',cx,r.y+r.height-20); for(let i=1;i<=8;i++) await tp('touchMove',cx,r.y+r.height-20-i*18); await tp('touchEnd'); await p.waitForTimeout(400);
     const sc=await p.evaluate(()=>({top:document.querySelector('.kd-area').scrollTop, idx:currentGameInstance.currentIndex}));
