@@ -16,5 +16,11 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 - **Çapraz deneme:** düzeltmeyi yapan denetlemez; soru ajanının bulgusunu görünüm ajanı, onunkini soru ajanı yeniden dener.
 - Kelime, anlam, cümle ve şıklar DEĞİŞTİRİLMEZ; bulunan soru hataları kullanıcıya liste olarak verilir.
 
+## İkinci tur (ilk raporlar ve düzeltmelerden sonra)
+- **Soru ajanı = yedi gün yaşayan öğrenci:** aynı oyunları yeniden taramaz; yeni hesapla YDS sekmesinde 7 gün geçirir (`gun` komutu): her gün ayırma, öğrenme, hatırlama, bir oyun. Bir gün hiç girmez, bir gün yarıda bırakır, bir gün çok yanlış yapar.
+  Bakılacak: tekrarlar doğru günde mi geliyor, yük birikiyor mu, ertesi gün ne yapacağı belli mi, sıkıcı ya da gereksiz adım var mı, sayılar tutarlı mı.
+- **Görünüm ajanı:** yapılan düzeltmeleri önce/sonra dener; yeni sorun çıkmış mı bakar.
+- Her bulguda kanıt şart: görüntü + nasıl yinelenir. Kanıtsız bulgu işlenmez. En çok 5 iyileştirme yapılır, öğrenmeye katkısı en yüksek olandan başlanır.
+
 ## Yapılanlar ve sıradaki
 - [ ] Ajanların ilk raporu bekleniyor
