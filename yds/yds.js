@@ -267,7 +267,7 @@ const YdsTab = {
       const s = this.state(w), p = WordProgress.get(w);
       if (s === 'l') { learn.push(w); return; }
       if (s === 'k') { if (addDays(this.today(Store.items['w:' + WordProgress.key(w)].at), CHECK_DAYS) <= today) checks.push(w); return; }
-      if (s === 'b') return;
+      if (s === 'b' || this.isFree(w)) return;   // sırası gelmemiş kelime tekrar olarak sorulmaz
       if (s === 'o' || (p && p.stage >= 2)) learned++;
       if (p && p.seen && p.seen < start && p.due > 0 && p.due < end) due.push(w);
     });
@@ -314,13 +314,21 @@ const YdsTab = {
       return;
     }
     if (s === 'l') { if (ok && cap > 0) { Store.set(w, 'o'); this.count('o', 1, now); } return; }
-    if (s === 'b' || (!s && !this.byKey.has(WordProgress.key(word)))) return;
+    if (s === 'b' || this.isFree(word) || (!s && !this.byKey.has(WordProgress.key(word)))) return;
     const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     if (seen > 0 && seen < start && due > 0 && due < start + DAY + 3600000) { this.count('t', 1, now); if (ok) this.count('d', 1, now); }
   },
 
-  scope(words) { return { words, all: this.all, skillOf: (w, skill) => (this.state(w) === 'k' && skill !== 'practice' ? 'known' : skill) }; },
-  open(id, words, opts = {}) { if (words.length) launchGame(id, { ...opts, words, scope: this.scope(words) }); },
+  // free: elle seçilen günler. Sırası gelmemiş ya da "Biliyorum" denmiş kelimede doğru cevap yalnızca alıştırmadır; plan ve 7 gün yoklaması yerinde kalır
+  scope(words, free = false) {
+    return { words, all: this.all, skillOf: (w, skill) => {
+      const known = this.state(w) === 'k';
+      if (known && (free || skill === 'card' || skill === 'again')) return 'practice';
+      if (free && this.isFree(w)) return 'practice';
+      return known && skill !== 'practice' ? 'known' : skill;
+    } };
+  },
+  open(id, words, opts = {}, free = false) { if (words.length) launchGame(id, { ...opts, words, scope: this.scope(words, free) }); },
 
   // Tek düğme: sıradaki işi açar
   go() {
@@ -338,6 +346,7 @@ const YdsTab = {
   },
   // Oyunların kelimeleri: yalnızca öğrenilmiş ya da kartına bakılmış olanlar (oyun yeni kelime açmaz, bilinenleri sormaz)
   playWords(pool = this.pool) {
+    if (pool === 'gunler') return this.daysWords(this.myDays());
     const today = this.today();
     return this.all.filter(w => {
       const x = Store.items['w:' + WordProgress.key(w)], v = x ? x.v : '', g = WordProgress.get(w);
@@ -346,18 +355,30 @@ const YdsTab = {
     });
   },
   pool: 'bugun',
+  // Seçilen günler (liste kısalırsa olmayan gün düşer) ve kelimeleri; "Biliyorum" denenler yalnızca istenirse
+  myDays() { const d = Store.get('s:gunler'); return (Array.isArray(d) ? d : []).filter(no => no >= 1 && no <= this.lastDay); },
+  daysWords(days, all = !!Store.get('s:gunhepsi')) { return [...new Set(days.flatMap(no => this.dayWords(no)))].filter(w => all || !['k', 'b'].includes(this.state(w))); },
+  daysText(days) {   // 1, 3-5, 60
+    const out = [];
+    days.forEach(no => { const l = out[out.length - 1]; if (l && l[1] === no - 1) l[1] = no; else out.push([no, no]); });
+    const t = out.map(([a, b]) => a === b ? `${a}` : b === a + 1 ? `${a}, ${b}` : `${a}-${b}`);
+    return t.length > 5 ? `${t.slice(0, 4).join(', ')} ve diğerleri` : t.join(', ');
+  },
   // [oyun, ad, simge, gereken en az kelime]
   GAMES: [['flashcards', 'Kelime Kartları', 'layers', 1], ['multiple-choice', 'Çoktan Seçmeli', 'list-checks', 4], ['fill-blanks', 'Boşluk Doldurma', 'text-cursor-input', 4],
     ['matching', 'Kelime Kulesi', 'blocks', 6], ['time-attack', 'Zamana Karşı', 'hourglass', 4], ['word-wheel', 'Kelime Çarkı', 'loader', 20]],
   gamesHtml() {
-    const n = { bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length };
+    this.build();
+    const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length };
     // Bugün henüz kelime öğrenilmediyse önceki günlerin kelimeleri gelir
+    if (this.pool === 'gunler' && !n.gunler) this.pool = 'bugun';
     const pool = this.pool === 'bugun' && n.bugun < 4 && n.hepsi > n.bugun ? 'hepsi' : this.pool, count = n[pool];
     const off = this.GAMES.filter(g => count < g[3]), tab = (id, name) => `<button type="button" data-yds="pool" data-pool="${id}" aria-pressed="${pool === id}" ${n[id] ? '' : 'disabled'}>${name}<b>${num(n[id])}</b></button>`;
     return `<section class="yds-play"><h2 class="hs-h">Oyunlarla pekiştirin</h2>
       ${n.hepsi ? `<div class="yds-pool" role="group" aria-label="Hangi kelimelerle?">${tab('bugun', 'Bugün öğrendiklerim')}${tab('hepsi', 'Bütün öğrendiklerim')}</div>` : ''}
+      <div class="yds-pool"><button type="button" class="yds-gun" data-yds="choose" aria-pressed="${pool === 'gunler'}"><span>${n.gunler ? `Seçtiğim günler: ${this.daysText(days)}<b>${num(n.gunler)}</b>` : 'İstediğim günleri seç'}</span>${CHEV}</button></div>
       <div class="yds-games">${this.GAMES.map(([id, name, icon, min]) => `<button type="button" data-yds="play" data-game="${id}" data-pool="${pool}" ${count < min ? 'disabled' : ''}><i data-lucide="${icon}" aria-hidden="true"></i><span>${name}</span></button>`).join('')}</div>
-      ${off.length ? `<p class="hs-sub">${!n.hepsi ? 'İlk kelimelerinizi öğrenince açılır.' : `${off.map(g => g[1]).join(', ')} için en az ${off[0][3]} kelime gerekiyor.`}</p>` : ''}</section>`;
+      ${off.length ? `<p class="hs-sub">${!count ? 'İlk kelimelerinizi öğrenince ya da gün seçince açılır.' : `${off.map(g => g[1]).join(', ')} için en az ${off[0][3]} kelime gerekiyor.`}</p>` : ''}</section>`;
   },
 
   // ------------------------------------------------------------------------------------------ Ekran
@@ -442,17 +463,48 @@ const YdsTab = {
     const o = this.dayStats(no), names = { k: 'Biliyorsunuz', b: 'Biliyorsunuz', l: 'Öğrenilecek', o: 'Öğrendiniz' };
     return `<button type="button" class="yds-link sol" data-view="days" data-day="${no}">‹ Gün gün plan</button><h2 id="yds-sheet-title">${no}. gün</h2><p class="hs-sub" id="yds-day-sum" aria-live="polite">${this.dayText(no, p, o)}</p>
       ${this.dayWords(no).some(w => ['k', 'b'].includes(this.state(w))) ? '<p class="hs-sub">Yanlışlıkla "Biliyorum" dediyseniz "Biliyorsunuz" yazısına dokunun; kelime öğrenilecekler arasına girer.</p>' : ''}
-      ${!o.free && !o.wait ? `<button type="button" class="hs-go" data-yds="again" data-day="${no}">Bu günü yeniden çalış</button>` : ''}
+      <button type="button" class="hs-go" data-yds="day" data-day="${no}">Bu günle çalış</button>
       <ul class="yds-words">${this.dayWords(no).map(w => { const s = this.state(w), t = names[s] || ''; return `<li><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>${s === 'k' || s === 'b' ? `<button type="button" data-yds="fix" data-day="${no}" data-word="${escapeHtml(WordProgress.key(w))}" aria-label="${escapeHtml(w.en)}: ${t}, değiştir">${t}</button>` : t ? `<small>${t}</small>` : ''}</li>`; }).join('')}</ul>`;
   },
-  // Biten günün kelimeleri Kelime Kartları'nda; o gün öğrenilen yoksa hepsi
-  againWords(no) { const all = this.dayWords(no), l = all.filter(w => !['k', 'b'].includes(this.state(w))); return l.length ? l : all; },
+  // İstenen günleri seçme: dokununca işaretlenir, "Bu günlerle çalış" ile oyunların kelimeleri olur
+  pickHtml() {
+    let last = null, out = '';
+    for (let no = 1; no <= this.lastDay; no++) {
+      const part = this.part(no), o = this.dayStats(no);
+      if (part !== last || no === 1) out += `${no > 1 ? '</div>' : ''}${part ? `<h3>${part.name}</h3>` : ''}<div class="yds-pick">`;
+      last = part;
+      out += `<button type="button" data-yds="pick" data-day="${no}" aria-pressed="${this.picked.has(no)}" aria-label="${no}. gün${o.free < o.total ? ', başladınız' : ''}" ${o.free < o.total ? 'class="d"' : ''}>${no}</button>`;
+    }
+    return `<button type="button" class="yds-link sol" id="yds-sheet-close">‹ YDS</button><h2 id="yds-sheet-title">Gün seçin</h2>
+      <p class="hs-sub">Çalışmak istediğiniz günlere dokunun. Altı çizili günlere daha önce başladınız. Sırası gelmemiş günleri çalışmak planınızı değiştirmez.</p>
+      <div class="hs-row"><label for="yds-all"><b>"Biliyorum" dediklerim de gelsin</b></label><input type="checkbox" role="switch" class="hs-switch" id="yds-all" ${Store.get('s:gunhepsi') ? 'checked' : ''}></div>
+      ${out}</div><div class="yds-foot"><p id="yds-pick-sum" aria-live="polite"></p><button type="button" class="yds-link" data-yds="unpick">Temizle</button><button type="button" class="hs-go" data-yds="picked">Bu günlerle çalış</button></div>`;
+  },
+  drawPick() {
+    const days = [...this.picked], n = this.daysWords(days).length;
+    $('yds-pick-sum').textContent = days.length ? `${num(days.length)} gün, ${num(n)} kelime` : 'Henüz gün seçmediniz.';
+    document.querySelector('#yds-sheet [data-yds="picked"]').disabled = !n;
+    document.querySelector('#yds-sheet [data-yds="unpick"]').hidden = !days.length;
+    document.querySelectorAll('#yds-sheet [data-yds="pick"]').forEach(b => b.setAttribute('aria-pressed', this.picked.has(Number(b.dataset.day))));
+  },
+  // Seçilen günler oyunların kelimeleri olur ve oyunlar ekrana gelir
+  useDays(days) {
+    Store.set('s:gunler', days.slice().sort((a, b) => a - b));
+    this.pool = 'gunler';
+    $('yds-sheet').addEventListener('close', () => {
+      HomeScreen.render();
+      // Kapanan pencerenin geçmiş kaydı geri alınırken tarayıcı eski kaydırma yerine döner; oyunlara ondan sonra gidilir
+      const show = () => { if (!currentGameInstance && HomeScreen.page === 'yds') document.querySelector('.yds-play')?.scrollIntoView({ block: 'start' }); };
+      window.addEventListener('popstate', () => setTimeout(show, 60), { once: true });
+    }, { once: true });
+    $('yds-sheet').close();
+  },
 
   sheet(view, no = 0) {
     const box = $('yds-sheet').firstElementChild, back = '<button type="button" class="yds-link sol" data-view="info">‹ İlerlemem ve ayarlar</button>', close = '<button type="button" class="hs-go" id="yds-sheet-close">Tamam</button>';
-    const tall = view === 'days' || view === 'day';
+    const tall = ['days', 'day', 'pick'].includes(view);
     $('yds-sheet').classList.toggle('yds-tam', tall);
-    if (tall) { const p = this.plan(); box.innerHTML = view === 'day' ? this.dayHtml(no, p) : this.daysHtml(p); no = no || p.no; }
+    if (tall) { const p = this.plan(); box.innerHTML = view === 'day' ? this.dayHtml(no, p) : view === 'pick' ? this.pickHtml() : this.daysHtml(p); no = no || p.no; }
     else if (view === 'exam') { Exams.drawList(); box.insertAdjacentHTML('afterbegin', back); }
     else {
       const p = this.plan(), x = Exams.target(), { r } = this.rate(), row = (view, name, val = '') => `<button type="button" class="hs-item" data-view="${view}"><span class="hs-t"><b>${name}</b></span><span class="yds-val">${val}</span>${CHEV}</button>`;
@@ -473,6 +525,7 @@ const YdsTab = {
       box.insertAdjacentHTML('beforeend', close);
       $('yds-goal')?.addEventListener('change', (e) => { Store.set('s:hedef', Number(e.target.value)); HomeScreen.render(); });
     }
+    if (view === 'pick') { this.drawPick(); $('yds-all').addEventListener('change', (e) => { Store.set('s:gunhepsi', e.target.checked ? 1 : 0); this.drawPick(); }); }
     const d = $('yds-sheet'), again = d.open;
     if (again) TapGuard.arm(box);
     Sheet.open(d);
@@ -503,11 +556,16 @@ const YdsTab = {
     const act = b.dataset.yds, again = () => HomeScreen.render();
     if (act === 'go') this.go();
     else if (act === 'info' || act === 'days') this.sheet(act);
-    else if (act === 'play') this.open(b.dataset.game, this.playWords(b.dataset.pool));
+    else if (act === 'play') this.open(b.dataset.game, this.playWords(b.dataset.pool), {}, b.dataset.pool === 'gunler');
+    else if (act === 'choose') { this.picked = new Set(this.myDays()); this.sheet('pick'); }
     else if (act === 'pool') { this.pool = b.dataset.pool; again(); $('yds-page').querySelector(`[data-pool="${this.pool}"]`)?.focus({ preventScroll: true }); }
-    else if (act === 'again') {
-      $('yds-sheet').addEventListener('close', () => this.open('flashcards', this.againWords(Number(b.dataset.day))), { once: true });
-      $('yds-sheet').close();
+    else if (act === 'pick') { const no = Number(b.dataset.day); if (!this.picked.delete(no)) this.picked.add(no); this.drawPick(); }
+    else if (act === 'unpick') { this.picked.clear(); this.drawPick(); $('yds-sheet-close').focus({ preventScroll: true }); }
+    else if (act === 'picked') this.useDays([...this.picked]);
+    else if (act === 'day') {
+      const days = [Number(b.dataset.day)];
+      if (!this.daysWords(days, false).length) Store.set('s:gunhepsi', 1);   // günün hepsini bildiyseniz yine çalışabilin
+      this.useDays(days);
     }
     else if (act === 'fix') {   // yanlışlıkla "Biliyorum" denen kelime; pencere açıkken yeniden dokununca eski hâline döner
       const w = this.byKey.get(b.dataset.word);

@@ -715,7 +715,7 @@ const WordProgress = {
     const base = queued ? queued.base : p.seen;
     const bad = !!(queued && queued.bad) || (!correct && (cap > 0 || skill === 'guess'));
     const first = !p.seen;
-    const claimed = correct && first && skill === 'known';
+    const claimed = correct && skill === 'known' && !p.stage && !p.wrong;   // yalnızca alıştırmada görülmüş kelime de sayılır
     if (first && !claimed) DailyGoal.add(now);      // ilk kez görülen kelime günlük hedefe sayılır; zaten bilinen yeni öğrenme değildir
     p.seen = Math.max(now, p.seen + 1);   // her kayıt öncekinden yeni olmalı (kuyruk ve çakışma buna bakar)
     let advanced = false;
@@ -5930,7 +5930,7 @@ const WheelMaker = {
   // used: bu oturumda sorulmuş kelimeler (anahtar). null: bu havuzdan bulmaca kurulamıyor
   // extra: hedef dolduğu için kurulamıyorsa en çok 2 yeni kelimeyle bir kez daha denenir
   make(words, used = new Set(), extra = false) {
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult, level = LevelFocus.level || 1;
+    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || !!WordStore.scope, level = LevelFocus.level || 1;
     const all = uniqueWords(words).map(w => ({ w, en: normEn(w.en) })).filter(x => /^[a-z]{3,7}$/.test(x.en) && String(x.w.tr || '').trim());
     all.forEach(x => {
       const p = WordProgress.get(x.w);
