@@ -701,6 +701,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .mq-main.two:active { background: var(--soft); }
 .mq-page { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 0 20px 8px; }
 .mq-page h2 { font-size: 17px; font-weight: 700; padding: 18px 0 6px; }
+.mq-page h2 small { font-size: 15px; font-weight: 500; color: var(--hs-soluk); }
 .mq-modes, .mq-seg { padding: 4px; border-radius: 16px; background: var(--soft); }
 .mq-seg { display: flex; gap: 2px; }
 .mq-seg button { flex: 1; min-height: 50px; padding: 6px 2px; border-radius: 14px; font-size: 17px; font-weight: 600; white-space: nowrap; color: inherit; }
@@ -962,7 +963,8 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .ww-cell.pop { animation: ww-pop .24s cubic-bezier(.05,.7,.1,1) var(--d, 0ms) backwards; }
 @keyframes ww-pop { from { transform: scale(.55); opacity: 0; } }
 .ww-note { position: absolute; left: 0; right: 0; z-index: 2; width: fit-content; max-width: calc(100% - 24px); min-height: 44px; margin: 0 auto !important; padding: 9px 16px; border-radius: 14px; display: block; text-align: center; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; background: var(--hs-yuzey); cursor: pointer; }
-.ww-note:empty, .ww-note.away { display: none; }
+.ww-note:empty { display: none; }
+.ww-note.away { visibility: hidden; }   /* yeri durur: bulmaca harf kurarken oynamaz */
 .ww-word { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border-radius: 14px; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: .05em; color: #fff; pointer-events: none; }
 .ww-word.ready { pointer-events: auto; background: #fff; color: var(--hs-zemin); }
 .ww-wheel { position: absolute; border-radius: 50%; touch-action: none; cursor: pointer; background: var(--hs-yuzey); }

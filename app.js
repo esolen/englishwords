@@ -3844,13 +3844,12 @@ class MultipleChoiceGame extends MqScreen {
         ${this.synMode ? '<p class="mq-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
         <h2>Yön</h2>
         <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
-        <h2>Soru sayısı</h2>
+        <h2>Soru sayısı <small id="quiz-from"></small></h2>
         <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>
-        <p class="mq-note" id="quiz-from"></p>
         ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
       </div>
       <button type="button" class="mq-main" id="quiz-start">Başla</button>`)) return;
-    const from = () => { document.getElementById('quiz-from').textContent = `${uniqueWords(this.modeWords(this.activeMode())).length.toLocaleString('tr')} kelime arasından sorulur.`; };
+    const from = () => { document.getElementById('quiz-from').textContent = `${uniqueWords(this.modeWords(this.activeMode())).length.toLocaleString('tr')} kelimeden`; };
     from();
     this.root.querySelectorAll('[data-group]').forEach(btn => btn.addEventListener('click', () => {
       const g = btn.dataset.group, v = btn.dataset.value;
@@ -6807,6 +6806,7 @@ class ReviewCenterGame extends MqScreen {
     if (!this.frame(2, `${this._headHtml('Tur bitti')}
       <div class="mq-page">
         <p class="mq-big" id="rv-score">${ok}/${total}</p>
+        <p class="mq-sum">İlk seferde bildiğiniz kelime</p>
         ${sum ? `<p class="mq-sum">${sum}</p>` : ''}
         ${this._endNote()}
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}

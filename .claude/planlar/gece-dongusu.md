@@ -31,3 +31,4 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 - Kullanıcıya sorulacak (yapılmadı): YDS'den açılan Boşluk Doldurma'da cümlenin Türkçesi kapalı gelsin mi; kolay elenen çeldiriciler (veri, değiştirilmez).
 - [ ] İkinci tur başladı: 7 günlük öğrenci (`iki-oyun/yedi-gun.md`) ve düzeltme denetimi (`tasarim/denetim.md`). Sonra tam test, iki PDF, bildirim, görevi kapat.
 - Düzeltmeler ayrı kopyada (`scratchpad/gece-kopya`, dal `gece`) yapılır, uzak dala gönderilir; soru ajanı bitince asıl klasör `git merge --ff-only gece` ile güncellenir.
+- [x] Düzeltme denetimi bitti (`tasarim/denetim.md`); bulduğu üç küçük sorun düzeltildi (Çark'ta harf seçiliyken örtüşme, Günlük Tekrar sonuç açıklaması, 320 px'te kesik satır). Kalan: 7 günlük öğrenci, tam test, rapor.
