@@ -70,8 +70,8 @@ async function replaceLibrary(pool, body, ok, fail, log, libraryId) {
     const n = (await client.query('SELECT COUNT(*)::int AS n FROM yds_words WHERE ready')).rows[0].n;
     if (!n || n !== Number(body.total)) { await client.query('ROLLBACK'); return fail(400, 'Önce listeyi yükleyin.'); }
     const removed = (await client.query('DELETE FROM user_words WHERE user_id = $1', [libraryId])).rowCount;
-    await client.query(`INSERT INTO user_words (user_id, english, turkish, synonyms, yds_level, sentence)
-      SELECT $1, word->>'en', word->>'tr', COALESCE(word->'syn', '[]'::jsonb), 10 + (word->>'lv')::int, NULLIF(word->'s', 'null'::jsonb)
+    await client.query(`INSERT INTO user_words (user_id, english, turkish, synonyms, antonyms, yds_level, sentence)
+      SELECT $1, word->>'en', word->>'tr', COALESCE(word->'syn', '[]'::jsonb), COALESCE(word->'ant', '[]'::jsonb), 10 + (word->>'lv')::int, NULLIF(word->'s', 'null'::jsonb)
         FROM yds_words WHERE ready ORDER BY pos`, [libraryId]);
     await client.query('COMMIT');
     await log('library_replace', `${removed} silindi, ${n} eklendi`);
@@ -88,11 +88,12 @@ async function admin(pool, body, ok, fail, log, libraryId) {
     const from = Number(body.from), words = Array.isArray(body.words) ? body.words : [];
     if (!Number.isInteger(from) || from < 0 || from > 50000 || !words.length || words.length > 500) return fail(400, 'Geçersiz paket.');
     const text = (v, n) => typeof v === 'string' && v.trim() && v.length <= n;
+    const names = (l) => (Array.isArray(l) ? l : []).filter(x => text(x, 120)).slice(0, 8);
     const clean = words.map((w, i) => {
       const s = w && w.s;
       if (!w || !text(w.en, 255) || !text(w.tr, 2000) || !(w.lv >= 1 && w.lv <= 5)) return null;
       const good = Array.isArray(s) && text(s[0], 600) && s[0].split('_').length === 2 && text(s[1], 600) && Array.isArray(s[2]) && s[2].length === 3 && s[2].every(d => text(d, 120)) && text(s[3], 255);
-      return { pos: from + i, word: { en: w.en.trim(), tr: w.tr.trim(), lv: Math.round(w.lv), syn: (Array.isArray(w.syn) ? w.syn : []).filter(x => text(x, 120)).slice(0, 8), s: good ? s.slice(0, 4) : null } };
+      return { pos: from + i, word: { en: w.en.trim(), tr: w.tr.trim(), lv: Math.round(w.lv), syn: names(w.syn), ant: names(w.ant), s: good ? s.slice(0, 4) : null } };
     });
     if (clean.includes(null)) return fail(400, `Dosyada eksik kayıt var (${from + clean.indexOf(null) + 1}. kelime).`);
     await pool.query(`INSERT INTO yds_words (ready, pos, version, word) SELECT FALSE, x.pos, 0, x.word FROM jsonb_to_recordset($1::jsonb) AS x(pos int, word jsonb)

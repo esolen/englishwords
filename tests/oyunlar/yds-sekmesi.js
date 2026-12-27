@@ -7,6 +7,7 @@ const sifre='Kayip2026x', D=86400000;
 // Uydurma liste: 900 kelime; kelime yazımı ve anlamlar anlamsız hecelerdir
 const hece=(n,h)=>[0,1,2,3].map(i=>h[Math.floor(n/h.length**i)%h.length]).join('');
 const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me','ro','ta','vi','zu','ne'])+'n',tr:'k'+hece(i,['ar','ol','ip','un','es','ır','ut','im','az','ek']),lv:i<400?1:i<700?2:3,syn:[],s:[`Deneme ${i} _ sonu.`,`Çeviri ${i}`,['xaa','xbb','xcc'],'q'+hece(i,['ba','do','ki','lu','me','ro','ta','vi','zu','ne'])+'n']}));
+liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
 (async()=>{
   const b=await chromium.launch();
   const uye=async u=>(await post('auth/register',{username:u,password:sifre,email:u+'@x.com'}))[1].token;
@@ -135,6 +136,7 @@ const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me'
   await a.waitForFunction(()=>/900 kelime geldi/.test((document.getElementById('yds-file-status')||{}).textContent||''));
   const yeniW=(await get('words',t1))[1].words.filter(w=>w.library), c1=(await get('words?sentences=1',t1))[1].sentences;
   ok(yeniW.length===900&&c1.length===liste.filter(w=>w.s).length&&yeniW.every(w=>w.yds_level===liste.find(x=>x.en===w.english).lv),'kütüphane yeni liste, cümle ve seviye geldi',[yeniW.length,c1.length]);
+  const w0=yeniW.find(w=>w.english===liste[0].en); ok(w0.synonyms.join()===liste[1].en&&w0.antonyms.join()===liste[2].en,'eş ve zıt anlamlılar kütüphaneye geçer, bozuk değer atlanır',[w0.synonyms,w0.antonyms]);
   const ornek=liste.find(w=>w.s);
   ok(await a.evaluate(async([en,c])=>{await AuthStore.fetchUserWords();SentenceBank.map=null;await SentenceBank.load();const s=SentenceBank.get({en});return !!s&&s.text===c;},[ornek.en,ornek.s[0]]),'oyunlar veritabanındaki cümleyi kullanır');
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);

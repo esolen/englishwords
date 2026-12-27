@@ -136,10 +136,19 @@ async function masaustu(b){
   await KART(page,{en:'abundant',tr:'bol',synonyms:['profuse','copious'],antonyms:['scarce']}); await page.evaluate(()=>{const g=currentGameInstance; g.meaningOf.set('profuse','bol; çok'); const w=WordStore.getAllWords()[0]; w.wrongCount=2; g.entry.word.en=w.en; g.render();});
   await tik(page,'#fc-star-btn'); ok(await page.evaluate(()=>{const b=document.getElementById('fc-star-btn'); return b.textContent.trim()==='Favorilerde'&&b.getAttribute('aria-pressed')==='true'&&WordStore.isInStudyList(currentGameInstance.entry.word.en)&&!currentGameInstance.isFlipped;}),'favoriye ekler, kart kapalı kalır');
   await tik(page,'#fc-star-btn'); ok(await page.evaluate(()=>document.getElementById('fc-star-btn').textContent.trim()==='Favorilere ekle'&&!WordStore.isInStudyList(currentGameInstance.entry.word.en)),'favoriden çıkarır');
-  ok(await page.$('#wk-more-btn')===null&&await page.$('.learned-hard-btn')===null,'kapalı kartta eş anlamlı ve listeden çıkarma yok');
-  await press(page,' '); ok(await page.evaluate(()=>!document.querySelector('.wk-chip').offsetParent&&!!document.querySelector('.kd-area .learned-hard-btn')),'açılınca: eş anlamlılar istenene kadar kapalı, zorlu kelimede listeden çıkarma var');
-  await tik(page,'#wk-more-btn'); await tik(page,'.wk-chip[data-en="profuse"]');
-  ok(await page.evaluate(()=>[...document.querySelectorAll('.wk-chip')].map(x=>x.textContent).join()==='profuse,copious,scarce'&&document.getElementById('wk-syn-tr').textContent==='profuse: bol; çok'),'eş anlamlıya dokununca anlamı yazar');
+  const syn=()=>page.evaluate(()=>{const b=document.getElementById('fc-syn-btn'); return {btn:b&&getComputedStyle(b).visibility, name:b&&b.textContent.trim(), top:b&&Math.round(b.getBoundingClientRect().top), heads:[...document.querySelectorAll('.kd-syn h3')].map(x=>x.textContent).join(), rows:[...document.querySelectorAll('.kd-w')].map(x=>[x.querySelector('b').textContent,...[...x.querySelectorAll('i')].map(y=>y.textContent.replace(/\u2060/g,''))].join('|')).join(), dal:document.querySelectorAll('.kd-syn .kd-r').length, mean:document.querySelectorAll('.kd-mean').length, foot:[...document.querySelectorAll('#wk-foot button')].map(x=>x.textContent.trim()).join()};});
+  let sy=await syn(); ok(sy.btn==='hidden'&&await page.$('.learned-hard-btn')===null,'kapalı kartta eş anlamlı ve listeden çıkarma yok',sy); const synTop=sy.top;
+  await press(page,' '); sy=await syn(); ok(sy.btn==='visible'&&sy.top===synTop&&sy.name==='Eş ve zıt anlamlılar'&&!sy.rows&&await page.$('.kd-area .learned-hard-btn')!==null,'açılınca: bağlantı görünür, kart içi oynamaz, zorlu kelimede listeden çıkarma var',sy); const foot0=sy.foot;
+  await tik(page,'#fc-syn-btn'); sy=await syn();
+  ok(sy.heads==='Eş anlamlıları,Zıt anlamlıları'&&sy.rows==='profuse|bol|çok,copious,scarce|kıt'&&sy.dal===2&&!sy.mean&&sy.foot===foot0&&sy.name==='Anlamlara dön','eş ve zıt anlamlılar iki dalda, Türkçesi bilinen tam yazılır, bilinmeyen uydurulmaz',sy);
+  await tik(page,'#fc-syn-btn'); sy=await syn(); ok(!sy.rows&&sy.mean===1,'anlamlara döner',sy);
+  await KART(page,{en:'abundant',tr:'bol',synonyms:['profuse','copious'],antonyms:[]}); await press(page,' '); await tik(page,'#fc-syn-btn'); sy=await syn();
+  ok(sy.heads==='Eş anlamlıları'&&sy.dal===2,'zıddı yoksa her eş anlamlı kendi dalında',sy);
+  await KART(page,{en:'inhibit',tr:'engellemek',synonyms:['hinder','suppress','restrain'],antonyms:['encourage']}); await page.evaluate(()=>{['hinder','suppress','restrain','encourage'].forEach(k=>currentGameInstance.meaningOf.set(k,'engellemek, aksatmak, güçleştirmek; bastırmak, gizlemek'));}); await press(page,' '); await tik(page,'#fc-syn-btn');
+  const uz=()=>page.evaluate(()=>{const a=document.getElementById('kd-area'); return [a.classList.contains('more'),a.scrollWidth-a.clientWidth,Math.max(...[...document.querySelectorAll('.kd-w b')].map(b=>b.getClientRects().length&&b.offsetHeight))];});
+  let u=await uz(); ok(u[0]&&u[1]<=0&&u[2]<30,'uzun anlamda İngilizce kelime bölünmez, aşağıda devamı olduğu görünür',u);
+  await page.evaluate(()=>{const a=document.getElementById('kd-area'); a.scrollTop=9999;}); await page.waitForTimeout(150); ok(!(await uz())[0],'sona inince solma kalkar');
+  await KART(page,{en:'abundant',tr:'bol',synonyms:[],antonyms:[]}); await press(page,' '); ok((await syn()).btn===null,'ikisi de yoksa bağlantı yok');
 
   // Türkçeden İngilizceye
   await KART(page,{en:'liberty',tr:'özgürlük; (liberty ile) serbestlik'},{dir:'tr-en',sentence:{text:'We value _.',tr:'Özgürlüğe değer veririz.',answer:'liberty'}});

@@ -417,14 +417,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-ex { display: flex; align-items: center; justify-content: space-between; margin: 0 -10px; }
 #wk-sent .wk-tr { padding-bottom: 10px; margin-top: -2px; }
 .wk-tr { font-size: 16.5px; line-height: 1.4; color: var(--soluk); }
-.wk-syn { padding-top: 12px; }
-.wk-syn h3 { font-size: 15px; font-weight: 600; padding: 8px 0 6px; color: var(--soluk); }
-.wk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.wk-chip { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border: 1.5px solid var(--cizgi); border-radius: 99px; font-size: 16px; font-weight: 600; color: inherit; }
 /* Dokunulabilen çip beyazdır ve kenarı koyudur */
-.wk-chip.has-tr { background: #fff; border-color: var(--soluk); }
-.wk-chip.has-tr:active { background: var(--murekkep); color: #fff; }
-#wk-syn-tr:not(:empty) { padding-top: 10px; font-size: 16px; line-height: 1.4; }
 .wk .learned-hard-btn { max-width: none; margin-top: 14px; min-height: 46px; font-size: 14.5px; background: none; color: inherit; border: 2px solid var(--hs-cizgi); box-shadow: none; }
 .wk-card .learned-hard-btn { border-color: var(--soluk); }
 .wk-card .wk-sound { color: var(--hs-zemin); }
@@ -461,6 +454,8 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .kd-ask { width: 100%; font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .kd-area { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 4px 13px 13px; }
 .kd-area > * { flex: none; }
+/* aşağıda devamı varsa alt kenar solar */
+.kd-area.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
 .kd-area > .kd-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding-left: 46px; position: relative; overflow: clip; overflow-clip-margin: 0; }
 .kd-r { position: relative; flex: 1 0 auto; max-height: 170px; min-height: 55px; width: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 14px; background: #fff; text-align: left; color: inherit; }
 .kd-r::before { content: ""; position: absolute; box-sizing: border-box; left: -32px; width: 32px; height: 600px; bottom: calc(50% - 2px); border: solid var(--n); border-width: 0 0 4px 4px; border-bottom-left-radius: 18px; pointer-events: none; }
@@ -471,8 +466,20 @@ button.kd-r.x::before { left: -34px; }
 .kd-mean .mn-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kd-mean .mn-o { display: inline-block; min-width: 1.6em; border: 2px dashed currentColor; border-radius: 5px; color: transparent; font-style: normal; }
 .kd-msg { padding: 0 6px 10px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
-.kd-area > .wk-open { align-self: center; margin-top: 6px; }
-.kd .wk-syn { padding-top: 0; }
+.kd-syn-btn { flex: none; margin: -6px 0 4px; }
+/* eş ve zıt anlamlılar: mavi dal ≈ yakın, kiremit dal ↔ ters; anlam satırlarıyla aynı yazı boyu */
+.kd-list.kd-syn .kd-r { max-height: none; min-height: max-content; padding: 9px 16px; }
+.kd-h { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; color: #2f66a0; }
+.kd-h > span { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #2f66a0; color: #fff; font: 700 21px/1 Arial, sans-serif; }
+.kd-h.z { color: #a8472f; }
+.kd-h.z > span { background: #a8472f; }
+.kd-h h3 { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.kd-h p { font-size: 14.5px; font-weight: 500; line-height: 1.3; color: var(--soluk); }
+.kd-w { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 0; font-size: 18px; line-height: 1.25; }
+.kd-h + .kd-w, .kd-w + .kd-w { border-top: 1px solid #e3ebf3; }
+.kd-w b { flex: 0 1 auto; font-weight: 700; overflow-wrap: break-word; }
+.kd-w span { flex: 0 1 auto; text-align: right; color: var(--soluk); overflow-wrap: break-word; }
+.kd-w i { display: block; font-style: normal; }
 /* cümle görünümü: iki dal, aynı yazı boyu; İngilizce kelimenin üstünden fosforlu kalem geçer */
 .kd-list.kd-sent .kd-r { flex: 1 1 0; min-height: max-content; max-height: none; padding: 8px 14px; }
 .kd-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: #2f679f; }
@@ -508,6 +515,11 @@ button.kd-r.x::before { left: -34px; }
   .kd-area > .kd-list { gap: 6px; }
   .wk .kd-sent .wk-en, .wk .kd-sent .wk-tr { font-size: 16px; line-height: 1.35; }
   .kd-label { font-size: 12.5px; }
+  .kd-list.kd-syn .kd-r { padding: 8px 12px; }
+  .kd-h { gap: 8px; }
+  .kd-h > span { width: 26px; height: 26px; font-size: 17px; }
+  .kd-h p { font-size: 13px; }
+  .kd-w { font-size: 16px; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .wk-card.kd, .kd-r.new, .kd-list.new .kd-r, .kd-list.new .wk-en b { animation: none !important; } }
 

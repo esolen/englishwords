@@ -37,12 +37,10 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   await p.evaluate(()=>{launchGame('flashcards'); const w=WordStore.getAllWords().find(x=>x.en==='abandon'); currentGameInstance.destroy(); currentGameInstance=new FlashcardsGame([w],{skipSetup:true}); currentGameInstance.init(); });
   await p.waitForTimeout(600);
   await p.keyboard.press(' '); await p.waitForTimeout(900);
-  await p.click('#wk-more-btn'); await p.waitForTimeout(450);
-  const back=await p.evaluate(()=>document.querySelector('#wk-more .wk-syn')&&document.getElementById('wk-more').innerText);
-  ok(back&&/discontinue/.test(back)&&/Zıt anlamlı/.test(back)&&/pursue/.test(back),'kartın arkasında eş ve zıt anlamlılar',back);
+  await p.click('#fc-syn-btn'); await p.waitForTimeout(450);
+  const back=await p.evaluate(()=>document.querySelector('.kd-syn')&&document.querySelector('.kd-syn').innerText.replace(/\u2060/g,''));
+  ok(back&&/discontinue\s+son vermek, durdurmak/.test(back)&&/Zıt anlamlıları/.test(back)&&/pursue/.test(back),'açık kartta eş ve zıt anlamlılar, Türkçesiyle',back);
   await p.locator('#wk-card').screenshot({path:OUT+'imp_card.png'});
-  await p.click('#wk-more .wk-chip.has-tr'); await p.waitForTimeout(400);
-  ok(await p.evaluate(()=>currentGameInstance.isFlipped && /discontinue: son vermek, durdurmak/.test(document.body.innerText)),'eş anlamlı çipine dokununca anlamı gösterilir, kart açık kalır');
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

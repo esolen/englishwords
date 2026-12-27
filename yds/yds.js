@@ -156,7 +156,7 @@ const YdsTab = {
     if (this.list) {
       base = this.list.words.map(x => {
         const own = libBy.get(x.en.toLowerCase());
-        const w = { id: own ? own.id : 'yds:' + x.en.toLowerCase(), en: x.en, tr: x.tr, ipa: own ? own.ipa : '', ydsLevel: x.lv, synonyms: x.syn || [], antonyms: [], sentences: x.s ? [x.s] : null, isLibrary: false };
+        const w = { id: own ? own.id : 'yds:' + x.en.toLowerCase(), en: x.en, tr: x.tr, ipa: own ? own.ipa : '', ydsLevel: x.lv, synonyms: x.syn || [], antonyms: x.ant || [], sentences: x.s ? [x.s] : null, isLibrary: false };
         // Zorlu işareti uygulamadaki kelimeyle ortaktır
         if (own) Object.defineProperty(w, 'wrongCount', { get: () => own.wrongCount, set: (v) => { own.wrongCount = v; }, enumerable: true });
         else w.wrongCount = 0;

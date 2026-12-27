@@ -564,7 +564,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kart ölçmez:** anlamı açılıp geçilen kart `card` (yeni kelime Tanıdık; aşama düşmez, Zorlu değişmez), tekrar gelişinde `practice`. Açılmadan geçilen kart hiçbir şey kaydetmez. Geri dönmek ikinci kez kaydettirmez (`saved`).
 - **Geçiş sakin** (kullanıcı: ekran sarsılıyordu): kart 28 px kayıp solar, yenisi aynı yerde belirir (`leave`, `kd-in-*`); boy, çubuk ve düğmeler oynamaz. Kart savurma (`WkCard.fly`/`enter`) burada kullanılmaz.
   Çift dokunuş koruması basıştan sayılır; değişen düğme `guard(id)` ile korunur, ← → bekletilmez.
-- Eş / zıt anlamlılar açık kartta "Eş ve zıt anlamlılar" altında; Türkçesi olan çipe dokununca anlamı yazar. Zorlu kelimede açık kartta "Zorlu listesinden çıkar".
+- **Eş / zıt anlamlılar** (kullanıcı seçti: "işaret ve not"): kartın altındaki sabit bağlantı (`#fc-syn-btn`, yeri baştan ayrılır) anlamların yerine iki dal açar: mavi ≈ "Anlamı yakın olan kelimeler", kiremit ↔ "Anlamı ters olan kelimeler". Satırda İngilizcesi ve Türkçesinin tamamı aynı boyda;
+  Türkçesi listede yoksa UYDURULMAZ, yalnız İngilizcesi yazar. Zıddı yoksa her eş anlamlı ayrı dalda, ikisi de yoksa bağlantı yok. Zorlu kelimede açık kartta "Zorlu listesinden çıkar".
 - Klavye: Boşluk/Enter aç-kapa, → sıradaki, ← / B önceki, S dinle. Yazı kutusundayken, basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
 - `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu, Kolaydan Zora ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
@@ -635,8 +636,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   cümle YAZILMAZ (motor cümleleri güvenilir değil), YDS seviyesi `classifyWord` ile atanır. `admin_log`'a yazılır.
 - `user_words.antonyms` (JSONB) eklendi; `turkish` TEXT'e genişletildi (uzun anlamlar kesilmez). `backfillYdsLevels`
   eş anlamlıları artık EZMEZ, mevcut listeyle birleştirir.
-- Kelime Kartları cevap yüzünde eş (en çok 5) ve zıt (en çok 3) anlamlılar yalnızca İngilizce çip olarak görünür; havuzda
-  Türkçesi olan çipe dokununca anlamların tamamı kartın içinde gösterilir (kart dönmez).
+- Kelime Kartları'nda eş (en çok 5) ve zıt (en çok 3) anlamlılar Türkçeleriyle iki dalda görünür (bkz. Kelime Kartları). YDS listesi dosyasında `syn` ve `ant` alanlarıdır.
 
 ## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
 

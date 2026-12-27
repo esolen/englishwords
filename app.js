@@ -2752,23 +2752,20 @@ class FlashcardsGame {
   // -------------------------------------------------------------- Kart çizimi
   levelOf(word) { return Math.min(5, Math.max(1, Number(word.ydsLevel) || 1)); }
   colorLevel(word) { return WkCard.color(word); }
-  // Yer kaplamasın diye çipte yalnızca İngilizce yazılır; havuzda Türkçesi olan çipe dokununca
-  // anlamlarının TAMAMI altında gösterilir (kesme yok).
-  synonymsHtml(word) {
+  // Eş (en çok 5) ve zıt (en çok 3) anlamlılar; kelimenin kendisi ve tekrarlar ayıklanır
+  relatives(word) {
     const own = normEn(word.en);
     const clean = (list, max) => {
       const l = (Array.isArray(list) ? list : []).map(x => String(x || '').trim()).filter(x => x && normEn(x) !== own);
       return l.filter((x, i) => l.findIndex(y => normEn(y) === normEn(x)) === i).slice(0, max);
     };
-    const chip = (x) => {
-      const tr = this.meaningOf && this.meaningOf.get(normEn(x));
-      return tr
-        ? `<button type="button" class="wk-chip has-tr" lang="en" data-en="${escapeHtml(x)}" data-tr="${escapeHtml(tr)}">${escapeHtml(x)}</button>`
-        : `<span class="wk-chip" lang="en">${escapeHtml(x)}</span>`;
-    };
-    const row = (title, list) => list.length ? `<h3>${title}</h3><div class="wk-chips">${list.map(chip).join('')}</div>` : '';
-    const html = row('Eş anlamlı', clean(word.synonyms, 5)) + row('Zıt anlamlı', clean(word.antonyms, 3));
-    return html ? `<div class="wk-syn">${html}<p id="wk-syn-tr" aria-live="polite"></p></div>` : '';
+    const syn = clean(word.synonyms, 5), ant = clean(word.antonyms, 3);
+    return syn.length || ant.length ? { syn, ant, name: !ant.length ? 'Eş anlamlılar' : !syn.length ? 'Zıt anlamlılar' : 'Eş ve zıt anlamlılar' } : null;
+  }
+  // Satır: İngilizcesi ve Türkçesi yan yana. Türkçesi listede yoksa yalnızca İngilizcesi yazar (uydurulmaz); hiçbir anlam kısaltılmaz.
+  relativeRow(x) {
+    const tr = this.meaningOf && this.meaningOf.get(normEn(x));
+    return `<div class="kd-w"><b lang="en">${escapeHtml(x)}</b>${tr ? `<span>${(Meanings.cut(tr, ';') || [tr]).map(g => `<i>${trHtml(g)}</i>`).join('')}</span>` : ''}</div>`;
   }
 
   barHtml() {
@@ -2796,7 +2793,7 @@ class FlashcardsGame {
     const entry = this.entry, word = entry.word;
     this.open = new Set();
     this.isFlipped = false;
-    this.view = 'mean';          // 'mean' | 'guess' | 'sent'
+    this.view = 'mean';          // 'mean' | 'guess' | 'sent' | 'syn'
     this.msg = '';
     updateGameScore(this.knownCount);
     const bar = this.barAt || 0, from = this.from || '';
@@ -2806,7 +2803,9 @@ class FlashcardsGame {
         <div class="wk-card kd ${from}" id="wk-card" data-level="${this.colorLevel(word)}">
           <div class="kd-top">${WkCard.info(word, this.levelOf(word), entry.repeat)}<div class="kd-head" id="kd-head"></div></div>
           <div class="kd-area" id="kd-area"></div>
+          ${this.relatives(word) ? '<button type="button" class="wk-open kd-syn-btn" id="fc-syn-btn"><span></span></button>' : ''}
         </div></div>`, '');
+    this.on('fc-syn-btn', () => { this.view = this.view === 'syn' ? 'mean' : 'syn'; this.draw(this.view === 'syn'); this.guard('fc-syn-btn'); });
     if (!ok) return;
     this.fillSentence();
     this.size();
@@ -2835,6 +2834,12 @@ class FlashcardsGame {
     this.renderHead();
     this.renderArea(fresh);
     this.renderFoot();
+    // Yeri baştan ayrılır (görünmezken de), açılınca kart içi oynamasın
+    const syn = document.getElementById('fc-syn-btn');
+    if (syn) {
+      syn.style.visibility = this.isFlipped && this.view !== 'guess' ? '' : 'hidden';
+      syn.firstElementChild.textContent = this.view === 'syn' ? 'Anlamlara dön' : this.relatives(this.entry.word).name;
+    }
   }
 
   renderHead() {
@@ -2869,27 +2874,30 @@ class FlashcardsGame {
         ${row(0, '', `<div class="kd-label"><span>İngilizce cümle</span><button type="button" class="wk-sound" id="wk-sent-say" aria-label="Cümleyi dinle" title="Cümleyi dinle">${this.icon('sound')}</button></div><p class="wk-en" lang="en">${SentenceBank.filled(s)}</p>`)}
         ${row(1, '', `<div class="kd-label"><span>Türkçe karşılığı</span></div><p class="wk-tr">${escapeHtml(s.tr)}</p>`)}</div>`;
       this.on('wk-sent-say', () => AudioService.speak(SentenceBank.plain(s)));
+    } else if (this.view === 'syn' && this.relatives(word)) {
+      const { syn, ant } = this.relatives(word), blue = '#5f9bd6', brick = '#d9826b';
+      const head = (z) => `<div class="kd-h ${z ? 'z' : ''}"><span aria-hidden="true">${z ? '↔' : '≈'}</span><div><h3>${z ? 'Zıt anlamlıları' : 'Eş anlamlıları'}</h3><p>${z ? 'Anlamı ters olan kelimeler' : 'Anlamı yakın olan kelimeler'}</p></div></div>`;
+      const list = (l) => l.map(x => this.relativeRow(x)).join('');
+      const branch = (n, color, body) => `<div class="kd-r" style="--n:${color};z-index:${40 - n}">${body}</div>`;
+      // Zıddı yoksa her eş anlamlı kendi dalında durur
+      area.innerHTML = `<div class="kd-list kd-syn">${!ant.length
+        ? syn.map((x, i) => branch(i, FlashcardsGame.BRANCH[i % 4], (i ? '' : head(false)) + this.relativeRow(x))).join('')
+        : (syn.length ? branch(0, blue, head(false) + list(syn)) : '') + branch(1, brick, head(true) + list(ant))}</div>`;
     } else {
       const groups = this.groups;
       const mean = (g) => this.toTr ? (Meanings.cut(g, ',') || [g]).map(x => Meanings.part(x)).join(', ') : `<span lang="en">${escapeHtml(g)}</span>`;
       const hidden = (j) => (!this.toTr ? 'İngilizcesi için dokunun' : j === 0 && !this.open.size ? 'Anlamı için dokunun' : groups.length === 1 || j === 0 ? 'Anlamı' : FlashcardsGame.ORDINAL[j - 1] || 'Bir anlamı daha');
-      const extra = this.isFlipped ? this.synonymsHtml(word) : '';
       area.innerHTML = `${this.msg ? `<p class="kd-msg" role="status">${this.msg}</p>` : ''}
         <div class="kd-list">${groups.map((g, j) => this.open.has(j)
           ? row(j, fresh && fresh.includes(j) ? 'new' : '', `<span class="kd-mean">${mean(g)}</span>`)
           : row(j, 'x', hidden(j), 'button', `type="button" data-j="${j}"`)).join('')}</div>
-        ${extra ? `<button type="button" class="wk-open" id="wk-more-btn" aria-expanded="false" aria-controls="wk-more"><span>Eş ve zıt anlamlılar</span></button><div id="wk-more" hidden>${extra}</div>` : ''}
         ${this.isFlipped ? hardWordLearnButtonHtml(word) : ''}`;
       area.querySelectorAll('[data-j]').forEach(b => b.addEventListener('click', () => this.reveal([Number(b.dataset.j)])));
-      area.querySelectorAll('.wk-chip.has-tr').forEach(b => b.addEventListener('click', () => {
-        const out = document.getElementById('wk-syn-tr');
-        out.textContent = `${b.dataset.en}: ${keepSuffix(b.dataset.tr)}`;
-        WkCard.reveal(out);
-      }));
-      WkCard.toggler('wk-more-btn', 'wk-more');
       if (window.lucide) window.lucide.createIcons();   // "Bunu Öğrendim" düğmesinin simgesi
     }
     area.scrollTop = fresh === true ? 0 : top;
+    area.onscroll = () => area.classList.toggle('more', area.scrollHeight - area.clientHeight - area.scrollTop > 6);
+    area.onscroll();
   }
 
   // Düğmeler yerinden oynamaz: üstte ← →, altta (kapalıyken) Tahmin edeyim / (açıkken) Cümlede gör ve Favorilere ekle
