@@ -9,5 +9,12 @@ Canlı siteye hiçbir ajan girmez. Bir kararsızlıkta en az değişen yol seçi
 **Sıra:** 1) iki ajan inceler (Çoktan Seçmeli + Boşluk Doldurma ve soru sayısı / görünüm + eksikler) 2) ana ajan önemli iddiaları uygulamada doğrular, karar verir 3) maddeler tek tek: kodla, test, AGENTS.md, commit, dala gönder 4) ajan değişeni yeniden dener. Yeni bulgu yoksa olmayan iş uydurulmaz, erken bitirilir.
 **Sabah (08.00'den önce):** ajan raporları ve karar iki PDF, önce/sonra görüntüleri, tek bildirim.
 
+## Kim ne yapar (kullanıcı en verimli düzeni ana ajana bıraktı)
+- **Soru ajanı (öğrenci):** oyunu kullanıcı gibi oynar; sonra soruları ekrandan değil, listeden okur (on günlük paketler). Yalnızca iki doğru cevap, cevabı ele veren cümle, yanlış çeviri arar. Soru sayısını tahmin etmez, gözlemini yazar.
+- **Görünüm ajanı:** yalnızca ölçer ve bakar (yazı, boy, boşluk, renk, taşma) ve eksikleri yazar. İnternet araştırması ilk işi değildir.
+- **Ana ajan:** bütün listeyi betikle tarar, araştırmayı bulgulardan çıkan belirli sorularla yapar, soru sayısını hesaplar, karar verir, kodlar.
+- **Çapraz deneme:** düzeltmeyi yapan denetlemez; soru ajanının bulgusunu görünüm ajanı, onunkini soru ajanı yeniden dener.
+- Kelime, anlam, cümle ve şıklar DEĞİŞTİRİLMEZ; bulunan soru hataları kullanıcıya liste olarak verilir.
+
 ## Yapılanlar ve sıradaki
 - [ ] Ajanların ilk raporu bekleniyor
