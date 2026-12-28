@@ -7327,6 +7327,7 @@ class StubbornReviewGame extends ReviewCenterGame {
 //  * Yanlış kelime turda yalnızca 1 kez "Zorlu Kelimeler"e yazılır. Rekor: time_attack_best_v1.
 // ============================================================================
 class TimeAttackGame extends MqScreen {
+  static SEEN_MIN = 20;   // daha azıyla bir dakikalık turda aynı kelimeler döner
   static BEST_KEY = 'time_attack_best_v1';     // süre → puan; 3 canlı turda anahtar 'can15' gibidir
   static MODE_KEY = 'time_attack_mode_v1';
   static SEC_KEY = 'time_attack_sec_v1';       // { sure: 60, can: 15 }: son seçilen süreler
@@ -7518,7 +7519,7 @@ class TimeAttackGame extends MqScreen {
   // ------------------------------------------------------------------- Soru
   pickWord() {
     // Önce zamanı gelmiş tekrarlar; iki tekrar arka arkaya gelmez, araya yeni kelime girer (çok yanlışta tur aynı birkaç kelimeye takılmasın)
-    const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked);
+    const i = this.retryQueue.findIndex(r => r.dueAt <= this.asked && r.word !== this.last);
     if (i >= 0 && !this.wasRetry) { this.wasRetry = true; return (this.last = this.retryQueue.splice(i, 1)[0].word); }
     this.wasRetry = false;
     if (!this.queue.length) this.queue = this._order();
@@ -7529,16 +7530,16 @@ class TimeAttackGame extends MqScreen {
   }
 
   // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler
-  // Süre baskısında yeni kelime öğretilmez: başlangıç düzeyinde en az 10 görülmüş kelime varsa yalnızca onlar sorulur
+  // Süre baskısında yeni kelime öğretilmez: başlangıç düzeyinde en az 20 görülmüş kelime varsa yalnızca onlar sorulur
   _order() {
     // Parçada önce bilinmemiş kelimeler; hepsi bilinince (ya da kaçanlar sırasını beklerken) parçanın tamamı döner
     const wait = new Set(this.retryQueue.map(r => r.word));
     if (ScopeTour.ranked && !this.synMode) { const l = ScopeTour.sorted(this.roundPool()), free = l.filter(w => !wait.has(w)); return free.length ? free : l; }
     const left = ScopeTour.part ? WordStore.scope.left().filter(w => !wait.has(w)) : [];
-    const all = WordProgress.order(left.length ? left : this.roundPool(), { gameType: 'time-attack', limit: 400 });
+    const order = WordProgress.order(left.length ? left : this.roundPool(), { gameType: 'time-attack', limit: 400 }), idle = order.filter(w => !wait.has(w)), all = idle.length ? idle : order;
     if (!LevelFocus.beginner()) return all;
     const seen = all.filter(w => { const p = WordProgress.get(w); return p && p.seen; });
-    return seen.length < 10 ? all : seen;
+    return seen.length < TimeAttackGame.SEEN_MIN ? all : seen;
   }
 
   roundPool() {

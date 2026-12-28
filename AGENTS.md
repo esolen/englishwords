@@ -376,7 +376,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kademeli öğrenme (kullanıcı isteği: düşük seviyede adım adım).** Dört kural, hepsi `LevelFocus`'ta:
   1. *Sıra:* seviye içinde de kolaydan zora (`w.ease`, `api/_ease.json`), 25'lik oynama payıyla (`WINDOW`). İlk kelimeler elle seçildi (water, house, go…).
   2. *Üst seviye:* 1. seviyedeyken üst seviyenin payı `0,3 × (görülen seviye-1 kelimesi / hepsi)`; başta sıfır (`mix`).
-  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. Zamana Karşı en az 10 görülmüş
+  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. Zamana Karşı en az 20 görülmüş
      kelime varsa yalnızca onları sorar; Günlük Tekrar az önce çalışılanla şişirilmez, kısa kalır. Görülmüş yetmezse yeni gelir (tur eksik kalmaz). Filtre / kapsam açıkken bu kurallar yoktur.
   4. *Destek (`rung`):* 1 = ilk 100 kelime (derste cümle sorulmaz, üç sorunun ikisi EN→TR), 2 = seviye 1-2 (cümle, Türkçesi yanında), 3 = desteksiz. Boşluk Doldurma'da kendiliğinden açılan Türkçe,
      kelime "Biliyor" olunca kalkar (yoksa `context` hiç kazanılmaz). Kart cümlesinin Türkçesi 1-2'de açık gelir.
