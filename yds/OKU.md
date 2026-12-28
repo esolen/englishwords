@@ -1,6 +1,6 @@
 # YDS sekmesi
 
-Kişisel YDS hazırlığı: günlük paket, eleme, öğrenme, tekrar ve Sınav Takvimi. Ayrı durur, tamamen kaldırılabilir.
+Kişisel YDS hazırlığı: gün gün kelimeler, parçalar, pekiştirme oyunları, tekrar ve Sınav Takvimi. Ayrı durur, tamamen kaldırılabilir.
 
 **Kaldırmak için:** `yds/` klasörünü, `index.html`'deki iki `yds/` satırını, `api/_yds-sekme.js` dosyasını ve `api/words.js` ile `api/admin.js`'te
 `ydsSekme` geçen satırları silin. `WordStore.scope` (app.js) genel bir özelliktir, kalabilir. Kelime ilerlemesi `word_progress`'tedir, etkilenmez.

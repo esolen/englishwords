@@ -2704,7 +2704,7 @@ function launchGame(gameId, opts) {
     return;
   }
 
-  if (['multiple-choice', 'fill-blanks'].includes(gameId) && words.length < 4) {
+  if (['multiple-choice', 'fill-blanks'].includes(gameId) && words.length < 4 && !(scope && scope.part)) {   // parçada az kelime kalabilir, şıklar bütün listeden tamamlanır
     showToast('Bu oyun için en az 4 kelime gerekiyor. Kelime seçiminizi değiştirin.', 'warning');
     return;
   }
@@ -4101,6 +4101,8 @@ function synonymExplainText(q) { return `${synonymPairText(q)} · ${q.word.en} =
 const ScopeTour = {
   MAX: 60,
   get on() { return !!WordStore.scope; },
+  // Bitirilecek parça (scope.part): kaçan kelime aynı oyunun sonunda bilinene kadar yeniden sorulur. scope.left(): daha bilinmemiş kelimeler
+  get part() { return this.on && !!WordStore.scope.part; },
   rest() {
     const s = WordStore.scope, asked = s.asked || (s.asked = new Set());
     return uniqueWords(s.words).filter(w => !asked.has(WordProgress.key(w)));
@@ -4129,6 +4131,8 @@ function endFoot({ missed, study, home, again, label, tour = false }) {
   const dark = (id, text) => `<button type="button" id="${id}" class="wk-dark">${text}</button>`;
   const link = (id, text) => `<div class="ls-links"><button type="button" id="${id}" class="wk-link">${text}</button></div>`;
   const STUDY = 'Kaçırdıklarımı çalış';
+  // Parça bittiyse kaçanlar da oyunun içinde bilinmiştir: sırada ekrana dönmek var
+  if (ScopeTour.part && !tour) return `<div class="ls-foot">${main(home, 'Bitir')}${dark(again, label)}${missed ? link(study, STUDY) : ''}</div>`;
   return `<div class="ls-foot">${tour ? main(again, label) + dark(home, 'Bitir') + (missed ? link(study, STUDY) : '')
     : missed ? main(study, STUDY) + dark(home, 'Bitir') + link(again, label)
     : main(home, 'Bitir') + dark(again, label)}</div>`;
@@ -4378,6 +4382,7 @@ class MultipleChoiceGame extends MqScreen {
   _resetSessionState() {
     this._clearTimeouts();
     this.currentIndex = 0;
+    this.base = Infinity;
     this.score = 0;
     this.streak = 0;
     this.maxCombo = 0;
@@ -4456,7 +4461,7 @@ class MultipleChoiceGame extends MqScreen {
   // EN→TR soruları tanıma, TR→EN soruları hatırlama becerisi sayılır (hafıza motoru); eş anlamlı = tanıma.
   // Tekrar turu alıştırmadır: kelimeyi az önce gördü, aşamayı ilerletmez ve Zorlu listesinden çıkarmaz.
   _skillForCurrent() {
-    if (this.retryOnly) return 'practice';
+    if (this.retryOnly || this.again) return 'practice';
     return this.currentDir === 'tr-to-en' ? 'recall' : 'recognition';
   }
 
@@ -4546,11 +4551,14 @@ class MultipleChoiceGame extends MqScreen {
     return this.currentQuestion;
   }
 
+  // Parçada kaçan kelimeler asıl soruların arkasına eklenir; toplam değişmez
+  get again() { return this.currentIndex >= this.base; }
+
   _topHtml() {
-    const n = this.words.length, i = this.currentIndex + 1;
+    const all = Math.min(this.base, this.words.length), again = this.again, n = again ? this.words.length - all : all, i = this.currentIndex + 1 - (again ? all : 0);
     return `<div class="mq-top">${this.exitHtml()}
-      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${i / n})"></i></div>
-      <span class="mq-no" aria-label="Soru ${i} / ${n}">${i}/${n}</span>
+      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${again ? 1 : i / n})"></i></div>
+      <span class="mq-no" aria-label="${again ? 'Tekrar' : 'Soru'} ${i} / ${n}">${again ? 'Tekrar ' : ''}${i}/${n}</span>
       <button type="button" class="mq-round" id="quiz-star-btn">${this.icon('star')}</button></div>`;
   }
 
@@ -4610,7 +4618,7 @@ class MultipleChoiceGame extends MqScreen {
     if (!this.frame(this.levelOf(w), `
       <div class="mq-up">${this._topHtml()}
         ${this._letterHtml(en, '', `<h1 ${en ? 'lang="en"' : ''}>${trHtml(en ? w.en : askTr(w))}</h1>`, en && w.ipa ? `<p class="mq-ipa">[${escapeHtml(w.ipa)}]</p>` : '')}
-        <div class="mq-ask" id="mq-ask"><span>${this.retryOnly ? 'Tekrar · ' : ''}${ask}</span></div>
+        <div class="mq-ask" id="mq-ask"><span>${this.retryOnly || this.again ? 'Tekrar · ' : ''}${ask}</span></div>
       </div>
       <div class="mq-opts" id="quiz-options-container">
         ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-pul="${i}" data-correct="${!!o.isCorrect}" data-index="${i}"><span ${optLang}>${trHtml(o.text)}</span><em>${this._motif(i)}<i>${i + 1}</i></em></button>`).join('')}
@@ -4657,20 +4665,21 @@ class MultipleChoiceGame extends MqScreen {
     const index = Number(btn.dataset.index);
     const isCorrect = !!(q.options[index] && q.options[index].isCorrect);
     this.answered = { isCorrect, index };
-    this.answers.push({ word, isCorrect });
+    const again = this.again;
+    if (!again) this.answers.push({ word, isCorrect });
 
     if (isCorrect) {
       this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
       this.streak++;
       this.maxCombo = Math.max(this.maxCombo, this.streak);
-      this.correctCount++;
+      if (!again) this.correctCount++;
       WordStore.recordSuccess(word.id, 'multiple-choice', this._skillForCurrent());
     } else {
       this.streak = 0;
-      this.wrongCount++;
-      this.wrongWords.push(word);
+      if (ScopeTour.part) this.words.push(word);
+      if (!again) { this.wrongCount++; this.wrongWords.push(word); }
       // Zorlu Kelimeler istatistiği: kelime başına bir kez, anında (tekrar turunda ikinci kez yazılmaz)
-      if (!this.retryOnly) {
+      if (!this.retryOnly && !again) {
         WordStore.recordMistake(word.id, 'multiple-choice', this._skillForCurrent());
         if (!q.syn && q.options[index]) Confused.add(word, q.options[index].word);
       }
@@ -4745,6 +4754,7 @@ class MultipleChoiceGame extends MqScreen {
     this.answered = null;
     if (this.currentIndex >= this.words.length - 1) { this.renderComplete(); return; }
     this.currentIndex++;
+    if (this.again) this.currentQuestion = null;   // aynı kelime art arda gelirse şıklar yeniden karışsın
     this.render();
   }
 
@@ -4763,6 +4773,7 @@ class MultipleChoiceGame extends MqScreen {
     this.retryOnly = false;
     this._resetSessionState();
     this.words = ScopeTour.on ? ScopeTour.take({ gameType: 'multiple-choice' }) : this._pickNewWords(this.settings.size);
+    this.base = this.words.length;
     this.render();
   }
 
@@ -4771,6 +4782,7 @@ class MultipleChoiceGame extends MqScreen {
     const retryWords = shuffleArray([...this.wrongWords]);
     this._resetSessionState();
     this.words = retryWords;
+    this.base = retryWords.length;
     this.retryOnly = true;
     this.render();
   }
@@ -5113,6 +5125,7 @@ class MatchingGame extends MqScreen {
       const p = { word: w, key: normEn(w.en), right, meanings: meaningSet(w.tr), syns: new Set(syns.map(normEn)) };
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
+    if (ScopeTour.part) shuffleArray(WordStore.scope.left()).forEach(tryAdd);   // önce daha bilinmemiş kelimeler; kalan yapraklar parçanın gerisinden
     const first = WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4), size: n });
     first.forEach(tryAdd);
     if (out.length < n) { const used = new Set(first); shuffleArray(this.pool.filter(w => !used.has(w))).forEach(tryAdd); }
@@ -5429,19 +5442,20 @@ class MatchingGame extends MqScreen {
     clearInterval(this.timerId);
     const { time, prev, isRecord } = this.saved, T = MatchingGame.formatTime;
     const missed = Array.from(this.missed.values()), n = this.built.length;
+    const more = ScopeTour.part && WordStore.scope.left().length > 0;
     const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(prev)}` : '';
     if (!this.frame(1, `
       <div class="mq-top mt-top">${this.exitHtml()}</div>
       <div class="mq-page mt-end">
         <div class="mt-scene">${this.treeHtml(n, this.built.map(p => p.word.en))}</div>
         <h1>Ağacınız tamamlandı</h1>
-        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan</p>
+        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more ? `<br>${WordStore.scope.left().length} kelime kaldı` : ''}</p>
         ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
         <button type="button" class="ta-link" id="matching-diff-btn2">Yaprak sayısını değiştir</button>
       </div>
-      ${endFoot({ missed: missed.length, study: 'matching-study-btn', home: 'matching-home-btn', again: 'matching-new-btn', label: 'Yeni ağaç' })}`)) return;
+      ${endFoot({ missed: missed.length, study: 'matching-study-btn', home: 'matching-home-btn', again: 'matching-new-btn', label: more ? 'Sıradaki ağaç' : 'Yeni ağaç', tour: more })}`)) return;
     this.on('matching-home-btn', () => closeGame());
     this.root.classList.remove('mt-wide');
     this.root.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
@@ -5800,7 +5814,7 @@ class FillBlanksGame extends MqScreen {
         // Yalnızca anlam soruları: cümle sorusunun çeldiricileri elle yazılmıştır
         if (kind === 'meaning') Confused.add(word, chosen.word);
       }
-      q.again = entry.repeat < FillBlanksGame.MAX_REPEATS && this.queue.filter(e => e.repeat).length < Math.max(4, Math.ceil(this.queue.filter(e => !e.repeat).length / 2));   // tur en çok yarısı kadar uzar
+      q.again = ScopeTour.part || (entry.repeat < FillBlanksGame.MAX_REPEATS && this.queue.filter(e => e.repeat).length < Math.max(4, Math.ceil(this.queue.filter(e => !e.repeat).length / 2)));   // tur en çok yarısı kadar uzar
       if (q.again) {
         this.queue.splice(Math.min(this.queue.length, this.index + FillBlanksGame.REPEAT_GAP), 0, { word, repeat: entry.repeat + 1 });
       }
@@ -7474,7 +7488,9 @@ class TimeAttackGame extends MqScreen {
   // Eş Anlamlılarla Çalış açıksa yalnızca eş anlamlısı olan kelimeler
   // Süre baskısında yeni kelime öğretilmez: başlangıç düzeyinde en az 10 görülmüş kelime varsa yalnızca onlar sorulur
   _order() {
-    const all = WordProgress.order(this.roundPool(), { gameType: 'time-attack', limit: 400 });
+    // Parçada önce bilinmemiş kelimeler; hepsi bilinince (ya da kaçanlar sırasını beklerken) parçanın tamamı döner
+    const wait = new Set(this.retryQueue.map(r => r.word)), left = ScopeTour.part ? WordStore.scope.left().filter(w => !wait.has(w)) : [];
+    const all = WordProgress.order(left.length ? left : this.roundPool(), { gameType: 'time-attack', limit: 400 });
     if (!LevelFocus.beginner()) return all;
     const seen = all.filter(w => { const p = WordProgress.get(w); return p && p.seen; });
     return seen.length < 10 ? all : seen;

@@ -4,25 +4,63 @@
 /* Altı bölümlü menü: yalnızca sekme açıkken. Yazı en az 12 px; yerler eşit değil, ada göre bölünür (kısa adlar uzunlara yer açar) */
 @media (max-width: 899px) { #app-nav.yds-six > button { flex: 1 1 auto; min-width: 44px; padding-left: 0; padding-right: 0; font-size: clamp(12px, .8125rem, max(12px, 3.6vw)); letter-spacing: -.01em; } #app-nav.yds-six .hs-pill { width: 44px; } }
 
-/* Günün üç adımı: sırası gelen adım büyür, açıklaması ve tek sarı düğme onda durur */
-.yds-steps { margin: 20px 0 0; padding: 0; list-style: none; }
-.yds-steps li { position: relative; padding: 0 0 22px 52px; }
-.yds-steps li:not(:last-child)::before { content: ''; position: absolute; left: 17px; top: 40px; bottom: 4px; width: 2px; background: var(--hs-cizgi); }
-.yds-steps i { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hs-kenar); font-style: normal; font-weight: 700; }
-.yds-steps i svg { width: 20px; height: 20px; }
-.yds-steps .d i, .yds-steps .n i { background: #fff; box-shadow: none; color: var(--hs-zemin); }
-.yds-steps h2 { padding-top: 5px; font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
-.yds-steps p { color: var(--hs-soluk); line-height: 1.45; }
-.yds-steps .n h2 { padding-top: 1px; font-size: 1.5625rem; line-height: 1.25; }
-.yds-steps .n p { margin: 6px 0 16px; font-size: 1.0625rem; }
-.yds-bar { height: 8px; border-radius: 4px; background: var(--hs-yuzey); overflow: hidden; }
-.yds-bar b { display: block; height: 100%; border-radius: 4px; background: var(--hs-yazi); }
-.yds-steps .n .yds-count { margin-top: 8px; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+/* Üst satır: sınava kalan gün ve ayarlar */
+.yds-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.yds-top h1 { font-family: Outfit, Inter, sans-serif; font-size: 1.875rem; font-weight: 800; line-height: 1.2; }
+.hs .yds-top button { flex: none; display: grid; place-items: center end; width: 48px; height: 48px; }
+.yds-top svg { width: 26px; height: 26px; }
+
+/* Gün paneli: ‹ gün ›, çubuk, parça seçimi ve tek sarı düğme */
+.hs .yds-panel { margin-top: 6px; padding: 12px 20px 20px; }
+.yds-gun-sec { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; margin: 0 -10px; }
+.hs .yds-gun-sec button { display: grid; place-items: center; min-height: 56px; }
+.hs .yds-gun-sec .ad { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.yds-gun-sec h2 { font-family: Outfit, Inter, sans-serif; font-size: 2.125rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.yds-gun-sec .ad svg { width: 22px; height: 22px; }
+.yds-gun-sec button:disabled { opacity: .35; }
+.yds-bar { height: 9px; margin: 2px 0 8px; border-radius: 5px; background: #1b3c5c; overflow: hidden; }
+.yds-bar b { display: block; height: 100%; border-radius: 5px; background: var(--hs-yazi); }
+.yds-count { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.yds-count b { font-weight: 600; }
+.yds-count span { color: var(--hs-soluk); }
+.yds-ask { margin-bottom: 8px; font-size: .96875rem; font-weight: 600; }
+.yds-sizes { display: flex; gap: 7px; margin-bottom: 14px; }
+.hs .yds-sizes button { flex: 1 1 0; min-width: 44px; min-height: 48px; border-radius: 13px; box-shadow: inset 0 0 0 1.5px #6d94ba; font-size: 1.0625rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.hs .yds-sizes button:last-child { flex-grow: 1.35; }
+.hs .yds-sizes button[aria-pressed="true"] { background: #fff; box-shadow: none; color: var(--hs-zemin); }
+.yds-met { margin-bottom: 14px; font-size: 1.0625rem; font-weight: 500; line-height: 1.4; }
+.hs .yds-panel button.yds-link { margin: 4px auto -12px; font-size: .96875rem; }
+.hs .yds-panel button.yds-link + .yds-link { margin-top: 0; }
+
+/* Pekiştirin (beş küçük kutu) ve Sınava hazırlanın (üç büyük kutu) */
+.yds-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 15px 0 8px; }
+.yds-head h2 { font-family: Outfit, Inter, sans-serif; font-size: 1.1875rem; font-weight: 700; }
+.yds-head span { font-size: .9375rem; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
+.yds-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.yds-row.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hs .yds-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 74px; padding: 6px 2px; border-radius: 16px; background: var(--hs-yuzey); font-size: .875rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.hs .yds-row.uc button { min-height: 112px; gap: 10px; border-radius: 20px; font-size: 1.0625rem; }
+.yds-row svg { width: 25px; height: 25px; }
+.yds-row.uc svg { width: 34px; height: 34px; }
+.yds-row small { margin-top: -6px; font-size: .8125rem; font-weight: 500; color: var(--hs-soluk); }
+.hs .yds-row button:active { background: var(--hs-cizgi); }
+.hs .yds-row.vur button:not([data-game="flashcards"]) { box-shadow: inset 0 0 0 2px #fff; }
+.hs .yds-row.kilitli button { background: none; box-shadow: inset 0 0 0 1.5px #456f97; color: #b9cde0; }
+@media (max-width: 340px) { .hs .yds-row button { font-size: .78125rem; letter-spacing: -.01em; } .yds-row { gap: 5px; } .hs .yds-row.uc button { font-size: .9375rem; } .hs .yds-panel { padding-left: 14px; padding-right: 14px; } .yds-sizes { gap: 5px; } .hs .yds-sizes button { min-width: 0; font-size: 1rem; } }
+
+/* Gün seçin */
+.yds-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: .9375rem; color: var(--hs-soluk); }
+.yds-key span { display: flex; align-items: center; gap: 8px; }
+.yds-key i { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #6d94ba; }
+.yds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 9px; margin-top: 14px; }
+.hs-sheet .yds-grid button { min-height: 58px; border-radius: 15px; box-shadow: inset 0 0 0 1.5px #456f97; font-size: 1.1875rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: #d5e3ef; }
+.hs-sheet .yds-grid button.d, .yds-key .d { background: #fff; box-shadow: none; color: var(--hs-zemin); }
+.hs-sheet .yds-grid button.n, .yds-key .n { background: #3b6e9f; box-shadow: none; color: #fff; }
+.hs-sheet .yds-grid button[aria-current] { box-shadow: 0 0 0 3px var(--hs-zemin), 0 0 0 5.5px #fff; }
+
 .hs button.yds-link, .hs-sheet button.yds-link { display: block; min-height: 48px; margin: 8px auto 0; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.hs .yds-steps button.yds-link { margin: 0; padding: 0; }
 .hs-sheet button.yds-link.sol { margin: -10px 0 4px; padding: 0; text-decoration: none; color: var(--hs-soluk); }
-.hs button.yds-more { margin-top: 18px; border-top: 1px solid var(--hs-cizgi); border-bottom: 0; }
-.yds-more .hs-t, #yds-sheet .hs-t { flex: 1; }
+#yds-sheet .hs-t { flex: 1; }
 #yds-sheet .hs-item { border-bottom: 1px solid var(--hs-cizgi); }
 .yds-val { color: var(--hs-soluk); white-space: nowrap; }
 .yds-total { padding-top: 12px; font-size: 1.125rem; }
@@ -32,11 +70,9 @@
 .yds-how dd { margin: 2px 0 0; color: var(--hs-soluk); }
 .yds-tip { margin-top: 18px; padding: 16px; border-radius: 16px; background: var(--hs-yuzey); }
 .yds-tip > div { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; }
-.hs .yds-tip button { flex: 1 1 130px; min-height: 48px; padding: 6px 12px; border: 2px solid var(--hs-kenar); border-radius: 12px; font-weight: 700; }
+:is(.hs, .hs-sheet) .yds-tip button { flex: 1 1 130px; min-height: 48px; padding: 6px 12px; border: 2px solid var(--hs-kenar); border-radius: 12px; font-weight: 700; }
 
 /* Gün gün plan: pencere tam boy açılır */
-.hs p.yds-day { margin-top: 4px; }
-.hs button.yds-more + .yds-more { margin-top: 0; }
 #yds-sheet.yds-tam { background: var(--hs-zemin); }
 #yds-sheet.yds-tam h2 { font-size: 1.875rem; font-weight: 800; line-height: 1.2; }
 #yds-sheet h3 { padding-top: 26px; font-size: 1.125rem; font-weight: 700; }
@@ -88,33 +124,30 @@
 .yds-two button:active { background: var(--hs-cizgi); }
 .yds-undo { display: block; min-width: 120px; min-height: 48px; margin: 8px auto calc(12px + env(safe-area-inset-bottom, 0px)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--hs-yazi); }
 .yds-undo:disabled { opacity: 0; }
-.yds-undo#yds-yeter { margin: -8px auto calc(10px + env(safe-area-inset-bottom, 0px)); padding: 0 12px; }
-.yds-undo:has(+ #yds-yeter) { margin-bottom: 8px; }
-#yds-yeter:disabled { visibility: hidden; }
 @media (max-width: 340px) { .yds-two { gap: 8px; padding: 0 12px; } .yds-two button { font-size: 1.0625rem; } }
 
-/* Oyunlarla pekiştirin: önce hangi kelimeler, sonra oyunlar */
-.yds-play { margin-top: 26px; }
+/* Kendi seçtiğim kelimeler (pencerede): önce hangi kelimeler, sonra oyunlar */
+.yds-play { margin: 4px 0 18px; }
 .yds-pool { display: flex; gap: 10px; margin-top: 12px; }
-.hs .yds-pool button { flex: 1; min-width: 0; min-height: 60px; padding: 8px 12px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-size: .9375rem; font-weight: 600; line-height: 1.25; text-align: left; color: var(--hs-yazi); }
+:is(.hs, .hs-sheet) .yds-pool button { flex: 1; min-width: 0; min-height: 60px; padding: 8px 12px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-size: .9375rem; font-weight: 600; line-height: 1.25; text-align: left; color: var(--hs-yazi); }
 .yds-pool b { display: block; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.hs .yds-pool button[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--hs-zemin); }
+:is(.hs, .hs-sheet) .yds-pool button[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--hs-zemin); }
 .yds-games { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .yds-games button { grid-column: span 2; }
 .yds-games button:nth-child(n+4) { grid-column: span 3; }   /* beş oyun: üç + iki, boş yer kalmaz */
-.hs .yds-games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 10px 4px; border-radius: 16px; background: var(--hs-yuzey); font-size: .9375rem; font-weight: 700; line-height: 1.2; text-align: center; color: var(--hs-yazi); }
+:is(.hs, .hs-sheet) .yds-games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 10px 4px; border-radius: 16px; background: var(--hs-yuzey); font-size: .9375rem; font-weight: 700; line-height: 1.2; text-align: center; color: var(--hs-yazi); }
+#yds-sheet .yds-games button { background: var(--hs-zemin); }
 .yds-games svg { width: 26px; height: 26px; }
-.hs .yds-games button:active { background: var(--hs-cizgi); }
-.hs .yds-games button:disabled, .hs .yds-pool button:disabled { opacity: .5; }
+:is(.hs, .hs-sheet) .yds-games button:active { background: var(--hs-cizgi); }
+:is(.hs, .hs-sheet) .yds-games button:disabled, :is(.hs, .hs-sheet) .yds-pool button:disabled { opacity: .5; }
 .yds-play .hs-sub { margin-top: 10px; }
 .hs-sheet .yds-words li button { flex: none; min-height: 44px; margin: -8px 0; font-size: .9375rem; text-decoration: underline; text-underline-offset: 3px; color: var(--hs-yazi); }
 
 /* İstediğim günler */
 .yds-pool + .yds-pool { margin-top: 10px; }
-.hs .yds-pool button.yds-gun { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+:is(.hs, .hs-sheet) .yds-pool button.yds-gun { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .yds-gun span { min-width: 0; overflow-wrap: anywhere; }
 .yds-gun svg { flex: none; }
-.yds-play { scroll-margin-top: 12px; }
 .yds-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; margin-top: 12px; }
 .hs-sheet .yds-pick button { min-height: 48px; border: 2px solid var(--hs-kenar); border-radius: 12px; font-size: 1.0625rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hs-yazi); touch-action: manipulation; }
 .yds-pick .d { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
