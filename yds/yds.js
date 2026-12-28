@@ -143,7 +143,7 @@ const YdsTab = {
     this.loading = true;
     try {
       if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
-      if (!this.texts) fetch('yds/paragraf.json?v=1.11').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
+      if (!this.texts) fetch('yds/paragraf.json?v=1.12').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
       let copy = this.next || this.list || await ListCopy.read();
       if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();
@@ -882,7 +882,7 @@ class YdsTextGame extends MqScreen {
   // ---- Metin: her kelime (ya da öbek) dokunulabilir
   wordsHtml(s) {
     const { w, f } = YdsTab.texts, phrases = Object.keys(f).sort((a, b) => b.length - a.length).join('|');
-    return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|[A-Za-z]+`, 'gi'), (m, at, all) => {
+    return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|\\p{L}+`, 'giu'), (m, at, all) => {
       const k = m.toLowerCase();
       if (m[0] === '&' || (/\d/.test(all[at - 1] || '') && k.length < 3)) return m;   // 19th, 1840s
       return `<span class="yp-w" data-k="${k}">${m}</span>`;

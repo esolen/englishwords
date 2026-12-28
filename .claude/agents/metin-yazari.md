@@ -46,4 +46,5 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Türkçe açıklama yalnızca metinde yazanı söyler (metinde olmayan "liste" sözcüğü açıklamaya girmişti).
 - Kelime sorusunun doğru şıkkı kelimenin O CÜMLEDEKİ anlamını karşılar (a solitary player: "lonely" değil "single").
 - Türkçe çeviride kimin az, kimin çok olduğu gibi ilişkiler ters anlaşılmamalı ("outnumbered" = karşısındakiler sayıca üstün).
+- Soru ve şıklarda da kolay sözcük kullan ("souvenirs" yerine "gifts", "disappearance" yerine "loss"). Yalnızca düz kesme işareti kullan.
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
