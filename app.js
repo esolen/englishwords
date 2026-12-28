@@ -4297,10 +4297,11 @@ class DifficultWordsGame extends MqScreen {
 
 
 // ============================================================================
-// MODÜL 5: KELİME KULESİ (EŞLEŞTİRME) — 2D (.mq + .mt)
+// MODÜL 5: KELİME AĞACI (EŞLEŞTİRME) — 2D (.mq + .mt)
 // ============================================================================
-// Kelime Kulesi:
-//  * Tahtada en çok 6 çift durur (telefonda kaydırma gerekmez); 2 çift çözülünce yerine 2 yeni çift gelir.
+// Kelime Ağacı (eski adı Kelime Kulesi):
+//  * Tahtada en çok 5 çift durur (telefonda kaydırma gerekmez); 2 çift çözülünce yerine 2 yeni çift gelir.
+//  * Her doğru çift ağaca bir yaprak, turun her beşte biri resme bir parça ekler. Hareket beklenmez.
 //  * Aynı sütundan ikinci kart seçmek yalnızca seçimi değiştirir, YANLIŞ SAYILMAZ.
 //  * Yanlışta süre durur, iki kelimenin de tüm anlamları gösterilir ve "Devam" beklenir; +3 sn ceza (rasgele tıklama
 //    rekor kırmasın). Zorlu listesine yalnızca ilk seçilen (sorulan) kelime, turda bir kez yazılır.
@@ -4308,16 +4309,16 @@ class DifficultWordsGame extends MqScreen {
 //  * Eş anlamlı modunda "kelime ≈ eş anlamlısı" eşleştirilir.
 class MatchingGame extends MqScreen {
   static DIFFICULTIES = {
-    easy:   { key: 'easy',   label: 'Kolay', pairs: 6 },
-    medium: { key: 'medium', label: 'Orta',  pairs: 10 },
-    hard:   { key: 'hard',   label: 'Zor',   pairs: 14 }
+    easy:   { key: 'easy',   label: 'Kolay', pairs: 6, rows: 4 },
+    medium: { key: 'medium', label: 'Orta',  pairs: 10, rows: 5 },
+    hard:   { key: 'hard',   label: 'Zor',   pairs: 14, rows: 5 }
   };
   static BEST_KEY = 'matching_best_times_v1';
   static SOUND_KEY = 'matching_speak_v1';
   static LEVEL_KEY = 'matching_level_v1';
-  static BOARD = 6;
+  static LEAVES = ['#a6d2ff', '#a9ecbc', '#ffc7a6', '#dccbff', '#ffd0de'];   // sıraya bağlı süs; ipucu değildir
   static PENALTY_MS = 3000;
-  static KEYS = { en: ['1', '2', '3', '4', '5', '6'], tr: ['q', 'w', 'e', 'r', 't', 'y'] };
+  static KEYS = { en: ['1', '2', '3', '4', '5'], tr: ['q', 'w', 'e', 'r', 't'] };
 
   constructor() {
     super();
@@ -4335,7 +4336,7 @@ class MatchingGame extends MqScreen {
     this.startedAt = null;     // null: sayaç duruyor
     this.saved = null;
     this.score = 0;
-    this.built = [];           // kuleye konan çiftler (alttan üste)
+    this.built = [];           // ağaca eklenen çiftler (alttan üste, önce sol)
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     try { this.speakOn = localStorage.getItem(MatchingGame.SOUND_KEY) !== '0'; } catch (e) { this.speakOn = true; }
     this.keyHandler = (e) => this.onKey(e);
@@ -4346,7 +4347,7 @@ class MatchingGame extends MqScreen {
   }
 
   init() {
-    setGameHeader('Kelime Kulesi', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştirin'
+    setGameHeader('Kelime Ağacı', this.synMode ? 'Kelimeyi eş anlamlısıyla eşleştirin'
       : 'Kelimeyi anlamıyla eşleştirin');
     if (SynonymMode.on && !this.synMode && synonymModeWords(this.pool)) {
       showToast('Seçili kelimelerin 6\'dan azının eş anlamlısı var; bu oyun Türkçe anlamlarla açılıyor.', 'warning');
@@ -4377,14 +4378,57 @@ class MatchingGame extends MqScreen {
   }
   _bestFor(d) { const v = Number(this._loadBest()[d]); return Number.isFinite(v) && v > 0 ? v : null; }
 
-  // Düz kule çizimi: alttan üste daralan katlar. on: dolu kat sayısı
-  towerHtml(n, on) {
-    return `<span class="mt-tower ${on >= n ? 'done' : ''}" aria-hidden="true"><svg class="mt-flag" viewBox="0 0 20 22"><path d="M4 22V2l13 5-13 5" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${
-      Array.from({ length: n }, (_, i) => { const k = n - 1 - i; return `<i class="${k < on ? 'on' : ''}" data-k="${k}" style="--w:${this._width(k, n)}%"></i>`; }).join('')}</span>`;
-  }
-  _width(k, n) { return Math.round(100 - 44 * k / Math.max(1, n - 1)); }
+  // Yaprağın rengi eklenme sırasından gelir; seçilen kart, ekleyeceği yaprağın rengini alır
+  static leaf(k) { return MatchingGame.LEAVES[(k * 2) % 5]; }
 
-  // --- Kat sayısı seçimi ---
+  // Ağaç ve resim: n toplam çift, words eklenenler (alttan üste, sol-sağ aynı hizada).
+  // Resmin beş parçası (tepe ve çiçekler, ev, bulut, güneş, kuşlar) turun beşte birlerinde gelir. mini: seçim ekranındaki küçük ağaç
+  treeHtml(n, words, { mini = false, fresh = false } = {}) {
+    const on = words.length, rows = Math.ceil(on / 2), all = Math.ceil(n / 2);
+    const gap = all > 5 ? 27.5 : 38, half = all > 5 ? 13 : 17, y = (row) => 232 - row * gap;
+    const parts = (k) => Math.floor(k * 5 / n + 1e-9), now = parts(on), before = parts(on - 1);
+    const part = (k, svg) => (!mini && now >= k ? `<g data-part="${k}" ${fresh && before < k ? 'class="new"' : ''}>${svg}</g>` : '');
+    const top = rows ? y(rows - 1) - 16 : 0;
+    const bird = (x, h) => `<path d="M${x} ${h}q6-7 11 0 5-7 11 0"/>`;
+    const leaves = words.map((w, k) => {
+      const L = k % 2 ? 1 : -1, h = y(k >> 1), f = mini ? { w: 104 } : this._leafText(w, half), a = 195 + L * 18, b = a + L * f.w, X = (t) => (a + (b - a) * t).toFixed(1);
+      return `<g class="mt-leaf" data-k="${k}"><path d="M195 ${h + 17}q${L * 4}-13 ${L * 22}-17" fill="none" stroke="#c79d7c" stroke-width="5" stroke-linecap="round"/>
+        <path d="M${a} ${h}Q${X(.18)} ${h - half - 2} ${X(.54)} ${h - half}Q${X(.8)} ${h - half + 4} ${b} ${h}Q${X(.8)} ${h + half - 4} ${X(.54)} ${h + half}Q${X(.18)} ${h + half + 2} ${a} ${h}z" fill="${MatchingGame.leaf(k)}"/>${
+        mini ? '' : f.lines.map((t, i) => `<text x="${X(.49)}" y="${(h + f.size * .34 + (i - (f.lines.length - 1) / 2) * f.size * 1.02).toFixed(1)}" font-size="${f.size}">${escapeHtml(t)}</text>`).join('')}</g>`;
+    }).join('');
+    return `<svg class="mt-tree" viewBox="${mini ? `65 ${y(all - 1) - 34} 260 ${286 - y(all - 1) + 34}` : '0 0 390 306'}" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      ${part(4, '<circle cx="350" cy="106" r="22" fill="#ffe9ad"/>')}
+      ${part(1, '<path d="M-1200 238H0q70-46 150-14t240-20H1600V330H-1200z" fill="#28577f"/>')}
+      ${part(3, '<path d="M14 108a14 14 0 0 1 4-27 18 18 0 0 1 34-3 15 15 0 0 1 6 30z" fill="#cfe0f0"/>')}
+      ${part(5, `<g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${bird(264, 46)}${bird(248, 28)}${bird(122, 34)}</g>`)}
+      ${Array.from({ length: rows }, (_, k) => `<ellipse cx="195" cy="${y(k) - 6}" rx="${[92, 104, 100, 90, 78, 66, 54][k]}" ry="32" fill="#2f6d78"/>`).join('')}
+      ${mini ? '' : '<path d="M-1200 284H0q195-18 390 0H1600V600H-1200z" fill="#17364f"/>'}
+      <path d="${mini ? 'M100 277h190' : 'M-1200 284H0q195-18 390 0H1600'}" fill="none" stroke="#3b7f8a" stroke-width="6" stroke-linecap="round"/>
+      ${part(2, '<path d="M326 278v-34h46v36z" fill="#fde6dc"/><path d="M318 246l31-24 31 24z" fill="#e8a98b"/><rect x="333" y="254" width="11" height="11" rx="2" fill="#1f4468"/><path d="M353 279v-22h11v23z" fill="#8a5f4a"/>')}
+      ${part(1, [[26, 276, '#ffd0de'], [46, 272, '#fff'], [66, 277, '#ffc7a6']].map(([x, h, c]) => `<path d="M${x} ${h + 3}v-13" stroke="#7dbf97" stroke-width="3"/><circle cx="${x}" cy="${h - 13}" r="5.500" fill="${c}"/>`).join(''))}
+      ${rows ? `<path d="M181 277Q188 230 192 ${top}h6Q202 230 209 277z" fill="#c79d7c"/>`
+        : '<path d="M191 277Q193 250 194 236h3Q198 250 200 277z" fill="#c79d7c"/><path d="M195 240Q176 240 170 222Q190 218 195 240zM196 236Q212 236 220 216Q198 212 196 236z" fill="#7dbf97"/>'}
+      ${leaves}</svg>`;
+  }
+
+  // Yaprağa sığan yazı: önce yaprak uzar (en çok 150), sonra iki satır olur, en son küçülür. Kelime kesilmez.
+  _leafText(w, half) {
+    const c = this._ruler || (this._ruler = document.createElement('canvas').getContext('2d'));
+    c.font = `700 100px 'Atkinson Next', system-ui, sans-serif`;
+    const len = (t) => c.measureText(t).width / 100, big = half > 15 ? 16 : 14.5, words = w.split(' ');
+    let best = null;
+    for (let i = 1; i <= words.length; i++) {
+      const lines = i === words.length ? [w] : [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const two = lines.length > 1, wide = Math.max(...lines.map(len));
+      const size = Math.min(big, (two ? 104 : 118) / wide, two ? half * .72 : 99);
+      if (!best || size > best.size + .01 || (size > best.size - .01 && wide < best.wide)) best = { lines, size, wide };
+    }
+    best.size = Math.floor(best.size * 10) / 10;
+    best.w = Math.round(Math.max(108, best.wide * best.size + (best.lines.length > 1 ? 46 : 32)));
+    return best;
+  }
+
+  // --- Yaprak sayısı seçimi ---
   renderDifficultySelect() {
     this._reset();
     this.phase = 'select';
@@ -4393,15 +4437,15 @@ class MatchingGame extends MqScreen {
     const can = L.filter(d => have >= d.pairs);
     const now = can.find(d => d.key === this.difficulty) || can[can.length - 1];   // az kelimede seçim silinmez
     if (!this.frame(1, `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime Kulesi</h1></div></div>
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime Ağacı</h1></div></div>
       <div class="mq-page">
-        <h2>Kuleniz kaç katlı olsun?</h2>
+        <h2>Ağacınız kaç yapraklı olsun?</h2>
         <div class="mt-levels">
           ${L.map(d => `<button type="button" class="matching-diff-btn ${d === now ? 'on' : ''}" aria-pressed="${d === now}" data-diff="${d.key}" ${have >= d.pairs ? '' : 'disabled'}>
-            ${this.towerHtml(d.pairs, d.pairs)}<b>${d.pairs} kat</b><span>${have >= d.pairs ? d.label : `En az ${d.pairs} kelime`}</span></button>`).join('')}
+            ${this.treeHtml(d.pairs, Array(d.pairs).fill(''), { mini: true })}<b>${d.pairs} yaprak</b><span>${have >= d.pairs ? d.label : `En az ${d.pairs} kelime`}</span></button>`).join('')}
         </div>
         <p class="mq-note" id="mt-best"></p>
-        <p class="mq-note">${this.synMode ? 'Soldaki kelimeyi sağdaki eş anlamlısıyla' : 'Soldaki kelimeyi sağdaki anlamıyla'} eşleştirin; her doğru çift kuleye bir kat ekler. Yanlış eşleştirme süreye 3 saniye ekler.</p>
+        <p class="mq-note">Bir kelimeye, sonra ${this.synMode ? 'eş anlamlısına' : 'anlamına'} dokunun. Her doğru eşleşme ağaca bir yaprak ekler. Yanlış eşleştirme süreye 3 saniye ekler.</p>
       </div>
       <button type="button" class="mq-main" id="mt-start" ${now ? '' : 'disabled'}>Başla</button>`)) return;
     this.root.classList.remove('mt-wide');
@@ -4409,7 +4453,7 @@ class MatchingGame extends MqScreen {
       this.difficulty = key;
       this.root.querySelectorAll('.matching-diff-btn').forEach(b => { const on = b.dataset.diff === key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       const best = this._bestFor(key);
-      document.getElementById('mt-best').textContent = best ? `Bu kuledeki rekorunuz ${MatchingGame.formatTime(best)}.` : 'Bu kulede henüz rekorunuz yok.';
+      document.getElementById('mt-best').textContent = best ? `Bu ağaçtaki rekorunuz ${MatchingGame.formatTime(best)}.` : 'Bu ağaçta henüz rekorunuz yok.';
     };
     if (now) pick(now.key);
     this.root.querySelectorAll('.matching-diff-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -4456,7 +4500,7 @@ class MatchingGame extends MqScreen {
 
   startGame() {
     this._reset();
-    const want = MatchingGame.DIFFICULTIES[this.difficulty].pairs;
+    const { pairs: want, rows } = MatchingGame.DIFFICULTIES[this.difficulty];
     const pairs = this._pickPairs(want);
     if (pairs.length < 2) {
       showToast('Seçili kelimelerin anlamları birbirine çok yakın; eşleştirme için başka kelimeler seçin.', 'warning');
@@ -4467,7 +4511,8 @@ class MatchingGame extends MqScreen {
     this.fullRound = pairs.length === want;   // eksik turda rekor yazılmaz
     this.queue = pairs;
     this.all = pairs.slice();
-    this.board = { en: Array(MatchingGame.BOARD).fill(null), tr: Array(MatchingGame.BOARD).fill(null) };
+    this.rows = Math.min(rows, this.total);
+    this.board = { en: Array(this.rows).fill(null), tr: Array(this.rows).fill(null) };
     this.selected = null;
     this.matched = this.moves = this.wrong = this.streak = this.maxStreak = this.score = this.clean = 0;
     this.built = [];
@@ -4490,17 +4535,17 @@ class MatchingGame extends MqScreen {
 
   _frame() {
     const slot = (side, i) => `<div class="mt-slot" data-side="${side}" data-i="${i}"></div>`;
-    const col = (side) => `<div class="mt-col ${side}" id="${side}-column">${Array.from({ length: MatchingGame.BOARD }, (_, i) => slot(side, i)).join('')}</div>`;
+    const col = (side) => `<div class="mt-col ${side}" id="${side}-column">${Array.from({ length: this.rows }, (_, i) => slot(side, i)).join('')}</div>`;
     if (!this.frame(1, `
-      <div class="mq-top">${this.exitHtml()}
-        <span class="mt-time"><b id="matching-timer">00:00</b></span><span class="mt-delta" id="mt-delta"></span>
-        <span class="mq-no" id="mt-count"></span>
-        <button type="button" class="mq-round" id="mt-sound"></button></div>
+      <div class="mq-top mt-top">${this.exitHtml()}<button type="button" class="mq-round" id="mt-sound"></button>
+        <p class="mt-time"><b id="matching-timer">00:00</b><span class="mq-no" id="mt-count"></span><span class="mt-delta" id="mt-delta"></span></p></div>
       <div class="mt-area">
-        <div class="mt-board ${this.synMode ? '' : 'tr-wide'}" id="mt-board">${col('en')}<div class="mt-mid" id="mt-tower">${this.towerHtml(this.total, 0)}</div>${col('tr')}</div>
+        <div class="mt-scene" id="mt-scene"></div>
+        <div class="mt-board ${this.synMode ? '' : 'tr-wide'}" id="mt-board">${col('en')}${col('tr')}</div>
         <div id="mt-explain" class="mt-explain hidden"></div>
       </div>`)) return;
     this.root.classList.add('mt-wide');
+    this._scene();
     this._columns();
     this._soundLabel();
     this._stats();
@@ -4522,12 +4567,11 @@ class MatchingGame extends MqScreen {
   _columns() {
     const board = document.getElementById('mt-board');
     if (!board || this.synMode) return;
-    const st = getComputedStyle(board), mid = document.getElementById('mt-tower').offsetWidth;
-    const free = board.clientWidth - parseFloat(st.paddingLeft) * 2 - mid - parseFloat(st.columnGap) * 2;
+    const st = getComputedStyle(board), free = board.clientWidth - parseFloat(st.paddingLeft) * 2 - parseFloat(st.columnGap);
     const c = this._ruler || (this._ruler = document.createElement('canvas').getContext('2d'));
     c.font = `700 14px 'Atkinson Next', system-ui, sans-serif`;
     const need = Math.max(...this.all.flatMap(p => p.word.en.split(/[\s/-]+/)).map(x => c.measureText(x).width)) + 28;
-    board.style.setProperty('--en', `${Math.round(Math.min(free * 0.57, Math.max(free * 0.42, need)))}px`);
+    board.style.setProperty('--en', `${Math.round(Math.min(free * 0.55, Math.max(free * 0.42, need)))}px`);
   }
 
   _soundLabel() {
@@ -4540,12 +4584,12 @@ class MatchingGame extends MqScreen {
 
   _slotEl(side, i) { return document.querySelector(`#mt-board .mt-slot[data-side="${side}"][data-i="${i}"]`); }
 
-  // Boş yerlere yeni çiftler (ikişer ikişer: tek çift gelirse eşi hemen belli olur)
+  // Boş yerlere yeni çiftler (en az ikişer: tek çift gelirse eşi hemen belli olur; geriye de tek çift bırakılmaz)
   _refill() {
     const free = (side) => this.board[side].map((p, i) => (p ? -1 : i)).filter(i => i >= 0);
     const en = free('en'), tr = free('tr');
     const n = Math.min(this.queue.length, en.length, tr.length);
-    if (!n || (n === 1 && this.queue.length > 1)) return;
+    if (!n || (n === 1 && this.queue.length > 1) || (this.queue.length - n === 1 && en.length < this.rows)) return;
     const incoming = this.queue.splice(0, n);
     const put = (side, slots) => shuffleArray(slots).slice(0, n).forEach((i, k) => {
       this.board[side][i] = incoming[k];
@@ -4559,7 +4603,7 @@ class MatchingGame extends MqScreen {
     const el = this._slotEl(side, i), p = this.board[side][i];
     if (!el || !p) return;
     const text = side === 'en' ? p.word.en : p.right;
-    el.innerHTML = `<button type="button" class="mt-card" aria-pressed="false"><em>${MatchingGame.KEYS[side][i].toUpperCase()}</em><span ${side === 'en' || this.synMode ? 'lang="en"' : ''}>${trHtml(text).replace(/\/(?=\S)/g, '/<wbr>')}</span></button>`;
+    el.innerHTML = `<button type="button" class="mt-card" aria-pressed="false"><i class="mt-ring" aria-hidden="true"></i><em>${MatchingGame.KEYS[side][i].toUpperCase()}</em><span ${side === 'en' || this.synMode ? 'lang="en"' : ''}>${trHtml(text).replace(/\/(?=\S)/g, '/<wbr>')}</span></button>`;
     const card = el.firstElementChild;
     this._fitCard(card, side);
     card.style.setProperty('--d', `${order * 35}ms`);
@@ -4570,8 +4614,8 @@ class MatchingGame extends MqScreen {
   _fitCard(card, side) {
     const board = document.getElementById('mt-board'), t = card.lastElementChild;
     if (!board) return;
-    const st = getComputedStyle(board), rows = MatchingGame.BOARD;
-    const room = (board.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 8 * (rows - 1)) / rows - 12;
+    const st = getComputedStyle(board), rows = this.rows;
+    const room = (board.clientHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom) - 9 * (rows - 1)) / rows - 10;
     let f = side === 'en' ? 21 : 18;
     t.style.fontSize = f + 'px';
     while (f > (side === 'en' ? 12 : 13) && (t.offsetHeight > room || t.scrollWidth > t.clientWidth + 1 || this._split(t))) { f -= 1; t.style.fontSize = f + 'px'; }
@@ -4610,10 +4654,10 @@ class MatchingGame extends MqScreen {
     else this._miss(s, { side, i, pair, el });
   }
 
-  _press(el, on) { el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); }
+  _press(el, on) { el.style.setProperty('--leaf', MatchingGame.leaf(this.built.length)); el.classList.toggle('selected', on); el.setAttribute('aria-pressed', on); }
 
   _match(pair, a, b) {
-    const word = pair.word, key = pair.key;
+    const word = pair.word, key = pair.key, color = MatchingGame.leaf(this.built.length);
     const forced = this.total > 1 && this.matched === this.total - 1;     // son çift: başka seçenek yoktu
     const known = !this.revealed.has(key);
     WordStore.recordSuccess(word.id, 'matching', forced || !known ? 'practice' : '');
@@ -4634,30 +4678,28 @@ class MatchingGame extends MqScreen {
     }
     for (const t of [a, b]) {
       this.board[t.side][t.i] = { gone: true };
+      t.el.style.setProperty('--leaf', color);
       t.el.classList.add('correct');
       t.el.disabled = true;
       t.el.firstElementChild.innerHTML = this.icon('ok');
     }
+    this._scene(true);               // yaprak hemen görünür
     this.say('Doğru');
-    const floor = this.built.length - 1, wait = this.reducedMotion ? 200 : 430;
+    const wait = this.reducedMotion ? 200 : 430;
     this._later(() => {
       for (const t of [a, b]) {
         this.board[t.side][t.i] = null;
         const el = this._slotEl(t.side, t.i);
         if (el) el.innerHTML = '';
       }
-      this._floor(floor);
-      if (last) {
-        const tw = document.querySelector('#mt-tower .mt-tower');
-        if (tw) tw.classList.add('done');
-        this._later(() => this.renderComplete(), this.reducedMotion ? 300 : 1000);
-      } else if (this.board.en.filter(p => !p).length >= 2) this._refill();
+      if (last) this._later(() => this.renderComplete(), this.reducedMotion ? 300 : 700);
+      else if (this.board.en.filter(p => !p).length >= 2) this._refill();
     }, wait);
   }
 
-  _floor(k) {
-    const el = document.querySelector(`#mt-tower i[data-k="${k}"]`);
-    if (el) el.classList.add('on');
+  _scene(fresh = false) {
+    const el = document.getElementById('mt-scene');
+    if (el) el.innerHTML = this.treeHtml(this.total, this.built.map(p => p.word.en), { fresh });
   }
 
   _miss(first, second) {
@@ -4707,14 +4749,14 @@ class MatchingGame extends MqScreen {
     box.classList.add('hidden');
     document.getElementById('mt-board').inert = false;
     TapGuard.arm(document.getElementById('mt-board'));
-    (this.bad || []).forEach(t => { t.el.classList.remove('wrong'); t.el.firstElementChild.textContent = MatchingGame.KEYS[t.side][t.i].toUpperCase(); });
+    (this.bad || []).forEach(t => { t.el.classList.remove('wrong'); t.el.firstElementChild.innerHTML = ''; });
     this.phase = 'play';
     if (!document.hidden) this._resume();
   }
 
   _stats() {
     const c = document.getElementById('mt-count');
-    if (c) { c.textContent = `${this.matched}/${this.total}`; c.setAttribute('aria-label', `${this.total} katın ${this.matched} tanesi tamam`); }
+    if (c) { c.textContent = `${this.matched} / ${this.total}`; c.setAttribute('aria-label', `${this.total} yaprağın ${this.matched} tanesi tamam`); }
   }
 
   onKey(e) {
@@ -4731,7 +4773,7 @@ class MatchingGame extends MqScreen {
     const k = String(e.key).toLowerCase();
     for (const side of ['en', 'tr']) {
       const i = MatchingGame.KEYS[side].indexOf(k);
-      if (i >= 0) { e.preventDefault(); this.select(side, i); return; }
+      if (i >= 0 && i < this.rows) { e.preventDefault(); this.select(side, i); return; }
     }
   }
 
@@ -4759,18 +4801,18 @@ class MatchingGame extends MqScreen {
     const missed = Array.from(this.missed.values()), n = this.built.length;
     const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(prev)}` : '';
     if (!this.frame(1, `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kule tamamlandı</h1></div></div>
-      <div class="mq-page">
-        <p class="mq-big">${T(time)}</p>
-        <p class="mq-sum">${record ? record + '<br>' : ''}${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan</p>
-        <div class="mt-built">${this.built.map((p, k) => `<p class="${this.missed.has(p.key) ? 'miss' : ''}" lang="en" style="--w:${this._width(k, n)}%">${escapeHtml(p.word.en)}</p>`).reverse().join('')}</div>
+      <div class="mq-top mt-top">${this.exitHtml()}</div>
+      <div class="mq-page mt-end">
+        <div class="mt-scene">${this.treeHtml(n, this.built.map(p => p.word.en))}</div>
+        <h1>Ağacınız tamamlandı</h1>
+        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan</p>
         ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
-        <button type="button" class="ta-link" id="matching-diff-btn2">Kat sayısını değiştir</button>
+        <button type="button" class="ta-link" id="matching-diff-btn2">Yaprak sayısını değiştir</button>
       </div>
       ${missed.length ? '<button type="button" class="mq-main two" id="matching-study-btn">Karıştırdıklarımı çalış</button>' : ''}
-      <button type="button" class="mq-main" id="matching-new-btn">Yeni kule</button>`)) return;
+      <button type="button" class="mq-main" id="matching-new-btn">Yeni ağaç</button>`)) return;
     this.root.classList.remove('mt-wide');
     this.root.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
     this.on('matching-new-btn', () => this.startGame());

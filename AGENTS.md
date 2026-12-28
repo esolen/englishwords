@@ -97,7 +97,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Test / doğrulama
 
 - Sözdizimi: `node --check app.js` (ve `api/**/*.js`).
-- **Testler `tests/` içindedir**, kurulum: `cd tests && npm ci`. Hepsi: `bash tests/calistir.sh`; seçerek: `bash tests/calistir.sh kelime-kulesi kayip-korumasi`.
+- **Testler `tests/` içindedir**, kurulum: `cd tests && npm ci`. Hepsi: `bash tests/calistir.sh`; seçerek: `bash tests/calistir.sh kelime-agaci kayip-korumasi`.
   Yerel PostgreSQL ister (`PGHOST`/`PGPORT`, varsayılan `/tmp`, 5433); her test kendi geçici veritabanını açar. **Canlı veritabanına bağlanmaz**, e-posta göndermez.
   `PARALEL` (varsayılan 3) aynı anda çalışan test sayısıdır. Ekran görüntüleri `tests/.cikti/` içine düşer (repoya girmez).
 - **Ekranları görmek için:** `node tests/araclar/gez-sunucusu.js` → `http://localhost:12300/?ekran=bugun` (`oyunlar`, `kelimeler`, `istatistik`, `ben`, `giris`, `oyun:<GAMES kimliği>`). Hesaba kendisi girer, kapanınca geçici veritabanını siler.
@@ -194,11 +194,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Skor (`recordStatToBackend`, doğru başına 15) yalnızca bitişte.
 - Test: `tests/oyunlar/mini-deneme.js`, `bosluk-doldurma.js`.
 
-## Kelime Kulesi (`matching`, eski Eşleştirme, `.mt`, 2D)
+## Kelime Ağacı (`matching`, eski adı Kelime Kulesi / Eşleştirme, `.mt`, 2D)
 
-- Tam ekran, `MqScreen` çerçevesi (`.mq` + `.mt`). İki sütunun ortasında düz bir kule (`towerHtml`) yükselir: her doğru çift bir kat doldurur, son katta bayrak çıkar. 3D, kırmızı/yeşil yok.
-- Kat sayısı: kolay 6 / orta 10 / zor 14 çift (`matching_level_v1` hatırlanır), sonra "Başla". Rekor (en kısa süre) `matching_best_times_v1`; eksik turda yazılmaz.
-- Tahtada en çok 6 çift durur; 2 yer boşalınca 2 yeni çift gelir (`_refill`; tek çift gelirse eşi belli olur). Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez;
+- Kullanıcı seçti: üstte büyüyen ağaç ve parça parça oluşan resim (`treeHtml`), altta aralıklı iki sütun kart; iç kenarda şık yuvarlağı (`.mt-ring`: boş → dolu → ✓). Önce kelimeye, sonra anlama (ya da tersi) dokunulur.
+  **İp, sürükleme, uçma ve sürekli hareket EKLENMEZ** (kullanıcı: "sürekli ipin çıkmasını bekleyemeyiz"). Yaprak o anda belirir, beklemeden sıradakine dokunulur. 3D, kırmızı/yeşil yok.
+- Yapraklar sol-sağ aynı hizadadır, alttan üste dizilir. Seçilen iki kart ekleyecekleri yaprağın rengini alır (`MatchingGame.leaf`; renk sıraya bağlı süstür, seviye ya da ipucu değildir). Resmin beş parçası (tepe ve çiçekler, ev, bulut, güneş, kuşlar) turun beşte birlerinde gelir, son çiftle tamamlanır.
+  Yaprakta kelime kesilmez (`_leafText`: önce yaprak uzar, sonra iki satır, en son yazı küçülür).
+- Yaprak sayısı: kolay 6 / orta 10 / zor 14 çift (`matching_level_v1` hatırlanır), sonra "Başla". Rekor (en kısa süre) `matching_best_times_v1`; eksik turda yazılmaz. Oyun kimliği ve kayıt anahtarları ad değişse de aynı kalır.
+- Tahtada en çok 5 çift durur (kolayda 4); 2 yer boşalınca 2 yeni çift gelir, tek çift asla gelmez (eşi belli olurdu), sonda üçü birden gelir (`_refill`). Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez;
   kartlar giderken oynanabilir (`gone`).
 - **Aynı sütundan ikinci kart yanlış SAYILMAZ**, seçim değişir. Yanlışta yalnızca ilk seçilen (sorulan) kelime, turda bir kez
   `recordMistake` edilir; süre durur, +3 sn ceza, iki kelimenin tüm anlamları "Devam" denene kadar kalır (`#mt-explain`, tahta `inert`).
@@ -207,9 +210,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Eş anlamlı modunda (`SYN_GAMES`) kelime ≈ eş anlamlısı eşleştirilir; havuzda en az 6 uygun kelime yoksa normal açılır.
 - Yazı sığana kadar küçülür (`_fitCard`; İngilizce en az 12, Türkçe en az 13 px), kesilmez, sözcük bölünmez. Telefonda sol sütun turun en uzun sözcüğüne göre açılır (`_columns`);
   çok uzun anlam yalnızca kendi satırını büyütür, gerekirse tahta kayar. Ölçüm `in` giriş hareketi eklenmeden yapılır.
-- Bitişte `.mt-built`: kulenin katlarında kelimeler, karıştırılanlar boş çerçeveli. Skor `_save()` ile bir kez.
-- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-6 / QWERTY / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
-- Test: `tests/oyunlar/kelime-kulesi.js`.
+- Bitişte `.mt-end`: tamamlanan resim, süre, karıştırılanların listesi. Skor `_save()` ile bir kez.
+- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-5 / QWERT / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
+- Test: `tests/oyunlar/kelime-agaci.js`.
 
 ## Dashboard kart düzeni
 
@@ -470,7 +473,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Sınır tek yerde: `WordProgress.order`. Hedef dolunca boşluk bekleyen → öğrenilmekte olan → eski → az önce görülen ile dolar;
   hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Özel / Zorlu filtresinde sınır ve %10 yoktur.
 - `size` = turda gerçekten sorulacak kelime sayısı (vars. `min(limit, 50)`); `limit`'i fazladan isteyen çağıranlar (çoktan seçmeli,
-  kule) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
+  Kelime Ağacı) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
 - Yalnızca Günlük Tekrar'da: hedef dolu ve filtre kapalıyken turda en az 5 görülmüş kelime varsa yeni kelime eklenmez (tur kısa kalır; `_pickSession`).
 - 7 günlük tekrar çubukları İstatistik'tedir (`WordProgress.week`).
 - Test: `tests/oyunlar/gunluk-hedef.js`.
@@ -482,7 +485,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Tur en çok 10 kelime (lapses çok → uzun süredir görülmeyen), 5'erli grup: öğretme kartları (`WkCard`, iki yüz açık; eş/zıt anlamlı yok) → aynı grubun TR→EN soruları (`recall`,
   `context` DEĞİL; son kart ilk soru olmaz; cümle sorusu yok). Öğretme kartı hiçbir şey kaydetmez.
 - `Confused` (`confused_v1_<uid>`, yalnızca cihazda, en çok 200 çift): şıklı oyunlarda `recordMistake` edilen yerde seçilen yanlış
-  KELİME yazılır. Eş anlamlı sorusu, süre dolması, tekrar kartı, Seviyemi Bul, elle yazılmış cümle çeldiricisi ve Kule yazmaz.
+  KELİME yazılır. Eş anlamlı sorusu, süre dolması, tekrar kartı, Seviyemi Bul, elle yazılmış cümle çeldiricisi ve Kelime Ağacı yazmaz.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
@@ -527,7 +530,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - Çeldirici önce aynı ya da komşu seviyeden seçilir (kolay kelimenin yanında çok ileri kelime cevabı eleyerek buldurur).
 - Boşluk Doldurma ve Günlük Tekrar'da yanlış tekrarları turu en çok yarısı kadar uzatır (`q.again`).
-- Kelime Kulesi turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
+- Kelime Ağacı turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 

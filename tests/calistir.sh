@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kullanım: bash tests/calistir.sh            (hepsi)
-#           bash tests/calistir.sh kelime-kulesi kayip-korumasi
+#           bash tests/calistir.sh kelime-agaci kayip-korumasi
 # Her test kendi sunucusu ve kendi geçici veritabanıyla çalışır; gerçek veritabanına ASLA bağlanmaz.
 # Gereken: PostgreSQL (PGHOST/PGPORT/PGUSER ile ayarlanır), Playwright + Chromium, tests/ içinde npm ci.
 cd "$(dirname "$0")" || exit 1

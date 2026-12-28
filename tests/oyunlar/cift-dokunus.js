@@ -112,21 +112,21 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   await p.keyboard.press('1'); s=await ta(); ok(s.n===2,'zamana karşı: klavye hemen çalışır',s);
   });
 
-  // ---- Kelime Kulesi
-  await bolum('kule',async()=>{
+  // ---- Kelime Ağacı
+  await bolum('agac',async()=>{
   const mtStart=async()=>{await open('matching'); await tap(await mid('#mt-start')); await wait(600);};
   const pair=(k,dogru)=>G(([k,dogru])=>{const b=g().board, i=b.en.findIndex((x,n)=>x&&!x.gone&&n>=k), j=b.tr.findIndex(x=>x&&!x.gone&&(x===b.en[i])===dogru); return [i,j];},[k,dogru]);
   const card=(side,i)=>mid(`.mt-slot[data-side="${side}"][data-i="${i}"] .mt-card`);
   const mt=()=>G(()=>({n:LOG.length,m:g().matched,phase:g().phase,sel:!!g().selected}));
   await open('matching'); await tap(await mid('#mt-start')); await wait(100); await tap(await card('en',0)); await wait(100); s=await mt();
-  ok(!s.sel,'kule: "Başla"dan hemen sonra kart dokunuşu sayılmaz',s);
+  ok(!s.sel,'ağaç: "Başla"dan hemen sonra kart dokunuşu sayılmaz',s);
   await mtStart(); let [i,j]=await pair(0,true); await twice(await card('en',i),100,await card('tr',j)); await wait(100); s=await mt();
-  ok(s.m===1&&s.n===1,'kule: iki kartı 100 ms arayla seçmek çalışır',s);
+  ok(s.m===1&&s.n===1,'ağaç: iki kartı 100 ms arayla seçmek çalışır',s);
   await mtStart(); [i,j]=await pair(0,false); await twice(await card('en',i),100,await card('tr',j)); await p.waitForSelector('#mt-continue'); await wait(100);
-  await tap(await mid('#mt-continue')); await wait(100); s=await mt(); ok(s.phase==='explain','kule: açıklama açılır açılmaz "Devam" sayılmaz',s);
+  await tap(await mid('#mt-continue')); await wait(100); s=await mt(); ok(s.phase==='explain','ağaç: açıklama açılır açılmaz "Devam" sayılmaz',s);
   await wait(500); const cxy=await mid('#mt-continue'); await tap(cxy); await wait(100); await tap(await card('en',i)); await wait(100); s=await mt();
-  ok(s.phase==='play'&&!s.sel&&s.n===1,'kule: "Devam"ın ardından hemen gelen dokunuş kart seçmez',s);
-  await wait(400); await tap(await card('en',i)); s=await mt(); ok(s.sel,'kule: kısa süre sonra kart seçilir',s);
+  ok(s.phase==='play'&&!s.sel&&s.n===1,'ağaç: "Devam"ın ardından hemen gelen dokunuş kart seçmez',s);
+  await wait(400); await tap(await card('en',i)); s=await mt(); ok(s.sel,'ağaç: kısa süre sonra kart seçilir',s);
   });
 
   // ---- Kelime Çarkı
