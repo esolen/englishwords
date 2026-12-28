@@ -65,7 +65,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
   await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForTimeout(700);
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');
-  await p.screenshot({path:OUT+'fb_syn.png'}); await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
+  await p.screenshot({path:OUT+'fb_syn.png'});
+  await p.evaluate(()=>document.querySelector(`#blank-options-container [data-i="${currentGameInstance.q.options.findIndex(o=>!o.correct)}"]`).click()); await p.waitForSelector('#fb-why'); await p.waitForTimeout(200); await p.screenshot({path:OUT+'fb_syn2.png'});
+  ok(await p.evaluate(()=>{const q=currentGameInstance.q; return document.querySelector('.fb-row .fb-note').textContent===q.answer&&document.querySelector('.fb-syn').textContent.includes('≈')&&document.querySelector('.fb-word b').textContent===q.word.en&&document.querySelector('.fb-card .mn').textContent===q.word.tr;}),'eş anlamlı notu ≈ yanındaki boşluğa yapışır, açıklaması altta');
+  await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
   // Kapat
   await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
   ok((await vis()).length===8&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi',await vis());

@@ -160,6 +160,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(await G(()=>!/Kelime ekle|listeni ekle/i.test(document.body.textContent)&&!document.getElementById('word-db-modal')),'kullanıcıda "Kelime ekle" yok'); await p.click('#empty-retry-btn'); await p.waitForFunction(()=>WordStore.words.length===W0.length&&!AuthStore.degraded); ok(true,'"Tekrar dene" kelimeleri getirir'); await G(()=>WordStore.setWords([]));
   await G(()=>{AuthStore.wordState='yukleniyor';AuthStore.renderWordState();}); ok(await t('words-state-text')==='Kelimeler yükleniyor…'&&await t('hs-title')===null,'yüklenirken sayı uydurulmaz'); await G(()=>{AuthStore.wordState='hazir';WordStore.setWords(W0);});
 
+  // seviyesi ölçülmemiş, 100'den çok kelime görmüş kullanıcı: seviye kelime başına yeniden hesaplanmaz (11 bin kelimede ekran 25 sn donuyordu)
+  v=await G(()=>{const m=WordProgress.map,L=LevelFocus.level,c=DailyGoal.left,r=LevelFocus.reached; let n=0; WordProgress.map=new Map(uniqueWords(WordStore.getAllWords()).slice(0,120).map(w=>[WordProgress.key(w),Object.assign(WordProgress._blank(),{stage:1,interval:3,seen:Date.now()-864e5,due:Date.now()+5*864e5})]));
+    LevelFocus.level=0; DailyGoal.left=()=>5; LevelFocus.reached=function(){n++; return r.call(this);}; try{ HomeScreen.go('bugun'); n=0; HomeScreen.render(); return [HomeScreen.startGame,n]; } finally{ WordProgress.map=m; LevelFocus.level=L; DailyGoal.left=c; LevelFocus.reached=r; HomeScreen.render(); }});
+  ok(v[0]==='step-by-step-lessons'&&v[1]<5,'Bugün: seviye ekran başına bir kez hesaplanır',v);
+
   // çıkış: sonraki kullanıcı temiz ekranla başlar
   await nav('kelimeler'); await p.fill('#filter-words-input','aban'); await bekle(350); await nav('ben'); await p.click('#app-logout-btn'); await p.waitForFunction(()=>!AuthStore.user); await bekle(300);
   await login('zeki'); v=await gor(); ok(yer(v,'bugun')&&await t('hs-title')==='İlk 10 kelimenizi öğrenelim'&&await t('hs-hello')==='Merhaba zeki'&&await G(()=>HomeScreen.query===''&&document.getElementById('filter-words-input').value===''&&!/ayse/.test(document.getElementById('dashboard-view').textContent)),'başka kullanıcı: Bugün, ilk ders, önceki kullanıcıdan iz yok',v);

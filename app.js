@@ -1579,7 +1579,8 @@ const HomeScreen = {
     }
     this.startGame = start;
     this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
-    this.renderFan(half ? half.words.map(id => half.byId.get(id)) : start === 'review-center' ? words.filter(w => WordProgress.isDue(WordProgress.get(w))) : start === 'step-by-step-lessons' ? words.filter(w => !WordProgress.get(w) && (!LevelFocus.reached() || w.ydsLevel === LevelFocus.reached())) : words);
+    const at = LevelFocus.reached();   // bir kez: bütün listeyi dolaşır, kelime başına sorulursa ekran donar
+    this.renderFan(half ? half.words.map(id => half.byId.get(id)) : start === 'review-center' ? words.filter(w => WordProgress.isDue(WordProgress.get(w))) : start === 'step-by-step-lessons' ? words.filter(w => !WordProgress.get(w) && (!at || w.ydsLevel === at)) : words);
     this.el('hs-review-sub').textContent = `${WordProgress.dueText(due)} kelime bekliyor`;
     this.el('hs-title').innerHTML = title;
     this.el('hs-sub').textContent = sub;
@@ -4948,6 +4949,7 @@ class FillBlanksGame extends MqScreen {
     this.q = null;
     this.timers = [];
     this.keyHandler = (e) => this._onKey(e);
+    this.resizeHandler = () => { if (this.phase === 'play') { this.size = this.high = 0; this.fit(); } };   // telefon döndürülünce yeniden sığdırılır
   }
 
   // Eş anlamlı modunda ve belirli kelimelerle açılışta seçim sorulmaz
@@ -5016,6 +5018,7 @@ class FillBlanksGame extends MqScreen {
     this.phase = 'loading';
     this.frame(2, `${this._headHtml('Boşluk doldurma')}<div class="ls-state"><p>Cümleler hazırlanıyor…</p></div>`);
     window.addEventListener('keydown', this.keyHandler);
+    window.addEventListener('resize', this.resizeHandler);
     SentenceBank.load().then(() => {
       if (this.phase !== 'loading') return;   // yüklenirken oyundan çıkıldı
       this.words = this._pick();
@@ -5066,13 +5069,20 @@ class FillBlanksGame extends MqScreen {
     ]) };
   }
 
-  // Sorunun başlığı: boşluklu cümle, anlam ya da eş anlamı sorulan (altı çizili) kelime
-  _sentenceHtml(q) {
-    if (q.kind === 'meaning') return `<h1>${trHtml(askTr(q.word))}</h1>`;
-    if (q.kind === 'sentence') return this._blankHtml(q.sentence);
-    if (!q.sentence) return `<h1 lang="en">${escapeHtml(q.word.en)}</h1>`;
+  // Defterdeki yazı: boşluklu cümle, anlam ya da eş anlamı sorulan (altı çizili) kelime. note: boşluğa yapışan not
+  _sentenceHtml(q, note = '') {
+    const gap = note || '<span class="ls-gap" role="img" aria-label="boşluk"></span>';
+    if (q.kind === 'meaning') return `<h1>${trHtml(askTr(q.word))}</h1><p class="fb-row">${gap}</p>`;
+    if (q.kind === 'sentence') return `<h1 class="ls-sent"><span lang="en">${escapeHtml(q.sentence.text).replace('_', () => gap)}</span></h1>`;
+    if (!q.sentence) return `<h1 lang="en">${escapeHtml(q.word.en)}</h1><p class="fb-row">≈ ${gap}</p>`;
     const [a, b] = q.sentence.text.split('_');
-    return `<h1 class="ls-sent"><span lang="en">${escapeHtml(a)}<b>${escapeHtml(this._cased(q.sentence.answer, a))}</b>${escapeHtml(b)}</span></h1>`;
+    return `<h1 class="ls-sent"><span lang="en">${escapeHtml(a)}<u>${escapeHtml(this._cased(q.sentence.answer, a))}</u>${escapeHtml(b)}</span></h1><p class="fb-row"><span lang="en">${escapeHtml(q.sentence.answer)}</span> ≈ ${gap}</p>`;
+  }
+
+  // Doğru not, listedeki rengiyle (renk sıraya bağlı süstür, cevabı ele vermez)
+  _noteHtml(q) {
+    const i = q.options.findIndex(o => o.correct), t = q.options[i].text;
+    return `<b class="fb-note" lang="en" data-not="${i}">${trHtml(q.kind === 'sentence' ? this._cased(t, q.sentence.text.split('_')[0]) : t)}</b>`;
   }
 
   // Boşluk cümle başındaysa ilk harf büyür
@@ -5092,25 +5102,23 @@ class FillBlanksGame extends MqScreen {
   render() {
     const q = this.q = this._buildQuestion(this.queue[this.index]);
     const { word, entry, kind } = q;
+    this.size = this.high = 0;
     this.locked = false;
     this.answered = false;
     this.awaitingContinue = false;
     this.hintUsed = false;
-    const p = WordProgress.get(word);
-    const tag = entry.repeat ? 'Bir daha' : (!p || !p.seen) ? 'Yeni kelime' : WordProgress.isDue(p) ? 'Tekrar zamanı' : word.wrongCount > 0 ? 'Zorlu' : 'Pekiştirme';
-    const label = kind === 'syn' ? (q.sentence ? 'İşaretli kelimenin eş anlamlısı hangisi?' : 'Eş anlamlısı hangisi?') : kind === 'sentence' ? 'Boşluğa hangisi gelmeli?' : 'İngilizcesi hangisi?';
+    const label = kind === 'syn' ? 'Eş anlamlısını boşluğa yapıştırın.' : kind === 'sentence' ? 'Doğru notu boşluğa yapıştırın.' : 'İngilizcesini boşluğa yapıştırın.';
     if (!this.frame(this.levelOf(word), `
       <div class="mq-up">${this._topHtml()}
-        <div class="mq-word">
+        <div class="mq-word fb-page" id="fb-page">
           ${this._sentenceHtml(q)}
-          ${q.sentence ? '<div class="ls-need fb-help" id="fb-help"><button type="button" class="fb-hint" id="fb-hint" title="İpucu (H)">Cümlenin Türkçesi</button></div>' : ''}
-          <div class="mq-ask" id="fb-ask"><span>${tag} · ${label}</span></div>
+          ${q.sentence ? '<div class="fb-help" id="fb-help"><button type="button" class="fb-hint" id="fb-hint" title="İpucu (H)">Türkçesini göster</button></div>' : `<div id="fb-hard" class="ls-hard${isWordInHardList(word) ? ' yer' : ''}"></div>`}
         </div>
+        <div class="mq-ask" id="fb-ask"><span>${entry.repeat ? 'Bir daha · ' : ''}${label}</span></div>
       </div>
       <div class="mq-opts" id="blank-options-container">
-        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span lang="en">${trHtml(o.text)}</span></button>`).join('')}
-      </div>
-      <div id="fb-hard" class="ls-hard"></div>`)) return;
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}" data-not="${i}"><em>${i + 1}</em><span lang="en">${trHtml(o.text)}</span></button>`).join('')}
+      </div>`)) return;
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.i))));
     this.on('fb-hint', () => this._hint());
     if (kind === 'sentence' && LevelFocus.rung() < 3 && WordProgress.stageOf(word) < 2) this._hint();     // başlangıçta cümlenin Türkçesi görünür; kelime "Biliyor" olunca destek kalkar
@@ -5194,30 +5202,87 @@ class FillBlanksGame extends MqScreen {
     } else {
       // Kelimenin kendi anlamı hemen üstte yazar: notta yalnızca eş anlamlısı
       const syn = q.syn ? trHtml(q.sentence ? synonymPairText(q.syn) : synonymExplainText(q.syn)) : '';
-      this._right([syn, move, entry.repeat ? 'Bu sefer oldu' : ''].filter(Boolean).join(' · ') || 'Doğru');
+      this._right([entry.repeat ? 'Bu sefer oldu' : 'Doğru', syn, move].filter(Boolean).join(' · '));
     }
   }
 
-  // Doğru: cümle sorusunda cümle tamamlanır ve "Devam" beklenir; anlam sorusu kendiliğinden ilerler
+  // Doğru: not beklemeden boşluğa yapışır. Cümle sorusunda çevirisi ve "Devam" gelir; anlam sorusu kendiliğinden ilerler
   _right(note) {
-    const q = this.q, w = q.word;
+    const q = this.q;
     this.awaitingContinue = true;
-    const hard = document.getElementById('fb-hard');
-    if (hard) { hard.innerHTML = hardWordLearnButtonHtml(w); TapGuard.arm(hard); if (window.lucide) window.lucide.createIcons(); }
-    const bind = () => this.on('fb-listen', () => this._speak());
-    if (q.sentence) {
-      this._showSentence({ sentence: q.sentence, word: w, listId: 'blank-options-container', askId: 'fb-ask', note, listenId: 'fb-listen', mainId: 'fb-continue',
-        bind: () => { bind(); this._bindContinue(); } });
-      return;
-    }
-    const help = document.getElementById('fb-help');
-    if (help) help.remove();
+    if (q.kind !== 'meaning') { this._answerPage(note); return; }
+    const hard = document.getElementById('fb-hard'), gap = this.root.querySelector('.ls-gap');
+    if (hard) { hard.innerHTML = hardWordLearnButtonHtml(q.word); TapGuard.arm(hard); if (window.lucide) window.lucide.createIcons(); }
+    if (gap) gap.outerHTML = this._noteHtml(q);
+    const on = this.root.querySelector('.mq-opt.correct');
+    if (on) on.classList.add('gone');
     const ask = document.getElementById('fb-ask');
-    if (ask) { ask.innerHTML = `<span>${note}</span>${this._listenHtml('fb-listen')}`; bind(); }
-    if (q.kind === 'meaning') { this.fit(); this._later(() => this._advance(), FillBlanksGame.CORRECT_DELAY); return; }
-    this.root.insertAdjacentHTML('beforeend', '<button type="button" class="mq-main" id="fb-continue">Devam</button>');
+    if (ask) { ask.innerHTML = `<span>${note}</span>${this._listenHtml('fb-listen')}`; this.on('fb-listen', () => this._speak()); }
+    this.fit();
+    this._later(() => this._advance(), FillBlanksGame.CORRECT_DELAY);
+  }
+
+  // Cevap sayfası: cümle yerinde kalır, boşlukta doğru not; altında Türkçesi, büyük notta kelime ve anlamların TAMAMI.
+  // i verilirse yanlış cevaptır: seçilen not ve anlamı da yazar. "Devam" beklenir.
+  _answerPage(note, i = -1) {
+    const q = this.q, w = q.word, s = q.sentence, at = q.options.findIndex(o => o.correct), o = i < 0 ? null : q.options[i];
+    const page = document.getElementById('fb-page'), list = document.getElementById('blank-options-container');
+    if (!page || !list) return;
+    const cw = o && o.word, tr = o && (cw ? cw.tr : o.tr);
+    page.dataset.not = at;
+    page.innerHTML = `${this._sentenceHtml(q, this._noteHtml(q))}${s ? `<div class="ls-tr"><p>${TrMark.html(w.tr, s.tr)}</p></div>` : ''}`;
+    page.scrollTop = 0;
+    document.getElementById('fb-ask').innerHTML = `<span>${note}</span>`;
+    list.outerHTML = `<div class="fb-why" id="fb-why">
+        <div class="fb-card" data-not="${at}"><div class="fb-word"><b lang="en">${escapeHtml(w.en)}</b>${this._listenHtml('fb-listen')}</div>${Meanings.html(w.tr)}</div>
+        ${o && q.syn ? `<p class="fb-syn">${trHtml(synonymExplainText(q.syn))}</p>` : ''}
+        ${o ? `<div class="mq-chosen"><i class="fb-mini" data-not="${i}">${q.met ? '' : this.icon('x')}</i><div><strong>${q.met ? 'Yeni bir kelime' : 'Yanlış'}. Seçtiğiniz:</strong><span><b lang="en">${escapeHtml(cw ? cw.en : o.text)}</b>${tr ? ` = ${trHtml(tr)}` : ''}</span></div></div>` : hardWordLearnButtonHtml(w)}
+      </div>
+      <button type="button" class="mq-main" id="fb-continue">Devam</button>`;
+    TapGuard.arm(document.getElementById('fb-why'));
+    if (window.lucide) window.lucide.createIcons();
+    this.on('fb-listen', () => this._speak());
     this._bindContinue();
     this.fit();
+  }
+
+  // Yazılar sığana kadar küçülür: önce notların boyu, sonra defter yazısı, sonra alttaki metin. Defterin çizgileri yazıyla birlikte
+  // daralır (--r). Kelime bölünmez; dört nottaki yazı hep aynı boydadır. En küçükte de sığmazsa sayfa kendi içinde kayar.
+  fit() {
+    const page = document.getElementById('fb-page');
+    if (!page) { super.fit(); return; }
+    const root = this.root, opts = root.querySelector('.mq-opts'), low = opts || document.getElementById('fb-why');
+    if (!low) return;
+    low.classList.remove('mq-enter');
+    page.classList.remove('ara');
+    const n = page.querySelector('h1').textContent.length;
+    // Aynı soruda yazı ve notlar yeniden büyümez: göz yerini kaybetmesin
+    let f = this.size || (n > 110 ? 22 : n > 70 ? 24 : 26), h = this.high || 92, t = 18;
+    const set = () => {
+      page.style.setProperty('--s', `${f}px`);
+      page.style.setProperty('--r', `${Math.round(f * 1.55)}px`);
+      low.style.setProperty('--h', `${h}px`);
+      low.style.fontSize = `${t}px`;
+    };
+    // 4 px pay: çevirideki boyalı sözcük satır sonunda 3 px dışarı taşar, bu kesilme değildir
+    const wide = () => [...page.querySelectorAll('.fb-note, h1, .ls-tr p, .fb-tr')].some(e => e.scrollWidth > e.clientWidth + 4);
+    const over = () => wide() || page.scrollHeight > page.clientHeight + 1 || low.scrollHeight > low.clientHeight + 1;
+    set();
+    if (opts) {
+      let w = 23;
+      const words = [...opts.querySelectorAll('button > span')], big = () => words.some(e => e.scrollWidth > e.clientWidth + 1);
+      const put = () => opts.style.setProperty('--w', `${w}px`);
+      put();
+      while (big() && w > 12) { w -= 1; put(); }
+    }
+    while (opts && over() && h > 66) { h -= 4; set(); }
+    while (over() && f > 20) { f -= 1; set(); }
+    while (!opts && over() && t > 15) { t -= 1; set(); }
+    while (opts && over() && h > 50) { h -= 4; set(); }
+    while (over() && f > 17) { f -= 1; set(); }
+    if (opts) { this.size = f; this.high = h; }
+    page.classList.add('ara');
+    if (over()) page.classList.remove('ara');
   }
 
   _bindContinue() {
@@ -5228,32 +5293,10 @@ class FillBlanksGame extends MqScreen {
     go.focus({ preventScroll: true });
   }
 
-  // Yanlıştan sonra: doğrusu (anlamların TAMAMI), cümle ve çevirisi, seçilenin anlamı. "Devam" beklenir.
   _explain(i) {
     if (this.phase !== 'play' || !this.answered) return;
-    const q = this.q, w = q.word;
-    const s = q.sentence;
-    this.frame(this.levelOf(w), `
-      <div class="ls-back">
-        <div class="mq-up">${this._topHtml()}
-          <div class="mq-word">
-            ${q.kind === 'meaning' ? '<p class="mq-over">Doğrusu</p>' : ''}
-            <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('fb-listen')}</div>
-            <div class="mq-right">${q.kind === 'meaning' ? '' : '<small>Doğrusu</small>'}${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : Meanings.html(w.tr)}</div></div>
-          </div>
-        </div>
-        <div class="mq-why kr" data-level="${WkCard.color(w)}" id="fb-why">
-          <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : ''}${s ? this._sentencePair(s) : ''}</div>
-          ${this._chosenHtml(q.options[i], q.met)}
-          ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
-        </div>
-      </div>
-      <button type="button" class="mq-main" id="fb-continue">Devam</button>`);
     this.awaitingContinue = true;
-    this.on('fb-listen', () => this._speak());
-    this.fit();
-    document.getElementById('fb-why').classList.add('mq-enter');
-    this._bindContinue();
+    this._answerPage(this.q.note || 'Doğrusu yapıştırıldı', i);
   }
 
   _advance() {
@@ -5275,9 +5318,12 @@ class FillBlanksGame extends MqScreen {
     const again = ScopeTour.on ? ScopeTour.button() : 'Yeni tur';
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('fill-blanks', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
-    const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
-      r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
-    const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
+    // Bilinenler panoda renkli not, kaçanlar boş yer
+    const row = (r, i) => {
+      const note = [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '', r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · ');
+      return `<div ${r.correct ? `data-not="${i % 4}"` : 'class="bos"'}><b lang="en">${escapeHtml(r.word.en)}</b><span>${trHtml(r.word.tr)}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+    };
+    const list = (title, items) => items.length ? `<h2>${title}</h2><div class="fb-board">${items.map(row).join('')}</div>` : '';
     if (!this.frame(2, `${this._headHtml('Tur bitti')}
       <div class="mq-page">
         <p class="mq-big" id="fb-score">${ok}/${total}</p>
@@ -5307,6 +5353,7 @@ class FillBlanksGame extends MqScreen {
     this.phase = 'destroyed';
     this._clearTimers();
     window.removeEventListener('keydown', this.keyHandler);
+    window.removeEventListener('resize', this.resizeHandler);
   }
 }
 

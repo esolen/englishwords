@@ -164,7 +164,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Açılışta seçim ekranı: **Alıştırma** / **Mini Deneme** (aşağıda). Belirli kelimelerle açılış (`new FillBlanksGame(missed)`), "Yeni Tur"
   (`{practice:true}`) ve Eş Anlamlılarla Çalış modu ekranı atlayıp doğrudan alıştırmaya girer.
-- Tam ekran, `MqScreen` çerçevesi (Günlük Tekrar'ın cümle sorusuyla aynı aile). Sarı yalnızca ana düğmede; DOM'da cevaptan önce doğru şık işareti YOKTUR.
+- **Defter sayfası ve yapışkan notlar** (kullanıcı seçti; `.fb-page`, `.fb-note`, `.fb-card`): cümle çizgili defterde (Literata), boşluk yazının içinde, dört şık dört renkli not (2x2). Not rengi sıraya bağlı süstür, seviye ya da ipucu DEĞİLDİR; DOM'da cevaptan önce doğru şık işareti YOKTUR.
+  Doğru not boşluğa **beklemeden** yapışır (uçma hareketi eklemeyin: kullanıcı bekletici ve yorucu hareket istemiyor). Cümle yerinden oynamaz; altında aynı boyda Türkçesi (karşılığı `TrMark` ile boyalı) ve aynı renkte büyük notta kelime + anlamların tamamı (`_answerPage`; doğru ve yanlış aynı sayfadır, yanlışta "Seçtiğiniz" satırı eklenir). Tur sonunda bilinenler renkli not, kaçanlar kesik çizgili boş yer.
+  Sığdırma `fit()`: not boyu → defter yazısı (`--s`; çizgi aralığı `--r` onunla daralır) → alt metin. Kelime bölünmez. Düzene dokununca gerçek listenin tamamıyla ölçün. Seçim ekranı ve Mini Deneme bu görünümde değildir.
 - `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …]}`, boşluk `_`. Özgün cümleler
   (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.
   Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.

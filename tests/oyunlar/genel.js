@@ -21,8 +21,9 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 
   // 3) Boşluk Doldurma
   await page.evaluate(()=>launchGame('fill-blanks')); await page.waitForTimeout(450); await page.click('#fb-practice-btn'); await page.waitForTimeout(300);
-  const fb=await page.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>!SentenceBank.get(x)); if(!w) return null; g.queue[0]={word:w,repeat:0}; g.render(); return {tr:w.tr,en:w.en,txt:document.getElementById('game-stage').innerText,opts:g.q.options.map(o=>o.text),slot:!!document.querySelector('#game-stage .ls-gap, #blank-placeholder')};});
-  ok(fb&&fb.txt.includes(fb.tr)&&fb.opts.length===4&&fb.opts.includes(fb.en)&&!fb.slot,'Boşluk Doldurma: cümlesi olmayan kelime tüm anlamıyla sorulur, boşluk ipucu vermez',fb);
+  const fb=await page.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>!SentenceBank.get(x)); if(!w) return null; g.queue[0]={word:w,repeat:0}; g.render(); return {tr:w.tr,en:w.en,txt:document.getElementById('game-stage').innerText,opts:g.q.options.map(o=>o.text),slot:(()=>{const L=WordStore.getWords().filter(x=>/^[a-z]+$/.test(x.en)).sort((a,b)=>a.en.length-b.en.length), get=SentenceBank.get;   // iki kelime de anlamdan sorulsun
+    SentenceBank.get=()=>null; try{ return [L[0],L[L.length-1]].map(w=>{g.queue[0]={word:w,repeat:0}; g.render(); const e=document.querySelector('#game-stage .ls-gap'); return [w.en.length,e.textContent,Math.round(e.getBoundingClientRect().width),g.q.kind];}); } finally{ SentenceBank.get=get; }})()};});
+  ok(fb&&fb.txt.includes(fb.tr)&&fb.opts.length===4&&fb.opts.includes(fb.en)&&fb.slot[0][0]<fb.slot[1][0]&&fb.slot.every(x=>x[1]===''&&x[2]>40&&x[3]==='meaning')&&fb.slot[0][2]===fb.slot[1][2],'Boşluk Doldurma: cümlesi olmayan kelime tüm anlamıyla sorulur, boşluk ipucu vermez',fb);
   await page.screenshot({path:OUT+'g_fill.png'});
   await page.evaluate(()=>closeGame());
 

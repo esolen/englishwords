@@ -36,6 +36,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{const e=new KeyboardEvent('keydown',{key:'1',ctrlKey:true,cancelable:true}); window.dispatchEvent(e); return !e.defaultPrevented&&!currentGameInstance.locked;}),'Ctrl+1 engellenmez');
   await pick(true); await p.waitForTimeout(600); await p.screenshot({path:OUT+'fb_right.png'});
   ok(await G(()=>WordProgress.get({en:'delay'}).stage===3&&document.querySelector('.mq-word h1 b').textContent==='delay'&&/geciktirebilir/.test(document.querySelector('.ls-tr').textContent)&&/Bağlamda/.test(document.getElementById('fb-ask').textContent)&&!!document.getElementById('fb-continue')),'cümlede doğru → Bağlamda aşaması + çeviri + Devam');
+  ok(await G(()=>{const n=document.querySelector('#fb-page h1 .fb-note'),c=document.querySelector('.fb-card'),i=String(currentGameInstance.q.options.findIndex(o=>o.correct)),bg=e=>getComputedStyle(e).backgroundImage+getComputedStyle(e).backgroundColor; return n.dataset.not===i&&c.dataset.not===i&&!document.querySelector('.ls-gap,.mq-opt')&&!n.getAnimations().length&&c.querySelector('.mn').textContent===currentGameInstance.q.word.tr&&getComputedStyle(document.querySelector('.ls-tr p')).fontSize===getComputedStyle(document.querySelector('#fb-page h1')).fontSize&&!document.querySelector('.fb').textContent.includes('Seviye');}),'doğru not hemen boşlukta, büyük notta anlamların tamamı, iki cümle aynı boyda');
   await p.waitForTimeout(1500); ok(await G(()=>currentGameInstance.index===0),'cümle sorusunda Devam beklenir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance.index===1),'Enter tek soru ilerletir');
   // başlangıç düzeyi: tanınmayan kelimede Türkçesi kendiliğinden açık; seviye 3 ve üstünde kapalı
@@ -48,19 +49,21 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // cümle başı boşluk + yanlış
   await G(()=>WordStore.recordSuccess(WordStore.getWords().find(x=>x.en==='apart from').id,'fill-blanks','practice')); await fix('apart from'); await p.waitForTimeout(450); const len=await G(()=>currentGameInstance.queue.length);
   await pick(false); await p.waitForTimeout(300); await p.screenshot({path:OUT+'fb_wrong1.png'}); await p.waitForSelector('#fb-why'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'fb_wrong.png'});
-  ok(await p.evaluate(len=>{const g=currentGameInstance,t=document.getElementById('fb-why').textContent; return document.querySelector('#fb-why .mq-why b, #fb-why b').textContent==='Apart from'&&document.querySelector('.mq-line h1').textContent==='apart from'&&document.querySelector('.mq-right').textContent.includes(g.q.word.tr.slice(0,3))&&/Yanlış\. Seçtiğiniz/.test(t)&&/Bu turda bir daha sorulacak/.test(t)&&g.queue.length===len+1&&g.queue[g.index+4].repeat===1&&g.q.word.wrongCount===1;},len),'yanlış: doğrusu, cümle büyük harfle, seçilen, 4 soru sonra tekrar');
+  ok(await p.evaluate(len=>{const g=currentGameInstance,t=document.getElementById('fb-why').textContent; return document.querySelector('#fb-page h1 .fb-note').textContent==='Apart from'&&document.querySelector('.fb-word b').textContent==='apart from'&&document.querySelector('.fb-card .mn').textContent===g.q.word.tr&&/Yanlış\. Seçtiğiniz/.test(t)&&/Bu turda bir daha sorulacak/.test(document.getElementById('fb-ask').textContent)&&g.queue.length===len+1&&g.queue[g.index+4].repeat===1&&g.q.word.wrongCount===1;},len),'yanlış: doğrusu, cümle büyük harfle, seçilen, 4 soru sonra tekrar');
   await p.keyboard.press('Enter');
   while(await G(()=>currentGameInstance.phase==='play')){ const i=await G(()=>currentGameInstance.index); await pick(true); await p.waitForFunction(()=>currentGameInstance.awaitingContinue); await p.keyboard.press('Enter'); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
   await p.waitForTimeout(900); await p.screenshot({path:OUT+'fb_done.png'});
   ok(await G(()=>currentGameInstance.results.length===15&&currentGameInstance.fixed.size===1),'bitiş: 15 kelime, 1 düzeltildi');
-  ok(await G(()=>document.getElementById('fb-score').textContent==='14/15'&&/İlk seferde bildiğiniz/.test(document.getElementById('fb-score').nextElementSibling.textContent)&&!!document.getElementById('fb-home-btn')&&!!document.getElementById('blank-new-btn')),'sonuç ekranı: 14/15 ve üç düğme');
+  ok(await G(()=>document.querySelectorAll('.fb-board .bos').length===1&&document.querySelectorAll('.fb-board [data-not]').length===14&&document.getElementById('fb-score').textContent==='14/15'&&/İlk seferde bildiğiniz/.test(document.getElementById('fb-score').nextElementSibling.textContent)&&!!document.getElementById('fb-home-btn')&&!!document.getElementById('blank-new-btn')),'sonuç ekranı: 14/15 ve üç düğme');
   await p.waitForTimeout(450); await p.click('#blank-retry-btn'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance.queue.length===1&&currentGameInstance.q.word.en==='apart from'),'kaçırdıklarımı tekrar et');
   // açıklama beklenirken çıkış
   await pick(false); await p.waitForTimeout(80); await G(()=>{closeGame(); launchGame('matching');}); await p.waitForTimeout(1200);
   ok(await G(()=>!document.querySelector('.fb, #fb-why')),'açıklama beklerken çıkınca başka oyunun üstüne yazmaz'); await G(()=>closeGame());
   // cümle dosyası yüklenemezse
   const n=await page(b,{viewport:{width:1000,height:900},serviceWorkers:'block'}); await n.route('**/sentences.json',r=>r.abort()); await login(n,'ayse','Ayse12345'); await n.waitForTimeout(1000); await n.evaluate(()=>launchGame('fill-blanks')); await n.waitForTimeout(450); await n.click('#fb-practice-btn'); await n.waitForTimeout(600);
-  ok(await n.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.kind==='meaning'&&currentGameInstance.queue.length===15),'cümleler yüklenemezse anlamdan sorar'); await n.screenshot({path:OUT+'fb_mean.png'}); await n.close();
+  ok(await n.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.kind==='meaning'&&currentGameInstance.queue.length===15),'cümleler yüklenemezse anlamdan sorar'); await n.screenshot({path:OUT+'fb_mean.png'});
+  { const yer=()=>n.evaluate(()=>[...document.querySelectorAll('.mq-opt')].map(b=>b.offsetTop+','+b.offsetHeight).join()), y0=await yer(); await pick(true,n); await n.waitForTimeout(100);
+    ok(await n.evaluate(()=>document.querySelector('.fb-row .fb-note').textContent===currentGameInstance.q.word.en&&!document.querySelector('.ls-gap'))&&y0===await yer(),'anlam sorusu: not boşluğa yapışır, öteki notlar yerinden oynamaz'); await n.waitForFunction(()=>currentGameInstance.index===1); } await n.close();
   // telefon
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1000);
   await m.evaluate(()=>launchGame('fill-blanks')); await m.waitForTimeout(450); await m.setViewportSize({width:360,height:640}); await m.click('[data-size="60"]'); await m.screenshot({path:OUT+'fb-soru-sayisi.png'});
@@ -105,6 +108,23 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     await m.evaluate(()=>currentGameInstance.renderComplete()); r=await olc(m); ok(!r.length,ad+' alıştırma sonucu',r);
     await m.evaluate(()=>{closeGame(); launchGame('fill-blanks');}); await m.waitForSelector('#fb-exam-btn:not([disabled])'); await boyutla(m,s); r=await olc(m); ok(!r.length,ad+' seçim ekranı',r);
     await m.evaluate(()=>document.getElementById('fb-practice-btn').click()); await m.waitForSelector('#blank-options-container'); }
+  // telefon döndürülünce yazılar yeniden sığdırılır (cevaptan önce ve sonra); oyun kapanınca dinlenmez
+  { await m.evaluate(()=>{document.documentElement.style.fontSize='';}); const dondu=[];
+    for(const an of ['soru','yanlış']){ await m.setViewportSize({width:390,height:780}); await m.evaluate(()=>{const g=currentGameInstance; g._clearTimers(); g.phase='play'; g.index=0; g.queue[0]={word:WordStore.getWords().find(x=>x.en==='moderate'),repeat:0}; g.render();});
+      if(an==='yanlış'){ await pick(false,m); await m.waitForSelector('#fb-why'); }
+      const boy=()=>m.evaluate(()=>{const e=document.getElementById('fb-page'),o=document.querySelector('.mq-opts'); return [e.style.getPropertyValue('--s'),e.scrollHeight-e.clientHeight>1,o?o.style.getPropertyValue('--h')+o.style.getPropertyValue('--w'):''].join();}), a=await boy();
+      await m.setViewportSize({width:780,height:390}); await m.waitForTimeout(200); const y=await boy(), y2=await m.evaluate(()=>{const g=currentGameInstance; g.size=g.high=0; g.fit();}).then(boy);
+      await m.setViewportSize({width:390,height:780}); await m.waitForTimeout(200); const c=await boy(); dondu.push([an,a,y,y2,c]); }
+    ok(dondu.every(([,a,y,y2,c])=>y===y2&&y!==a&&!a.includes('true')&&!c.includes('true')),'telefon döndürülünce yazı yeniden sığdırılır',dondu); }
+  // çeviride satır sonuna gelen boyalı sözcük (3 px dışarı taşar) yazıyı boşuna küçültmez
+  ok(await m.evaluate(()=>{const g=currentGameInstance; g.phase='play'; g.queue[0]={word:WordStore.getWords().find(x=>x.en==='delay'),repeat:0}; g.render(); g._answerPage('Doğru'); const e=document.getElementById('fb-page'),t=document.querySelector('.ls-tr p'); g.size=24; e.style.setProperty('--s','24px');
+    t.innerHTML='<b>geciktirebilir</b>'; const r=document.createRange(); r.selectNodeContents(t.firstChild.firstChild); t.style.width=Math.ceil(r.getBoundingClientRect().width)+'px'; const over=t.scrollWidth-t.clientWidth; g.fit(); return over>1&&over<=4&&e.style.getPropertyValue('--s')==='24px';}),'satır sonundaki boyalı sözcük yazıyı küçültmez');
+  // zorlu kelimede doğrudan sonra düğme gelir: yeri baştan ayrıldığı için notlar oynamaz (küçük ekran, uzayan anlamlar)
+  { await m.setViewportSize({width:320,height:568}); const oynadi=await m.evaluate(()=>{const g=currentGameInstance,out=[],get=SentenceBank.get,w=WordStore.getWords()[0],tr=w.tr,wc=w.wrongCount; g._later=()=>{}; SentenceBank.get=()=>null; w.wrongCount=3;
+      const yer=()=>{const o=document.querySelector('.mq-opts'); o.classList.remove('mq-enter'); return Math.round(o.getBoundingClientRect().top)+' '+[...o.children].map(b=>b.offsetTop+','+b.offsetHeight).join('|');};
+      for(let n=1;n<=14;n++){ w.tr=Array(n).fill('anlam deneme').join(', '); g.phase='play'; g.index=0; g.queue[0]={word:w,repeat:0}; g.render(); const a=yer(); g._right('Doğru · Biliyor aşamasına geçti'); const z=yer(); if(a!==z||!document.querySelector('#fb-hard .learned-hard-btn')) out.push([n,a,z]); }
+      w.tr=tr; w.wrongCount=wc; SentenceBank.get=get; delete g._later; return out;}); ok(!oynadi.length,'zorlu kelimede düğme gelince notlar oynamaz',oynadi); }
+  await m.evaluate(()=>{window.FB=currentGameInstance; window.FITS=0; FB.fit=()=>{FITS++;}; closeGame(); window.dispatchEvent(new Event('resize'));}); ok(await m.evaluate(()=>FITS===0),'oyun kapanınca ekran boyu dinlenmez');
   ok(p.errs.length===0&&m.errs.length===0,'sayfa hatası yok',[p.errs,m.errs]);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();
