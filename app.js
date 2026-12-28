@@ -4120,6 +4120,9 @@ const ScopeTour = {
   get on() { return !!WordStore.scope; },
   // Bitirilecek parça (scope.part): kaçan kelime aynı oyunun sonunda bilinene kadar yeniden sorulur. scope.left(): daha bilinmemiş kelimeler
   get part() { return this.on && !!WordStore.scope.part; },
+  // scope.rank: günün bütün kelimeleri soruluyorsa sıra (küçük önce); aynı sıradakiler karışıktır
+  get ranked() { return this.on && !!WordStore.scope.rank; },
+  sorted(list) { const r = new Map(list.map(w => [w, WordStore.scope.rank(w)])); return shuffleArray(list.slice()).sort((a, b) => r.get(a) - r.get(b)); },
   rest() {
     const s = WordStore.scope, asked = s.asked || (s.asked = new Set());
     return uniqueWords(s.words).filter(w => !asked.has(WordProgress.key(w)));
@@ -4128,7 +4131,7 @@ const ScopeTour = {
   take(opts) {
     let rest = this.rest();
     if (!rest.length) { WordStore.scope.asked.clear(); rest = this.rest(); }
-    const n = Math.ceil(rest.length / this.tours(rest.length)), out = WordProgress.order(rest, { ...opts, limit: n, size: n });
+    const n = Math.ceil(rest.length / this.tours(rest.length)), out = this.ranked ? this.sorted(rest).slice(0, n) : WordProgress.order(rest, { ...opts, limit: n, size: n });
     out.forEach(w => WordStore.scope.asked.add(WordProgress.key(w)));
     return out;
   },
@@ -5143,7 +5146,7 @@ class MatchingGame extends MqScreen {
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
     if (ScopeTour.part) shuffleArray(WordStore.scope.left()).forEach(tryAdd);   // önce daha bilinmemiş kelimeler; kalan yapraklar parçanın gerisinden
-    const first = WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4), size: n });
+    const first = ScopeTour.ranked ? ScopeTour.sorted(this.pool) : WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4), size: n });
     first.forEach(tryAdd);
     if (out.length < n) { const used = new Set(first); shuffleArray(this.pool.filter(w => !used.has(w))).forEach(tryAdd); }
     return out;
@@ -7506,6 +7509,7 @@ class TimeAttackGame extends MqScreen {
   // Süre baskısında yeni kelime öğretilmez: başlangıç düzeyinde en az 10 görülmüş kelime varsa yalnızca onlar sorulur
   _order() {
     // Parçada önce bilinmemiş kelimeler; hepsi bilinince (ya da kaçanlar sırasını beklerken) parçanın tamamı döner
+    if (ScopeTour.ranked && !this.synMode) return ScopeTour.sorted(this.roundPool());
     const wait = new Set(this.retryQueue.map(r => r.word)), left = ScopeTour.part ? WordStore.scope.left().filter(w => !wait.has(w)) : [];
     const all = WordProgress.order(left.length ? left : this.roundPool(), { gameType: 'time-attack', limit: 400 });
     if (!LevelFocus.beginner()) return all;

@@ -6,6 +6,7 @@
 (() => {
 'use strict';
 const PACKET = 100, GOALS = [60, 30], TURN = 30;
+const MIN_PART = 10;   // parçada bundan az kelime kaldıysa Pekiştirin kutuları günün öteki kelimelerini de sorar
 const SIZES = [20, 30, 40, 50];   // günün kelimeleri bu parçalarla çalışılır; son seçenek "Hepsi"
 // Planın bölümleri yalnızca bu uzunluktaki liste için bilinir (sıra liste dosyasından gelir); başka listede başlık yazılmaz
 const PARTS = { total: 11287, list: [{ from: 1, name: 'Çıkmış sınavlardaki kelimeler', source: 'çıkmış sınavlardan', note: 'En sık çıkandan başlar.' }, { from: 70, name: 'Derslerde geçen kelimeler', source: 'derslerden', note: 'Çıkmış sınavlarda rastlanmayanlar.' }, { from: 84, name: 'Yedek kelimeler', source: 'yedek listeden', note: 'Yetişmezse sorun değil.' }] };
@@ -332,6 +333,10 @@ const YdsTab = {
     if (!Store.uid || !this.on) return;
     if (fresh && skill === 'card' && ok && WordStore.scope && WordStore.scope.looks) { this.decide(word, 'l'); return; }
     const w = 'w:' + WordProgress.key(word), s = Store.get(w), cap = WordProgress.SKILL_CAP[skill];
+    if (fresh && WordStore.scope && WordStore.scope.day && !['card', 'again', 'practice'].includes(skill)) {   // karta bakmadan oyunda tanışılan kelime
+      if (!ok) this.decide(word, 'l'); else if (cap > 0) { Store.set(w, 'o'); this.count('o', 1, now); this.unlocked(this.dayOf.get(WordProgress.key(word))); }
+      return;
+    }
     // Parçada kaçan kelime oyunun sonunda bilinince de öğrenilmiş sayılır; hafıza aşaması ilerlemez, yakında yeniden sorulur
     const part = skill === 'practice' && ok && s === 'l' && WordStore.scope && WordStore.scope.part;
     if (!part && (skill === 'card' || skill === 'again' || skill === 'practice')) return;
@@ -367,7 +372,7 @@ const YdsTab = {
     if (s.kind === 'kart' && !s.here) { Store.set('s:gun', s.no); Store.set('s:atla', this.today()); this.view = 0; }
     if (s.kind === 'tekrar') this.review(s.p);
     else if (s.kind === 'kart') { const scope = this.scope(s.q.fresh); scope.looks = true; launchGame('yds-kart', { words: s.q.fresh, scope }); }
-    else if (s.kind === 'oyun') this.play('multiple-choice');
+    else if (s.kind === 'oyun') this.play('multiple-choice', true);
     else if (s.kind === 'sec') this.start(s.no);
     else if (s.kind === 'tamam' && s.here) { const next = this.nextDay(s.no); if (next) { Store.set('s:gun', next); this.view = 0; HomeScreen.render(); } }
     else if (s.kind === 'tamam') this.dayCards(s.no);
@@ -375,17 +380,29 @@ const YdsTab = {
   review(p = this.plan()) { this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Tekrar' }); },
 
   // Pekiştirme: süren parça varsa onun kelimeleri (oyun parçayı tamamlar), yoksa günün çalışılmış kelimeleri
-  play(id) {
+  play(id, exact = false) {
     const no = this.no, q = this.portion(no), g = this.GAMES.find(x => x[0] === id), known = (w) => ['k', 'b'].includes(this.state(w));
     const seen = this.dayWords(no).filter(w => !this.isFree(w) && !known(w) && (this.state(w) !== 'l' || WordProgress.stageOf(w) >= 1));
     if (id === 'flashcards') return this.dayCards(no);
-    if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast(`Önce Kartlar'dan ${no}. günün kelimelerine bakın; oyunlar baktığınız kelimeleri sorar.`, 'info');
+    // Günün bakılmamış kelimesi varken oyun aynı birkaç kelimeye takılmaz: kartları bitmiş bir parça tamamlanmıyorsa günün bütün kelimeleri sorulur
+    const rest = this.finalWeek() ? [] : this.dayWords(no).filter(w => WordProgress.stageOf(w) < 1 && !known(w));
+    if (rest.length && !exact && !(q.step === 'oyun' && q.ready.length >= MIN_PART)) return this.dayGame(id, no, [...new Set([...q.ready, ...rest, ...seen])], g);
+    if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast('Sınav haftasında yeni kelime açılmıyor; bu günde baktığınız kelime yok.', 'info');
     // Az kelimede oyunun gereken sayısı günün öteki çalışılmış kelimelerinden tamamlanır
     const fill = (list, min) => [...new Set([...list, ...seen, ...this.dayWords(no).filter(known), ...this.all.filter(w => list.length < min && this.state(w) === 'o')])].slice(0, Math.max(min, list.length));
     const words = q.ready.length ? (id === 'matching' ? fill(q.ready, g[3]) : q.ready) : fill(seen, g[3]);
     if (!q.ready.length && words.length < g[3] || id === 'matching' && words.length < g[3]) return showToast(`${g[1]} için en az ${g[3]} kelime gerekiyor. Başka bir oyun seçin.`, 'info');
     const scope = this.scope(words, true);
     if (q.ready.length) { scope.part = true; scope.left = () => q.ready.filter(w => this.state(w) === 'l'); Store.set('s:gun', no); this.view = 0; }
+    launchGame(id, { words, scope });
+  },
+  // Önce kartına bakılıp tamamlanmayanlar, sonra hiç bakılmayanlar, en sonda öğrenilenler. Yeni kelimeyi bilen öğrenmiş sayılır, bilemeyen onu öğrenileceklere ekler.
+  dayGame(id, no, words, g) {
+    if (words.length < g[3]) words = [...new Set([...words, ...this.dayWords(no), ...this.all.filter(w => this.state(w) === 'o')])].slice(0, g[3]);
+    const scope = this.scope(words, true), skillOf = scope.skillOf;
+    scope.day = true;
+    scope.skillOf = (w, skill) => (this.isFree(w) ? skill : skillOf(w, skill));
+    scope.rank = (w) => (WordProgress.stageOf(w) < 1 ? 1 : this.state(w) === 'l' ? 0 : 2);
     launchGame(id, { words, scope });
   },
   // Kartlar kutusu: ne durumda olunursa olsun ayar ekranı çıkmadan günün BÜTÜN kartları açılır; bakılmayanlar önce, bilinenler sonda.
@@ -589,7 +606,7 @@ const YdsTab = {
       box.innerHTML = view === 'how' ? `${back}<h2 id="yds-sheet-title">Bu bölüm nasıl çalışır?</h2>
         <dl class="yds-how"><dt>Günler</dt><dd>Kelimeler çalışma sırasıyla ${PACKET}'erli günlere bölünmüştür. İstediğiniz güne geçebilirsiniz; geride bıraktığınız gün kaybolmaz.</dd>
         <dt>Parçalar</dt><dd>Günün kelimelerini 20, 30, 40, 50 ya da hepsi olarak çalışırsınız. Önce kartlara bakar, sonra bir oyunla tamamlarsınız. İsterseniz başta bildiklerinizi ayırırsınız; onların kartı gelmez.</dd>
-        <dt>Tamamlama</dt><dd>Parça, kelimeler oyunlardan birinde bilinince tamamlanır. Yanlış bilinen kelime oyunun sonunda yeniden sorulur.</dd>
+        <dt>Tamamlama</dt><dd>Parça, kelimeler oyunlardan birinde bilinince tamamlanır. Yanlış bilinen kelime oyunun sonunda yeniden sorulur. Parça sürmüyorken Pekiştirin'deki oyunlar günün bütün kelimelerini sorar.</dd>
         <dt>"Biliyorum" dedikleriniz</dt><dd>Tamamlanmış sayılır ve bir hafta sonra bir kez sorulur; bilemezseniz öğrenilecekler arasına girer.</dd>
         <dt>Kilitler</dt><dd>Günün bütün kelimeleri tamamlanınca Paragraf, Deneme ve Quiz o gün için açılır ve açık kalır.</dd>
         <dt>Hatırlama</dt><dd>Öğrendiğiniz kelime ertesi gün, sonra giderek uzayan aralıklarla yeniden sorulur. Yanlış bilinen kelime daha sık gelir.</dd>
