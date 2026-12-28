@@ -51,4 +51,5 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Çeviride "yalnızca … yaramıyor" gibi iki türlü okunabilen olumsuz cümle kurma.
 - Klasördeki araçları (`oku.py`, `denetle.py`, `kelimeler.py`) DEĞİŞTİRME; kendi betiğini yeni adla yaz. Metin sınırına tam dayanma (118): düzeltmeye yer kalsın, 110-116 iyidir.
 - Soru, şık ve açıklamada metinde hiç geçmeyen bir kavram kullanma (metinde "design" varken şıkta "patent", metinde "Moon craft" varken açıklamada "modül" olmaz).
+- Karşılaştırma kalıplarını doğru kur: "prefer to do X rather than do Y" ya da "prefer doing X to doing Y" ("prefer to X than to Y" yanlıştır).
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
