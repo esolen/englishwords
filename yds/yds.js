@@ -320,8 +320,9 @@ const YdsTab = {
   },
 
   // --- Her cevap buradan geçer (WordProgress.record sarılıdır); tekrar kuralı değişmez, yalnızca sayılır
-  recorded(word, ok, skill, seen, due, now) {
+  recorded(word, ok, skill, seen, due, now, fresh = false) {
     if (!Store.uid || !this.on) return;
+    if (fresh && skill === 'card' && ok && WordStore.scope && WordStore.scope.looks) { this.decide(word, 'l'); return; }
     const w = 'w:' + WordProgress.key(word), s = Store.get(w), cap = WordProgress.SKILL_CAP[skill];
     // Parçada kaçan kelime oyunun sonunda bilinince de öğrenilmiş sayılır; hafıza aşaması ilerlemez, yakında yeniden sorulur
     const part = skill === 'practice' && ok && s === 'l' && WordStore.scope && WordStore.scope.part;
@@ -372,7 +373,9 @@ const YdsTab = {
     const seen = this.dayWords(no).filter(w => !this.isFree(w) && !known(w) && (this.state(w) !== 'l' || WordProgress.stageOf(w) >= 1));
     // Kartlar soru sormaz: parçayı tamamlamaz, bakılmamış kart varsa onları açar
     if (id === 'flashcards' && this.now().kind === 'kart') return this.go();
-    if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast(`Önce ${no}. günün kelimelerine başlayın; oyunlar baktığınız kelimeleri sorar.`, 'info');
+    // Süren parça yoksa günün bütün kelimeleri gelir; anlamına bakılan yeni kelime öğrenilecekler arasına girer, öteki oyunlar da onu sorar
+    if (id === 'flashcards' && !q.ready.length && !this.finalWeek()) return this.dayCards(no);
+    if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast(`Önce Kartlar'dan ${no}. günün kelimelerine bakın; oyunlar baktığınız kelimeleri sorar.`, 'info');
     // Az kelimede oyunun gereken sayısı günün öteki çalışılmış kelimelerinden tamamlanır
     const fill = (list, min) => [...new Set([...list, ...seen, ...this.dayWords(no).filter(known), ...this.all.filter(w => list.length < min && this.state(w) === 'o')])].slice(0, Math.max(min, list.length));
     const words = q.ready.length ? (id === 'matching' ? fill(q.ready, g[3]) : q.ready) : fill(seen, g[3]);
@@ -380,6 +383,12 @@ const YdsTab = {
     const scope = this.scope(words, true);
     if (q.ready.length) { scope.part = true; scope.left = () => q.ready.filter(w => this.state(w) === 'l'); Store.set('s:gun', no); this.view = 0; }
     launchGame(id, { words, scope });
+  },
+  dayCards(no) {
+    const words = this.dayWords(no), scope = this.scope(words, true), skillOf = scope.skillOf;
+    scope.looks = true;
+    scope.skillOf = (w, skill) => (skill === 'card' && this.isFree(w) ? skill : skillOf(w, skill));
+    launchGame('flashcards', { words, scope });
   },
   // Oyunların kelimeleri: yalnızca öğrenilmiş ya da kartına bakılmış olanlar (oyun yeni kelime açmaz, bilinenleri sormaz)
   playWords(pool = this.pool) {
@@ -1311,9 +1320,9 @@ HomeScreen.render = function () {
 
 const record = WordProgress.record;
 WordProgress.record = function (word, correct, gameType, skillOverride, now = Date.now()) {
-  const p = this.get(word), seen = p ? p.seen : 0, due = p ? p.due : 0;
+  const p = this.get(word), seen = p ? p.seen : 0, due = p ? p.due : 0, fresh = YdsTab.isFree(word);
   const out = record.call(this, word, correct, gameType, skillOverride, now);
-  if (out) safe(() => YdsTab.recorded(word, correct, this.skillFor(gameType, skillOverride), seen, due, now));
+  if (out) safe(() => YdsTab.recorded(word, correct, this.skillFor(gameType, skillOverride), seen, due, now, fresh));
   return out;
 };
 

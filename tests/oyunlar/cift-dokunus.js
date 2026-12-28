@@ -57,6 +57,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   await flashStart(); await tap(boxXY); await wait(600);
   await tap(nextXY); await G(()=>new Promise(r=>{const t=setInterval(()=>{if(g().currentIndex===1&&!g().busy){clearInterval(t);r();}},10);}));
   await wait(430); await tap(await mid('#kd-head')); await wait(300); s=await st(); ok(s.i===1&&s.f&&s.n===1,'kartlar: yeni kart basıştan 0,4 sn sonra dokunuşu alır',s);
+  { await wait(450); const i0=(await st()).i, top=await mid('#wk-card'), ok2=await mid('#mark-known-btn'), n0=(await st()).n; let don=0; for(let k=0;k<4;k++){ await tap(ok2); await wait(150); await tap(top); await wait(250); if((await st()).f)don++; } s=await st(); ok(don===4&&s.i===i0+4,'kartlar: hızlı geçerken yeni karta 0,15 sn sonraki dokunuş da çevirir',{don,s,i0}); }
   // geri düğmesi
   await wait(300); await tap(nextXY); await wait(900);
   const undo=await mid('#prev-card-btn'), i0=(await st()).i;

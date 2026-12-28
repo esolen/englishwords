@@ -3159,7 +3159,9 @@ const WkCard = {
         return;
       }
       this.pull(0, 0);
-      if (up && !d.btn && d.far < 8 && !TapGuard.blocks(e)) tap();
+      // Okla gelen yeni kart beklemez (ok ile kart ayrı yerdedir); yalnızca kartın kendi çift dokunuşu sayılmaz
+      const again = card.tapMoved ? e.timeStamp - (card.tapGuardAt || 0) < TAP_GUARD_MS : TapGuard.blocks(e);
+      if (up && !d.btn && d.far < 8 && !again) tap();
     };
     card.addEventListener('pointerup', end);
     card.addEventListener('pointercancel', end);
@@ -3672,6 +3674,9 @@ class FlashcardsGame {
     TapGuard.arm(document.getElementById(id));
   }
 
+  // Hızlı geçen kullanıcının yeni karta ilk dokunuşu yutulmasın
+  moved() { const s = document.getElementById('wk-scene'); if (s) s.tapMoved = true; }
+
   bindCard() {
     // Sola kaydırma = sıradaki, sağa = önceki; dokunma kartı çevirir (çift dokunuş da bir kez çevirir)
     // Sahneye bağlanır: dönerken daralan kartın yanına düşen parmak da sayılır
@@ -3725,7 +3730,7 @@ class FlashcardsGame {
     updateGameScore(this.knownCount);
 
     const card = this.card;
-    const go = () => { this.busy = false; this.advance(); };
+    const go = () => { this.busy = false; this.advance(); this.moved(); };
     if (!card || this.reduced) { this.flyTimer = setTimeout(go, 120); return; }
     this.leave(-1, go);
   }
@@ -3786,8 +3791,8 @@ class FlashcardsGame {
   back() {
     if (this.pendingTurn) this.pendingTurn();
     if (this.busy || this.currentIndex === 0) return;
-    const go = () => { this.busy = false; this.currentIndex--; this.render(); };
-    if (!this.card || this.reduced) { this.currentIndex--; this.render(); return; }
+    const go = () => { this.busy = false; this.currentIndex--; this.render(); this.moved(); };
+    if (!this.card || this.reduced) { go(); return; }
     this.leave(1, go);
   }
 
