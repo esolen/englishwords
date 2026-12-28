@@ -427,7 +427,7 @@ const YdsTab = {
       <ol class="yds-steps">${this.steps(p).map((s, i) => `<li class="${s.on}" ${s.on === 'n' ? 'aria-current="step"' : ''}>
         <i aria-hidden="true">${s.on === 'd' ? svg(ICON.ok) : i + 1}</i>
         <h2>${s.name}</h2><p>${s.text}</p>
-        ${s.bar ? `<div class="yds-bar" aria-hidden="true"><b style="width:${Math.min(100, n.o / p.goal * 100)}%"></b></div><p class="yds-count">${n.o < p.goal ? `Bugün öğrenilen: ${num(n.o)} / ${p.goal}${p.met.length && p.step === 'kart' ? `. Bilemediğiniz ${word(p.met.length)} yeniden sorulacak.` : ''}` : `Bugün ${num(n.o)} kelime öğrendiniz.`}</p>` : ''}
+        ${s.bar ? `<div class="yds-bar" aria-hidden="true"><b style="width:${Math.min(100, n.o / p.goal * 100)}%"></b></div><p class="yds-count">${n.o < p.goal ? `Bugün öğrenilen: ${num(n.o)} / ${p.goal}${p.met.length && p.step === 'kart' ? `. Bilemediğiniz ${num(p.met.length)} kelime yeniden sorulacak.` : ''}` : `Bugün ${num(n.o)} kelime öğrendiniz.`}</p>` : ''}
         ${s.button ? `<button type="button" class="hs-go" data-yds="go">${s.button}</button>` : ''}</li>`).join('')}</ol>
       ${done ? `<p class="hs-lead">${done}</p>` : ''}
       ${p.step === 'getir' ? `<button type="button" class="hs-go" data-yds="go">${p.next}. güne geç</button>` : ''}
