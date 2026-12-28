@@ -35,4 +35,8 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 
 ## Dersler (ana ajan her pakette ekler)
 - Kelime eklemek için cümleyi değiştirince anlam kopabilir ("The light changes" gidince "The change is not instant" neyin değiştiğini söylemiyordu). Değiştirdiğin cümleyi öncekiyle birlikte oku.
+- Kaynakta geçmeyen ayrıntıya soru dayandırma ("hasta kedilere bakılır" doğrulanamamıştı; yerine doğrulanan bağış bilgisi yazıldı).
+- Kelimeyi isim hâliyle sokmak için dolambaçlı cümle kurma ("He also had a friendship with" yerine "His friendship with … was also important").
+- Kelime sorusunda, sorulan kelimenin başka bir gerçek anlamı yanlış şık olmaz (prime: "first-class").
+- Sayfalar açılmıyorsa (WebFetch) uğraşma; arama sonuçlarının özetleri yeterlidir, iki ayrı kaynakta gör.
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
