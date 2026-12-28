@@ -11,7 +11,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `WordStore` — kelime havuzu, `studyList` (yıldızlı), `useOnlyStudyList` filtresi,
     `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
-  - `HomeScreen` — ana ekran ve menü (aşağıya bakın).
+  - `HomeScreen` — ana ekran ve menü (aşağıya bakın). `Dictionary` — Sözlük bölümü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D).
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
@@ -236,7 +236,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
 
-- Beş bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Kelimeler / İstatistik / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ). `#app-nav` telefonda altta,
+- Beş bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Sözlük / İstatistik / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ). `#app-nav` telefonda altta,
   900px'ten genişte solda; oyun açıkken gizli (`body.in-game`).
 - **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
   seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
@@ -246,16 +246,24 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
 - Ana iş `.hs-hero` panelindedir (kullanıcı eski hâli "çok sade" buldu): üstte o işin GERÇEK kelimelerinden üç küçük kart (`renderFan`, kısa ve kolay olanlar), altta günün yeni kelime çubuğu (`#hs-day`; `#hs-goal` Ben'deki ayardır). 20 kelimeden önce Zamana Karşı önerilmez.
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
-- Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Favorilerim / Zorlu; aşama adı
-  kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben yalnızca ayardır: seviye, günlük hedef,
+- Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Sözlük'ün kuralları kendi bölümündedir. Ben yalnızca ayardır: seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
-- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez.
-  Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
+- Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
   "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
 - **Geri tuşu:** Bugün dışındaki bir bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Bugün'e döner. Oyundan geri, açıldığı bölüme döner.
 - Test: `tests/oyunlar/ana-ekran.js`.
+
+## Sözlük (`Dictionary`, `data-page="kelimeler"`, `.sz-*`, 2D)
+
+- **Harf Rafı** (kullanıcı seçti). Bölümün görünen adı "Sözlük", iç kimliği `kelimeler`dir (değiştirmeyin). Üstte Favoriler / Zorlu sayıları (yeniden dokununca hepsi), arama, yatay harf rafı, iki harfli sıra. Harfle başlamayanlar "#"ta. Sarı yalnızca menüdedir.
+- Liste parça parça çizilir (`parts`, `STEP`, `fill`); "daha fazla" düğmesi yoktur. Tek kaydırıcı penceredir; üst kısım yapışkandır ve **boyu hiç değişmez** (titreme olmasın), aşağı inince yalnızca başlık ve arama yukarı çekilir. `body.sozluk` yapışkanlık için şarttır.
+  Favoriler ve Zorlu tek listedir: raf harfe götürür, seçili harf hep üstteki kelimenin harfidir.
+- Satırda ve sayfada anlamların TAMAMI, her `;` grubu numaralı satırda. Uzun sözcük `--n` ile küçülür, bölünmez. Düzene dokununca gerçek listenin tamamını birkaç ekran boyunda ölçün.
+- Arama (`find`): tam İngilizce → o harflerle başlayan → tam Türkçe anlam → içinde geçen. Yazılan Türkçe harf taşıyorsa ya da listede İngilizce kelime olmayan bir anlamsa tam anlam başa gelir ("su" → water). Sonuç yoksa en yakın yazım (`near`, en çok 5). Boş aramada son bakılan 10 kelime.
+- Kelime sayfası (`#word-sheet`): eş/zıt anlamlının Türkçesi kartlardaki sırayla gelir (`ExtraMeanings.pair` → liste → `ExtraMeanings.get`), listede olan dokunulur. Geri: önceki kelime → listede kaldığı yer; geçmişte en çok `DEEP` (12) adım (`BackButton.sheetDeeper`).
+- **İlerleme YAZMAZ.** Yer ve son bakılanlar yalnızca cihazda: `sozluk_v1_<uid>`. Liste arkadan tazelenince kullanıcı yerinden atılmaz (`render` aynı listeyi yeniden çizmez). Test: `tests/oyunlar/sozluk.js`.
 
 ## Çalışma Havuzu Filtreleri (Özel + Zorlu)
 
@@ -281,7 +289,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Zorlu Kelimeler (`difficult-words`, `DifficultWordsGame`, `.dg`, 2D)
 
-- Kelimeler → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → kısa anlam + cümle, tamamı "Daha fazla"da (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
+- Sözlük → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → kısa anlam + cümle, tamamı "Daha fazla"da (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
 - **İlerleme kaydı YAZMAZ;** yalnızca "Listeden çıkar" (`#diff-mastered-btn`, `learnHardWord`) listeyi değiştirir, bildirim kelimenin adını yazmaz. Tur açılıştaki listeyle döner (`deck`; `words` adını vermeyin, `resetModuleCaches` ezer).
 - Bitiş: "Hepsine baktınız." / "Zorlu listeniz boş." → "Günlük tekrara geç". Test: `tests/oyunlar/zorlu-kelimeler.js`.
 
@@ -434,7 +442,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca ve Telaffuz **kaldırıldı** (YDS'ye katkısı
   düşük / tekrar eden tanıma sorusu). Sınıfları, `GAMES` kayıtları, kartları, CSS'i ve Tesseract betiği silindi.
   Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame`
-  Kelimeler → Zorlu → "Zorlu kelimeleri çalış" ile açılır.
+  Sözlük → Zorlu → "Zorlu kelimeleri çalış" ile açılır.
 
 ## Hafıza motoru (`WordProgress`, aralıklı tekrar)
 
@@ -628,7 +636,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   eden anlamlar atıldı), 5 kopya birleştirildi (adapt oneself to→adapt to, recognise (as)→recognise, rid (oneself) of→rid of,
   split (into)→split, foetal→fetal), sözlükteki 2 eş/zıt çelişkisi (virtue/merit, evenly/uniformly) zıt listesinden çıkarıldı.
   Sonuç: 9.239 ayrı kelime (3.379 temel + 5.860 teknik), aynı başlık 0.
-- **Eş anlamlılar YALNIZCA Kelime Kartları'nda gösterilir** (kullanıcı isteği: diğer oyunlarda sığmaz, kafa karıştırır).
+- **Eş anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında gösterilir** (kullanıcı isteği: diğer oyunlarda sığmaz, kafa karıştırır).
   Başka ekrana eş/zıt anlamlı EKLEMEYİN.
 - Edat farkı (`AdminPanel.splitSimilar`, istemci; varsayılan açık): "adequate for" varken **ortak Türkçe anlamı olan** "adequate"
   yeni kelime olarak eklenmez, yalnızca eş/zıt anlamlıları mevcut kayda gider. Anlamı farklıysa ("account" / "account for") eklenir.
@@ -648,7 +656,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
 
 - "Hangi kelimelerle?" panelinde "Eş anlamlısını sor" anahtarı (`#synonym-mode-toggle`, sayaç `#synonym-count-badge`).
-- **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
+- **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
 - **Açıkken** Oyunlar bölümünde yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
   sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
   Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime

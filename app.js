@@ -1333,11 +1333,9 @@ const trHtml = (s) => escapeHtml(keepSuffix(s));
 // Bölümler: bugun / oyunlar / kelimeler / istatistik / ben. Bugün'de tek ana düğme durur; neyi açacağını durum belirler.
 const HomeScreen = {
   PAGES: ['bugun', 'oyunlar', 'kelimeler', 'istatistik', 'ben'],
-  LIST_STEP: 60,
   page: 'bugun',
   list: 'hepsi',
   query: '',
-  shown: 60,
 
   el(id) { return document.getElementById(id); },
   num(n) { return Number(n).toLocaleString('tr-TR'); },
@@ -1357,36 +1355,8 @@ const HomeScreen = {
     on('hs-pool-note', () => this.openPool());
     on('pool-sheet-close', () => this.closePool());
     on('pool-sheet', (e) => { if (e.target.id === 'pool-sheet') this.closePool(); });   // perdeye dokunma
-    on('word-sheet', (e) => {
-      const btn = e.target.closest('button');
-      if (e.target.id === 'word-sheet' || (btn && btn.id === 'word-sheet-close')) { this.closePool(); return; }
-      if (!btn) return;
-      if (btn.id === 'word-report-open') { this.askReport(); return; }
-      if (btn.dataset.report) { this.sendReport(btn.dataset.report); return; }
-      if (btn.dataset.do === 'dinle') { AudioService.speak(this.wordOpen); return; }
-      if (btn.id === 'word-sent-say') { if (this.sentOpen) AudioService.speak(SentenceBank.plain(this.sentOpen)); return; }
-      if (btn.dataset.do !== 'yildiz') return;
-      toggleStudyListHandler(this.wordOpen);
-      btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.wordOpen)));
-    });
     on('hs-goal', (e) => { DailyGoal.set(Number(e.target.value)); this.render(); }, 'change');
-    on('words-more', () => { this.shown += 100; this.renderWords(); });
-    let wait = null;
-    on('filter-words-input', (e) => {
-      clearTimeout(wait);
-      wait = setTimeout(() => { this.query = e.target.value; this.shown = this.LIST_STEP; this.renderWords(); }, 200);
-    }, 'input');
-    document.querySelectorAll('.hs-seg button').forEach(b => b.addEventListener('click', () => this.showList(b.dataset.list)));
-    on('words-list', (e) => {
-      const btn = e.target.closest('button[data-do]'), row = btn && btn.closest('[data-en]');
-      if (!row) return;
-      if (btn.dataset.do === 'dinle') { AudioService.speak(row.dataset.en); return; }
-      if (btn.dataset.do === 'ac') { this.openWord(row.dataset.en); return; }
-      toggleStudyListHandler(row.dataset.en);
-      // Liste yeniden çizildi: klavyeyle çalışan aynı düğmede kalsın
-      const again = [...document.querySelectorAll('#words-list [data-en]')].find(r => r.dataset.en === row.dataset.en);
-      if (again) again.querySelector('[data-do="yildiz"]').focus({ preventScroll: true });
-    });
+    Dictionary.init();
     if (window.lucide) window.lucide.createIcons();
     const st = history.state;
     this.show(st && this.PAGES.includes(st.sayfa) ? st.sayfa : 'bugun');
@@ -1399,12 +1369,14 @@ const HomeScreen = {
     const there = !!(history.state && history.state.sayfa);
     if (page !== 'bugun') { if (there) history.replaceState({ sayfa: page }, ''); else history.pushState({ sayfa: page }, ''); }
     else if (there && !BackButton.own) { BackButton.own = true; history.back(); }
+    const again = page === 'kelimeler' && this.page === page;
     this.show(page);
-    window.scrollTo(0, 0);
+    if (page !== 'kelimeler' || again) window.scrollTo(0, 0);   // Sözlük kaldığı yerden açılır; menüsüne yeniden dokunmak başa döndürür
   },
 
   show(page) {
     if (!this.PAGES.includes(page)) page = 'bugun';   // kapatılmış ek bölüm (ör. YDS) geçmişte kalmış olabilir
+    if (page !== 'kelimeler') Dictionary.leave();
     this.page = page;
     this.closePool();
     if (page !== 'oyunlar' && DashboardLayoutUI.editing) DashboardLayoutUI.toggleEditing();
@@ -1412,12 +1384,13 @@ const HomeScreen = {
     document.querySelectorAll('#app-nav button').forEach(b => {
       if (b.dataset.page === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    if (page === 'kelimeler') Dictionary.enter();
     this.render();
   },
 
   showList(list) {
     this.list = list;
-    this.shown = this.LIST_STEP;
+    Dictionary.restart();
     this.render();
   },
 
@@ -1429,29 +1402,7 @@ const HomeScreen = {
     ['pool-sheet', 'word-sheet'].forEach(id => { const d = this.el(id); if (d && d.open) d.close(); });
   },
 
-  // Kelime kartı: yalnızca gösterir, hiçbir şey kaydetmez. Cümle dosyası ilk açılışta iner; yoksa cümle bölümü çıkmaz.
-  openWord(en) {
-    const d = this.el('word-sheet'), w = WordStore.getDistractorPool().find(x => x.en === en);
-    if (!d || !w) return;
-    this.wordOpen = w.en;
-    this.el('word-sheet-en').textContent = w.en;
-    this.el('word-sheet-tr').innerHTML = Meanings.html(w.tr);
-    this.el('word-sheet-card').dataset.level = WkCard.color(w);
-    d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
-    const box = this.el('word-sheet-sent');
-    box.innerHTML = '';
-    this.sentOpen = null;
-    // Yalnızca ortak kütüphanedeki kelime bildirilir; kişisel kelime yöneticiye görünmesin
-    this.el('word-report').innerHTML = w.isLibrary ? '<button type="button" class="sh-link" id="word-report-open">Hata bildir</button>' : '';
-    Sheet.open(d);
-    SentenceBank.load().then(() => {
-      const s = this.wordOpen === w.en && d.open ? SentenceBank.get(w) : null;
-      this.sentOpen = s;
-      if (!s) return;
-      box.innerHTML = `<div class="ws-top"><h3>Örnek cümle</h3><button type="button" id="word-sent-say" aria-label="Cümleyi dinle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FlashcardsGame.ICONS.sound}</svg></button></div>
-        <p lang="en">${SentenceBank.filled(s)}</p><p class="hs-sub">${escapeHtml(s.tr)}</p>`;
-    });
-  },
+  openWord(en) { Dictionary.open(en); },
 
   // "Hata bildir": hazır nedenler, serbest metin yok. Kelimeyi değiştirmez; bildirim yönetim panelinde listelenir.
   askReport() {
@@ -1501,7 +1452,7 @@ const HomeScreen = {
     set('hs-pool-text', this.poolText());
     const n = SynonymMode.on ? syn : words.length;
     set('pool-now', n ? `Şu an ${this.num(n)} kelimeyle çalışıyorsunuz.`
-      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Kelimeler bölümünde yıldıza basarak favori ekleyebilirsiniz.'
+      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Sözlük bölümünde yıldıza basarak favori ekleyebilirsiniz.'
       : all.length ? 'Eş anlamlısı kayıtlı kelime yok; oyunlar Türkçe anlamı sorar.' : '');
     DailyGoal.render();
     const due = WordProgress.summary(words).due;
@@ -1649,31 +1600,671 @@ const HomeScreen = {
     this.el('hs-goal').innerHTML = DailyGoal.OPTIONS.map(n => `<option value="${n}" ${n === DailyGoal.goal ? 'selected' : ''}>${n || 'Sınırsız'}</option>`).join('');
   },
 
-  renderWords() {
-    const ul = this.el('words-list');
-    if (!ul || this.page !== 'kelimeler') return;
-    document.querySelectorAll('.hs-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.list === this.list)));
-    let words = this.list === 'zorlu' ? WordStore.getDifficultWords() : WordStore.getDistractorPool();
-    this.el('nav-difficult-btn').hidden = !(this.list === 'zorlu' && words.length);
-    if (this.list === 'secilen') words = words.filter(w => WordStore.isInStudyList(w.en));
-    const q = foldTr(this.query.trim());
-    if (q) words = words.filter(w => foldTr(w.en).includes(q) || foldTr(w.tr).includes(q));
-    const order = new Intl.Collator('en');
-    words = words.slice().sort((a, b) => order.compare(a.en, b.en));
-    const empty = AuthStore.wordState !== 'hazir' || !WordStore.getAllWords().length ? ''
-      : q ? 'Aradığınız kelime bulunamadı.'
-      : this.list === 'secilen' ? 'Henüz favoriniz yok. Yıldızına bastığınız kelimeler burada toplanır.' : 'Zorlu kelimeniz yok. Zorlandığınız kelimeler burada toplanır.';
-    ul.innerHTML = words.length ? words.slice(0, this.shown).map(w => {
-      const stage = WordProgress.stageOf(w), fav = WordStore.isInStudyList(w.en), name = escapeHtml(w.en);
-      return `<li data-en="${name}">
-        <button type="button" class="hs-word" data-do="ac" aria-haspopup="dialog"><b lang="en">${name}</b>${w.ipa ? ` <i>[${escapeHtml(w.ipa)}]</i>` : ''}${stage ? ` <em>${WordProgress.STAGE_NAMES[stage]}</em>` : ''}<span>${trHtml(w.tr)}</span></button>
-        <button type="button" data-do="yildiz" aria-pressed="${fav}" aria-label="${name}: seçtiklerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
-        <button type="button" data-do="dinle" aria-label="${name}: dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button>
-      </li>`;
-    }).join('') : (empty ? `<li class="hs-none">${empty}</li>` : '');
-    const more = this.el('words-more'), rest = words.length - this.shown;
-    more.hidden = rest <= 0;
-    more.textContent = `Daha fazla göster (${this.num(Math.max(0, rest))} kelime daha)`;
+  renderWords() { Dictionary.render(); }
+};
+
+// 5b. SÖZLÜK (Dictionary, .sz-*): "Harf Rafı". Yalnızca gösterir; hiçbir ilerleme YAZMAZ.
+//  * Görünüm (view): 'harf' (seçili harfin bütün kelimeleri, iki harfli sıra) / 'liste' (Favoriler, Zorlu: tek liste, raf harfe götürür) /
+//    'ara' (sonuçlar) / 'yakin' (yazımı benzeyenler) / 'son' (son bakılanlar) / 'bos'.
+//  * Liste parçalar hâlinde durur: çizilmemiş parçanın yalnızca tahmini boyu vardır, ekrana yaklaşınca çizilir (fill). "Daha fazla" düğmesi yok.
+//  * Üst kısım (#sz-head) yapışkandır ve yalnızca kaydırmayla birlikte kayar; boyu hiç değişmez, bu yüzden eşikte titreme olmaz.
+//  * Cihazda: sozluk_v1_<uid> = {h: harf, w: en üstteki kelime, y: kaç piksel kaydığı, o: üst kısım açık mı, son: [son bakılanlar]}
+const Dictionary = {
+  KEY: 'sozluk_v1_',
+  STEP: 24,      // parça başına kelime
+  NEAR: 1200,    // ekranın bu kadar piksel ötesi önceden çizilir
+  RECENT: 10,
+  DEEP: 12,      // kelimeden kelimeye geçişte geri dönülebilen en çok adım
+  WAIT: 120,     // yazarken bekleme (ms)
+  STAR: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg>',
+  SAY: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg>',
+  src: null, count: 0, buckets: new Map(), sorted: new Map(), letters: [], names: null, index: null,
+  uid: null, letter: 'A', recent: [], places: {},
+  view: '', words: [], parts: [], key: '', q: '',
+  searching: false, hold: false, pin: '', pinY: 0, back0: false, waiting: false,
+  trail: [], word: null, sent: null,
+
+  el(id) { return document.getElementById(id); },
+  order: new Intl.Collator('en'),
+  sort(list) { return list.slice().sort((a, b) => this.order.compare(a.en, b.en)); },
+  easy(a, b) { return (a.ydsLevel - b.ydsLevel) || ((a.ease ?? 1e6) - (b.ease ?? 1e6)) || (a.en < b.en ? -1 : 1); },
+
+  init() {
+    const on = (id, fn, type = 'click', o) => { const e = this.el(id); if (e) e.addEventListener(type, fn, o); };
+    document.querySelectorAll('.sz-pick').forEach(b => b.addEventListener('click', () => HomeScreen.showList(HomeScreen.list === b.dataset.list ? 'hepsi' : b.dataset.list)));
+    on('sz-rail', (e) => { const b = e.target.closest('button'); if (b) this.pickLetter(b.dataset.k); });
+    on('sz-pairs', (e) => { const b = e.target.closest('button'); if (b) this.pickPair(b.dataset.k); });
+    ['sz-rail', 'sz-pairs'].forEach(id => {
+      on(id, (e) => this.arrows(e), 'keydown');
+      on(id, (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); this.el(id).scrollLeft += e.deltaY; } }, 'wheel', { passive: false });   // fareyle yana kaydırma
+    });
+    let wait = null;
+    on('filter-words-input', (e) => {
+      const v = e.target.value;
+      this.el('sz-clear').hidden = false;
+      clearTimeout(wait);
+      wait = setTimeout(() => this.search(v), v.trim() ? this.WAIT : 0);
+    }, 'input');
+    on('filter-words-input', () => this.startSearch(), 'focus');
+    on('filter-words-input', () => { if (this.view !== 'son' && !HomeScreen.query.trim() && !this.hold) { this.searching = false; this.el('sz-clear').hidden = true; } }, 'blur');
+    on('filter-words-input', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') e.target.blur();      // telefon klavyesi kapanır, sonuçlar açılır
+      if (e.key === 'Escape') { e.preventDefault(); e.target.blur(); this.endSearch(); }
+    }, 'keydown');
+    on('sz-clear', () => { clearTimeout(wait); this.endSearch(); });
+    on('sz-mini', () => {
+      this.hold = true;                            // arama kapanınca listede kaldığı yere dönülsün
+      this.home();
+      this.el('filter-words-input').focus({ preventScroll: true });
+      TapGuard.arm(this.el('sz-head'));
+    });
+    on('words-list', (e) => {
+      const btn = e.target.closest('button[data-do]'), row = btn && btn.closest('[data-i]');
+      if (!row) return;
+      const w = this.words[Number(row.dataset.i)];
+      if (btn.dataset.do === 'dinle') AudioService.speak(w.en);
+      else if (btn.dataset.do === 'ac') this.open(w);
+      else toggleStudyListHandler(w.en);
+    });
+    on('sz-note', (e) => { if (e.target.closest('button')) HomeScreen.showList('hepsi'); });
+    // Kelime sayfası
+    const d = this.el('word-sheet');
+    if (d) {
+      d.addEventListener('click', (e) => this.pageClick(e));
+      d.addEventListener('cancel', (e) => { if (this.trail.length) { e.preventDefault(); this.up(); } });
+      d.addEventListener('close', () => this.closed());
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open && !e.repeat) { e.preventDefault(); this.up(); } });
+    }
+    // Kaydırma: ekran karesi başına en çok bir kez
+    let busy = false;
+    const later = () => { if (busy || !this.visible()) return; busy = true; requestAnimationFrame(() => { busy = false; this.tick(); }); };
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', () => { if (this.visible() && this.view) { this.measure(); later(); } });
+    ['wheel', 'touchmove'].forEach(t => window.addEventListener(t, () => { this.pin = ''; if (this.view !== 'son' && !HomeScreen.query) this.hold = false; }, { passive: true }));
+    window.addEventListener('pagehide', () => this.save());
+  },
+
+  visible() { return HomeScreen.page === 'kelimeler' && !document.body.classList.contains('in-game') && !!this.el('sz') && !this.el('sz').hidden; },
+
+  // --- Hesaba özel yer ve son bakılanlar -------------------------------------
+  load() {
+    const uid = AuthStore.user ? AuthStore.user.id : null;
+    if (uid === this.uid) return;
+    this.uid = uid;
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(this.KEY + uid) || '{}') || {}; } catch (e) { /* yoksay */ }
+    this.letter = typeof o.h === 'string' && o.h ? o.h : 'A';
+    this.places = { hepsi: typeof o.w === 'string' ? { w: o.w, y: Number(o.y) || 0, o: !!o.o } : null };
+    this.recent = Array.isArray(o.son) ? o.son.filter(x => typeof x === 'string').slice(0, this.RECENT) : [];
+  },
+  save() {
+    clearTimeout(this._save); this._save = 0;
+    if (!this.uid || !AuthStore.user || AuthStore.user.id !== this.uid) return;
+    const p = this.places.hepsi || {};
+    try { localStorage.setItem(this.KEY + this.uid, JSON.stringify({ h: this.letter, w: p.w, y: p.y, o: p.o ? 1 : 0, son: this.recent })); } catch (e) { /* depolama dolu/kapalı */ }
+  },
+  saveSoon() { if (!this._save) this._save = setTimeout(() => this.save(), 400); },
+
+  // Çıkışta: sonraki kullanıcı temiz bölümle başlar
+  reset() {
+    clearTimeout(this._save); this._save = 0;
+    HomeScreen.query = ''; HomeScreen.list = 'hepsi';
+    Object.assign(this, { uid: null, letter: 'A', recent: [], places: {}, view: '', key: '', words: [], parts: [], src: null, searching: false, hold: false, trail: [], word: null });
+    const box = this.el('filter-words-input'), list = this.el('words-list');
+    if (box) box.value = '';
+    if (list) list.innerHTML = '';
+  },
+
+  enter() { this.load(); document.body.classList.add('sozluk'); this.waiting = true; if (this.view) this.render(); },
+  leave() {
+    if (HomeScreen.page === 'kelimeler' && this._save) this.save();
+    document.body.classList.remove('sozluk');
+    if (this.view === 'son' || (this.searching && !HomeScreen.query.trim())) { this.searching = this.hold = false; this.key = ''; }
+  },
+  // Liste (Hepsi / Favoriler / Zorlu) değişti: yeni liste baştan açılır, bütün kelimelere dönünce kalınan yere gidilir
+  restart() { if (!HomeScreen.query.trim()) this.searching = this.hold = false; this.places.secilen = this.places.zorlu = null; this.key = ''; this.waiting = true; TapGuard.arm(this.el('sz-sheet')); },
+
+  // --- Kelimelerin hazırlanması ----------------------------------------------
+  // İlk harf yalnızca gruplanır; bir harfin kelimeleri ilk açıldığında sıralanır (11 bin kelimede açılış beklemesin)
+  build() {
+    this.src = WordStore.words; this.count = this.src.length;
+    this.buckets = new Map(); this.sorted = new Map(); this.names = this.index = null;
+    this.src.forEach(w => { const k = this.letterOf(w.en); if (this.buckets.has(k)) this.buckets.get(k).push(w); else this.buckets.set(k, [w]); });
+    this.letters = [...this.buckets.keys()].sort((a, b) => (a === '#') - (b === '#') || (a < b ? -1 : 1));
+  },
+  letterOf(en) { const c = foldTr(String(en).trim().slice(0, 2))[0] || ''; return c >= 'a' && c <= 'z' ? c.toUpperCase() : '#'; },
+  pairOf(en) { const f = foldTr(String(en).trim().slice(0, 4)); return this.letterOf(en) === '#' ? '' : /[a-z]/.test(f[1] || '') ? f.slice(0, 2) : f[0]; },
+  of(letter) {
+    if (!this.sorted.has(letter)) this.sorted.set(letter, this.sort(this.buckets.get(letter) || []));
+    return this.sorted.get(letter);
+  },
+  named(en) {
+    if (!this.names) { this.names = new Map(); this.src.forEach(w => { const k = normEn(w.en); if (!this.names.has(k)) this.names.set(k, w); }); }
+    return this.names.get(normEn(en)) || null;
+  },
+  fav() { return WordStore.words.filter(w => WordStore.isInStudyList(w.en)); },
+  hard() { return WordStore.words.filter(w => WordStore.isDifficultWord(w)); },
+
+  // --- Çizim -------------------------------------------------------------------
+  // Sık çağrılır (yıldız, arka plandaki tazeleme…): görünen liste aynıysa yalnızca yıldız ve aşamalar güncellenir, ekran yerinden oynamaz.
+  render() {
+    const sz = this.el('sz');
+    if (!sz || HomeScreen.page !== 'kelimeler') return;
+    this.load();
+    document.querySelectorAll('.sz-pick').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.list === HomeScreen.list)));
+    const has = WordStore.words.length > 0;
+    sz.classList.toggle('bos', !has);
+    const fresh = this.src !== WordStore.words || this.count !== WordStore.words.length;
+    if (fresh) this.build();
+    if (!has) { this.view = this.key = ''; this.words = []; this.parts = []; this.el('words-list').innerHTML = ''; this.el('sz-head').style.marginTop = ''; this.waiting = true; return; }
+    if (!this.buckets.has(this.letter)) { this.letter = this.letters[0]; this.places.hepsi = null; }
+
+    const list = HomeScreen.list, q = HomeScreen.query.trim(), key = [list, q ? 'q:' + q : this.searching && this.recent.length ? 'son' : 'h:' + this.letter].join('|');
+    if (key === this.key && !fresh && (list === 'hepsi' || q)) { this.sync(); this.arrive(); return; }
+    const next = this.contents(list, q);
+    const same = key === this.key && next.view === this.view && next.words.length === this.words.length
+      && next.words.every((w, i) => { const o = this.words[i]; return w === o || (w.en === o.en && w.tr === o.tr); });
+    if (same) { this.words = next.words; this.sync(); this.arrive(); return; }
+    // Aynı liste değiştiyse (tazeleme, favoriden çıkarma) kullanıcı baktığı yerde kalır
+    const stay = key === this.key && !this.waiting && this.visible() ? this.here() : null;
+    const at = document.activeElement && this.el('words-list').contains(document.activeElement) ? document.activeElement : null;
+    const focus = at && { act: at.dataset.do, i: Number(at.closest('[data-i]').dataset.i), en: at.closest('[data-i]').dataset.en };
+    this.key = key; this.view = next.view; this.words = next.words; this.q = next.view === 'ara' ? q : '';
+    this.draw(next);
+    if (stay) this.goTo(stay);
+    else this.arrive(true);
+    if (focus) {
+      const rows = [...document.querySelectorAll('#words-list [data-i]')];
+      const row = rows.find(r => r.dataset.en === focus.en) || rows.find(r => Number(r.dataset.i) === Math.min(focus.i, this.words.length - 1));
+      if (row) row.querySelector(`[data-do="${focus.act}"]`).focus({ preventScroll: true });
+    }
+  },
+
+  // Bölüme gelindi ya da yeni liste açıldı: kaldığı yere, yeni sonuçta başa
+  arrive(fresh = false) {
+    if (!this.waiting && !fresh) return;
+    this.waiting = false;
+    const browse = this.view === 'harf' || this.view === 'liste';
+    this.goTo(browse ? this.places[HomeScreen.list] : null);
+  },
+
+  contents(list, q) {
+    const pool = () => (list === 'secilen' ? this.fav() : list === 'zorlu' ? this.hard() : null);
+    if (q) {
+      const r = this.find(q, pool());
+      if (r.length) return { view: 'ara', words: r };
+      const near = list === 'hepsi' ? this.near(q) : [];
+      if (near.length) return { view: 'yakin', words: near, note: 'Bunu mu aradınız?' };
+      return { view: 'bos', words: [], note: 'Aradığınız kelime bulunamadı.', all: list !== 'hepsi' };
+    }
+    if (this.searching && this.recent.length) {
+      const words = this.recent.map(x => this.named(x)).filter(Boolean);
+      if (words.length) return { view: 'son', words, note: 'Son baktıklarınız' };
+    }
+    if (list === 'hepsi') return { view: 'harf', words: this.of(this.letter) };
+    const words = this.sort(pool());
+    return words.length ? { view: 'liste', words } : { view: 'bos', words, note: list === 'secilen' ? 'Henüz favoriniz yok. Yıldızına dokunduğunuz kelimeler burada toplanır.' : 'Zorlu kelimeniz yok. Zorlandığınız kelimeler burada toplanır.' };
+  },
+
+  draw({ view, words, note, all }) {
+    const q = HomeScreen.query.trim(), browse = view === 'harf' || view === 'liste';
+    const hint = this.el('sz-note');
+    hint.hidden = !note;
+    hint.innerHTML = note ? escapeHtml(note) + (all ? '<button type="button">Bütün kelimelerde ara</button>' : '') : '';
+    hint.classList.toggle('soz', view === 'bos');
+    this.el('nav-difficult-btn').hidden = !(HomeScreen.list === 'zorlu' && browse && words.length);
+    this.el('sz').classList.toggle('arama', !browse);
+    this.el('sz-clear').hidden = !(this.searching || q);
+    this.el('sz-say').textContent = view === 'ara' ? `${HomeScreen.num(words.length)} sonuç` : view === 'bos' || view === 'yakin' ? note : '';
+
+    // Grup: harfte ilk iki harf, Favoriler/Zorlu'da ilk harf, aramada yok
+    const keyOf = view === 'harf' ? (w) => this.pairOf(w.en) : view === 'liste' ? (w) => this.letterOf(w.en) : () => '';
+    this.parts = [];
+    words.forEach((w, i) => {
+      const k = keyOf(w), last = this.parts[this.parts.length - 1];
+      if (last && last.key === k && i - last.from < this.STEP) last.to = i + 1; else this.parts.push({ key: k, from: i, to: i + 1, done: false });
+    });
+    const groups = [...new Set(this.parts.map(p => p.key))];
+    this.buttons('sz-rail', view === 'liste' ? groups : browse ? this.letters : null, (k) => `${k === '#' ? 'Harfle başlamayanlar' : k + ' harfi'}`);
+    const pairs = view === 'harf' && groups.some(Boolean) ? groups : [];
+    this.el('sz-pairs').hidden = !pairs.length;
+    this.buttons('sz-pairs', pairs, (k) => `${k} ile başlayanlar`);
+    if (view === 'harf') this.select('sz-rail', this.letter);
+
+    const box = this.el('words-list'), width = (box.clientWidth || 390) - 132, rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    // Favoriler ve Zorlu'da harf başlıkları: raftaki seçili harfle liste birlikte okunsun
+    const first = (p, i) => view === 'liste' && (!i || this.parts[i - 1].key !== p.key) ? ` data-harf="${p.key}"` : '';
+    box.innerHTML = this.parts.map((p, i) => `<ul${first(p, i)} style="height:${Math.round(this.guess(p, width, rem))}px"></ul>`).join('');
+    this.parts.forEach((p, i) => { p.el = box.children[i]; });
+    this.el('sz-head').style.marginTop = '';
+    this.measure();
+  },
+
+  // Çizilmemiş parçanın boyu (yaklaşık): satır sayısı harf sayısından
+  guess(p, width, rem) {
+    let h = 0;
+    for (let i = p.from; i < p.to; i++) {
+      const w = this.words[i], lines = (n, px) => Math.max(1, Math.ceil((n * px) / width));
+      h += 1.35 * rem + 1.6 * rem * lines(w.en.length, .62 * rem) + String(w.tr || '').split(';').reduce((s, x) => s + 1.38 * rem * lines(x.length, .5 * rem), 0);
+    }
+    return h;
+  },
+
+  // Üst kısmın boyu ve çekilince gizlenen bölümü (yazı boyu ve ekran değişince yenilenir)
+  measure() {
+    const head = this.el('sz-head'), browse = !this.el('sz').classList.contains('arama');
+    this.lift = Math.max(0, browse ? this.el('sz-bar').offsetTop : this.el('sz-box').offsetTop - 8);
+    this.tall = head.offsetHeight;
+    const s = this.el('sz').style;
+    s.setProperty('--ust', this.tall + 'px');
+    s.setProperty('--cek', -this.lift + 'px');
+  },
+
+  row(w, i) {
+    const stage = WordProgress.stageOf(w), name = escapeHtml(w.en), q = this.q;
+    return `<li data-i="${i}" data-en="${name}"><button type="button" class="sz-word" data-do="ac" aria-haspopup="dialog"><b lang="en"${this.long(w.en)}>${q ? this.mark(w.en, q, 'u') : name}</b>${w.ipa ? ` <i>[${escapeHtml(w.ipa)}]</i>` : ''}${stage ? ` <em>${WordProgress.STAGE_NAMES[stage]}</em>` : ''}<span class="sz-tr">${this.senses(w.tr, q)}</span></button><button type="button" data-do="yildiz" aria-pressed="${WordStore.isInStudyList(w.en)}" aria-label="${name}: favorilerim">${this.STAR}</button><button type="button" data-do="dinle" aria-label="${name}: dinle">${this.SAY}</button></li>`;
+  },
+
+  // Uzun sözcük bölünmez, sığana kadar küçülür (CSS --n: en uzun sözcüğün harf sayısı)
+  wide(en) { return Math.max(...String(en).split(/[\s-]+/).map(x => x.length)); },
+  long(en) { const n = this.wide(en); return n > 10 ? ` style="--n:${n}"` : ''; },
+
+  // Anlamların tamamı: ";" grupları numaralı satırlardır, tek grupsa numara yoktur. ";" yalnızca gözden gizlenir (metin verinin aynısıdır).
+  senses(tr, q = '') {
+    const full = String(tr == null ? '' : tr).trim(), rows = Meanings.cut(full, ';') || [full];
+    return rows.length < 2 ? `<span class="sz-m">${this.mark(full, q, 'strong')}</span>`
+      : rows.map((r, i) => `<span class="sz-m no">${this.mark(r, q, 'strong')}${i < rows.length - 1 ? '<i class="mn-x">; </i>' : ''}</span>`).join('');
+  },
+
+  // Aranan bölümü işaretler. Harfler foldTr ile karşılaştırılır; katlanınca boyu değişen harfler (İ, â, ayrı yazılmış işaretler) için
+  // katlanmış metnin her harfinin asıl yeri tutulur. Önce sözcük başındaki eşleşmeler, yoksa ortadakiler.
+  mark(text, q, tag) {
+    const s = keepSuffix(text), find = q ? foldTr(q) : '';
+    if (!find) return escapeHtml(s);
+    let f = '', p = 0;
+    const at = [];
+    for (const c of s) { const x = c === '\u2060' ? '' : foldTr(c); for (let k = 0; k < x.length; k++) at.push(p); f += x; p += c.length; }
+    at.push(s.length);
+    const hits = [];
+    for (let i = f.indexOf(find); i >= 0; i = f.indexOf(find, i + find.length)) hits.push(i);
+    const starts = hits.filter(i => !i || !/[\p{L}\p{N}]/u.test(f[i - 1]));
+    let out = '', from = 0;
+    (starts.length ? starts : hits).forEach(i => { const a = at[i], b = at[i + find.length]; out += `${escapeHtml(s.slice(from, a))}<${tag}>${escapeHtml(s.slice(a, b))}</${tag}>`; from = b; });
+    return out + escapeHtml(s.slice(from));
+  },
+
+  paint(p) {
+    if (p.done) return;
+    p.done = true;
+    let html = '';
+    for (let i = p.from; i < p.to; i++) html += this.row(this.words[i], i);
+    p.el.innerHTML = html;
+    p.el.style.height = '';
+  },
+
+  // Ekrana yakın parçalar çizilir. Tahmini boy gerçeğinden farklıysa ekrandaki satır yerinden oynamasın: tarayıcı kendisi düzeltir
+  // (overflow-anchor), desteklemeyende burada düzeltilir.
+  fill() {
+    const vh = window.innerHeight, anchor = this.parts[this.partAt(this.line())], y0 = anchor && anchor.done ? anchor.el.getBoundingClientRect().top : null;
+    for (let i = this.partAt(-this.NEAR); i < this.parts.length && this.parts[i].el.getBoundingClientRect().top < vh + this.NEAR; i++) this.paint(this.parts[i]);
+    const d = y0 == null ? 0 : anchor.el.getBoundingClientRect().top - y0, head = this.el('sz-head');
+    if (Math.abs(d) < .5) return;
+    if (head.classList.contains('sabit')) head.style.marginTop = Math.max(0, parseFloat(head.style.marginTop) + d) + 'px';   // taşınmış üst kısım da birlikte kayar
+    if (!(window.CSS && CSS.supports && CSS.supports('overflow-anchor', 'auto'))) window.scrollBy(0, d);
+  },
+
+  line() { return this.el('sz-head').getBoundingClientRect().bottom + 2; },
+  partAt(y) {
+    let a = 0, b = this.parts.length - 1;
+    while (a < b) { const m = (a + b) >> 1; if (this.parts[m].el.getBoundingClientRect().bottom > y) b = m; else a = m + 1; }
+    return Math.max(0, a);
+  },
+
+  // Üst kısım açık mı (başlık ve arama görünüyor mu)
+  isOpen() { return this.el('sz-head').getBoundingClientRect().top > -this.lift / 2; },
+
+  // En üstte görünen kelime
+  here() {
+    const p = this.parts[this.partAt(this.line())], line = this.line(), o = this.isOpen();
+    if (!p || !p.done || (window.scrollY < 4 && o)) return null;
+    const li = [...p.el.children].find(x => x.getBoundingClientRect().bottom > line) || p.el.lastElementChild;
+    return li ? { w: li.dataset.en, y: Math.round(line - 2 - li.getBoundingClientRect().top), o } : null;
+  },
+  goTo(place) {
+    let i = -1;
+    if (place && place.w) {
+      i = this.words.findIndex(w => w.en === place.w);
+      if (i < 0) i = this.words.findIndex(w => this.order.compare(w.en, place.w) > 0);   // o kelime artık yoksa sırası gelen
+    }
+    if (i < 0) { this.home(); this.fill(); this.tick(); return; }
+    this.jump(i, place.y || 0, !!place.o);
+  },
+  home() { this.pin = ''; this.el('sz-head').style.marginTop = ''; this.el('sz-head').classList.remove('sabit'); window.scrollTo(0, 0); },
+
+  // i. kelimeyi üst kısmın hemen altına getirir. open: başlık ve arama görünür kalsın (düğmeler parmağın altından kaçmasın):
+  // üst kısmın yeri o noktaya taşınır, aşağı kaydırınca oradan çekilir.
+  jump(i, off = 0, open = this.isOpen(), whole = false) {
+    const n = this.parts.findIndex(p => i < p.to), vh = window.innerHeight, head = this.el('sz-head');
+    if (n < 0 || i < 0) return;
+    head.style.marginTop = '';
+    // Yakındakilerin tamamı önce çizilir: yer hesabı sonradan kaymasın
+    for (const [step, far] of [[1, vh + this.NEAR], [-1, this.NEAR]]) for (let k = n, h = 0; this.parts[k] && h < far; k += step) { this.paint(this.parts[k]); if (k !== n || step > 0) h += this.parts[k].el.offsetHeight; }
+    const top0 = this.el('sz').getBoundingClientRect().top + window.scrollY;
+    const li = whole ? this.parts[n].el : this.parts[n].el.children[i - this.parts[n].from];   // whole: harf başlığı da görünsün
+    const y = li.getBoundingClientRect().top + window.scrollY - (open ? this.tall : this.tall - this.lift) + off;
+    window.scrollTo(0, Math.max(0, y));
+    const now = Math.max(0, window.scrollY - top0);
+    head.classList.toggle('sabit', open && now > 0);
+    head.style.marginTop = open && now > 0 ? now + 'px' : '';
+    this.pinY = window.scrollY;
+    this.fill();
+    this.tick();
+  },
+
+  // Taşınmış üst kısım açıkken yukarı kaydırılırsa yeri de yukarı gelir (görünüşü değişmez): sonra aşağı inince hemen çekilsin
+  follow() {
+    const head = this.el('sz-head');
+    if (!head.classList.contains('sabit')) return;
+    const y = Math.max(0, -this.el('sz').getBoundingClientRect().top);
+    if (y >= parseFloat(head.style.marginTop)) return;
+    head.style.marginTop = y ? y + 'px' : '';
+    head.classList.toggle('sabit', y > 0);
+  },
+
+  // Kaydırma: yakın parçaları çiz, seçili harfi güncelle, yeri hatırla. Hiçbir şeyin boyunu değiştirmez.
+  tick() {
+    if (!this.visible() || !this.view) return;
+    this.fill();
+    this.follow();
+    const head = this.el('sz-head'), top = head.getBoundingClientRect().top, up = this.el('sz').classList.contains('yukari');
+    const now = up ? top < -this.lift + 16 : top <= -this.lift + 1;     // açılma ve kapanma eşiği ayrı
+    if (now !== up) this.el('sz').classList.toggle('yukari', now);
+    if (this.pin && Math.abs(window.scrollY - this.pinY) > 60) this.pin = '';
+    if (this.view !== 'harf' && this.view !== 'liste') return;
+    const p = this.parts[this.partAt(this.line() + 24)];     // yalnızca ucu görünen satır sayılmaz
+    if (p) this.select(this.view === 'harf' ? 'sz-pairs' : 'sz-rail', this.pin || p.key);
+    if (this.hold || this.waiting) return;
+    this.places[HomeScreen.list] = this.here();
+    if (HomeScreen.list === 'hepsi') this.saveSoon();
+  },
+
+  // Yıldız ve aşama adları (liste yeniden çizilmeden)
+  sync() {
+    this.parts.forEach(p => { if (p.done) [...p.el.children].forEach(li => {
+      const w = this.words[Number(li.dataset.i)], star = li.querySelector('[data-do="yildiz"]'), em = li.querySelector('em'), stage = WordProgress.stageOf(w);
+      const on = String(WordStore.isInStudyList(w.en)), name = stage ? WordProgress.STAGE_NAMES[stage] : '';
+      if (star.getAttribute('aria-pressed') !== on) star.setAttribute('aria-pressed', on);
+      if ((em ? em.textContent : '') === name) return;
+      if (em) em.remove();
+      if (name) li.querySelector('.sz-tr').insertAdjacentHTML('beforebegin', ` <em>${name}</em>`);
+    }); });
+  },
+
+  // --- Raf ve iki harfli sıra --------------------------------------------------
+  buttons(id, keys, label) {
+    const box = this.el(id), sign = (keys || []).join();
+    if (!keys || box.dataset.keys === sign) return;
+    box.dataset.keys = sign; box.dataset.on = '';
+    box.innerHTML = keys.map(k => `<button type="button" data-k="${escapeHtml(k)}" tabindex="-1" aria-label="${escapeHtml(label(k))}"><span lang="en">${escapeHtml(k)}</span></button>`).join('');
+    box.scrollLeft = 0;
+  },
+  select(id, k) {
+    const box = this.el(id);
+    if (box.dataset.on === k && box.querySelector('[aria-current]')) return;
+    const first = !box.dataset.on;
+    box.dataset.on = k;
+    let hit = null;
+    [...box.children].forEach(b => {
+      const on = b.dataset.k === k;
+      if (on) { hit = b; b.setAttribute('aria-current', 'true'); } else b.removeAttribute('aria-current');
+      b.tabIndex = on ? 0 : -1;
+    });
+    if (!hit) { if (box.firstElementChild) box.firstElementChild.tabIndex = 0; return; }
+    const still = first || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    box.scrollTo({ left: hit.offsetLeft - (box.clientWidth - hit.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+  },
+  arrows(e) {
+    const all = [...e.currentTarget.children], i = all.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (i < 0 || to === undefined) return;
+    e.preventDefault();
+    if (all[to]) all[to].focus();
+  },
+  pickLetter(k) {
+    if (this.view === 'liste') { this.toKey(k); return; }
+    const open = this.isOpen();
+    this.letter = k;
+    this.places.hepsi = null;
+    this.hold = false;
+    this.render();
+    if (!open) this.jump(0, 0, false);      // başlık çekilmişse çekik kalır, liste yeni harfin başından başlar
+    TapGuard.arm(this.el('words-list'));
+    this.saveSoon();
+  },
+  pickPair(k) { this.toKey(k); },
+  toKey(k) {
+    const p = this.parts.find(x => x.key === k);
+    if (!p) return;
+    this.hold = false;
+    if (p.from) this.jump(p.from, 0, this.isOpen(), true); else if (this.isOpen()) { this.home(); this.fill(); this.tick(); } else this.jump(0, 0, false);
+    this.pin = k;
+    this.select(this.view === 'harf' ? 'sz-pairs' : 'sz-rail', k);
+    TapGuard.arm(this.el('words-list'));
+  },
+
+  // --- Arama ---------------------------------------------------------------------
+  startSearch() {
+    if (this.searching) return;
+    this.searching = true;
+    this.el('sz-clear').hidden = false;
+    if (!this.index) setTimeout(() => this.prepare(1500), 60);   // dizin yazmaya başlamadan, küçük parçalarla
+    if (HomeScreen.query.trim() || !this.recent.length) return;
+    this.hold = true;
+    this.render();
+    TapGuard.arm(this.el('words-list'));
+  },
+  endSearch() {
+    const box = this.el('filter-words-input');
+    box.value = ''; HomeScreen.query = '';
+    this.searching = false; this.waiting = true; this.hold = false; this.key = '';
+    this.render();
+    TapGuard.arm(this.el('sz'));
+  },
+  search(v) {
+    if (HomeScreen.query === v) return;
+    HomeScreen.query = v;
+    if (v.trim()) this.hold = true; else this.waiting = true;
+    this.render();
+  },
+
+  // Bir kez hazırlanan arama dizini. n verilirse parça parça (yazmayı bekletmez); arama beklerse kalanı hemen tamamlanır.
+  prepare(n = 0) {
+    if (!this.src) return;
+    if (!this.index) this.index = [];
+    const src = this.src, end = n ? Math.min(src.length, this.index.length + n) : src.length;
+    for (let i = this.index.length; i < end; i++) {
+      const w = src[i], tr = foldTr(w.tr);
+      // Ayrı ayrı anlamlar: "(para) toplamak" hem "toplamak" hem "para toplamak"; "-e maruz kalmak" → "maruz kalmak"
+      const cut = (s) => s.split(/[,;/]/).map(x => x.replace(/(^|\s)-\S+/g, ' ').replace(/\s+/g, ' ').trim());
+      const m = cut(tr.replace(/\([^)]*\)/g, ' ')).concat(tr.includes('(') ? cut(tr.replace(/[()]/g, ' ')) : []);
+      this.index.push({ w, en: foldTr(w.en).trim(), tr, m: `|${m.join('|')}|` });
+    }
+    if (n && end < src.length) setTimeout(() => { if (this.src === src) this.prepare(n); }, 0);
+  },
+
+  // Sıra: tam eşleşen İngilizce → o harflerle başlayan İngilizce → anlamı tam olarak aranan → içinde geçenler.
+  // Türkçe arandığı belliyse (Türkçe harf var ya da yazılan, listede İngilizce kelime olmayan bir anlam) tam anlam en başa gelir.
+  find(text, only) {
+    if (!this.index || this.index.length < this.src.length) this.prepare();
+    const q = foldTr(text).trim().replace(/\s+/g, ' '), pick = only && new Set(only), exact = [], start = [], mean = [], rest = [[], [], []];
+    if (!q) return [];
+    for (const x of this.index) {
+      if (pick && !pick.has(x.w)) continue;
+      const e = x.en.indexOf(q);
+      if (e === 0) { (x.en.length === q.length ? exact : start).push(x.w); continue; }
+      if (x.m.includes(`|${q}|`)) { mean.push(x.w); continue; }
+      if (e > 0 && !/[a-z0-9]/.test(x.en[e - 1])) { rest[0].push(x.w); continue; }
+      const t = x.tr.indexOf(q);
+      if (t >= 0) { rest[t === 0 || / |\(|,|;|\//.test(x.tr[t - 1]) || x.tr.includes(' ' + q) ? 1 : 2].push(x.w); continue; }
+      if (e > 0) rest[2].push(x.w);
+    }
+    const easy = (a, b) => this.easy(a, b), turkish = /[çğıöşüâîûÇĞİÖŞÜÂÎÛ]/.test(text) || (mean.length > 0 && !exact.length);
+    mean.sort(easy);
+    return [...(turkish ? mean : []), ...exact, ...this.sort(start), ...(turkish ? [] : mean), ...rest.flatMap(l => l.sort(easy))];
+  },
+
+  // Yazımı en yakın en çok 5 kelime: harf ekleme, eksiltme, değiştirme ve yer değiştirme birer hatadır. Önce İngilizce, yoksa Türkçe anlam.
+  near(text) {
+    const q = foldTr(text).trim().replace(/\s+/g, ' '), max = q.length < 3 ? 0 : q.length < 5 ? 1 : 2;
+    if (!max) return [];
+    const top = (l) => l.sort((a, b) => a.d - b.d || (b.w.en[0].toLowerCase() === q[0]) - (a.w.en[0].toLowerCase() === q[0]) || this.easy(a.w, b.w)).slice(0, 5).map(x => x.w);
+    const en = [], tr = [];
+    for (const x of this.index) { const d = this.distance(q, x.en, max); if (d <= max) en.push({ w: x.w, d }); }
+    if (en.length) return top(en);
+    for (const x of this.index) { let d = 9; for (const m of x.m.split('|')) if (m) d = Math.min(d, this.distance(q, m, max)); if (d <= max) tr.push({ w: x.w, d }); }
+    return top(tr);
+  },
+  distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return 9;
+    let p2 = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i]; let low = i;
+      for (let j = 1; j <= b.length; j++) {
+        let v = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, p2[j - 2] + 1);
+        c.push(v); if (v < low) low = v;
+      }
+      if (low > max) return 9;
+      p2 = p; p = c;
+    }
+    return p[b.length];
+  },
+
+  // --- Kelime sayfası --------------------------------------------------------------
+  // Hiçbir şey kaydetmez. Cümle ve ek anlam dosyaları ilk açılışta iner; yoksa o bölüm çıkmaz.
+  open(word) {
+    const d = this.el('word-sheet'), w = typeof word === 'string' ? WordStore.words.find(x => x.en === word) || this.named(word) : word;
+    if (!d || !w) return;
+    if (this.src !== WordStore.words) this.build();
+    const deeper = d.open && this.word;
+    if (deeper) {
+      this.trail.push({ w: this.word, y: this.el('word-sheet-card').scrollTop, s: this.sent });
+      if (this.trail.length > this.DEEP) this.trail.shift(); else BackButton.sheetDeeper(this.trail.length);
+    } else {
+      this.trail = [];
+      this.from = { i: this.words.indexOf(w), y: window.scrollY, text: this.origin(w) };
+      Sheet.open(d);
+    }
+    this.recent = [w.en, ...this.recent.filter(x => x !== w.en)].slice(0, this.RECENT);
+    this.save();
+    this.fillPage(w);
+    TapGuard.arm(d);
+    this.el('word-sheet-en').focus({ preventScroll: true });
+  },
+  origin(w) { return this.view === 'harf' ? this.pairOf(w.en) || 'Sözlük' : { liste: HomeScreen.list === 'zorlu' ? 'Zorlu' : 'Favoriler', son: 'Son baktıklarınız', ara: 'Arama', yakin: 'Arama' }[this.view] || 'Sözlük'; },
+
+  fillPage(w, y = 0, sent = undefined) {
+    const d = this.el('word-sheet'), body = this.el('word-sheet-card'), last = this.trail[this.trail.length - 1];
+    this.word = w; HomeScreen.wordOpen = w.en; HomeScreen.sentOpen = this.sent = null;
+    body.dataset.level = WkCard.color(w);
+    this.el('word-sheet-en').textContent = w.en;
+    this.el('word-sheet-en').style.setProperty('--n', this.wide(w.en));
+    this.el('word-sheet-tr').innerHTML = this.senses(w.tr);
+    this.el('word-sheet-from').textContent = last ? last.w.en : this.from.text;
+    this.el('word-sheet-close').setAttribute('aria-label', last ? `${last.w.en} kelimesine dön` : `Listeye dön (${this.from.text})`);
+    d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
+    // Yalnızca ortak kütüphanedeki kelime bildirilir; kişisel kelime yöneticiye görünmesin
+    this.el('word-report').innerHTML = w.isLibrary ? '<button type="button" class="sh-link" id="word-report-open">Hata bildir</button>' : '';
+    [['word-prev', -1, 'Önceki'], ['word-next', 1, 'Sonraki']].forEach(([id, step, name]) => {
+      const b = this.el(id), n = this.beside(w, step);
+      b.disabled = !n;
+      b.querySelector('b').textContent = n ? n.en : '';
+      b.style.setProperty('--n', n ? this.wide(n.en) : 1);
+      if (n) b.setAttribute('aria-label', `${name} kelime: ${n.en}`); else b.removeAttribute('aria-label');
+    });
+    this.relatives(w);
+    const box = this.el('word-sheet-sent');
+    box.innerHTML = '';
+    const show = (s) => {
+      HomeScreen.sentOpen = this.sent = s;
+      if (s) box.innerHTML = `<div><p lang="en">${SentenceBank.filled(s)}</p><p class="tr">${TrMark.html(w.tr, s.tr)}</p></div><button type="button" id="word-sent-say" aria-label="Cümleyi dinle">${this.SAY}</button>`;
+    };
+    const ready = SentenceBank.map && !SentenceBank.partial;
+    if (sent !== undefined) show(sent); else if (ready) show(SentenceBank.get(w));
+    else SentenceBank.load().then(() => { if (this.word === w && d.open) show(SentenceBank.get(w)); });
+    if (!ExtraMeanings.map) ExtraMeanings.load().then(() => { if (this.word === w && d.open) this.relatives(w); });
+    body.scrollTop = y;
+  },
+
+  // Eş ve zıt anlamlılar Türkçelerinin tamamıyla, her ";" grubu ayrı satırda (sıra kartlardakiyle aynı: başlığa özel, liste, ek dosya); listede olan kelime kendi sayfasını açar
+  relatives(w) {
+    const own = normEn(w.en), clean = (l) => { const seen = new Set([own]); return (Array.isArray(l) ? l : []).map(x => String(x || '').trim()).filter(x => x && !seen.has(normEn(x)) && seen.add(normEn(x))); };
+    const block = (title, l) => l.length ? `<h3>${title}</h3><div class="sz-rel">${l.map(x => {
+      const t = this.named(x), tr = ExtraMeanings.pair(w.en, x) || (t ? t.tr : ExtraMeanings.get(x)), rows = Meanings.cut(tr, ';') || [tr];
+      const body = `<b lang="en"${this.long(x)}>${escapeHtml(x)}</b><span>${rows.map((g, i) => `<span>${trHtml(g)}${i < rows.length - 1 ? '<i class="mn-x">; </i>' : ''}</span>`).join('')}</span>`;
+      return t ? `<button type="button" data-go="${escapeHtml(t.en)}">${body}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : `<div>${body}</div>`;
+    }).join('')}</div>` : '';
+    this.el('word-sheet-rel').innerHTML = block('Eş anlamlı', clean(w.synonyms)) + block('Zıt anlamlı', clean(w.antonyms));
+  },
+
+  // Önceki / sonraki: açık listenin sırası. Listede olmayan kelimede (eş anlamlıdan gelindiyse) ve harf bitince bütün sözlüğün sırası.
+  beside(w, step) {
+    const at = (l) => { const i = l.indexOf(w); return i >= 0 ? i : l.findIndex(x => x.en === w.en && x.tr === w.tr); };
+    const i = at(this.words);
+    if (i >= 0 && (this.words[i + step] || this.view !== 'harf')) return this.words[i + step] || null;
+    const k = this.letterOf(w.en), l = this.of(k), n = this.letters.indexOf(k) + step, next = l[at(l) + step];
+    if (next) return next;
+    const other = this.letters[n] ? this.of(this.letters[n]) : [];
+    return (step > 0 ? other[0] : other[other.length - 1]) || null;
+  },
+
+  pageClick(e) {
+    const d = this.el('word-sheet'), btn = e.target.closest('button');
+    if (e.target === d) { this.throughNav(e); return; }
+    if (!btn) return;
+    if (btn.id === 'word-sheet-close') this.up();
+    else if (btn.id === 'word-report-open') HomeScreen.askReport();
+    else if (btn.dataset.report) HomeScreen.sendReport(btn.dataset.report);
+    else if (btn.dataset.do === 'dinle') AudioService.speak(this.word.en);
+    else if (btn.id === 'word-sent-say') { if (this.sent) AudioService.speak(SentenceBank.plain(this.sent)); }
+    else if (btn.dataset.do === 'yildiz') { toggleStudyListHandler(this.word.en); btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.word.en))); }
+    else if (btn.dataset.go) this.open(btn.dataset.go);
+    else if (btn.id === 'word-prev' || btn.id === 'word-next') {
+      const n = this.beside(this.word, btn.id === 'word-next' ? 1 : -1);
+      if (n) { this.fillPage(n); TapGuard.arm(d); }
+    }
+  },
+
+  // Menü sayfanın altında görünür ama pencere açıkken tarayıcı ona dokundurmaz: dokunulan düğme bulunur, sayfa kapanınca basılır
+  throughNav(e) {
+    const btn = [...document.querySelectorAll('#app-nav button')].find(b => { const r = b.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; });
+    if (!btn) return;
+    const st = history.state, go = () => { if (btn.dataset.page !== HomeScreen.page) btn.click(); };
+    if (st && st.pencere) window.addEventListener('popstate', () => setTimeout(go), { once: true }); else setTimeout(go);
+    this.el('word-sheet').close();
+  },
+
+  // Bir adım geri: önceki kelime, o da yoksa liste
+  up() {
+    if (!this.trail.length) { this.el('word-sheet').close(); return; }
+    if (history.state && history.state.derin) history.back(); else this.back(this.trail.length - 1);
+  },
+  back(depth) {
+    if (!this.el('word-sheet').open || depth >= this.trail.length) return false;
+    const t = this.trail[depth];
+    this.trail.length = depth;
+    this.fillPage(t.w, t.y, t.s);
+    TapGuard.arm(this.el('word-sheet'));
+    this.el('word-sheet-en').focus({ preventScroll: true });
+    return true;
+  },
+  closed() {
+    this.trail = []; this.word = this.sent = null;
+    if (!this.from || !this.visible()) return;
+    if (Math.abs(window.scrollY - this.from.y) > 1) window.scrollTo(0, this.from.y);
+    TapGuard.arm(this.el('sz'));
+    const li = document.querySelector(`#words-list [data-i="${this.from.i}"]`);
+    if (li) li.querySelector('.sz-word').focus({ preventScroll: true });
   }
 };
 
@@ -2159,7 +2750,7 @@ function closeGame() {
   document.body.classList.remove('in-game');
   updateHeaderBadges();
   if (AuthStore.deferred) AuthStore.reconnect();   // oyun sırasında ertelenen tazeleme
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (HomeScreen.page === 'kelimeler') Dictionary.enter(); else window.scrollTo({ top: 0, behavior: 'smooth' });
   BackButton.closed();
 }
 
@@ -2187,8 +2778,10 @@ const BackButton = {
   sheetClosed() {
     if (this.own || !(history.state && history.state.pencere)) return;
     this.own = true;
-    history.back();
+    history.go(-1 - (history.state.derin || 0));
   },
+  // Sözlükte kelimeden kelimeye geçiş: pencere açıkken bir adım daha (derinlik sınırlıdır, bkz. Dictionary.DEEP)
+  sheetDeeper(n) { history.pushState({ ...(history.state || {}), pencere: true, derin: n }, ''); },
   closed() {
     if (!this.armed() || this.own) return;
     this.own = true;
@@ -2200,7 +2793,10 @@ const BackButton = {
       if (currentGameInstance) this.opened();   // kapanır kapanmaz yeni oyun açıldıysa kaydı yeniden koy
       else if (HomeScreen.page !== 'bugun' && !(history.state && history.state.sayfa)) history.pushState({ sayfa: HomeScreen.page }, '');
       if (Sheet.anyOpen()) this.sheetOpened();   // kapanır kapanmaz yeni pencere açıldıysa
-    } else if (Sheet.anyOpen()) Sheet.closeAll();   // geri tuşu: yalnızca pencere kapanır, arkadaki bölüm değişmez
+    } else if (Sheet.anyOpen()) {   // geri tuşu: sözlükte önce önceki kelimeye döner; sonra yalnızca pencere kapanır, arkadaki bölüm değişmez
+      const st = history.state;
+      if (!(st && st.pencere && Dictionary.back(st.derin || 0))) Sheet.closeAll();
+    }
     else if (currentGameInstance && !this.armed()) {
       const g = currentGameInstance;
       if (!(g.onBack && g.onBack())) closeGame();   // oyun geri tuşunu kendi karşıladıysa (Mini Deneme'nin onayı) açık kalır
@@ -8801,9 +9397,7 @@ const AuthStore = {
     const appContainer = document.getElementById('app-authenticated-container');
     if (gateView) gateView.classList.remove('hidden');
     if (appContainer) appContainer.classList.add('hidden');
-    HomeScreen.query = '';
-    const search = document.getElementById('filter-words-input');
-    if (search) search.value = '';
+    Dictionary.reset();
     if (HomeScreen.page !== 'bugun') HomeScreen.go('bugun');
   },
 

@@ -25,10 +25,10 @@
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
   <script src="vendor/ikonlar.js?v=12.1"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=13.1">
+  <link rel="stylesheet" href="style.css?v=13.2">
   <link rel="stylesheet" href="yds/yds.css?v=1.6">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
-  <link rel="stylesheet" href="vendor/tailwind.css?v=12.0">
+  <link rel="stylesheet" href="vendor/tailwind.css?v=12.1">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
 
@@ -150,18 +150,32 @@
           </div>
         </div>
 
-        <!-- KELİMELER -->
+        <!-- SÖZLÜK (iç kimlik "kelimeler"; Dictionary): başlık + arama + harf rafı üstte, liste altta -->
         <div class="hs-page" data-page="kelimeler" hidden>
-          <div class="hs-top"><h1>Kelimeler</h1></div>
-          <input type="search" id="filter-words-input" class="hs-search" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off">
-          <div class="hs-seg" role="group" aria-label="Hangi kelimeler görünsün?">
-            <button type="button" data-list="hepsi" aria-pressed="true">Hepsi <span id="total-words-badge">0</span></button>
-            <button type="button" data-list="secilen" aria-pressed="false">Favorilerim <span id="study-list-count-badge">0</span></button>
-            <button type="button" data-list="zorlu" aria-pressed="false">Zorlu <span id="difficult-count-badge">0</span></button>
+          <div class="sz" id="sz">
+            <div class="sz-head" id="sz-head">
+              <div class="sz-top">
+                <h1>Sözlük</h1>
+                <button type="button" class="sz-pick" data-list="secilen" aria-pressed="false">Favoriler <span id="study-list-count-badge">0</span></button>
+                <button type="button" class="sz-pick" data-list="zorlu" aria-pressed="false">Zorlu <span id="difficult-count-badge">0</span></button>
+              </div>
+              <div class="sz-box" id="sz-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg>
+                <input type="search" id="filter-words-input" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" id="sz-clear" aria-label="Aramayı kapat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+              </div>
+              <div class="sz-bar" id="sz-bar">
+                <div class="sz-shelf"><button type="button" class="sz-mini" id="sz-mini" aria-label="Aramaya dön"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg></button><div class="sz-rail" id="sz-rail" role="group" aria-label="Harfler"></div></div>
+                <div class="sz-pairs" id="sz-pairs" role="group" aria-label="İlk iki harf"></div>
+              </div>
+            </div>
+            <div class="sz-sheet" id="sz-sheet">
+              <button type="button" class="sz-hard" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
+              <h2 class="sz-note" id="sz-note" hidden></h2>
+              <div id="words-list" class="sz-list"></div>
+            </div>
+            <p class="hs-sr" id="sz-say" role="status"></p>
           </div>
-          <button type="button" class="hs-more" id="nav-difficult-btn" hidden>Zorlu kelimeleri çalış</button>
-          <ul id="words-list" class="hs-words"></ul>
-          <button type="button" class="hs-more" id="words-more" hidden>Daha fazla göster</button>
         </div>
 
         <!-- BEN -->
@@ -232,7 +246,7 @@
     <nav id="app-nav" aria-label="Ana menü">
       <button type="button" data-page="bugun"><span class="hs-pill"><i data-lucide="house" aria-hidden="true"></i></span>Bugün</button>
       <button type="button" data-page="oyunlar"><span class="hs-pill"><i data-lucide="gamepad-2" aria-hidden="true"></i></span>Oyunlar</button>
-      <button type="button" data-page="kelimeler"><span class="hs-pill"><i data-lucide="book-open" aria-hidden="true"></i></span>Kelimeler</button>
+      <button type="button" data-page="kelimeler"><span class="hs-pill"><i data-lucide="book-open" aria-hidden="true"></i></span>Sözlük</button>
       <button type="button" data-page="istatistik"><span class="hs-pill"><i data-lucide="chart-column" aria-hidden="true"></i></span>İstatistik</button>
       <button type="button" data-page="ben"><span class="hs-pill"><i data-lucide="user" aria-hidden="true"></i></span>Ben</button>
     </nav>
@@ -251,16 +265,20 @@
       </div>
     </dialog>
 
-    <!-- Kelime kartı (Kelimeler bölümünde satıra dokununca) -->
-    <dialog id="word-sheet" class="hs-sheet" aria-labelledby="word-sheet-en">
+    <!-- Sözlükte kelime sayfası (Dictionary.open); menü altta görünür kalır -->
+    <dialog id="word-sheet" class="hs-sheet sz-page" aria-labelledby="word-sheet-en" closedby="none">
       <div>
-        <div class="mn-card kr" id="word-sheet-card"><div class="hs-words hs-word-top"><h2 id="word-sheet-en" lang="en"></h2>
-          <button type="button" data-do="yildiz" aria-label="Favorilerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
-          <button type="button" data-do="dinle" aria-label="Dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button></div>
-        <div id="word-sheet-tr"></div></div>
-        <div id="word-sheet-sent"></div>
-        <button type="button" class="hs-go" id="word-sheet-close">Tamam</button>
-        <div id="word-report"></div>
+        <div class="sz-p-top"><button type="button" id="word-sheet-close" data-tap-fast><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="word-sheet-from"></span></button></div>
+        <div class="sz-p-body kr" id="word-sheet-card">
+          <div class="sz-p-word"><h2 id="word-sheet-en" lang="en" tabindex="-1"></h2>
+            <button type="button" data-do="yildiz" aria-label="Favorilerim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6.100.900-4.400 4.300 1 6-5.400-2.800-5.400 2.800 1-6L3.200 9.600l6.100-.900z"/></svg></button>
+            <button type="button" data-do="dinle" aria-label="Dinle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6"/></svg></button></div>
+          <div id="word-sheet-tr" class="sz-tr"></div>
+          <div id="word-sheet-sent"></div>
+          <div id="word-sheet-rel"></div>
+          <div id="word-report"></div>
+        </div>
+        <div class="sz-p-nav"><button type="button" id="word-prev" data-tap-fast><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><b lang="en"></b></button><button type="button" id="word-next" data-tap-fast><b lang="en"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
       </div>
     </dialog>
 
@@ -270,7 +288,7 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=13.4"></script>
+  <script src="app.js?v=13.5"></script>
   <!-- YDS sekmesi: ayrı durur, bkz. yds/OKU.md -->
   <script src="yds/yds.js?v=2.3"></script>
 </body>
