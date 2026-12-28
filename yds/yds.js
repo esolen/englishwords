@@ -444,7 +444,7 @@ const YdsTab = {
     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const change = link('drop', 'Kelime sayısını değiştir');
     let body = '';
-    if (kind === 'tekrar') body = text(p.n.t ? `${word(p.reviews.length)} daha var. Bitince yeni kelimelere geçersiniz.` : `Önce ${num(p.reviews.length)} eski kelimeyi hatırlayın. Unutulmadan yeniden bakılan kelime kalıcı olur.`) + go(p.n.t ? 'Hatırlamaya devam et' : 'Hatırlamaya başla') + link('skip', 'Şimdilik geç');
+    if (kind === 'tekrar') body = text(p.n.t ? `${word(p.reviews.length)} daha var.${p.final ? '' : ' Bitince yeni kelimelere geçersiniz.'}` : `Önce ${num(p.reviews.length)} eski kelimeyi hatırlayın. Unutulmadan yeniden bakılan kelime kalıcı olur.`) + go(p.n.t ? 'Hatırlamaya devam et' : 'Hatırlamaya başla') + link('skip', 'Şimdilik geç');
     else if (kind === 'tamam') { const next = this.nextDay(no); body = here ? (next ? go(`${next}. güne geç`) : text('Listedeki bütün kelimeler bitti. Tekrar zamanı gelenler burada görünecek.')) : text('Bu günü bitirdiniz.') + go('Yeniden çalış'); }
     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi aşağıdaki oyunlarla tazeleyebilirsiniz.');
     else if (kind === 'ayir') body = text(`Ayıracağınız ${word(q.free.length)} kaldı.`) + go('Kaldığım yerden devam et') + change;

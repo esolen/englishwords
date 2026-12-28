@@ -38,15 +38,15 @@
 .yds-head span { font-size: .9375rem; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
 .yds-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .yds-row.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.hs .yds-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 74px; padding: 6px 2px; border-radius: 16px; background: var(--hs-yuzey); font-size: .875rem; font-weight: 700; line-height: 1.2; text-align: center; }
-.hs .yds-row.uc button { min-height: 112px; gap: 10px; border-radius: 20px; font-size: 1.0625rem; }
+.hs .yds-row button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 74px; padding: 6px 2px; border-radius: 16px; background: var(--hs-yuzey); font-size: min(.875rem, 4.6vw); font-weight: 700; line-height: 1.2; text-align: center; }
+.hs .yds-row.uc button { min-height: 112px; gap: 10px; border-radius: 20px; font-size: min(1.0625rem, 5.7vw); }
 .yds-row svg { width: 25px; height: 25px; }
 .yds-row.uc svg { width: 34px; height: 34px; }
 .yds-row small { margin-top: -6px; font-size: .8125rem; font-weight: 500; color: var(--hs-soluk); }
 .hs .yds-row button:active { background: var(--hs-cizgi); }
 .hs .yds-row.vur button:not([data-game="flashcards"]) { box-shadow: inset 0 0 0 2px #fff; }
 .hs .yds-row.kilitli button { background: none; box-shadow: inset 0 0 0 1.5px #456f97; color: #b9cde0; }
-@media (max-width: 340px) { .hs .yds-row button { font-size: .78125rem; letter-spacing: -.01em; } .yds-row { gap: 5px; } .hs .yds-row.uc button { font-size: .9375rem; } .hs .yds-panel { padding-left: 14px; padding-right: 14px; } .yds-sizes { gap: 5px; } .hs .yds-sizes button { min-width: 0; font-size: 1rem; } }
+@media (max-width: 340px) { .hs .yds-row button { font-size: min(.78125rem, 4.3vw); letter-spacing: -.01em; } .yds-row { gap: 5px; } .hs .yds-row.uc button { font-size: min(.9375rem, 5.4vw); } .hs .yds-panel { padding-left: 14px; padding-right: 14px; } .yds-sizes { gap: 5px; } .hs .yds-sizes button { min-width: 0; font-size: 1rem; } }
 
 /* Gün seçin */
 .yds-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: .9375rem; color: var(--hs-soluk); }
