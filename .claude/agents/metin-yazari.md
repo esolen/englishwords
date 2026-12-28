@@ -53,4 +53,5 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Soru, şık ve açıklamada metinde hiç geçmeyen bir kavram kullanma (metinde "design" varken şıkta "patent", metinde "Moon craft" varken açıklamada "modül" olmaz).
 - Karşılaştırma kalıplarını doğru kur: "prefer to do X rather than do Y" ya da "prefer doing X to doing Y" ("prefer to X than to Y" yanlıştır).
 - Doğru şık metinde yazmayan bir ayrıntı eklemesin (metin "tek başına" demiyorsa "by himself" yazma) ve iki türlü okunmasın ("solved by mistake").
+- Kelime sorusunda kelime metindeki biçimiyle yazılır, şıklar da aynı biçimde olur ("relinquished" → "gave up"). Ödül, ödeme, ilk/tek/son gibi sözlerde kısmi olanı da araştır ("only in 1773" değil "the final payment").
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
