@@ -44,4 +44,6 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Yalnızca popüler anlatıda geçen bilgi "It is said that" / "According to a popular story" ile verilir; "her zaman" gibi kesin sözler kaynakta yoksa "almost" ile yumuşatılır.
 - Birkaç yılda eskiyecek ifade yazma ("almost a century" yerine "about a century").
 - Türkçe açıklama yalnızca metinde yazanı söyler (metinde olmayan "liste" sözcüğü açıklamaya girmişti).
+- Kelime sorusunun doğru şıkkı kelimenin O CÜMLEDEKİ anlamını karşılar (a solitary player: "lonely" değil "single").
+- Türkçe çeviride kimin az, kimin çok olduğu gibi ilişkiler ters anlaşılmamalı ("outnumbered" = karşısındakiler sayıca üstün).
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
