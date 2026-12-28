@@ -143,7 +143,7 @@ const YdsTab = {
     this.loading = true;
     try {
       if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
-      if (!this.texts) fetch('yds/paragraf.json?v=1.14').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
+      if (!this.texts) fetch('yds/paragraf.json?v=1.15').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
       let copy = this.next || this.list || await ListCopy.read();
       if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();

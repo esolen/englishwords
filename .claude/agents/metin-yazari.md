@@ -49,4 +49,5 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Soru ve şıklarda da kolay sözcük kullan ("souvenirs" yerine "gifts", "disappearance" yerine "loss"). Yalnızca düz kesme işareti kullan.
 - Aynı günün Paragraf ve Deneme metni günün FARKLI kelimelerini kullanır; ortak kelime en çok 1 (65. günde ikisinde de tranquil, happily ve ironic vardı). Öğrenci böylece günün daha çok kelimesini metinde görür.
 - Çeviride "yalnızca … yaramıyor" gibi iki türlü okunabilen olumsuz cümle kurma.
+- Klasördeki araçları (`oku.py`, `denetle.py`, `kelimeler.py`) DEĞİŞTİRME; kendi betiğini yeni adla yaz. Metin sınırına tam dayanma (118): düzeltmeye yer kalsın, 110-116 iyidir.
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
