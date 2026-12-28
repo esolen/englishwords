@@ -23,7 +23,7 @@ const IZLE=(p)=>p.evaluate(()=>{window.__spoken=[]; AudioService.speak=(t)=>{__s
 const KART=async(p,word,extra)=>{await p.evaluate(([w,x])=>{const g=currentGameInstance, e=g.entry; e.word={...e.word,id:'t'+Math.random(),synonyms:[],antonyms:[],...w}; e.sentence=x.sentence||null; e.dir=x.dir||'en-tr'; e.repeat=0; SentenceBank.map=new Map(); g.render();},[word,extra||{}]); await p.waitForTimeout(450);};
 (async()=>{
   const b=await chromium.launch();
-  await Promise.all([masaustu(b),telefon(b)]);
+  await Promise.all([masaustu(b),telefon(b),ekAnlam(b)]);
   await b.close();
   console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();
@@ -234,4 +234,27 @@ async function telefon(b){
   }
   ok(await p.evaluate(async()=>{await document.fonts.load('700 20px "Atkinson Next"','aığ'); return document.fonts.check('700 20px "Atkinson Next"','ığşçöüİ');}),'yazı tipi sitenin kendi dosyasından yükleniyor');
   ok(errs.length===0,'telefonda sayfa hatası yok',errs);
+}
+// Listede olmayan eş/zıt anlamlının Türkçesi ek dosyadan gelir (uydurma veri); dosya geç gelse, hiç inmese, internet olmasa da kart çalışır
+async function ekAnlam(b){
+  const ozet=t=>{let h=2166136261; for(const x of Buffer.from(t)) h=Math.imul(h^x,16777619)>>>0; return h.toString(36).padStart(7,'0');};
+  const dosya=require('../../vendor/ek-anlam.json'); ok(Object.entries(dosya).every(([k,v])=>/^[0-9a-z]{7}$/.test(k)&&typeof v==='string'&&v.trim())&&Object.keys(dosya).length>2000,'ek dosya: anahtarlar özet, karşılıklar dolu');
+  const {page:p,errs}=await setup(b,{viewport:{width:390,height:780},serviceWorkers:'block'});
+  let istek=0, birak, mod='bekle'; const kapi=new Promise(r=>birak=r);
+  await p.route(/ek-anlam\.json/,async r=>{istek++; if(mod==='yok') return r.fulfill({status:500,body:'x'}); await kapi; await r.fulfill({json:{[ozet('zorbik')]:'lomur, tapi; çelbe',[ozet("dalp o'mir")]:'-e vuçmak',[ozet('scarce')]:'YANLIŞ'}});});
+  const satir=()=>p.evaluate(()=>[...document.querySelectorAll('.kd-w')].map(x=>[x.querySelector('b').textContent,...[...x.querySelectorAll('i')].map(y=>y.textContent.replace(/\u2060/g,''))].join('|')).join(' # '));
+  const ac=async()=>{await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.startDeck();}); await KART(p,{en:'abundant',tr:'bol',synonyms:['Zorbik','bilinmez'],antonyms:['scarce','dalp  o’mir']}); await press(p,' '); await tik(p,'#fc-syn-btn');};
+  await p.waitForTimeout(300); ok(istek===0,'ek dosya açılışta inmez',istek);
+  mod='yok'; await ac(); let s=await satir(); ok(istek===1&&s==='Zorbik # bilinmez # scarce|kıt # dalp  o’mir','ek dosya inmezse satırlar eskisi gibi, kart çalışır',[istek,s]);
+  await p.evaluate(()=>closeGame()); mod='bekle'; await ac(); s=await satir(); const n0=await p.evaluate(()=>JSON.stringify(WordStore.getAllWords()));
+  ok(istek===2&&s==='Zorbik # bilinmez # scarce|kıt # dalp  o’mir','inmediyse yeniden denenir; gelene kadar İngilizcesi durur',[istek,s]);
+  birak(); await p.waitForFunction(()=>ExtraMeanings.map); await p.waitForTimeout(100); s=await satir();
+  ok(s==='Zorbik|lomur, tapi|çelbe # bilinmez # scarce|kıt # dalp  o’mir|-e vuçmak','sonradan inince açık satırlar dolar; listedeki anlam önceliklidir, bilinmeyen uydurulmaz',s);
+  ok(await p.evaluate(n=>JSON.stringify(WordStore.getAllWords())===n&&!WordStore.getAllWords().some(w=>/zorbik/i.test(w.en)),n0),'kelime listesi değişmez');
+  ok(await p.evaluate(()=>{const w={en:'abundant',tr:'bol'}; return synonymExplainText({word:w,correct:'zorbik',correctTr:''})==='abundant ≈ zorbik (lomur, tapi; çelbe) · abundant = bol'&&synonymExplainText({word:w,correct:'zorbik',correctTr:'kıt'})==='abundant ≈ zorbik (kıt) · abundant = bol'&&synonymExplainText({word:w,correct:'bilinmez',correctTr:''})==='abundant ≈ bilinmez · abundant = bol';}),'eş anlamlı modunun açıklaması da aynı karşılığı yazar');
+  await p.evaluate(()=>closeGame()); await ac(); ok(istek===2&&/lomur/.test(await satir()),'ikinci açılışta yeniden inmez',istek); ok(errs.length===0,'ek dosya: sayfa hatası yok',errs);
+  // Gerçek dosya service worker'ın deposunda kalır: internet kesikken de okunur
+  const {page:q}=await setup(b,{viewport:{width:390,height:780}}); await q.waitForFunction(()=>navigator.serviceWorker.controller);
+  await q.evaluate(()=>launchGame('flashcards')); await q.waitForFunction(async()=>ExtraMeanings.map&&!!(await caches.match('/'+ExtraMeanings.URL)));
+  await q.context().setOffline(true); ok(await q.evaluate(async()=>{ExtraMeanings.map=null; const m=await ExtraMeanings.load(); return !!m&&Object.keys(m).length>2000;}),'internet kesikken ek dosya depodan okunur'); await q.context().close();
 }

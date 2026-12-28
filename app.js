@@ -2735,6 +2735,8 @@ class FlashcardsGame {
     window.addEventListener('resize', this.resizeHandler);
     // Örnek cümle: inmezse kart cümlesiz çalışır
     SentenceBank.load().then(() => { if (!this.closed) this.fillSentence(); });
+    // Eş/zıt anlamlıların Türkçesi: o sırada açıksa satırlar yerinde dolar, inmezse yalnız İngilizcesi yazar
+    ExtraMeanings.load().then(() => { if (!this.closed && this.view === 'syn' && this.card) this.renderArea(); });
     // Yazı tipi geç inerse satırlar değişir: kartın boyu yeniden ölçülür
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!this.closed) this.size(); });
     // Cümle yazı tipi önceden iner: ilk "Cümlede gör"de yazı gözün önünde değişmesin
@@ -2858,8 +2860,8 @@ class FlashcardsGame {
     this.stageBefore = new Map(words.map(w => [String(w.id), WordProgress.stageOf(w)]));
     // Eş anlamlıların Türkçesini göstermek için tüm geçerli kelimeler (filtreden bağımsız)
     this.meaningOf = new Map();
-    WordStore.getDistractorPool().forEach(w => {
-      const k = normEn(w.en);
+    [...WordStore.getDistractorPool(), ...(WordStore.words || [])].forEach(w => {   // kapsam (YDS) açıkken de bütün liste
+      const k = normEn(w && w.en);
       if (k && !this.meaningOf.has(k)) this.meaningOf.set(k, w.tr);
     });
     this.render();
@@ -2878,9 +2880,9 @@ class FlashcardsGame {
     const syn = clean(word.synonyms, 5), ant = clean(word.antonyms, 3);
     return syn.length || ant.length ? { syn, ant, name: !ant.length ? 'Eş anlamlılar' : !syn.length ? 'Zıt anlamlılar' : 'Eş ve zıt anlamlılar' } : null;
   }
-  // Satır: İngilizcesi ve Türkçesi yan yana. Türkçesi listede yoksa yalnızca İngilizcesi yazar (uydurulmaz); hiçbir anlam kısaltılmaz.
+  // Satır: İngilizcesi ve Türkçesi yan yana. Önce listedeki anlam, listede yoksa ek dosyadaki; hiçbir anlam kısaltılmaz.
   relativeRow(x) {
-    const tr = this.meaningOf && this.meaningOf.get(normEn(x));
+    const tr = (this.meaningOf && this.meaningOf.get(normEn(x))) || ExtraMeanings.get(x);
     return `<div class="kd-w"><b lang="en">${escapeHtml(x)}</b>${tr ? `<span>${(Meanings.cut(tr, ';') || [tr]).map(g => `<i>${trHtml(g)}</i>`).join('')}</span>` : ''}</div>`;
   }
 
@@ -3442,6 +3444,7 @@ function applySynonymModeToDashboard() {
 function buildSynonymQuestion(word, count = 4) {
   const syns = synonymsOf(word);
   if (!syns.length) return null;
+  ExtraMeanings.load();   // açıklamada, listede olmayan eş anlamlının Türkçesi için
   const all = WordStore.getAllWords();
   const byEn = new Map();
   all.forEach(w => { const k = normEn(w.en); if (k && !byEn.has(k)) byEn.set(k, w); });
@@ -3486,9 +3489,11 @@ function buildSynonymQuestion(word, count = 4) {
 }
 
 // Cevaptan sonra gösterilen açıklama (anlamların TAMAMI)
-function synonymExplainText(q) {
-  return `${q.word.en} ≈ ${q.correct}${q.correctTr ? ` (${q.correctTr})` : ''} · ${q.word.en} = ${q.word.tr}`;
+function synonymPairText(q) {
+  const tr = q.correctTr || ExtraMeanings.get(q.correct);
+  return `${q.word.en} ≈ ${q.correct}${tr ? ` (${tr})` : ''}`;
 }
+function synonymExplainText(q) { return `${synonymPairText(q)} · ${q.word.en} = ${q.word.tr}`; }
 
 // --- Çoktan Seçmeli Test Ayarları (localStorage'da kalıcı) ---
 // Belirli kelimelerle açılan oyun (YDS): mod ve sayı sorulmaz, seçilen kelimelerin hepsi sırayla sorulur.
@@ -4835,6 +4840,33 @@ class MatchingGame extends MqScreen {
 // ============================================================================
 // MODÜL 8: BOŞLUK DOLDURMA (FILL IN THE BLANKS)
 // ============================================================================
+// Eş/zıt anlamlı olarak geçen ama listede kendi başına bulunmayan kelimelerin Türkçesi (`vendor/ek-anlam.json`: { özet: türkçe }).
+// Anahtar api/_levels.js'teki özettir (liste repoya açık yazılmaz). Kelime listesi DEĞİLDİR: soru, şık ve listeye girmez;
+// listedeki anlam her zaman önceliklidir. İçerik değişince `?v=` artar (üretici: tests/araclar/ek-anlam-uret.js).
+const ExtraMeanings = {
+  URL: 'vendor/ek-anlam.json?v=1.0',
+  map: null,
+  loading: null,
+  // İnmezse boş döner, sonraki açılışta yeniden denenir
+  load() {
+    if (this.map) return Promise.resolve(this.map);
+    if (!this.loading) {
+      this.loading = fetch(this.URL).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(j => { this.map = j; })
+        .catch(e => { console.warn('Ek anlamlar yüklenemedi:', e); })
+        .then(() => { this.loading = null; return this.map; });
+    }
+    return this.loading;
+  },
+  hash(en) {
+    const key = String(en || '').toLowerCase().replace(/[‘’´`]/g, "'").replace(/\(\s+/g, '(').split(/\s+/).filter(Boolean).join(' ');
+    let h = 2166136261;
+    for (const b of new TextEncoder().encode(key)) h = Math.imul(h ^ b, 16777619) >>> 0;
+    return h.toString(36).padStart(7, '0');
+  },
+  get(en) { return (this.map && this.map[this.hash(en)]) || ''; }
+};
+
 // Cümle bankası: `sentences.json` ({ kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …] }, boşluk "_").
 // Cümleler bu uygulama için özgün yazıldı; kelime listesi DEĞİLDİR: soru havuzu her zaman WordStore'dan
 // gelir, bankada karşılığı olmayan kelime anlamından sorulur.
@@ -5159,7 +5191,7 @@ class FillBlanksGame extends MqScreen {
       this._later(() => this._explain(i), FillBlanksGame.WRONG_DELAY);
     } else {
       // Kelimenin kendi anlamı hemen üstte yazar: notta yalnızca eş anlamlısı
-      const syn = q.syn ? trHtml(q.sentence ? `${word.en} ≈ ${q.syn.correct}${q.syn.correctTr ? ` (${q.syn.correctTr})` : ''}` : synonymExplainText(q.syn)) : '';
+      const syn = q.syn ? trHtml(q.sentence ? synonymPairText(q.syn) : synonymExplainText(q.syn)) : '';
       this._right([syn, move, entry.repeat ? 'Bu sefer oldu' : ''].filter(Boolean).join(' · ') || 'Doğru');
     }
   }
