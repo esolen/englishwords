@@ -39,4 +39,6 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Kelimeyi isim hâliyle sokmak için dolambaçlı cümle kurma ("He also had a friendship with" yerine "His friendship with … was also important").
 - Kelime sorusunda, sorulan kelimenin başka bir gerçek anlamı yanlış şık olmaz (prime: "first-class").
 - Sayfalar açılmıyorsa (WebFetch) uğraşma; arama sonuçlarının özetleri yeterlidir, iki ayrı kaynakta gör.
+- Türkçe çeviride iki bağlacı üst üste koyma ("Ancak bazıları … olmasa da"). Çeviriyi İngilizcesiz okuyunca doğal gelmeli.
+- Kelime sorusunun doğru şıkkı gerçekten yerine geçebilmeli (valid: "proper" değil "acceptable").
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
