@@ -479,16 +479,16 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 /* Tahmin: kelime üstte, kutu hemen altında (telefon klavyesi örtmesin) */
 /* aşağıda devamı varsa alt kenar solar */
 .kd-area.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
-.kd-area > .kd-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding-left: 46px; position: relative; overflow: clip; overflow-clip-margin: 0; }
-.kd-r { position: relative; flex: 1 0 auto; max-height: 112px; min-height: 55px; width: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 16px; border-radius: 14px; background: #fff; text-align: left; color: inherit; }
-.kd-r::before { content: ""; position: absolute; box-sizing: border-box; left: -32px; width: 32px; height: 600px; bottom: calc(50% - 2px); border: solid var(--n); border-width: 0 0 4px 4px; border-bottom-left-radius: 18px; pointer-events: none; }
+.kd-area > .kd-list { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.kd-r { position: relative; flex: 1 0 auto; max-height: 112px; min-height: 55px; width: 100%; display: flex; flex-direction: column; justify-content: center; padding: 8px 14px 8px 30px; border-radius: 14px; background: #fff; text-align: left; color: inherit; }
+.kd-r::before { content: ""; position: absolute; left: 12px; top: 13px; bottom: 13px; width: 6px; border-radius: 3px; background: var(--n); pointer-events: none; }
 .kd-mean { font-size: 22px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
 .kd-mean .mn-e { display: block; border: 0; padding: 0; margin: 0; background: none; text-align: left; font-style: normal; font-size: 15px; font-weight: 500; color: var(--soluk); }
 .kd-mean .mn-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kd-mean .mn-o { display: inline-block; min-width: 1.6em; border: 2px dashed currentColor; border-radius: 5px; color: transparent; font-style: normal; }
 .kd-syn-btn { flex: none; margin: -6px 0 4px; }
 /* eş ve zıt anlamlılar: mavi dal ≈ yakın, kiremit dal ↔ ters; anlam satırlarıyla aynı yazı boyu */
-.kd-list.kd-syn .kd-r { max-height: none; min-height: max-content; padding: 9px 16px; }
+.kd-list.kd-syn .kd-r { flex: 0 0 auto; max-height: none; padding: 13px 16px 11px 30px; }   /* kutu içi kadar: tek kelimede boş beyaz alan kalmaz */
 .kd-h { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; color: #2f66a0; }
 .kd-h > span { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: #2f66a0; color: #fff; font: 700 21px/1 Arial, sans-serif; }
 .kd-h.z { color: #a8472f; }
@@ -503,7 +503,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .kd-w.alt { display: block; }
 .kd-w.alt b, .kd-w.alt span { display: block; text-align: left; }
 /* cümle görünümü: iki dal, aynı yazı boyu; İngilizce kelimenin üstünden fosforlu kalem geçer */
-.kd-list.kd-sent .kd-r { flex: 1 1 0; min-height: max-content; max-height: none; padding: 8px 14px; }
+.kd-list.kd-sent .kd-r { flex: 1 1 0; min-height: max-content; max-height: none; padding: 8px 14px 8px 30px; }
 .kd-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: #2f679f; }
 .kd-r + .kd-r .kd-label { color: #2f7248; min-height: 26px; }
 .kd-label .wk-sound { width: 44px; height: 44px; margin: -10px -12px -10px 0; color: var(--murekkep); }
@@ -537,7 +537,9 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
   .kd-mean:has(+ .wk-sound) { font-size: 17px; }
   .kd-area > .kd-list { gap: 6px; }
   .kd-label { font-size: 12.5px; }
-  .kd-list.kd-syn .kd-r { padding: 8px 12px; }
+  .kd-list.kd-syn .kd-r { padding: 8px 12px 8px 26px; }
+  .kd-r { padding-left: 26px; }
+  .kd-r::before { left: 10px; }
   .kd-h { gap: 8px; }
   .kd-h > span { width: 26px; height: 26px; font-size: 17px; }
   .kd-h p { font-size: 13px; }
@@ -546,7 +548,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 /* Kısa pencere (dizüstü): cümlenin iki dili birlikte sığsın */
 @media (max-height: 720px) {
   .kd:not(.front) .kd-top { flex-basis: 30%; }
-  .kd-list.kd-sent .kd-r { padding: 6px 14px; }
+  .kd-list.kd-sent .kd-r { padding: 6px 14px 6px 30px; }
 }
 /* Yan tutulan telefon: kelime solda, anlamlar sağda; düğmeler tek sıra */
 @media (max-height: 480px) and (min-width: 560px) {

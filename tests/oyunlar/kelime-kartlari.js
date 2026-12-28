@@ -98,6 +98,7 @@ async function masaustu(b){
   await page.evaluate(()=>{const c=document.getElementById('wk-card'), e=(t,x)=>c.dispatchEvent(new PointerEvent(t,{pointerId:7,clientX:x,clientY:300,bubbles:true,button:0})); e('pointerdown',600); e('pointermove',300); e('pointercancel',300);}); await page.waitForTimeout(200);
   ok((await W(page)).idx===i2&&!(await W(page)).flipped,'yarıda kesilen dokunma sayılmaz');
 
+  ok(await page.evaluate(()=>[...document.querySelectorAll('.kd-r')].every(r=>{const c=getComputedStyle(r,'::before'),h=r.clientHeight; return parseFloat(c.left)>=8&&parseFloat(c.height)<h&&c.borderLeftWidth==='0px'&&r.offsetLeft-r.parentElement.offsetLeft<=1;})),'renkli şerit kutunun içinde, kutunun dışına çizgi çıkmaz');
   // cümle: anlamların yerine iki dal
   await KART(page,{en:'issue',tr:TR},{sentence:{text:'The _ is <b>not</b> closed.',tr:'Konu kapanmadı.',answer:'issue'}});
   ok(await page.$('#fc-sent-btn')===null,'anlam görülmeden "Cümlede gör" yok');

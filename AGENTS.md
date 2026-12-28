@@ -553,6 +553,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Tam ekran, ana ekranla aynı deniz mavisi, 2D** (`--hs-*`). **Kart açık renklidir, rengi kelimenin seviyesine göredir** (`[data-level]`; bilinmeyen = 2), "Seviye N" yazısı kalır. `#wk` `position: fixed`;
   `main` `:has(.wk)` ile üst menünün önüne alınır. `.wk` çerçevesini `.mq` ekranları da kullanır.
 - **Kart ekranı KAPLAMAZ, bütün kartlar aynı boydadır:** boy = genişlik x 1,618 (altın oran; kullanıcı isteği), yer yetmezse sahneye kadar. Arkadaki deste düğmelere binmez (`.kd-scene` alt boşluğu). Tasarım dik telefon içindir.
+- **Renkli şerit (kullanıcı seçti):** her anlamın, cümlenin ve eş/zıt kutusunun rengi beyaz kutunun içindeki dik şerittir (`.kd-r::before`). Kelimeden inen bağlantı çizgileri KALDIRILDI (boşlukta başlıyor, göze hoş gelmiyordu), geri getirmeyin; aşağıda "dal" bu kutulardır.
 - **Kartın iki yüzü vardır (kullanıcı isteği):** önde yalnızca kelime; karta dokununca ya da çift dokununca (bir kez) döner (`turn`, 2D daralma), arkada bütün anlamlar **dallar** hâlinde ve "Cümlede gör". "Anlamını gör" düğmesi, kapalı anlam kutuları ve ön yüzde anlamla ilgili yazı EKLENMEZ.
   Her `;` grubu ayrı dal; hiçbir anlam kısaltılmaz. TR→EN'de dal İngilizce kelimedir; çevrilmeden İngilizce hiçbir yerde yoktur ve ses çalmaz. Bu düzen yalnızca Kelime Kartları'ndadır (kullanıcı: diğerlerinde farklı şeyler yapılacak).
 - **Düğmeler:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta önde tek başına "Favorilere ekle"/"Favorilerde", arkada solunda
