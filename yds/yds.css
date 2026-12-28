@@ -31,6 +31,8 @@
 .yds-met { margin-bottom: 14px; font-size: 1.0625rem; font-weight: 500; line-height: 1.4; }
 .hs .yds-panel button.yds-link { margin: 4px auto -12px; font-size: .96875rem; }
 .hs .yds-panel button.yds-link + .yds-link { margin-top: 0; }
+.yds-iki { display: flex; justify-content: center; gap: 4px; }
+.hs .yds-panel .yds-iki button.yds-link { margin: 4px 0 -12px; padding: 0 min(10px, 2vw); white-space: nowrap; }
 
 /* Pekiştirin (beş küçük kutu) ve Sınava hazırlanın (üç büyük kutu) */
 .yds-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 15px 0 8px; }
