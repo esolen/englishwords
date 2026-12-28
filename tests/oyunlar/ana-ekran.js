@@ -69,7 +69,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   ok(await t('hs-title')==='Bekleyen tekrarınız yok'&&await t('hs-start')==='Sıradaki derse başla'&&await sonraki()==='hs-cards,hs-quick','tekrar bitti: sıradaki ders',[await t('hs-start'),await sonraki()]);
   await p.click('#hs-start'); ok(await oyun()==='StepByStepLessonsGame','düğme dersi açar'); await kapat(); await yarimSil();
   await gunluk0(60); ok(await t('hs-title')==='İlk 60 kelimeniz tamam','bugün başlayana "tekrar bitti" denmez',await t('hs-title')); await gunluk0(0);
-  await p.click('#hs-quick'); ok(await oyun()==='TimeAttackGame','Zamana Karşı satırı'); await kapat();
+  await p.click('#hs-quick'); ok(await oyun()==='TimeAttackGame','İnfilak satırı'); await kapat();
   const gunluk=n=>G(n=>{const k='daily_new_v1_'+AuthStore.user.id; if(n)localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:n}));else localStorage.removeItem(k); HomeScreen.render();},n);
   await gunluk(30); ok(await t('hs-start')==='Yine de çalış'&&/hedefiniz de tamam/.test(await t('hs-sub'))&&await sonraki()==='hs-lesson,hs-quick','yeni kelime hedefi dolu',[await t('hs-start'),await t('hs-sub'),await sonraki()]);
   await p.click('#hs-start'); ok(await oyun()==='ReviewCenterGame','"Yine de çalış" tekrar ekranını açar'); await kapat(); await gunluk(0);

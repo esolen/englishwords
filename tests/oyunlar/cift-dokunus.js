@@ -95,22 +95,22 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   ok(await G(()=>!g()),'çıkış düğmesi hemen çalışır');
   });
 
-  // ---- Zamana Karşı
-  await bolum('zamana karşı',async()=>{
+  // ---- İnfilak
+  await bolum('infilak',async()=>{
   await open('time-attack');
-  await tap(await mid('.ta-mode[data-mode="sure"]')); await wait(80); await tap(await mid('.ta-dur[data-duration="90"]')); await wait(100);
-  ok(await G(()=>g().secs.sure===90),'zamana karşı: seçim ekranında art arda iki seçim yapılır');
+  await tap(await mid('.ta-dur[data-duration="12"]')); await wait(80); await tap(await mid('.ta-dur[data-duration="30"]')); await wait(100);
+  ok(await G(()=>g().fuse===30),'infilak: seçim ekranında art arda iki seçim yapılır');
   const taStart=async()=>{await open('time-attack'); await tap(await mid('#ta-start')); await p.waitForSelector('#ta-options',{timeout:6000}); await wait(600);};
   const ta=()=>G(()=>({n:LOG.length,asked:g().asked,locked:!!(g().q&&g().q.locked),why:!!g().awaitingContinue}));
   const right=async()=>mid(`.mq-opt[data-i="${await G(()=>g().q.options.findIndex(o=>o.correct))}"]`);
-  await taStart(); xy=await right(); await twice(xy,350); await wait(300); s=await ta();
-  ok(s.n===1&&s.asked===2&&!s.locked,'zamana karşı: yeni soru gelir gelmez aynı yere dokunuş sayılmaz',s);
-  await taStart(); await tap(await right()); await wait(800); await tap(await right()); await wait(100); s=await ta();
-  ok(s.n===2,'zamana karşı: 800 ms arayla iki cevap iki işlem',s);
+  await taStart(); xy=await right(); await twice(xy,700); await wait(450); s=await ta();
+  ok(s.n===1&&s.asked===2&&!s.locked,'infilak: yeni soru gelir gelmez aynı yere dokunuş sayılmaz',s);
+  await taStart(); await tap(await right()); await wait(950); await tap(await right()); await wait(100); s=await ta();
+  ok(s.n===2,'infilak: 950 ms arayla iki cevap iki işlem',s);
   await taStart(); await tap(await mid(`.mq-opt[data-i="${await G(()=>g().q.options.findIndex(o=>!o.correct))}"]`)); await p.waitForSelector('#ta-continue'); await wait(600);
   await twice(await mid('#ta-continue'),200); await wait(500); s=await ta();
-  ok(s.n===1&&s.asked===2&&!s.locked,'zamana karşı: "Devam"a çift dokunuş sıradaki soruyu cevaplamaz',s);
-  await p.keyboard.press('1'); s=await ta(); ok(s.n===2,'zamana karşı: klavye hemen çalışır',s);
+  ok(s.n===1&&s.asked===2&&!s.locked,'infilak: "Devam"a çift dokunuş sıradaki soruyu cevaplamaz',s);
+  await p.keyboard.press('1'); s=await ta(); ok(s.n===2,'infilak: klavye hemen çalışır',s);
   });
 
   // ---- Kelime Ağacı

@@ -855,31 +855,112 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 }
 
 /* ============================================================================
-   ZAMANA KARŞI (.ta) — .mq çerçevesi; kalan süre arkada alçalan sudur (tek renk, desen ve dalga yok)
-   ============================================================================ */
-.ta .mq-in { position: relative; z-index: 1; background: none; }   /* yazılar suyun önünde */
-.ta-water { position: absolute; inset: 0; background: var(--hs-yuzey); border-top: 2px solid var(--hs-cizgi); pointer-events: none; transition: transform .2s linear; }
-.ta .mq-round:active, .ta .mq-opts button:active { background: var(--hs-cizgi); }
-.ta .mq-top { flex-wrap: nowrap; gap: 10px; }
-.ta-time { font-size: 17px; font-weight: 600; white-space: nowrap; }
-.ta-time b { display: inline-block; min-width: 1.9em; padding: 1px 6px; border-radius: 10px; text-align: center; font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.ta-time b.low { background: #fff; color: var(--hs-zemin); }
-.ta-delta { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; }
-.ta-score { font-size: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 6px; }
-.ta-lives { display: flex; gap: 2px; }
-.ta-lives svg { fill: none; color: var(--hs-kenar); }
-.ta-lives svg.full { fill: currentColor; color: #fff; }
-.ta-mult { font-weight: 700; white-space: nowrap; }
-.ta-count { margin: auto; font-family: Outfit, Inter, system-ui, sans-serif; font-size: 140px; font-weight: 700; line-height: 1; }
-.ta .ta-count { margin: auto; }
-.ta .mq-modes span { text-align: right; }
-.ta .ta-note { padding-top: 14px; }
-.ta-link { min-height: 48px; margin-top: 8px; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: inherit; }
-.ta .mq-big small { font-size: 24px; }
+   İNFİLAK (.ta) — .mq çerçevesi; arkada karanlık oda (.ta-oda). Aşama: data-p 1 sakin, 2 tedirgin, 3 patlamak üzere
+   -------------------------------------------------------------------------- */
+.ta { background: #14294a; }
+.ta .mq-in { position: relative; z-index: 1; background: none; }   /* yazılar sahnenin önünde */
+.ta-oda { position: absolute; overflow: hidden; --t: .45s; --s: 1; --bx: 180px; --by: 352px; }
+.ta-oda svg, .ta-gece { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ta-oda svg.ta-p, .ta-oda[data-is="patladi"] .ta-a, .ta-oda[data-is="patladi"] .ta-b, .ta-oda[data-is="patladi"] .ta-gece, .ta-oda[data-is="yok"] { display: none; }
+.ta-oda[data-is="patladi"] .ta-p { display: block; }
+.ta-oda .duvar { fill: #2c4a72; transition: fill var(--t); }
+.ta-oda[data-p="2"] .duvar { fill: #463c63; }
+.ta-oda[data-p="3"] .duvar { fill: #6b3038; }
+.ta-oda .golge { opacity: .14; transform-origin: 180px 300px; transition: transform var(--t), opacity var(--t); }
+.ta-oda[data-p="2"] .golge { opacity: .24; transform: scale(1.12); }
+.ta-oda[data-p="3"] .golge { opacity: .34; transform: scale(1.3); }
+.ta-gece { opacity: .4; transition: opacity var(--t); background: radial-gradient(circle at var(--ix, 50%) var(--iy, 50%), rgba(255,157,77,.3), rgba(13,27,48,.1) calc(var(--ir, 300px) * .42), rgba(13,27,48,.98) var(--ir, 300px)); }
+.ta-oda[data-p="2"] .ta-gece { opacity: .74; }
+.ta-oda[data-p="3"] .ta-gece, .ta-oda.gitti .ta-gece { opacity: .84; }
+.ta-oda .lamba { transition: opacity var(--t); }
+.ta-oda[data-p="2"] .lamba, .ta-oda[data-p="3"] .lamba { opacity: 0; }
+.ta-oda .kisi { transition: transform var(--t); }
+.ta-oda[data-p="3"] .kisi { transform: translate(var(--gx), -8px); }
+.ta-oda .y2, .ta-oda .y3, .ta-oda .y4, .ta-oda .is, .ta-oda .el { display: none; }
+.ta-oda[data-p="2"] .kisi:not(.sira) .y1, .ta-oda[data-p="3"] .y1, .ta-oda .sira .y1, .ta-oda[data-p="3"] .y2 { display: none; }
+.ta-oda[data-p="2"] .y2, .ta-oda .sira .y2, .ta-oda[data-p="3"] .y3, .ta-oda[data-p="3"] .el, .ta-oda .isli .is { display: block; }
+.ta-oda[data-p="3"] .sira .el { display: none; }
+/* arkadaşta patladı: herkes güler */
+.ta-oda.patladi .kisi :is(.y1, .y2, .y3, .el) { display: none; }
+.ta-oda.patladi .kisi .y4 { display: block; }
+.ta-oda .bomba { transform: translate(180px, 352px) scale(var(--s)); transition: transform .22s cubic-bezier(.2,0,0,1); }
+.ta-oda[data-p="2"] { --s: 1.12; }
+.ta-oda[data-p="3"] { --s: 1.3; }
+.ta-oda.gitti .bomba { transform: translate(var(--bx), var(--by)) scale(.5); }
+.ta-oda.gitti.ters .bomba { transform: translate(var(--bx), var(--by)) scale(-.5, .5); }
+.ta-oda.patladi .bomba, .ta-oda .kucuk, .ta-oda .tutan { display: none; }
+.ta-oda.gitti:not(.patladi) .tutan { display: block; fill: var(--ten); transform: translate(var(--bx), var(--by)); }
+.ta-oda.patladi .kucuk { display: block; transform: translate(var(--bx), var(--by)); }
+.ta-oda .kor { opacity: 0; transition: opacity var(--t); }
+.ta-oda[data-p="2"] .kor { opacity: .35; }
+.ta-oda[data-p="3"] .kor { opacity: .75; }
+.ta-oda .catlak { opacity: 0; }
+.ta-oda[data-p="3"] .catlak { opacity: 1; }
+.ta-oda .alev { transition: transform .1s linear; }
+.ta-oda .alev > g { animation: ta-alev .5s ease-in-out infinite alternate; }
+@keyframes ta-alev { from { transform: scale(.92, .9); } to { transform: scale(1.02, 1.12); } }
+.ta-oda .sol { transform: translateX(calc(0px - var(--el, 0px))); }
+.ta-oda .sag { transform: translateX(var(--el, 0px)); }
+.ta-oda.gitti .kol { opacity: 0; }
+.ta-oda[data-is="oyun"] .ta-b .lamba { display: none; }   /* sayaç lambanın yerindedir, ışığı kalır */
+/* giriş ve sonuç: ışıklar açık, bomba yok */
+.ta-oda:is([data-is="sakin"], [data-is="son"]) :is(.bomba, .kol, .golge) { display: none; }
+.ta-oda:is([data-is="sakin"], [data-is="son"]) .ta-gece { display: none; }
+.ta-oda:is([data-is="sakin"], [data-is="son"]) .lamba { opacity: 1; }
+.ta-oda[data-is="son"] .duvar { fill: #7fa3c0; }
+.ta-oda[data-is="son"] .kisi { transform: none; }
+.ta-oda[data-is="son"] .kisi :is(.y1, .y2, .y3, .el), .ta-oda[data-is="patladi"] .kisi :is(.y1, .y2, .el) { display: none; }
+.ta-oda[data-is="son"] .kisi :is(.y4, .is), .ta-oda[data-is="patladi"] .kisi :is(.y3, .is) { display: block; }
+.ta-oda.kisa .uc1 { display: none; }
+.ta .mq-up { position: relative; flex: 1 1 0; min-height: 34%; }
+.ta .mq-up:has(.ta-delik) { min-height: 26%; }
+.ta .mq-up.mq-head { min-height: 0; flex: none; }
+.ta .mq-up.ta-kisa { flex: none; min-height: 0; height: clamp(120px, 29vh, 250px); }
 .mq-miss small { display: block; font-size: 15px; color: var(--hs-soluk); }
-.ta .mq-main.two { background: var(--hs-zemin); }
-@media (max-width: 350px) { .ta .mq-top { gap: 6px; } .ta-time b { font-size: 24px; } .ta-lives svg { width: 18px; } }
-@media (prefers-reduced-motion: reduce) { .ta-water { transition: none; } }
+.ta .mq-page { background: var(--hs-zemin); border-radius: 22px 22px 0 0; margin-top: -18px; position: relative; padding-top: 8px; }
+.ta .mq-page ~ * { background-color: var(--hs-zemin); }
+.ta .mq-page ~ .mq-main { background: linear-gradient(var(--hs-vurgu), var(--hs-vurgu)); box-shadow: 0 0 0 40px var(--hs-zemin); }
+.ta .mq-page { z-index: 1; } .ta .mq-page ~ .mq-main { z-index: 0; position: relative; }
+.ta-ad { font-family: Outfit, Inter, system-ui, sans-serif; font-size: 27px; font-weight: 700; padding-top: 10px; }
+.wk .ta-ad { font-family: Outfit, Inter, system-ui, sans-serif; }
+.ta .mq-page .ta-ad + .mq-note { padding-top: 4px; }
+.ta .mq-round:active { background: rgba(255,255,255,.16); }
+.ta .mq-top { flex-wrap: nowrap; }
+.ta-lives { display: flex; gap: 3px; margin-left: auto; }
+.ta-sec { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 6px); text-align: center; pointer-events: none; font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; font-size: min(50px, var(--bas, 50px)); transition: font-size .2s; }
+.ta-sec[data-p="2"] { font-size: min(68px, var(--bas, 68px)); color: #ffe6c2; }
+.ta-sec[data-p="3"] { font-size: min(96px, var(--bas, 96px)); color: #ffd3a3; }
+.ta .ta-tag { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; flex: none; padding: 10px 14px; border-radius: 13px; background: #fffaf0; color: #17324d; text-align: center; box-shadow: 0 3px 0 rgba(12,26,43,.4); }
+.ta .ta-tag h1 { width: 100%; font-size: 38px; line-height: 1.14; }
+.ta .ta-tag h1:not([lang]) { line-height: 1.24; }
+.ta .ta-tag > :first-child, .ta .ta-tag > :last-child { margin-top: 0; margin-bottom: 0; }
+.ta .ta-ask { font-size: 15px; font-weight: 600; color: #4b6076; }
+.ta .gitti :is(.ta-tag, .ta-sec) { visibility: hidden; }
+.ta-kimde { display: none; }
+.ta .gitti .ta-kimde { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 7px 16px; border-radius: 12px; background: #17324d; font-size: 18px; font-weight: 700; white-space: nowrap; }
+.ta-delik { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; text-align: center; color: #17324d; }
+.ta-delik h1 { width: 100%; font-weight: 700; line-height: 1.08; }
+.ta .mq-opts { grid-auto-rows: max-content; gap: 8px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); font-size: 18px; }
+.ta .mq-opts button { min-height: 58px; padding: .45em 14px .45em 30px; gap: 12px; border: 0; background: #fffaf0; color: #17324d; }
+.ta .mq-opts button::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 15px; background: var(--r); }
+.ta .mq-opts button:nth-child(1) { --r: #e98468; } .ta .mq-opts button:nth-child(2) { --r: #5fb0a2; } .ta .mq-opts button:nth-child(3) { --r: #f0b45c; } .ta .mq-opts button:nth-child(4) { --r: #9a89cc; }
+.ta .mq-opts button:active { background: #e6ebf0; }
+.ta .mq-opts em { width: 20px; color: #5a6e82; }
+.ta .mq-opts :is(.correct, .wrong) em { width: 24px; color: inherit; }
+.ta .mq-opts .correct { box-shadow: 0 0 0 4px #fff; }
+.ta .mq-opts .correct::after { display: none; }
+.ta .mq-opts .dim { font-weight: 600; background: #7d8a9b; color: #17324d; }
+.ta .mq-opts .wrong { background: #b6c0cb; }
+.ta .mq-why { flex: 0 1 auto; padding-top: 14px; }
+.ta-anlam { display: flex; align-items: center; gap: 8px; }
+.ta-anlam .mq-right { flex: 1; min-width: 0; }
+.ta .ta-note { padding-top: 10px; }
+.ta .ta-fuses { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ta .ta-fuses button { display: block; text-align: left; }
+.ta .ta-fuses span { display: block; text-align: left; }
+.ta-link { min-height: 48px; margin-top: 8px; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: inherit; }
+@media (max-height: 640px) { .ta .mq-opts { gap: 6px; font-size: 16px; } .ta .mq-opts button { min-height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .ta-oda *, .ta-sec { transition: none !important; animation: none !important; } }
 
 /* ============================================================================
    KOLAYDAN ZORA (.ls) — .mq çerçevesi; seviye listesi, .wk kartı, .mq soru ve açıklama, sade sonuç

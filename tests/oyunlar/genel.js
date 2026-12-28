@@ -33,17 +33,17 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
       for(let a=0;a<ws.length;a++)for(let c=a+1;c<ws.length;c++){ if(normEn(ws[a].en)===normEn(ws[c].en)||meaningsOverlap(meaningSet(ws[a].tr),meaningSet(ws[c].tr))) bad++; } closeGame(); return bad;}); }
   ok(mBad===0,'Eşleştirme: 30 turda ortak anlamlı/aynı kelime çifti yok');
 
-  // 5) Zamana Karşı
+  // 5) İnfilak
   const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
-  ok(cards.length===7&&cards.includes('time-attack')&&!cards.includes('word-wheel'),'ana ekranda 7 oyun, Zamana Karşı var, Kelime Çarkı yok',cards);
+  ok(cards.length===7&&cards.includes('time-attack')&&!cards.includes('word-wheel'),'ana ekranda 7 oyun, İnfilak var, Kelime Çarkı yok',cards);
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
-  await page.waitForTimeout(450); await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(2200);
+  await page.waitForTimeout(450); await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(400);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});
-  ok(ta1.phase==='play'&&ta1.opts===4&&ta1.left>27000,'Zamana Karşı: 3-2-1 sonrası başladı, 4 şık',ta1);
+  ok(ta1.phase==='play'&&ta1.opts===4&&ta1.left>27000,'İnfilak: hemen başladı, 4 şık',ta1);
   // yanlış cevap
   const wrong=await page.evaluate(async()=>{const g=currentGameInstance; const i=g.q.options.findIndex(o=>!o.correct); const w=g.q.word; const before=g.timeLeftMs(); const wc=w.wrongCount||0; g.answer(i); await new Promise(r=>setTimeout(r,700));
     return {en:w.en,tr:w.tr,before,after:g.timeLeftMs(),paused:g.pausedLeft!=null,fb:document.getElementById('mq').textContent,wcDelta:(w.wrongCount||0)-wc};});
-  ok(wrong.before-wrong.after>2500&&wrong.paused&&wrong.fb.includes(wrong.tr),'yanlış: −3 sn, sayaç duruyor, doğru cevap tüm anlamlarıyla gösterildi',wrong);
+  ok(wrong.before-wrong.after<100&&wrong.paused&&wrong.fb.includes(wrong.tr),'yanlış: sayaç duruyor, doğru cevap tüm anlamlarıyla gösterildi',wrong);
   await page.screenshot({path:OUT+'g_ta_wrong.png'});
   const pausedA=await page.evaluate(()=>currentGameInstance.timeLeftMs()); await page.waitForTimeout(700);
   ok(Math.abs(await page.evaluate(()=>currentGameInstance.timeLeftMs())-pausedA)<5,'öğrenme anında süre akmıyor');
@@ -51,20 +51,18 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   // doğru cevaplar (klavye ile) ve kaçırılan kelimenin geri gelmesi
   let returned=false;
   for(let k=0;k<6;k++){ const st=await page.evaluate(()=>{const g=currentGameInstance; return {en:g.q.word.en, i:g.q.options.findIndex(o=>o.correct)};});
-    if(st.en===wrong.en) returned=true; await page.keyboard.press(String(st.i+1)); await page.waitForTimeout(350);}
+    if(st.en===wrong.en) returned=true; await page.keyboard.press(String(st.i+1)); await page.waitForTimeout(560);}
   ok(returned,'kaçırılan kelime aynı turda birkaç soru sonra geri geldi');
   ok(await page.evaluate(()=>currentGameInstance.correctCount)>=5,'klavye (1-4) ile cevaplama çalışıyor');
-  ok(await page.evaluate(()=>currentGameInstance.combo>=5),'seri sayılıyor');
-  const g5=await page.evaluate(()=>{const g=currentGameInstance; return g.multiplier();}); ok(g5>=2,'seri çarpanı arttı (x'+g5+')');
   // aynı kelimeye ikinci yanlış: tekrar kaydedilmemeli
   const dup=await page.evaluate(async()=>{const g=currentGameInstance; const w=WordStore.getAllWords().find(x=>x.en===[...g.missed.values()][0].en); const before=w.wrongCount; g.q={word:w,dir:'en-to-tr',options:[{text:'x',correct:false},{text:w.tr,correct:true}],locked:false}; g.render(); g.answer(0); return w.wrongCount-before;});
   ok(dup===0,'aynı turda aynı kelimenin ikinci yanlışı tekrar kaydedilmedi',await page.evaluate(()=>{const g=currentGameInstance; const m=[...g.missed.values()][0]; return {en:m.en,id:m.id,ayni:WordStore.getAllWords().filter(x=>x.en===m.en).map(x=>x.id)};}));
   await page.waitForTimeout(600); await page.keyboard.press('Enter'); await page.waitForTimeout(100);
-  await page.evaluate(()=>{const g=currentGameInstance; g.resumeClock(); g.endTime=Date.now()-1;}); await page.waitForTimeout(400);
+  await page.evaluate(()=>{const g=currentGameInstance; g.lives=1; g.q.from=1; g.endTime=Date.now()-1;}); await page.waitForTimeout(900); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
   const end=await page.evaluate(()=>document.getElementById('game-stage').innerText);
-  ok(/Süre doldu/.test(end)&&end.includes(wrong.tr),'bitiş ekranı: kaçırılan kelimeler tüm anlamlarıyla');
+  ok(/kez elden ele/.test(end)&&end.includes(wrong.tr),'bitiş ekranı: kaçırılan kelimeler tüm anlamlarıyla');
   await page.screenshot({path:OUT+'g_ta_end.png'});
-  ok(await page.evaluate(()=>!!JSON.parse(localStorage.getItem('time_attack_best_v1')||'{}')[30]),'rekor kaydedildi');
+  ok(await page.evaluate(()=>!!JSON.parse(localStorage.getItem('time_attack_best_v1')||'{}').bomba30),'rekor kaydedildi');
   await page.waitForTimeout(450); await page.click('#ta-study'); await page.waitForTimeout(400);
   ok(await page.evaluate(()=>currentGameInstance instanceof ReviewCenterGame && currentGameInstance.words.length===1),'"Kaçırdıklarımı Çalış" Tekrar Merkezini yalnızca kaçırılanlarla açtı');
   await page.evaluate(()=>closeGame());

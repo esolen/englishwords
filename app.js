@@ -4003,7 +4003,7 @@ function pickDistractorWords(pool, correctWord, count, side) {
 
 // --- "Eş Anlamlılarla Çalış" modu ---
 // Kapalıyken eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda görünür. Açıkken ana ekranda yalnızca bu
-// moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Günlük Tekrar, ve Zamana Karşı
+// moda uygun oyunlar (SYN_GAMES) gösterilir; Çoktan Seçmeli, Günlük Tekrar ve İnfilak
 // kelimenin Türkçesi yerine İngilizce eş anlamlısını sorar ve yalnızca eş anlamlısı kayıtlı kelimeleri kullanır.
 const SYN_GAMES = ['flashcards', 'multiple-choice', 'review-center', 'fill-blanks', 'time-attack', 'matching'];
 const SynonymMode = {
@@ -4243,7 +4243,7 @@ function uniqueWords(list) {
   return list.filter(w => { const k = WordProgress.key(w); if (!k || seen.has(k)) return false; seen.add(k); return true; });
 }
 
-// Tam ekran 2D oyun çerçevesi (.mq): Çoktan Seçmeli ve Zamana Karşı ortak kullanır.
+// Tam ekran 2D oyun çerçevesi (.mq): Çoktan Seçmeli ve İnfilak ortak kullanır.
 // Alt sınıf isterse this.cls (ek sınıf) ve this.back (kalıcı arka katman) verir.
 class MqScreen {
   static ICONS = {
@@ -7319,28 +7319,182 @@ class StubbornReviewGame extends ReviewCenterGame {
 }
 
 // ============================================================================
-// MODÜL: ZAMANA KARŞI (2D, .mq + .ta)
-//  * İki tür: süreyle (30-120 sn) ve 3 canla (soru başına 10-25 sn). Sayaç Date.now() bazlı.
-//  * Kalan süre arkadaki su seviyesidir; sayı da her zaman yazılıdır.
-//  * Kelimeler WordProgress.order'dan; "Biliyor" ve üstü bazen Türkçe→İngilizce sorulur.
-//  * Yanlışta süre durur, doğrusu "Devam" denene kadar kalır; kelime aynı turda yeniden sorulur.
-//  * Yanlış kelime turda yalnızca 1 kez "Zorlu Kelimeler"e yazılır. Rekor: time_attack_best_v1.
+// MODÜL: İNFİLAK (2D, .mq + .ta; kimliği, eski kayıtlar yüzünden 'time-attack' kaldı)
+//  * Elden ele bomba: bilince arkadaşa geçer, yanmaya devam ederek yeni kelimeyle geri gelir. Doğru cevap fitili SÖNDÜRMEZ.
+//  * Son 4 saniyede bilinirse bomba arkadaşın elinde patlar (hak gitmez). Yanlışta ya da fitil bitince sizde patlar; 3 bombada tur biter.
+//  * Yanlışta süre durur, anlamların tamamı "Devam" denene kadar kalır; kelime aynı turda yeniden sorulur.
+//  * Yanlış kelime turda 1 kez "Zorlu Kelimeler"e yazılır; süresi yetmeyen kelime (6 sn'den az) yanlış SAYILMAZ.
 // ============================================================================
+
+// Karanlık oda: üç arkadaş, masa, bomba. Alt katman (oda) → karanlık (.ta-gece, ışık alevi izler) → üst katman (bomba, eller, lamba).
+const BombRoom = {
+  FRIENDS: [
+    { at: 'Defne’de', x: 58, y: 206, ten: '#c98a5e', sac: '#3a2a2a', giysi: ['#9a89cc', '#7665ab'] },
+    { at: 'Kerem’de', x: 180, y: 176, ten: '#e0a67c', sac: '#1f1f2b', giysi: ['#f0b45c', '#cd9038'] },
+    { at: 'Can’da', x: 302, y: 206, ten: '#e0a67c', sac: '#7a4a2e', giysi: ['#5fb0a2', '#41897d'] }
+  ],
+  BX: 180, BY: 352, R: 72,          // sizdeki bombanın yeri ve boyu
+  FUSE: 'M0-80C0-108 36-117 58-96S96-76 116-98 136-122 146-94',
+
+  // Yüzler: 1 sakin, 2 tedirgin, 3 korkmuş, 4 gülüyor. Hepsi çizilidir, hangisinin görüneceğini CSS seçer.
+  _face(f, big) {
+    const S = f.sac, N = '#17324d', M = '#7a3328', dx = Math.sign(180 - f.x) * 3;
+    const eyes = '<circle cx="-12" cy="0" r="3.4" fill="' + N + '"/><circle cx="12" cy="0" r="3.4" fill="' + N + '"/>';
+    const wide = `<circle cx="-12" cy="-1" r="8.5" fill="#fff"/><circle cx="12" cy="-1" r="8.5" fill="#fff"/><circle cx="${dx - 12}" cy="3" r="3" fill="${N}"/><circle cx="${dx + 12}" cy="3" r="3" fill="${N}"/><path d="M-22-14L-6-19M22-14L6-19" stroke="${S}" stroke-width="3.2" stroke-linecap="round"/>`;
+    const drop = '<path d="M33-34q7 10 0 13q-7-3 0-13zM-37-18q6 8 0 11q-6-3 0-11z" fill="#9fd3ea"/>';
+    return `<g class="y1">${eyes}<path d="M-10 13Q0 23 10 13" fill="none" stroke="${M}" stroke-width="3" stroke-linecap="round"/></g>
+      <g class="y2">${wide}${drop}<path d="M-11 20q4-7 7-1t7-1 8 2" fill="none" stroke="${M}" stroke-width="3.5" stroke-linecap="round"/></g>
+      <g class="y3">${wide}${drop}<ellipse cx="0" cy="19" rx="9" ry="10" fill="${M}"/><path d="M-7 13h14v3H-7z" fill="#fff"/></g>
+      <g class="y4">${eyes}<path d="M-12 11H12Q10 25 0 25T-12 11z" fill="${M}"/><path d="M-9 11H9v4H-9z" fill="#fff"/></g>
+      <g class="is" fill="#2b2b33" opacity=".5"><circle cx="-15" cy="13" r="6"/><circle cx="17" cy="-6" r="5"/><circle cx="4" cy="22" r="4"/></g>`;
+  },
+
+  person(i) {
+    const f = this.FRIENDS[i], S = f.sac, [K, Kd] = f.giysi, T = f.ten;
+    const hair = [
+      [`<g fill="${S}">${[[-30, -14], [-34, 4], [-24, -32], [-8, -42], [10, -43], [26, -32], [33, -14], [34, 4]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="15"/>`).join('')}</g>`,
+        `<g fill="${S}"><circle cx="-18" cy="-27" r="12"/><circle cx="0" cy="-31" r="12"/><circle cx="18" cy="-27" r="12"/></g>`],
+      ['', `<path d="M-33-2C-40-46 0-52 14-42 34-42 36-20 33-2L27-16C12-14-8-18-18-26-20-18-26-12-28-4z" fill="${S}"/><path d="M-31 4C-28 20-20 14-10 10H10C20 14 28 20 31 4 34 30 16 42 0 42S-34 30-31 4z" fill="${S}"/>`],
+      ['', '<path d="M-34-12C-34-50 34-50 34-12z" fill="#9a89cc"/><path d="M-36-14H50q0 8-10 8H-36z" fill="#7665ab"/>']][i];
+    return `<g class="kisi" data-i="${i}" style="--gx:${(i - 1) * 14}px"><g transform="translate(${f.x} ${f.y}) scale(.92)">${hair[0]}
+      <path d="M-12 26h24v26h-24z" fill="${T}"/><path d="M-12 32q12 10 24 0v8q-12 8-24 0z" opacity=".1"/>
+      <path d="M-60 100Q-60 50-24 46-12 58 0 58T24 46Q60 50 60 100z" fill="${K}"/><path d="M-24 46Q-12 58 0 58T24 46" stroke="${Kd}" stroke-width="5" fill="none"/>
+      <circle cx="-33" cy="2" r="6" fill="${T}"/><circle cx="33" cy="2" r="6" fill="${T}"/><path d="M-32-6C-32-42 32-42 32-6V6C32 24 16 36 0 36S-32 24-32 6z" fill="${T}"/>${hair[1]}
+      <g fill="#e98468" opacity=".4"><circle cx="-21" cy="10" r="5"/><circle cx="21" cy="10" r="5"/></g>${this._face(f)}
+      <g class="el"><path d="M-52 88Q-78 44-42 4M52 88Q78 44 42 4" stroke="${Kd}" stroke-width="19" stroke-linecap="round" fill="none"/><ellipse cx="-37" cy="0" rx="11" ry="14" fill="${T}"/><ellipse cx="37" cy="0" rx="11" ry="14" fill="${T}"/></g></g></g>`;
+  },
+
+  people() { return [0, 1, 2].map(i => this.person(i)).join(''); },
+
+  room() {
+    const bars = Array.from({ length: 14 }, (_, i) => `<rect x="${i * 60 - 250}" y="-600" width="26" height="1100" fill="#fff" opacity=".045"/>`).join('');
+    const shade = this.FRIENDS.map(f => `<g><circle cx="${f.x}" cy="${f.y - 44}" r="46"/><path d="M${f.x - 74} ${f.y + 90}q0-92 74-92t74 92z"/></g>`).join('');
+    return `<rect class="duvar" x="-300" y="-600" width="960" height="1100"/>${bars}
+      <path class="lamba" d="M158-20L-10 470H370L202-20z" fill="#ffe3a6" opacity=".2"/><g class="golge">${shade}</g>${this.people()}
+      <ellipse cx="180" cy="470" rx="300" ry="190" fill="#5d3a2b"/><ellipse cx="180" cy="460" rx="300" ry="188" fill="#8a573c"/><ellipse cx="180" cy="460" rx="270" ry="166" fill="none" stroke="#a06a4a" stroke-width="3"/>`;
+  },
+
+  bomb() {
+    const r = this.R, crack = [['#ee7a4c', 7], ['#ffd98a', 2.8]].map(([c, w]) => `<path d="M-69-9l14 9 2-17 14 4M-40 58l6-17 14 3 4-16M68 19l-16 7-1 16-16 1M14-68l4 16 15 1 3 14M7 70l4-14 12-1 4-13" stroke="${c}" stroke-width="${w}"/>`).join('');
+    return `<g class="lamba"><path d="M180-600V72" stroke="#0d1b30" stroke-width="4"/><path d="M134 98Q140 68 180 68T226 98z" fill="#41897d"/><ellipse cx="180" cy="98" rx="46" ry="6" fill="#ffe9b5"/></g>
+      <g class="kol"><g class="sol"><path d="M30 520Q30 430 58 386" stroke="#2f5f8c" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="62" cy="372" r="20" fill="#f2c7a2"/></g><g class="sag"><path d="M330 520Q330 430 302 386" stroke="#2f5f8c" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="298" cy="372" r="20" fill="#f2c7a2"/></g></g>
+      <g class="bomba"><ellipse cx="0" cy="${r + 8}" rx="${r * .8}" ry="9" fill="#0c1a2b" opacity=".35"/>
+        <path d="${this.FUSE}" stroke="#0c1a2b" stroke-opacity=".5" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="1 11"/>
+        <path class="fitil" d="${this.FUSE}" stroke="#f0dfb8" stroke-width="8" fill="none"/><path class="orgu" d="${this.FUSE}" stroke="#b98f56" stroke-width="8" fill="none"/>
+        <rect x="-17" y="-86" width="34" height="23" rx="6" fill="#8fa3b3"/><rect x="-17" y="-86" width="34" height="8" rx="4" fill="#b9cad6"/>
+        <circle r="${r}" fill="#14273e"/><path d="M25-67A${r} ${r} 0 0 1-43 58 76 76 0 0 0 25-67z" fill="#0c1a2b"/><path class="kor" d="M-68 24A${r} ${r} 0 0 0 68 24Q0 52-68 24z" fill="#ee7a4c"/>
+        <path d="M-50-20Q-43-45-19-55" stroke="#fff" stroke-width="6.5" stroke-linecap="round" fill="none" opacity=".85"/><g class="catlak" fill="none" stroke-linecap="round" stroke-linejoin="round">${crack}</g>
+        <g class="alev"><g><path d="M0-26C10-14 17-8 15 4 13 14 6 18 0 18S-13 14-15 4C-17-6-6-10 0-26z" fill="#ee7a4c"/><path d="M0-12C6-5 9-1 8 5 7 11 3 13 0 13S-7 11-8 5C-9-1-3-4 0-12z" fill="#ffd98a"/><g fill="#ffd98a"><circle cx="-24" cy="-8" r="2.5"/><circle cx="22" cy="-14" r="2.5"/><circle cx="-18" cy="-24" r="2.5"/><circle cx="26" cy="6" r="2.5"/></g></g></g></g>
+      <g class="tutan"><circle cx="-38" cy="6" r="12"/><circle cx="38" cy="6" r="12"/></g><g class="kucuk">${this.burst(0, 0, 62)}</g>`;
+  },
+
+  burst(x, y, r) {
+    const star = (a, b, n, fill, o) => {
+      let d = '';
+      for (let i = 0; i < n * 2; i++) { const t = (i * 180 / n + o) * Math.PI / 180, q = i % 2 ? b : a * (1 + ((i * 7) % 5 - 2) * .05); d += `${i ? 'L' : 'M'}${(x + q * Math.cos(t)).toFixed(1)} ${(y + q * Math.sin(t) * .86).toFixed(1)}`; }
+      return `<path d="${d}z" fill="${fill}" stroke="${fill}" stroke-width="${r / 20}" stroke-linejoin="round"/>`;
+    };
+    return `<g fill="#dfe8ee">${[[-1.05, -.35, .34], [1.02, -.45, .36], [-.95, .5, .32], [.98, .48, .34], [-.4, -.88, .3], [.5, -.86, .28]].map(([a, b, q]) => `<circle cx="${x + a * r}" cy="${y + b * r}" r="${q * r}"/>`).join('')}</g>`
+      + star(r * 1.2, r * .86, 13, '#ee7a4c', 0) + star(r * 1.02, r * .74, 13, '#f5b155', 9) + star(r * .86, r * .7, 12, '#fffaf0', 4);
+  },
+
+  // Bomba sizde patladı: bütün alan ışın, ortada kelimenin yazılacağı boşluk
+  blast() {
+    const rays = Array.from({ length: 18 }, (_, i) => { const p = (g) => `${(180 + 700 * Math.cos(g * Math.PI / 180)).toFixed(0)} ${(244 + 700 * Math.sin(g * Math.PI / 180)).toFixed(0)}`; return `<path d="M180 244L${p(i * 20)}L${p(i * 20 + 10)}z" fill="#ee7a4c"/>`; }).join('');
+    const at = [[44, 372], [180, 92], [316, 372]];
+    return `<rect x="-400" y="-400" width="1160" height="1300" fill="#6b3038"/>${rays}${[0, 1, 2].map(i => { const f = this.FRIENDS[i]; return `<g class="uc${i}" transform="translate(${at[i][0] - f.x * .76} ${at[i][1] - f.y * .76}) scale(.76)">${this.person(i)}</g>`; }).join('')}${this.burst(180, 244, 128)}`;
+  },
+
+  html() {
+    const s = (cls, h) => `<svg class="${cls}" focusable="false">${h}</svg>`;
+    return `<div class="ta-oda" id="ta-oda" data-p="1" data-is="sakin" aria-hidden="true">${s('ta-a', this.room())}<div class="ta-gece"></div>${s('ta-b', this.bomb())}${s('ta-p', this.blast())}</div>`;
+  },
+
+  get el() { return document.getElementById('ta-oda'); },
+
+  // Sahne, ekrandaki yer tutucunun (.mq-up) tam arkasına oturur. alt: görünen en alt birim, en: en az bu kadar birim yükseklik görünsün
+  fit(box, alt = 466, en = 400) {
+    const el = this.el;
+    if (!el || !box) return;
+    const p = el.parentNode.getBoundingClientRect(), r = box.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
+    Object.assign(el.style, { left: `${r.left - p.left}px`, top: `${r.top - p.top}px`, width: `${w}px`, height: `${h}px` });
+    const vh = Math.max(en, 360 * h / w), vw = vh * w / h, y = alt - vh;
+    this.k = h / vh; this.y0 = y; this.x0 = 180 - vw / 2;
+    el.querySelectorAll('.ta-a, .ta-b').forEach(s => s.setAttribute('viewBox', `${this.x0} ${y} ${vw} ${vh}`));
+    const ph = Math.max(300, 360 * h / w), pw = ph * w / h;
+    this.pk = h / ph;
+    el.querySelector('.ta-p').setAttribute('viewBox', `${180 - pw / 2} ${244 - ph / 2} ${pw} ${ph}`);
+    el.classList.toggle('kisa', ph < 360);
+    this.fuse(this.ratio == null ? 1 : this.ratio);
+  },
+
+  state(name) { const el = this.el; if (el) { el.dataset.is = name; this.fuse(this.ratio == null ? 1 : this.ratio); } },
+  phase(p) { const el = this.el; if (el && el.dataset.p !== String(p)) el.dataset.p = p; },
+
+  // Eller etiketin iki kenarında dursun
+  hands(px) { const el = this.el; if (el) el.style.setProperty('--el', `${Math.max(0, px / this.k / 2 - 118)}px`); },
+
+  // Fitilin kalanı (0..1): örgü kısalır, alev ucunda durur, ışık alevi izler
+  fuse(ratio) {
+    const el = this.el;
+    if (!el) return;
+    this.ratio = ratio;
+    const path = el.querySelector('.fitil');
+    if (this._path !== path) { this._path = path; try { this._len = path.getTotalLength(); } catch (e) { this._len = 260; } }
+    const n = Math.max(6, this._len * ratio), q = path.getPointAtLength(n);
+    path.setAttribute('stroke-dasharray', `${n} 999`);
+    el.querySelector('.orgu').setAttribute('stroke-dasharray', `${'2 4 '.repeat(Math.floor(n / 6))}0 999`);
+    el.querySelector('.alev').style.transform = `translate(${q.x}px, ${q.y}px)`;
+    const f = this.FRIENDS[this.holder], s = f ? .5 : [1, 1, 1.12, 1.3][el.dataset.p] || 1, x = f ? f.x : this.BX, y = f ? f.y + 108 : this.BY;
+    el.style.setProperty('--ix', `${(x + q.x * s * (this.holder === 2 ? -1 : 1) - this.x0) * this.k}px`);
+    el.style.setProperty('--iy', `${(y + q.y * s - this.y0) * this.k}px`);
+    el.style.setProperty('--ir', `${(f ? 175 : 285) * this.k}px`);
+  },
+
+  // Bomba kimde: null = sizde. blast: onun elinde patladı (yüzünde is kalır)
+  give(i, blast = false) {
+    const el = this.el;
+    this.holder = i;
+    if (!el) return;
+    const f = this.FRIENDS[i];
+    el.classList.toggle('gitti', !!f);
+    el.classList.toggle('patladi', !!f && blast);
+    el.classList.toggle('ters', i === 2);   // sağdaki arkadaşta fitil ekrandan taşmasın
+    if (f) { el.style.setProperty('--bx', `${f.x}px`); el.style.setProperty('--by', `${f.y + 108}px`); el.style.setProperty('--ten', f.ten); }
+    el.querySelectorAll('.kisi').forEach(k => {
+      const mine = Number(k.dataset.i) === i;
+      k.classList.toggle('sira', !!f && mine);
+      if (blast && mine) k.classList.add('isli');
+    });
+    this.fuse(this.ratio == null ? 1 : this.ratio);
+  },
+
+  reset() { this.holder = null; this.ratio = 1; const el = this.el; if (el) { el.className = 'ta-oda'; el.dataset.p = '1'; el.querySelectorAll('.kisi').forEach(k => k.classList.remove('sira', 'isli')); } }
+};
+
 class TimeAttackGame extends MqScreen {
-  static SEEN_MIN = 20;   // daha azıyla bir dakikalık turda aynı kelimeler döner
-  static BEST_KEY = 'time_attack_best_v1';     // süre → puan; 3 canlı turda anahtar 'can15' gibidir
-  static MODE_KEY = 'time_attack_mode_v1';
-  static SEC_KEY = 'time_attack_sec_v1';       // { sure: 60, can: 15 }: son seçilen süreler
+  static NAME = 'İnfilak';
+  static SEEN_MIN = 20;   // daha azıyla turda aynı kelimeler döner
+  static BEST_KEY = 'time_attack_best_v1';     // 'bomba20' → kaç kez elden ele; eski puan kayıtları (60, can15…) durur
+  static SEC_KEY = 'time_attack_sec_v1';       // { bomba: 20 }: son seçilen fitil
   static LIVES = 3;
-  static DURATIONS = { sure: [30, 60, 90, 120], can: [10, 15, 20, 25] };
+  static FUSES = [[12, 'Kısa', '12 saniye'], [20, 'Orta', '20 saniye'], [30, 'Uzun', '30 saniye'], [0, 'Sürpriz', 'Belli değil']];
+  static SURPRISE = [12, 28];
+  static PASS = 4000;     // bu kadar ya da daha az kalmışken bilinirse bomba arkadaşta patlar
+  static FAIR = 6000;     // kelime geldiğinde fitil bundan azsa süre dolması yanlış sayılmaz
+  static SHOW = 5;        // sürpriz fitilde sayı son bu kadar saniyede görünür
+  static FASTER = .92;    // arkadaşta her patlamada yeni fitil biraz kısalır
+  static MIN_FUSE = 8;
+  static LIMIT = 60;      // tur en çok bu kadar doğruda biter
+  static GO = 420;        // bomba arkadaşta görünme süresi (fitil bu arada bekler)
+  static GO_BLAST = 950;
 
   constructor() {
     super();
     this.cls = 'ta';
-    this.back = '<div class="ta-water" id="ta-water" aria-hidden="true" style="transform:translateY(100%)"></div>';
-    this.mode = 'sure';          // 'sure': toplam süre · 'can': 3 can, süre her soruda yeniden başlar
-    this.secs = { sure: 60, can: 15 };
-    this.duration = 60;
+    this.back = BombRoom.html();
+    this.fuse = 20;              // seçilen fitil (sn), 0 = sürpriz
+    this.duration = 20;          // eldeki bombanın fitili
     this.lives = 0;
     this.endTime = 0;
     this.pausedLeft = null;
@@ -7348,6 +7502,7 @@ class TimeAttackGame extends MqScreen {
     this.timers = [];
     this.awaitingContinue = false;
     this.keyHandler = (e) => this.onKey(e);
+    this.resizeHandler = () => { if (this.root && this.root === this._root) this.fit(); };
     // Sekme/uygulama arka plana geçince süre durur, dönünce kaldığı yerden akar
     this.visibilityHandler = () => {
       if (this.phase !== 'play') return;
@@ -7356,26 +7511,25 @@ class TimeAttackGame extends MqScreen {
     };
   }
 
-  get can() { return this.mode === 'can'; }
-  bestKey(sec = this.duration) { return this.can ? 'can' + sec : sec; }
+  bestKey() { return 'bomba' + this.fuse; }
 
   loadBest() {
     try { return JSON.parse(localStorage.getItem(TimeAttackGame.BEST_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
+  _secs() { try { return JSON.parse(localStorage.getItem(TimeAttackGame.SEC_KEY) || '{}') || {}; } catch (e) { return {}; } }
 
   init() {
-    setGameHeader('Zamana Karşı', 'Süre bitmeden bilin');
+    setGameHeader(TimeAttackGame.NAME, 'Patlamadan elinizden çıkarın');
     window.addEventListener('keydown', this.keyHandler);
+    window.addEventListener('resize', this.resizeHandler);
     document.addEventListener('visibilitychange', this.visibilityHandler);
-    try {
-      this.mode = localStorage.getItem(TimeAttackGame.MODE_KEY) === 'can' ? 'can' : 'sure';
-      const old = JSON.parse(localStorage.getItem(TimeAttackGame.SEC_KEY) || '{}') || {};
-      for (const m of ['sure', 'can']) if (TimeAttackGame.DURATIONS[m].includes(old[m])) this.secs[m] = old[m];
-    } catch (e) { /* depolama kapalı */ }
+    const old = this._secs().bomba;
+    if (TimeAttackGame.FUSES.some(f => f[0] === old)) this.fuse = old;
     if (WordStore.getWords().length === 0 || WordStore.getAllWords().length < 4) {
       this.phase = 'empty';
-      this.frame(1, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zamana Karşı</h1></div></div>
+      this.frame(1, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${TimeAttackGame.NAME}</h1></div></div>
         <div class="mq-page"><p class="mq-note">Bu oyun için en az 4 kelime gerekli.</p></div>`);
+      BombRoom.state('yok');
       return;
     }
     this.renderSetup();
@@ -7384,137 +7538,97 @@ class TimeAttackGame extends MqScreen {
   // ------------------------------------------------------------- Ayar ekranı
   renderSetup() {
     this.phase = 'select';
-    this.water(0);
-    const can = this.can, sec = this.secs[this.mode], best = this.loadBest()[this.bestKey(sec)];
-    const opt = (cls, data, label, on, extra = '') => `<button type="button" class="${cls} ${on ? 'on' : ''}" aria-pressed="${on}" ${data}>${label}${extra}</button>`;
+    const best = this.loadBest()[this.bestKey()];
     if (!this.frame(1, `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zamana Karşı</h1></div></div>
+      <div class="mq-up ta-kisa"><div class="mq-top">${this.exitHtml()}</div></div>
       <div class="mq-page">
-        <h2>Nasıl oynayalım?</h2>
-        <div class="mq-modes">
-          ${opt('ta-mode', 'data-mode="sure"', 'Süreyle', !can, '<span>Tek toplam süre</span>')}
-          ${opt('ta-mode', 'data-mode="can"', '3 canla', can, '<span>Her soruya ayrı süre</span>')}
-        </div>
-        <h2>${can ? 'Soru başına saniye' : 'Kaç saniye?'}</h2>
-        <div class="mq-seg">${TimeAttackGame.DURATIONS[this.mode].map(n => opt('ta-dur', `data-duration="${n}"`, n, n === sec)).join('')}</div>
-        <p class="mq-note">${can
-          ? 'Yanlış cevapta ya da süre dolunca bir can gider. Üç can bitince tur biter.'
-          : 'Arka arkaya her 5 doğru 2 saniye kazandırır, yanlış cevap 3 saniye götürür.'} Doğrusunu okurken süre durur.</p>
+        <h1 class="ta-ad">${TimeAttackGame.NAME}</h1>
+        <p class="mq-note">Kelimeyi bilin, bomba arkadaşınıza geçsin. Fitil sönmez, bomba geri gelir. Üç bomba elinizde patlarsa tur biter.</p>
+        <h2>Fitil ne kadar uzun olsun?</h2>
+        <div class="mq-modes ta-fuses">${TimeAttackGame.FUSES.map(([n, ad, not]) => `<button type="button" class="ta-dur ${n === this.fuse ? 'on' : ''}" aria-pressed="${n === this.fuse}" data-duration="${n}">${ad}<span>${not}</span></button>`).join('')}</div>
         ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
-        ${best ? `<p class="mq-note" id="ta-best">Bu seçimdeki rekorunuz ${best} puan.</p>` : ''}
+        ${best ? `<p class="mq-note" id="ta-best">Bu fitille rekorunuz: ${best} kez elden ele.</p>` : ''}
       </div>
       <button type="button" class="mq-main" id="ta-start">Başla</button>`)) return;
-    const pick = (sel, fn) => this.root.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => {
-      fn(b);
-      try {
-        localStorage.setItem(TimeAttackGame.MODE_KEY, this.mode);
-        localStorage.setItem(TimeAttackGame.SEC_KEY, JSON.stringify(this.secs));
-      } catch (e) { /* yoksay */ }
+    BombRoom.reset();
+    BombRoom.state('sakin');
+    this.fit();
+    this.root.querySelectorAll('.ta-dur').forEach(b => b.addEventListener('click', () => {
+      this.fuse = Number(b.dataset.duration);
+      try { localStorage.setItem(TimeAttackGame.SEC_KEY, JSON.stringify({ ...this._secs(), bomba: this.fuse })); } catch (e) { /* yoksay */ }
       this.renderSetup();
       TapGuard.release(this.root);     // aynı ekran: ikinci seçim bekletilmez
-      const on = this.root.querySelector(sel + '.on');
+      const on = this.root.querySelector('.ta-dur.on');
       if (on) on.focus({ preventScroll: true });
     }));
-    pick('.ta-mode', b => { this.mode = b.dataset.mode; });
-    pick('.ta-dur', b => { this.secs[this.mode] = Number(b.dataset.duration); });
-    this.on('ta-start', () => this.countdown(this.secs[this.mode]));
+    this.on('ta-start', () => this.startRound());
   }
 
-  // 3-2-1: su yükselir, tur dolu ekranla başlar
-  countdown(seconds) {
-    this.phase = 'countdown';
-    this._clearTimers();
-    this.water(0);
-    let n = 3;
-    this.frame(1, `
-      <div class="mq-up"><div class="mq-top">${this.exitHtml()}</div><p class="ta-count" id="ta-count">${n}</p></div>`);
-    const show = () => {
-      if (this.phase !== 'countdown') return;
-      if (n === 0) { this.startRound(seconds); return; }
-      const c = document.getElementById('ta-count');
-      if (c) c.textContent = n;
-      this.water((4 - n) / 3);
-      n--;
-      this._later(show, 600);
-    };
-    show();
-  }
-
-  startRound(seconds) {
+  startRound(fuse = this.fuse) {
     this.phase = 'play';
-    this.duration = seconds;
-    this.score = 0;
-    this.correctCount = 0;
+    this.fuse = fuse;
+    this.correctCount = 0;        // kaç kez elden ele: oyunun skoru budur
     this.wrongCount = 0;
-    this.combo = 0;
-    this.maxCombo = 0;
+    this.blasts = 0;              // arkadaşların elinde patlayanlar
     this.lives = TimeAttackGame.LIVES;
     this.missed = new Map();      // kelime anahtarı → kelime (turda yanlış yapılanlar)
     this.fixed = new Set();       // kaçırılıp aynı turda doğru bilinenler
     this.saved = null;
-    this.delta = null;
     this.awaitingContinue = false;
     this.autoPaused = false;
     this.tries = new Map();       // kelime → bu turdaki yanlış sayısı
     this.wasRetry = false;
     this.last = null;
+    this.friend = null;
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
     this.asked = 0;
     this.synMode = !!synonymModeWords(WordStore.getWords());
     this.queue = this._order();
-    this.endTime = Date.now() + seconds * 1000;
-    this.pausedLeft = null;
-    if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
+    BombRoom.reset();
+    this._light();
     clearInterval(this.tick);
     this.tick = setInterval(() => this.updateClock(), 100);
     this.nextQuestion();
   }
 
-  // ------------------------------------------------------------------- Süre
-  timeLeftMs() {
-    return this.pausedLeft != null ? this.pausedLeft : Math.max(0, this.endTime - Date.now());
-  }
-  pauseClock() { if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs(); }
-  resumeClock() { if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; } }
-  addTime(ms) {
-    if (this.pausedLeft != null) this.pausedLeft = Math.max(0, this.pausedLeft + ms);
-    else this.endTime += ms;
-    this.updateClock();
-  }
+  get score() { return this.correctCount; }
 
-  // Kalan süre = arkadaki su seviyesi (0..1). Çerçevede kalıcı durur, soru değişince yeniden kurulmaz.
-  water(r) {
-    const el = document.getElementById('ta-water');
-    if (el) el.style.transform = `translateY(${((1 - r) * 100).toFixed(2)}%)`;
-  }
-
-  _ratio() { return Math.min(1, this.timeLeftMs() / (this.duration * 1000)); }
-
-  updateClock() {
-    if (this.phase !== 'play') return;
-    const left = this.timeLeftMs(), sec = Math.ceil(left / 1000);
-    const lbl = document.getElementById('ta-sec');
-    if (lbl) { lbl.textContent = sec; lbl.classList.toggle('low', sec <= (this.can ? 3 : 10)); }
-    this.water(this._ratio());
-    if (left <= 0 && this.pausedLeft == null) this._timeUp();
-  }
-
-  _timeUp() {
-    if (!this.can) { this.finish(); return; }
-    if (!this.q || this.q.locked) return;
-    this.q.locked = true;
-    this._mark(-1);
-    this._miss(null);
-  }
-
-  // 3 canlı turda her soru dolu süreyle başlar
-  _refill() {
+  // ------------------------------------------------------------------- Fitil
+  // Yeni bomba. Arkadaşta patladıkça fitil kısalır: iyi oynayan için de tur gerilir
+  _light() {
+    const [a, b] = TimeAttackGame.SURPRISE, base = this.fuse || a + Math.random() * (b - a);
+    this.duration = Math.max(TimeAttackGame.MIN_FUSE, base * TimeAttackGame.FASTER ** this.blasts);
     this.endTime = Date.now() + this.duration * 1000;
     this.pausedLeft = null;
     if (document.hidden) { this.autoPaused = true; this.pauseClock(); }
   }
 
-  multiplier() { return Math.min(4, 1 + Math.floor(this.combo / 3)); }
+  timeLeftMs() {
+    return this.pausedLeft != null ? this.pausedLeft : Math.max(0, this.endTime - Date.now());
+  }
+  pauseClock() { if (this.pausedLeft == null) this.pausedLeft = this.timeLeftMs(); }
+  resumeClock() { if (this.pausedLeft != null) { this.endTime = Date.now() + this.pausedLeft; this.pausedLeft = null; } }
+
+  updateClock() {
+    if (this.phase !== 'play' || this.awaitingContinue) return;
+    const left = this.timeLeftMs(), sec = Math.ceil(left / 1000), p = left <= TimeAttackGame.PASS ? 3 : left <= this.duration * 550 ? 2 : 1;
+    const lbl = document.getElementById('ta-sec');
+    if (lbl) {
+      const t = this.fuse || sec <= TimeAttackGame.SHOW ? String(sec) : '';
+      if (lbl.textContent !== t) lbl.textContent = t;
+      lbl.dataset.p = p;
+    }
+    if (BombRoom.holder == null) BombRoom.phase(p);
+    BombRoom.fuse(Math.min(1, left / (this.duration * 1000)));
+    if (left <= 0 && this.pausedLeft == null) this._timeUp();
+  }
+
+  _timeUp() {
+    if (!this.q || this.q.locked) return;
+    this.q.locked = true;
+    this._mark(-1);
+    this._miss(null);
+  }
 
   // ------------------------------------------------------------------- Soru
   pickWord() {
@@ -7551,86 +7665,126 @@ class TimeAttackGame extends MqScreen {
     const word = this.pickWord();
     if (!word) { this.finish(); return; }
     this.asked++;
-    if (this.can) this._refill();
+    this.q = this._question(word);
+    this.q.from = this.timeLeftMs();
+    this.render();
+  }
+
+  _question(word) {
     if (this.synMode) {
       const sq = buildSynonymQuestion(word, 4);
-      if (sq) { this.q = { word, dir: 'syn', syn: sq, options: sq.options, locked: false }; this.render(); return; }
+      if (sq) return { word, dir: 'syn', syn: sq, options: sq.options, locked: false };
     }
-    const stage = WordProgress.stageOf(word);
-    const dir = stage >= 2 && Math.random() < 0.5 ? 'tr-to-en' : 'en-to-tr';
+    const dir = WordProgress.stageOf(word) >= 2 && Math.random() < 0.5 ? 'tr-to-en' : 'en-to-tr';
     const side = dir === 'en-to-tr' ? 'tr' : 'en';
     const distractors = pickDistractorWords(WordStore.getQuizDistractorPool(), word, 3, side);
     const options = shuffleArray([
       { text: side === 'tr' ? askTr(word) : word.en, correct: true, word },
       ...distractors.map(d => ({ text: side === 'tr' ? askTr(d) : d.en, correct: false, word: d }))
     ]);
-    this.q = { word, dir, options, locked: false };
-    this.render();
+    return { word, dir, options, locked: false };
   }
 
-  _topHtml() {
-    const lives = `<span class="ta-lives" id="ta-lives" role="img" aria-label="Kalan can: ${this.lives}">${Array.from({ length: TimeAttackGame.LIVES }, (_, i) => this.heart(i < this.lives)).join('')}</span>`;
-    return `<div class="mq-top">${this.exitHtml()}
-        <span class="ta-time"><b id="ta-sec">${Math.ceil(this.timeLeftMs() / 1000)}</b> sn</span>
-        <span class="ta-delta" id="ta-delta">${this._deltaText()}</span>
-        ${this.can ? lives : ''}<span class="ta-score"><b id="ta-score">${this.score}</b> puan</span></div>`;
+  _livesHtml() {
+    return `<span class="ta-lives" id="ta-lives" role="img" aria-label="Kalan bomba hakkı: ${this.lives}">${Array.from({ length: TimeAttackGame.LIVES }, (_, i) => this.mini(i < this.lives)).join('')}</span>`;
   }
 
-  heart(full) {
-    return `<svg class="${full ? 'full' : ''}" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.500S3.500 15.500 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.200-8.500 11.200-8.500 11.200z"/></svg>`;
+  mini(full) {
+    return full
+      ? '<svg class="full" width="30" height="34" viewBox="-14 -23 34 38" aria-hidden="true"><path d="M6-14q4-8 11-6" stroke="#e6cfa0" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="0" y="-16" width="10" height="7" rx="2" fill="#8fa3b3" transform="rotate(18 5 -12)"/><circle r="12" fill="#0f2136" stroke="#cfe0ec" stroke-width="2"/><path d="M-6-3q2-4 6-5" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>'
+      : '<svg width="30" height="34" viewBox="-14 -23 34 38" aria-hidden="true"><circle r="11" fill="none" stroke="#cfe0ec" stroke-width="2" stroke-dasharray="4 3.5"/></svg>';
   }
 
   render() {
-    const { word, dir, options } = this.q, en = dir !== 'tr-to-en', mult = this.multiplier();
+    const { word, dir, options } = this.q, en = dir !== 'tr-to-en';
     const ask = dir === 'syn' ? 'Eş anlamlısı hangisi?' : en ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
     if (!this.frame(1, `
-      <div class="mq-up">${this._topHtml()}
-        <div class="mq-word">
-          <h1 id="ta-word" ${en ? 'lang="en"' : ''}>${trHtml(en ? word.en : askTr(word))}</h1>
-          <div class="mq-ask"><span>${ask}</span><span class="ta-mult" id="ta-mult">${mult > 1 ? `${mult} kat puan` : ''}</span></div>
-        </div>
+      <div class="mq-up"><div class="mq-top">${this.exitHtml()}${this._livesHtml()}</div>
+        <b class="ta-sec" id="ta-sec" aria-hidden="true"></b><p class="ta-kimde" id="ta-kimde"></p>
+        <div class="mq-word ta-tag" id="ta-tag"><h1 id="ta-word" ${en ? 'lang="en"' : ''}>${trHtml(en ? word.en : askTr(word))}</h1><p class="${dir === 'syn' ? 'ta-ask' : 'mq-sr'}">${ask}</p></div>
       </div>
       <div class="mq-opts" id="ta-options">
         ${options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${dir === 'en-to-tr' ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}
       </div>`)) return;
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
+    BombRoom.give(null);
+    BombRoom.state('oyun');
+    this.updateClock();
     this.fit();
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play') this.fit(); });
     updateGameScore(this.score);
-    this.updateClock();
   }
 
-  // Kazanılan / kaybedilen süre yazısı soru değişse de kısa süre görünür kalır
-  _deltaText() { return this.delta && Date.now() < this.delta.until ? this.delta.text : ''; }
-  flashDelta(text) {
-    this.delta = { text, until: Date.now() + 1400 };
-    const paint = () => { const el = document.getElementById('ta-delta'); if (el) el.textContent = this._deltaText(); };
-    paint();
-    this._later(paint, 1450);
+  // Yazılar sığana kadar küçülür (şıklar, sonra etiket), sahne kalan yere oturur; hiçbir yazı kesilmez
+  fit() {
+    const root = this.root, up = root && root.querySelector('.mq-up');
+    if (!up) return;
+    const low = root.querySelector('.mq-opts, .mq-why'), tag = root.querySelector('.ta-tag'), hole = root.querySelector('.ta-delik'), h = up.querySelector('h1');
+    if (low) {
+      low.style.fontSize = '';
+      let t = parseFloat(getComputedStyle(low).fontSize);
+      while (low.scrollHeight > low.clientHeight + 1 && t > 15) low.style.fontSize = `${--t}px`;
+    }
+    if (this.phase === 'over' || this.phase === 'select') { BombRoom.fit(up, 330, 230); return; }
+    BombRoom.fit(up);
+    const H = up.clientHeight, k = BombRoom.k, n = h ? h.textContent.length : 0;
+    if (tag) {
+      const cap = H < 260 ? H - 24 : H * .5, w = Math.min(up.clientWidth - 24, (n > 34 ? 330 : 226) * k);
+      tag.style.width = `${w}px`;
+      let f = h.lang ? 40 * Math.min(1.25, k) : n > 60 ? 21 : n > 28 ? 25 : 30;
+      h.style.fontSize = `${f}px`;
+      while ((h.scrollWidth > h.clientWidth + 1 || tag.scrollHeight > cap) && f > 15) h.style.fontSize = `${--f}px`;
+      tag.style.maxHeight = `${cap}px`;
+      tag.style.bottom = `${Math.max(10, (466 - BombRoom.BY) * k - tag.offsetHeight / 2)}px`;
+      BombRoom.hands(w);
+      // Sayaç, ortadaki arkadaşın başının üstünde kalır
+      up.style.setProperty('--bas', `${Math.max(30, (126 - BombRoom.y0) * k - 8)}px`);
+    }
+    if (hole) {
+      const w = 176 * BombRoom.pk;
+      hole.style.width = `${w}px`; hole.style.height = `${w * .72}px`;
+      let f = 46 * Math.min(1.2, BombRoom.pk);
+      h.style.fontSize = `${f}px`;
+      while ((h.scrollWidth > h.clientWidth + 1 || h.offsetHeight > w * .72) && f > 14) h.style.fontSize = `${--f}px`;
+    }
   }
 
   answer(i) {
     if (!this.q || this.q.locked || this.phase !== 'play' || !this.q.options[i] || document.hidden) return;
-    if (this.timeLeftMs() <= 0) { this._timeUp(); return; }
+    const left = this.timeLeftMs();
+    if (left <= 0) { this._timeUp(); return; }
     this.q.locked = true;
     const { word, dir, options } = this.q;
     const key = WordProgress.key(word);
     this._mark(i);
     if (!options[i].correct) { this._miss(options[i]); return; }
-    this.combo++;
-    this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.correctCount++;
-    this.score += 10 * this.multiplier();
-    this.say('Doğru');
     if (this.missed.has(key)) this.fixed.add(key);
     // Bu turda kaçırılmış kelimenin cevabı az önce görüldü: hafızayı ilerletmez
     WordStore.recordSuccess(word.id, 'time-attack', this.missed.has(key) ? 'practice' : dir === 'tr-to-en' ? 'recall' : 'recognition');
-    if (this.can) this.pauseClock();
-    else if (this.combo % 5 === 0) { this.addTime(2000); this.flashDelta('+2 sn'); }
-    const sc = document.getElementById('ta-score');
-    if (sc) sc.textContent = this.score;
     updateGameScore(this.score);
-    this._later(() => this.nextQuestion(), 260);
+    this._pass(left <= TimeAttackGame.PASS);
+  }
+
+  // Bomba arkadaşa geçer; fitil bitmek üzereyse onun elinde patlar ve yeni bomba yanar
+  _pass(blast) {
+    this.pauseClock();
+    const next = [0, 1, 2].filter(i => i !== this.friend);
+    this.friend = next[Math.floor(Math.random() * next.length)];
+    const at = BombRoom.FRIENDS[this.friend].at, note = document.getElementById('ta-kimde');
+    if (blast) this.blasts++;
+    BombRoom.give(this.friend, blast);
+    this.root.querySelector('.mq-up').classList.add('gitti');
+    if (note) note.innerHTML = blast ? `${at} patladı` : `${this.icon('ok')}${at}`;
+    this.say(`Doğru. ${at}${blast ? ' patladı' : ''}`);
+    this._later(() => {
+      if (this.phase !== 'play') return;
+      if (this.correctCount >= TimeAttackGame.LIMIT) { this.finish(); return; }
+      if (blast) this._light();
+      else if (!document.hidden) this.resumeClock();
+      else this.autoPaused = true;
+      this.nextQuestion();
+    }, blast ? TimeAttackGame.GO_BLAST : TimeAttackGame.GO);
   }
 
   _mark(i) {
@@ -7641,53 +7795,47 @@ class TimeAttackGame extends MqScreen {
     });
   }
 
-  // chosen: seçilen yanlış şık; 3 canlı turda süre dolduysa null
+  // chosen: seçilen yanlış şık; fitil bittiyse null
   _miss(chosen) {
     const { word, dir } = this.q;
     const key = WordProgress.key(word);
-    this.combo = 0;
-    this.wrongCount++;
-    if (!this.missed.has(key)) {
-      this.missed.set(key, word);
-      WordStore.recordMistake(word.id, 'time-attack', dir === 'tr-to-en' ? 'recall' : 'recognition'); // turda kelime başına 1 kez
-      if (chosen && dir !== 'syn') Confused.add(word, chosen.word);
+    this.q.short = !chosen && this.q.from < TimeAttackGame.FAIR;   // okumaya süre yetmedi
+    if (!this.q.short) {
+      this.wrongCount++;
+      if (!this.missed.has(key)) {
+        this.missed.set(key, word);
+        WordStore.recordMistake(word.id, 'time-attack', dir === 'tr-to-en' ? 'recall' : 'recognition'); // turda kelime başına 1 kez
+        if (chosen && dir !== 'syn') Confused.add(word, chosen.word);
+      }
     }
     // Kaçan kelime önce 3, sonra 8 soru sonra gelir; üçüncü yanlışta bu turda yeniden araya girmez
     const n = this.tries.get(key) || 0;
     this.tries.set(key, n + 1);
     if (n < 2) this.retryQueue.push({ word, dueAt: this.asked + (n ? 8 : 3) });
-    this.pauseClock();                       // öğrenme anı: "Devam" denene kadar sayaç durur
-    if (this.can) { this.lives--; }
-    else { this.addTime(-3000); this.flashDelta('−3 sn'); }   // önce durdur: son 3 sn'de de açıklama görünsün
+    this.pauseClock();                       // öğrenme anı: "Devam" denene kadar yeni fitil yanmaz
+    this.lives--;
     this._later(() => this._explain(chosen), 550);
   }
 
-  _over() { return this.can ? this.lives <= 0 : this.timeLeftMs() <= 0; }
-
   _explain(chosen) {
     if (!this.q || this.phase !== 'play') return;
-    const { word, syn } = this.q, cw = chosen && chosen.word, last = this._over();
-    const note = this.can
-      ? (last ? 'Canınız bitti.' : `${this.lives} canınız kaldı.`)
-      : (last ? 'Süre bitti, bu son soruydu.' : 'Süre durdu.');
+    const { word, syn, short } = this.q, cw = chosen && chosen.word, last = this.lives <= 0;
+    const note = last ? 'Üç bomba da patladı.' : `${this.lives} bomba kaldı.`;
+    this.awaitingContinue = true;
     this.frame(1, `
-      <div class="mq-up">${this._topHtml()}
-        <div class="mq-word">
-          <p class="mq-over">Doğrusu</p>
-          <div class="mn-card kr" data-level="${WkCard.color(word)}"><div class="mq-line"><h1 lang="en">${escapeHtml(word.en)}</h1><button type="button" class="mq-round" id="ta-listen" aria-label="Dinle">${this.icon('sound')}</button></div>
-          <div class="mq-right">${syn ? `<span lang="en">${escapeHtml(syn.correct)}</span>` : Meanings.html(word.tr)}</div></div>
-        </div>
-      </div>
+      <div class="mq-up"><div class="mq-top">${this.exitHtml()}${this._livesHtml()}</div>
+        <div class="ta-delik"><h1 lang="en">${escapeHtml(word.en)}</h1></div></div>
       <div class="mq-why kr" data-level="${WkCard.color(word)}" id="ta-explain">
+        <div class="mn-card kr" data-level="${WkCard.color(word)}"><div class="ta-anlam"><div class="mq-right">${syn ? `<span lang="en">${escapeHtml(syn.correct)}</span>` : Meanings.html(word.tr)}</div><button type="button" class="mq-round" id="ta-listen" aria-label="Dinle">${this.icon('sound')}</button></div></div>
         ${syn ? `<p>${trHtml(synonymExplainText(syn))}</p>` : ''}
-        ${chosen ? `<div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>` : '<p><strong>Süre doldu.</strong></p>'}
+        ${chosen ? `<div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>`
+        : `<p><strong>Fitil bitti.</strong>${short ? ' Bu kelimeye süreniz yetmedi, yanlış sayılmadı.' : ''}</p>`}
         <p class="ta-note">${note}${last ? '' : ' Bu kelime birazdan yine sorulacak.'}</p>
       </div>
       <button type="button" class="mq-main" id="ta-continue">${last ? 'Sonucu gör' : 'Devam'}</button>`);
+    BombRoom.state('patladi');
     this.fit();
-    this.updateClock();
-    this.awaitingContinue = true;
-    this.say(`${chosen ? 'Yanlış' : 'Süre doldu'}. Doğrusu: ${word.en}, ${syn ? syn.correct : word.tr}. ${note}`);
+    this.say(`${chosen ? 'Yanlış' : 'Fitil bitti'}. Doğrusu: ${word.en}, ${syn ? syn.correct : word.tr}. ${note}`);
     this.on('ta-listen', () => AudioService.speak(word.en));
     this.on('ta-continue', () => this._continue());
     document.getElementById('ta-continue').focus({ preventScroll: true });
@@ -7696,8 +7844,9 @@ class TimeAttackGame extends MqScreen {
   _continue() {
     if (!this.awaitingContinue || this.phase !== 'play') return;
     this.awaitingContinue = false;
-    if (this._over()) { this.finish(); return; }
-    if (!this.can) this.resumeClock();     // 3 canlı turda süreyi yeni soru başlatır
+    if (this.lives <= 0) { this.finish(); return; }
+    BombRoom.phase(1);
+    this._light();
     this.nextQuestion();
   }
 
@@ -7731,7 +7880,7 @@ class TimeAttackGame extends MqScreen {
       best[this.bestKey()] = this.score;
       try { localStorage.setItem(TimeAttackGame.BEST_KEY, JSON.stringify(best)); } catch (e) { /* yoksay */ }
     }
-    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('time-attack', this.score, []); } catch (e) { /* yoksay */ }
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('time-attack', this.score * 10, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
     return this.saved;
   }
@@ -7743,26 +7892,26 @@ class TimeAttackGame extends MqScreen {
     this.awaitingContinue = false;
     clearInterval(this.tick);
     this._clearTimers();
-    this.water(0);
     const { prev, isRecord } = this._save();
     const missed = Array.from(this.missed.values());
-    const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${prev} puandı` : 'İlk rekorunuz') : prev ? `Rekorunuz ${prev} puan` : '';
+    const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${prev} idi.` : 'İlk rekorunuz.') : prev ? `Rekorunuz ${prev}.` : '';
     if (!this.frame(1, `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.can ? 'Tur bitti' : 'Süre doldu'}</h1></div>
-        <div class="mq-word"><p class="mq-big">${this.score}<small> puan</small></p>
-          <p class="mq-sum">${record ? record + '<br>' : ''}${this.correctCount} doğru, ${this.wrongCount} ${this.can ? 'kaçan' : 'yanlış'}${this.maxCombo > 1 ? `<br>En uzun seri ${this.maxCombo}` : ''}</p></div>
-      </div>
+      <div class="mq-up ta-kisa"><div class="mq-top">${this.exitHtml()}</div></div>
       <div class="mq-page">
+        <h1 class="ta-ad">${this.score ? `${this.score} kez elden ele` : 'Tur bitti'}</h1>
+        <p class="mq-note">${[record, this.blasts ? `${this.blasts} bomba arkadaşlarınızın elinde patladı.` : ''].filter(Boolean).join(' ')}</p>
         ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? '<small>Sonra doğru bildiniz</small>' : ''}</div>
-            <button type="button" class="mq-round ta-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}`
-        : this.correctCount ? '<p class="mq-note">Hepsini bildiniz.</p>' : ''}
-        <button type="button" class="ta-link" id="ta-change">Süreyi ya da türü değiştir</button>
+            <button type="button" class="mq-round ta-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
+        <button type="button" class="ta-link" id="ta-change">Fitili değiştir</button>
       </div>
       ${endFoot({ missed: missed.length, study: 'ta-study', home: 'ta-home', again: 'ta-replay', label: 'Yeniden oyna' })}`)) return;
+    BombRoom.give(null);
+    BombRoom.state('son');
+    this.fit();
     this.on('ta-home', () => closeGame());
     this.root.querySelectorAll('.ta-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
-    this.on('ta-replay', () => this.countdown(this.duration));
+    this.on('ta-replay', () => this.startRound());
     this.on('ta-change', () => this.renderSetup());
     this.on('ta-study', () => {
       this.destroy();
@@ -7777,6 +7926,7 @@ class TimeAttackGame extends MqScreen {
     clearInterval(this.tick);
     this._clearTimers();
     window.removeEventListener('keydown', this.keyHandler);
+    window.removeEventListener('resize', this.resizeHandler);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
   }
 }

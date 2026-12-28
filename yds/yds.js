@@ -439,7 +439,7 @@ const YdsTab = {
   },
   // [oyun, ad, simge, gereken en az kelime, ana sayfadaki kısa ad]
   GAMES: [['flashcards', 'Kelime Kartları', 'layers', 1, 'Kartlar'], ['multiple-choice', 'Çoktan Seçmeli', 'list-checks', 4, 'Şıklar'], ['fill-blanks', 'Boşluk Doldurma', 'text-cursor-input', 4, 'Boşluk'],
-    ['matching', 'Kelime Ağacı', 'tree-deciduous', 6, 'Ağaç'], ['time-attack', 'Zamana Karşı', 'hourglass', 4, 'Süre']],
+    ['matching', 'Kelime Ağacı', 'tree-deciduous', 6, 'Ağaç'], ['time-attack', 'İnfilak', 'bomb', 4, 'İnfilak']],
   // Dişli → "Kendi seçtiğim kelimelerle": gün dışında kelime seçerek oynama
   gamesHtml() {
     this.build();

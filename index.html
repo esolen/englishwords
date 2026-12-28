@@ -23,9 +23,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <!-- Simgeler ve Tailwind sınıfları: tests/araclar/stil-uret.js üretir, dışarıdan indirilmez -->
-  <script src="vendor/ikonlar.js?v=12.1"></script>
+  <script src="vendor/ikonlar.js?v=12.2"></script>
   <!-- Yerel Stiller (Cache Busting v=2.0) -->
-  <link rel="stylesheet" href="style.css?v=13.2">
+  <link rel="stylesheet" href="style.css?v=14.0">
   <link rel="stylesheet" href="yds/yds.css?v=2.2">
   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
   <link rel="stylesheet" href="vendor/tailwind.css?v=12.1">
@@ -113,7 +113,7 @@
               <button type="button" class="hs-item" id="hs-review"><i data-lucide="repeat" aria-hidden="true"></i><span class="hs-t"><b>Günlük Tekrar</b><small id="hs-review-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-lesson"><i data-lucide="mountain" aria-hidden="true"></i><span class="hs-t"><b>Kolaydan Zora</b><small><span id="user-current-level-badge">Seviye 1</span><span id="hs-lesson-tail">, sıradaki 10 kelime</span></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-cards"><i data-lucide="layers" aria-hidden="true"></i><span class="hs-t"><b>Kelime Kartları</b><small id="hs-cards-sub"></small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
-              <button type="button" class="hs-item" id="hs-quick"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><b>Zamana Karşı</b><small>Kısa bir oyunla pekiştirin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
+              <button type="button" class="hs-item" id="hs-quick"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><b>İnfilak</b><small>Kısa bir oyunla pekiştirin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
               <button type="button" class="hs-item" id="hs-find-level"><i data-lucide="gauge" aria-hidden="true"></i><span class="hs-t"><b>Seviyemi bul</b><small>Kolay kelimelerle vakit kaybetmeyin</small></span><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button>
             </div>
             <button type="button" class="hs-pool" id="hs-pool-note" aria-haspopup="dialog"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="hs-pool-note-text">Bütün kelimelerim</span><b>Değiştir</b></button>
@@ -145,7 +145,7 @@
           <h2 class="hs-h">Oyna</h2>
           <div class="hs-games">
             <div class="game-card hs-card" data-game="matching"><button type="button" class="hs-tile"><i data-lucide="tree-deciduous" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Kelime Ağacı</span><small>Kelimeyle anlamını eşleştirin</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
-            <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><i data-lucide="hourglass" aria-hidden="true"></i><span class="hs-t"><span class="game-name">Zamana Karşı</span><small>Süreyle ya da 3 canla yarışın</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
+            <div class="game-card hs-card" data-game="time-attack"><button type="button" class="hs-tile"><i data-lucide="bomb" aria-hidden="true"></i><span class="hs-t"><span class="game-name">İnfilak</span><small>Patlamadan elinizden çıkarın</small></span><i data-lucide="grip-vertical" class="hs-grip" aria-hidden="true"></i><i data-lucide="chevron-right" class="hs-chev" aria-hidden="true"></i></button></div>
           </div>
           </div>
         </div>
@@ -288,8 +288,8 @@
   <div id="toast-container"></div>
 
   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
-  <script src="app.js?v=14.1"></script>
+  <script src="app.js?v=15.0"></script>
   <!-- YDS sekmesi: ayrı durur, bkz. yds/OKU.md -->
-  <script src="yds/yds.js?v=4.16"></script>
+  <script src="yds/yds.js?v=4.17"></script>
 </body>
 </html>

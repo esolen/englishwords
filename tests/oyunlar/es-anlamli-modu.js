@@ -51,11 +51,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   const note=await p.textContent('#quiz-syn-note'); ok(note&&/≈/.test(note)&&/=/.test(note),'yanlışta açıklama: eş anlamlı + anlamlar',note);
   await p.screenshot({path:OUT+'syn_mc_wrong.png'});
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
-  // Zamana Karşı
+  // İnfilak
   await p.evaluate(()=>launchGame('time-attack')); await p.waitForTimeout(500);
-  ok(!!(await p.$('#ta-syn-note')),'Zamana Karşı: eş anlamlı modu yazılır');
-  await p.click('.ta-dur[data-duration="30"]'); await p.click('#ta-start'); await p.waitForTimeout(2600);
-  ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'Zamana Karşı eş anlamlı sorar');
+  ok(!!(await p.$('#ta-syn-note')),'İnfilak: eş anlamlı modu yazılır');
+  await p.click('.ta-dur[data-duration="30"]'); await p.click('#ta-start'); await p.waitForTimeout(600);
+  ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'İnfilak eş anlamlı sorar');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Günlük Tekrar
   await p.evaluate(()=>launchGame('review-center')); await p.waitForTimeout(450); await p.click('#review-start-btn'); await p.waitForTimeout(500);

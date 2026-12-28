@@ -15,7 +15,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
   - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D).
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
-  - `TimeAttackGame` (`time-attack`, Zamana Karşı, geliştirilmiş) — aşağıya bakın.
+  - `TimeAttackGame` (`time-attack`, İnfilak) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
 - `api/lessons/index.js` — GET `?overview=1` (seviye haritası) / `?level=N` (10 kelime); POST `complete` / `reset`.
 - `api/_levels.js` + `api/_levels.json` — kelime zorluk seviyesinin TEK KAYNAĞI (aşağıda "Zorluk seviyeleri").
@@ -49,7 +49,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
   (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (ders, İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
 - Kaldırılan oyunlar geri EKLENMEZ: Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası, Kelime Çarkı** (`word-wheel`)
-  (bombanın "3 can" fikri Zamana Karşı'da yaşar). Eski kayıtlar (`word_arena_best_v1`, `night_courier_best_v1`, sunucudaki skorlar, kelime ilerlemesi) SİLİNMEZ.
+  (bomba, kullanıcının isteğiyle İnfilak'ta elden ele olarak yaşar; ayrı oyun olarak dönmez). Eski kayıtlar (`word_arena_best_v1`, `night_courier_best_v1`, sunucudaki skorlar, kelime ilerlemesi) SİLİNMEZ.
 - Seviye ilerlemesi yalnızca sunucu `leveled_up` döndüğünde (ilgili seviyenin TÜM kelimeleri
   tamamlanınca) yükselir; başarılı ama eksik testte aynı seviyede sonraki 10 kelime gelir.
 - Test/quiz sırası Fisher-Yates ile karıştırılır; şık sırası da her soruda karışır.
@@ -244,7 +244,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   "Seviyemi bul" (`#hs-find-level`) seviyesi ölçülmemiş kullanıcıda ikinci iş olarak ilk ders bitene kadar kalır (`lesson_done_v1_<uid>`; en çok 100 kelimeye dek). Test: `ilk-gun`.
   50'den çok birikmiş tekrar sayıyla yazılmaz (`WordProgress.dueText`: "50+", "Tekrar zamanı geldi"): borç gibi görünmesin.
   Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
-- Ana iş `.hs-hero` panelindedir (kullanıcı eski hâli "çok sade" buldu): üstte o işin GERÇEK kelimelerinden üç küçük kart (`renderFan`, kısa ve kolay olanlar), altta günün yeni kelime çubuğu (`#hs-day`; `#hs-goal` Ben'deki ayardır). 20 kelimeden önce Zamana Karşı önerilmez.
+- Ana iş `.hs-hero` panelindedir (kullanıcı eski hâli "çok sade" buldu): üstte o işin GERÇEK kelimelerinden üç küçük kart (`renderFan`, kısa ve kolay olanlar), altta günün yeni kelime çubuğu (`#hs-day`; `#hs-goal` Ben'deki ayardır). 20 kelimeden önce İnfilak önerilmez.
 - Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Sözlük'ün kuralları kendi bölümündedir. Ben yalnızca ayardır: seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
@@ -376,7 +376,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Kademeli öğrenme (kullanıcı isteği: düşük seviyede adım adım).** Dört kural, hepsi `LevelFocus`'ta:
   1. *Sıra:* seviye içinde de kolaydan zora (`w.ease`, `api/_ease.json`), 25'lik oynama payıyla (`WINDOW`). İlk kelimeler elle seçildi (water, house, go…).
   2. *Üst seviye:* 1. seviyedeyken üst seviyenin payı `0,3 × (görülen seviye-1 kelimesi / hepsi)`; başta sıfır (`mix`).
-  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. Zamana Karşı en az 20 görülmüş
+  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. İnfilak en az 20 görülmüş
      kelime varsa yalnızca onları sorar; Günlük Tekrar az önce çalışılanla şişirilmez, kısa kalır. Görülmüş yetmezse yeni gelir (tur eksik kalmaz). Filtre / kapsam açıkken bu kurallar yoktur.
   4. *Destek (`rung`):* 1 = ilk 100 kelime (derste cümle sorulmaz, üç sorunun ikisi EN→TR), 2 = seviye 1-2 (cümle, Türkçesi yanında), 3 = desteksiz. Boşluk Doldurma'da kendiliğinden açılan Türkçe,
      kelime "Biliyor" olunca kalkar (yoksa `context` hiç kazanılmaz). Kart cümlesinin Türkçesi 1-2'de açık gelir.
@@ -539,22 +539,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Boşluk Doldurma'da cümlesi olmayan kelime TR→EN hatırlama sorusudur (tüm anlamlar gösterilir); harf sayısı ipucu cevabı ele
   verdiği için kaldırıldı. Eski anlamsız şablon cümleler ("I always cherish my ___") geri eklenmemeli.
 
-## Zamana Karşı (`time-attack`, `.ta`, 2D)
+## İnfilak (`time-attack`, `TimeAttackGame` + `BombRoom`, `.ta`, 2D)
 
-- Tam ekran, Çoktan Seçmeli ile aynı çerçeve: ortak sınıf `MqScreen` (`frame`, `fit`, `icon`, `on`, `say`), stiller `.mq-*`. 3D, kırmızı/yeşil, desen, dalga YOK.
-- **Kalan süre = arkadaki su seviyesi** (`#ta-water`, `water(oran)`); sayı her zaman üstte yazar, son 10 sn'de (3 canla: 3 sn) sayı beyaz kutuya girer. Su `this.back` ile
-  çerçevede kalıcıdır, soru değişince yeniden kurulmaz. `.ta .mq-in` `z-index: 1` kalmalı, yoksa telefonda su yazıları örter.
-- Seçim ekranı: tür (`time_attack_mode_v1`), süre (`time_attack_sec_v1`), sonra "Başla". Türler: **Süreyle** (`sure`) ve **3 canla** (`can`; kaldırılan Kelime Bombası'nın yerine). Tanınmayan eski değer `sure` sayılır.
-- **3 canla:** soru başına 10/15/20/25 sn, her soruda dolu başlar (`_refill`). Yanlışta ya da süre dolunca (`_timeUp`) bir can gider, açıklama ve "Devam" aynıdır; can bitince tur biter. +2 / −3 sn yoktur, doğrudan sonra
-  süre durur. Süre dolması `Confused`'a yazılmaz. Rekor aynı kayıtta `can15` gibi ayrı anahtarla durur. Test: `tests/oyunlar/zamana-karsi-can.js`.
-- 30/60/90/120 sn + 3-2-1; sayaç `Date.now()` bazlı (`endTime`), `setInterval` ile saniye düşürülmez.
-- Kelimeler `WordProgress.order(uniqueWords(...))`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`).
-- Seri çarpanı `1 + floor(seri/3)` (en çok 4 kat), her 5'li seride +2 sn. Yanlış: −3 sn, sayaç durur, 0,55 sn sonra `_explain()` (tüm anlamlar + seçilen yanlış kelimenin anlamı)
-  **"Devam" denene kadar** kalır; kelime 3, sonra 8 soru sonra tekrar (`practice`), üçüncü yanlışta bu turda araya girmez; iki tekrar arka arkaya gelmez (`pickWord`; yoksa çok yanlışta tur 4 kelimeye sıkışıyordu). Sıra önemli: önce `pauseClock()`, sonra `addTime(-3000)`; tersi olursa son 3 saniyede açıklama görünmeden tur biter.
-- Yanlış kelime turda yalnızca 1 kez `recordMistake` edilir. Rekor `time_attack_best_v1`; skor/rekor `_save()` ile bir kez, yarıda çıkılırsa da yazılır. Bitişte "Kaçırdıklarımı çalış" →
-  `new ReviewCenterGame(missed)`. 1-4 tuşları şık seçer; `e.repeat` yok sayılır. Sekme arka plana geçince süre durur.
+- Zamana Karşı'nın yerine geçti (kullanıcı kararı: "Kelime Bombası'nı elden ele olarak yeniden tasarla", adını da kullanıcı seçti). Kimliği `time-attack` kalır; eski puan kayıtları (`time_attack_best_v1` içinde `60`, `can15`…) SİLİNMEZ.
+- **Doğru cevap fitili SÖNDÜRMEZ:** bomba arkadaşa geçer (`_pass`, 0,42 sn, fitil o arada bekler), kaldığı yerden yanarak yeni kelimeyle geri gelir. Kablo / ip kesme eklemeyin (kullanıcı reddetti).
+- Son 4 saniyede (`PASS`) bilinirse bomba arkadaşta patlar: hak gitmez, yeni fitil %8 kısalır (en az 8 sn). Yanlışta ya da fitil bitince sizde patlar; üç bombada ya da 60 doğruda (`LIMIT`) tur biter.
+- Fitil: Kısa 12 / Orta 20 / Uzun 30 sn / Sürpriz (12-28, sayı yalnızca son 5 sn'de), `time_attack_sec_v1.bomba`. Tür seçimi yoktur, Başla beklemeden açar. Skor = kaç kez elden ele; rekor `bomba20` gibi anahtarla.
+- Gerilim `data-p` ile (1 sakin, 2 tedirgin, 3 patlamak üzere): oda kararır, ışık alevi izler, bomba büyür ve çatlar, arkadaşlar korkar. **Kelime etiketi ve şıklar yerinden oynamaz, renkleri değişmez.** Ses yok, ekran sarsılmaz. Şık şeritlerinin rengi sıraya bağlı süstür.
+- Yanlışta fitil durur, 0,55 sn sonra `_explain()`: anlamların tamamı + seçilenin anlamı, **"Devam" beklenir**; kelime 3, sonra 8 soru sonra tekrar (`practice`, en çok 2, arka arkaya gelmez). Turda kelime başına bir `recordMistake`; fitil bitişi `Confused`'a yazılmaz.
+  Kelime geldiğinde fitil 6 sn'den (`FAIR`) azsa süre dolması YANLIŞ SAYILMAZ, kelime yine sorulur.
+- Sahne `BombRoom` tek çerçevedir (`this.back`), soru değişince yeniden kurulmaz; `fit()` önce şıkları, sonra etiketi küçültür, sahne kalan yere oturur. Düzene dokununca gerçek listenin tamamını birkaç ekran boyunda ölçün.
+- Kelimeler `WordProgress.order(uniqueWords(...))`; "Biliyor"+ kelimelerde %50 TR→EN (`recall`), diğerleri EN→TR (`recognition`). Uygulama arkaya geçince fitil durur; `e.repeat` yok sayılır. Bitişte "Kaçırdıklarımı çalış" → `new ReviewCenterGame(missed)`.
 - `uniqueWords(list)`: aynı İngilizce kelimenin iki kaydı (kütüphane + kendi) turda bir kez sorulsun; oyun havuzlarında kullanın.
-- Test: `tests/oyunlar/zamana-karsi.js`.
+- Test: `tests/oyunlar/infilak.js`.
 
 ## Kelime Kartları (`flashcards`, "kelimenin dalları", `.kd-*` + `.wk-*`)
 
@@ -706,7 +703,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
 - Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
   Altı bölümde menü yazısı 12-13 pikseldir ve sütunlar yazıya göre genişler (`yds.css`); 320 pikselde de sığmalıdır.
-- **Ekran (kullanıcı onayladı; sade kalsın, kaydırmadan sığsın):** üstte "Sınava N gün" ve dişli; gün paneli (`panelHtml`: ‹ gün ›, çubuk, "N öğrenildi / Kalan M", parça seçimi, TEK sarı düğme); "Pekiştirin" (Kartlar, Şıklar, Boşluk, Ağaç, Süre);
+- **Ekran (kullanıcı onayladı; sade kalsın, kaydırmadan sığsın):** üstte "Sınava N gün" ve dişli; gün paneli (`panelHtml`: ‹ gün ›, çubuk, "N öğrenildi / Kalan M", parça seçimi, TEK sarı düğme); "Pekiştirin" (Kartlar, Şıklar, Boşluk, Ağaç, İnfilak);
   "Sınava hazırlanın" (Paragraf, Deneme, Quiz). Geri kalan her şey dişlinin penceresindedir (`#yds-sheet`, `sheet(view)`: info / days / day / grid / play / pick / exam / how). Üstte sekme, beyaz kart, adım listesi ve yeni sayı kutusu EKLEMEYİN (hepsi reddedildi). Ekranda "eleme" değil "ayırma" yazar.
 - **Gün:** N. gün = yüklenen listenin N. yüzlüğü (`dayWords`); sıra karıştırılmaz, seviye atlatılmaz. Gün takvimden bağımsızdır: çalışılan gün `s:gun` (`cur`), yalnızca bakılan gün `view`. Bakmak planı değiştirmez, o günden parça başlatmak ya da sürdürmek değiştirir. Atlanan gün kaybolmaz (`nextDay` sonda ona döner).
   Uygulama günlük sayıyı dayatmaz: hedef dolunca durma ve "100 bekleyen varsa yeni gün açılmaz" kuralı kaldırıldı; hedef ve öneri dişlidedir. Yanlış "Biliyorum" plandaki günde düzeltilir (`fix`). Bölüm başlıkları (`PARTS`) yalnızca 11.287 kelimelik listede yazar; liste değişirse güncellenir.
