@@ -61,6 +61,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   await wait(300); await tap(nextXY); await wait(900);
   const undo=await mid('#prev-card-btn'), i0=(await st()).i;
   await twice(undo,200); await wait(600); s=await st(); ok(s.i===i0-1&&!s.f,'kartlar: geri düğmesine çift dokunuş tek adım',s);
+    { const i1=(await st()).i, at=await mid('#mark-known-btn'); for(let k=0;k<4;k++){ await tap(at); await wait(300); } await wait(450); s=await st(); ok(s.i===i1+4,'kartlar: oka 0,3 sn arayla dört basış dört kart geçer',[i1,s]); for(let k=0;k<4;k++){ await tap(await mid('#prev-card-btn')); await wait(300); } await wait(450); }
   // klavye beklemez; kaydırma etkilenmez
   await flashStart(); await p.keyboard.press(' '); await p.keyboard.press('ArrowRight'); await wait(700);
   s=await st(); ok(s.i===1&&s.n===1,'kartlar: klavye hemen çalışır',s);

@@ -85,7 +85,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
 
-- Dokunulan bölüm değişince 400 ms içindeki parmak/fare `click`'i sayılmaz (klavye, ekran okuyucu, kaydırma etkilenmez). Kartlar ve `MqScreen.frame` kendisi kurar; frame dışında altına yeni düğme getiren yer `TapGuard.arm(el)` çağırır, yeri değişmeyen çıkış düğmesi `data-tap-free` taşır.
+- Dokunulan bölüm değişince 400 ms içindeki parmak/fare `click`'i sayılmaz (klavye, ekran okuyucu, kaydırma etkilenmez). Kartlar ve `MqScreen.frame` kendisi kurar; frame dışında altına yeni düğme getiren yer `TapGuard.arm(el)` çağırır, yeri değişmeyen çıkış düğmesi `data-tap-free`, art arda basılan kart okları `data-tap-fast` (250 ms) taşır: 400 ms hızlı geçişte her ikinci basışı yutuyordu.
 - Test: `tests/oyunlar/cift-dokunus.js`. Testlerde `element.click()` beklemez; gerçek `click()`/`tap` yeni ekranda 400 ms bekler.
 
 ## Pencereler ve bildirimler

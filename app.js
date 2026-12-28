@@ -2273,7 +2273,9 @@ const TapGuard = {
   release(el) { if (el) el.tapGuardAt = 0; },
   blocks(e) {
     if (e.target.closest && e.target.closest('[data-tap-free]')) return false;
-    for (let n = e.target; n; n = n.parentNode) if (n.tapGuardAt && e.timeStamp - n.tapGuardAt < TAP_GUARD_MS) return true;
+    // Art arda basılan düğme (kart okları): çift dokunuşu yine tek sayar, hızlı geçişi yutmaz
+    const ms = e.target.closest && e.target.closest('[data-tap-fast]') ? 250 : TAP_GUARD_MS;
+    for (let n = e.target; n; n = n.parentNode) if (n.tapGuardAt && e.timeStamp - n.tapGuardAt < ms) return true;
     return false;
   }
 };
@@ -3037,8 +3039,8 @@ class FlashcardsGame {
     const fav = WordStore.isInStudyList(entry.word.en), had = document.activeElement && foot.contains(document.activeElement) ? document.activeElement.id : '';
     foot.classList.add('kd-foot');
     foot.innerHTML = `
-      <button type="button" id="prev-card-btn" class="kd-arrow" aria-label="Önceki kart" title="Önceki kart (←)" ${this.currentIndex ? '' : 'disabled'}>${this.icon('left')}</button>
-      <button type="button" id="mark-known-btn" class="kd-arrow" aria-label="Sıradaki kart" title="Sıradaki (→)">${this.icon('right')}</button>
+      <button type="button" id="prev-card-btn" class="kd-arrow" data-tap-fast aria-label="Önceki kart" title="Önceki kart (←)" ${this.currentIndex ? '' : 'disabled'}>${this.icon('left')}</button>
+      <button type="button" id="mark-known-btn" class="kd-arrow" data-tap-fast aria-label="Sıradaki kart" title="Sıradaki (→)">${this.icon('right')}</button>
       ${this.isFlipped
         ? `<button type="button" id="fc-sent-btn" class="wk-dark" aria-pressed="${this.view === 'sent'}" ${entry.sentence ? '' : 'disabled'}>${this.view === 'sent' ? 'Cümleyi gizle' : 'Cümlede gör'}</button>`
         : ''}
