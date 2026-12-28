@@ -424,15 +424,16 @@ const YdsTab = {
   textOf(no) { return (this.texts && this.texts.gun[no]) || null; },
   // Kutunun altındaki yazı: hazır olmayan "Hazırlanıyor", çözülen günün en iyi sonucu
   examNote(ad, no) {
-    const t = ad === 'Paragraf' && this.textOf(no);
+    const t = ad !== 'Quiz' && this.textOf(no);
     if (!t) return 'Hazırlanıyor';
-    const best = Store.get('s:par:' + no);
-    return typeof best === 'number' ? `${best} / ${t.q.length}` : `${t.q.length} soru`;
+    const exam = ad === 'Deneme', best = Store.get((exam ? 's:den:' : 's:par:') + no), n = t.q.length + (exam ? YdsExamGame.WORDS : 0);
+    return typeof best === 'number' ? `${best} / ${n}` : `${n} soru`;
   },
   exam(ad) {
     const no = this.no;
     if (!this.unlocked(no)) showToast(`${ad}, ${no}. günün bütün kelimeleri öğrenilince açılır.`, 'info');
     else if (ad === 'Paragraf' && this.textOf(no)) this.open('yds-paragraf', this.dayWords(no), { no });
+    else if (ad === 'Deneme' && this.textOf(no)) this.open('yds-deneme', this.dayWords(no), { no }, true);
     else showToast(`${ad} hazırlanıyor.`, 'info');
   },
   panelHtml(s) {
@@ -984,7 +985,170 @@ class YdsTextGame extends MqScreen {
   }
   destroy() { this.asking = false; window.removeEventListener('keydown', this.keyHandler); }
 }
-Object.assign(GAMES, { 'yds-paragraf': YdsTextGame, 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
+
+// Deneme: günün kelimelerinden 16 cümle sorusu + günün metninden 4 soru, süreli. Süre, seçim, çıkışta sorma ve cevapların
+// tek seferde yazılması MiniExamGame'dendir. Doğru ve yanlış yalnızca sonda görünür; en iyi sonuç hesapta durur (s:den:<gün>).
+class YdsExamGame extends MiniExamGame {
+  static WORDS = 16;
+  static asked = {};   // gün → bu oturumda sorulan kelimeler: yeni denemede önce sorulmamışlar gelir
+
+  init(opts) {
+    this.cls = 'me yp de';
+    this.no = opts.no;
+    this.text = YdsTab.textOf(this.no);
+    this.form = this.review = false;
+    this.frame(2, `${this._headHtml('Deneme')}<div class="ls-state"><p>Sorular hazırlanıyor…</p></div>`);
+    SentenceBank.load().then(() => { if (this.phase === 'loading') this._start(); });
+  }
+
+  _start() {
+    if (!this._owner()) { closeGame(); return; }
+    const W = YdsExamGame.WORDS, key = (w) => WordProgress.key(w), all = YdsExamGame.asked;
+    const pool = uniqueWords(YdsTab.dayWords(this.no)).filter(w => { const s = SentenceBank.get(w); return s && (s.distractors || []).length > 2; });
+    if (pool.length < W) {
+      this.frame(2, `${this._headHtml('Deneme')}<div class="ls-state"><p>Cümleler yüklenemedi. Bağlantınızı denetleyip yeniden deneyin.</p></div><button type="button" class="mq-main" id="me-home-btn">Geri dön</button>`);
+      this.on('me-home-btn', () => closeGame());
+      return;
+    }
+    let fresh = pool.filter(w => !(all[this.no] || new Set()).has(key(w)));
+    if (fresh.length < W) { all[this.no] = new Set(); fresh = pool; }
+    const words = shuffleArray(fresh).slice(0, W);
+    all[this.no] = new Set([...(all[this.no] || []), ...words.map(key)]);
+    this.questions = [...words.map(w => this._build(w)), ...this.text.q.map(([kind, stem, opts, at, note]) => ({ kind, stem, at, note, answer: opts[0], options: shuffleArray(opts), choice: null }))];
+    this.phase = 'exam';
+    this.startTime = Date.now();
+    this.endTime = this.startTime + this.questions.length * MiniExamGame.MINUTE;
+    this._showScore(false);
+    this._frame();
+    this._paint();
+    window.addEventListener('keydown', this.keyHandler);
+    window.addEventListener('pagehide', this.hideHandler);
+    document.addEventListener('visibilitychange', this.tickHandler);
+    this.ticker = setInterval(this.tickHandler, 250);
+  }
+
+  _frame() {
+    if (!this.frame(2, `
+      <div class="me-top">${this.exitHtml()}
+        <div class="me-clock"><b id="me-timer" class="me-timer"></b><span id="me-warn" class="me-warn" hidden>Son 1 dakika</span></div>
+        <span class="mq-no" id="me-no"></span></div>
+      <div class="de-ic" id="de-body"></div>
+      <div class="de-alt" id="de-nav"><button type="button" class="wk-dark" id="me-prev" data-tap-fast aria-label="Önceki soru">${svg(ICON.left)}</button><button type="button" class="wk-dark" id="de-form">Optik form</button><button type="button" class="wk-dark" id="me-next" data-tap-fast aria-label="Sonraki soru">${svg(ICON.chev)}</button></div>
+      <div class="de-alt iki" id="de-end" hidden><button type="button" class="wk-dark" id="de-back">Sorulara dön</button><button type="button" class="wk-main" id="me-finish">Denemeyi bitir</button></div>
+      <div id="me-confirm" class="me-confirm" role="dialog" aria-modal="true" aria-labelledby="me-confirm-text" hidden><div>
+        <p id="me-confirm-text"></p><button type="button" id="me-yes" class="wk-main">Evet, bitir</button><button type="button" id="me-cancel" class="wk-dark">Vazgeç</button></div></div>`)) return;
+    this.on('me-prev', () => this._go(this.index - 1));
+    this.on('me-next', () => (this.index === this.questions.length - 1 ? this._sheet(true) : this._go(this.index + 1)));
+    this.on('de-form', () => this._sheet(true));
+    this.on('de-back', () => this._sheet(false));
+    this.on('me-finish', () => (this.questions.some(q => q.choice === null) ? this._ask() : this._finish()));
+    this.on('me-cancel', () => this._closeAsk());
+    this.on('me-yes', () => (this.leaving ? closeGame() : this._finish()));
+    $('de-body').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (e.detail) b.blur();
+      if (b.dataset.q) { this.index = Number(b.dataset.q); this._sheet(false); } else this._choose(Number(b.dataset.index));
+    });
+    this._tick();
+  }
+
+  // Optik form açılır ya da kapanır. Düğmelerin yeri değiştiği için çift dokunuş koruması yeniden kurulur
+  _sheet(on) {
+    if (this._tick() || this.confirming) return;
+    this.form = on;
+    this._paint();
+    TapGuard.arm(this.root);
+  }
+  _go(i) { if (!this.form) super._go(i); }
+  _choose(i) { if (!this.form) super._choose(i); }
+  _flag() {}
+  _fitQuestion() {}
+
+  _paint() {
+    const box = $('de-body'), n = this.questions.length, q = this.questions[this.index], no = $('me-no');
+    if (!box) return;
+    $('de-nav').hidden = this.form;
+    $('de-end').hidden = !this.form;
+    if (this.form) {
+      const full = this.questions.filter(x => x.choice !== null).length, blank = this.questions.map((x, i) => (x.choice === null ? i + 1 : 0)).filter(Boolean);
+      no.textContent = `${full} / ${n} dolu`;
+      no.removeAttribute('aria-label');
+      box.innerHTML = `<div class="de-form" style="--k:${Math.ceil(n / 2)}">${this.questions.map((x, i) => `<button type="button" data-q="${i}" aria-label="${i + 1}. soru: ${x.choice === null ? 'boş' : 'ABCD'[x.choice]}"><b>${i + 1}</b>${[0, 1, 2, 3].map(k => `<i class="${k === x.choice ? 'd' : ''}">${'ABCD'[k]}</i>`).join('')}</button>`).join('')}</div>
+        <p class="de-bos">${!blank.length ? 'Boş soru yok.' : blank.length > 5 ? `${blank.length} soru boş. Soruya dönmek için üstüne dokunun.` : `${blank.length > 1 ? `${blank.slice(0, -1).map(x => x + '.').join(', ')} ve ` : ''}${blank[blank.length - 1]}. soru boş.`}</p>`;
+      return;
+    }
+    no.textContent = `${this.index + 1} / ${n}`;
+    no.setAttribute('aria-label', `Soru ${this.index + 1} / ${n}`);
+    const gap = '<span class="yp-gap" role="img" aria-label="boşluk"></span>', old = $('yp-text'), top = old ? old.scrollTop : 0;
+    box.innerHTML = `${q.word ? `<div class="de-kart"><b>${this.index + 1}</b><p lang="en">${escapeHtml(q.before)}${gap}${escapeHtml(q.after)}</p></div>`
+      : `<div class="yp-kap"><div class="yp-text" id="yp-text" lang="en" tabindex="0">${this.text.p.map(p => `<p>${p.map(([en]) => escapeHtml(en)).join(' ')}</p>`).join('')}</div></div><h2 class="yp-ask" lang="en">${this.index + 1}. ${escapeHtml(q.stem).replace('----', gap)}</h2>`}
+      <div class="mq-opts" id="me-options" lang="en">${q.options.map((text, i) => `<button type="button" class="mq-opt" data-index="${i}"><em aria-hidden="true">${'ABCD'[i]}</em><span>${trHtml(text)}</span></button>`).join('')}</div>`;
+    const page = $('yp-text');
+    if (page) {   // soru değişince metin okunan yerde kalır
+      const fade = () => page.classList.toggle('alt', page.scrollTop + page.clientHeight < page.scrollHeight - 4);
+      page.scrollTop = top; page.addEventListener('scroll', fade, { passive: true }); fade();
+    }
+    $('me-prev').disabled = this.index === 0;
+    this._marks();
+  }
+  _marks() {
+    const q = this.questions[this.index];
+    document.querySelectorAll('#me-options button').forEach((b, i) => { b.classList.toggle('me-secili', i === q.choice); b.setAttribute('aria-pressed', i === q.choice); });
+  }
+
+  // Geri tuşu: formdan soruya, incelemeden sonuca; soruda (cevap varsa) sorar
+  onBack() {
+    if (!this.confirming && this.phase === 'exam' && this.form) { this._sheet(false); return true; }
+    if (this.review) { this._result(); return true; }
+    return super.onBack();
+  }
+  leave() { if (this.review) this._result(); else super.leave(); }
+
+  _clock(sec) { return super._clock(sec).padStart(5, '0'); }
+
+  // Metin soruları kelime ilerlemesine yazılmaz
+  _commit() {
+    const all = this.questions;
+    this.questions = all.filter(q => q.word);
+    try { super._commit(); } finally { this.questions = all; }
+  }
+
+  _renderResult(timeUp) {
+    const right = this.questions.filter(q => this._right(q)).length, key = 's:den:' + this.no, best = Store.get(key);
+    this.timeUp = timeUp;
+    if (this._owner() && (typeof best !== 'number' || right > best)) { Store.set(key, right); Store.push(); }
+    this._result();
+  }
+  _result() {
+    this.review = false;
+    const all = this.questions, right = (list) => list.filter(q => this._right(q)).length, blank = all.filter(q => q.choice === null).length, wrong = all.length - right(all) - blank;
+    const words = all.filter(q => q.word), text = all.filter(q => !q.word), rows = all.map((q, i) => ({ q, i })).filter(x => !this._right(x.q)), part = (name, list) => `<div><span>${name}</span><b>${right(list)}/${list.length}</b></div>`;
+    this.frame(2, `${this._headHtml(this.timeUp ? 'Süre doldu' : 'Deneme bitti')}
+      <div class="mq-page"><p class="mq-big" id="me-score">${right(all)} / ${all.length}</p>
+        <p class="mq-sum">${[wrong ? `${wrong} yanlış` : '', blank ? `${blank} boş` : ''].filter(Boolean).join(', ') || 'Soruların hepsini bildiniz'}. Süreniz ${Math.max(1, Math.round(this.usedMs / 60000))} dakika.</p>
+        <h2>Bölümlere göre</h2><div class="de-liste">${part('Kelime soruları', words)}${part('Paragraf soruları', text)}</div>
+        ${rows.length ? `<h2>Yanlış ve boşlar</h2><div class="de-liste no">${rows.map(({ q, i }) => `<div><b>${i + 1}</b><span>${q.word ? `<b lang="en">${escapeHtml(q.word.en)}</b>${trHtml(q.word.tr)}` : `<b>Paragraf</b>${q.kind}`}</span></div>`).join('')}</div>` : ''}</div>
+      <div class="ls-foot"><button type="button" class="wk-main" id="de-review">Cevapları incele</button><button type="button" class="wk-dark" id="me-home-btn">Bitir</button></div>`);
+    this.on('de-review', () => this._review());
+    this.on('me-home-btn', () => closeGame());
+  }
+  _review() {
+    this.review = true;
+    const missed = this.questions.filter(q => q.word && !this._right(q)).map(q => q.word), lines = this.text.p.flat();
+    const row = (q, i) => {
+      const kind = q.choice === null ? 'Boş' : this._right(q) ? 'Doğru' : 'Yanlış', mine = kind === 'Yanlış' ? `<p class="me-res-mine">Seçtiğiniz: <span lang="en">${escapeHtml(q.options[q.choice])}</span></p>` : '';
+      return `<li class="me-res"><p class="me-res-head">${kind === 'Boş' ? '' : this.icon(kind === 'Doğru' ? 'ok' : 'x')}<b>${kind}</b><span>Soru ${i + 1}</span></p>
+        ${q.word ? `<p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p><p class="me-res-tr">${escapeHtml(q.tr)}</p><p class="me-res-mean"><b lang="en">${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>${mine}`
+          : `<p class="me-res-sent" lang="en">${escapeHtml(q.stem)}</p><p class="me-res-mean">Doğrusu: <b lang="en">${escapeHtml(q.answer)}</b></p>${mine}<p class="me-res-mean" lang="en">${escapeHtml(lines[q.at][0])}</p><p class="me-res-tr">${trHtml(lines[q.at][1])}</p>${q.note && q.kind !== 'Ayrıntı' ? `<p class="me-res-mean">${trHtml(q.note)}</p>` : ''}`}</li>`;
+    };
+    this.frame(2, `${this._headHtml('Cevaplar')}<div class="mq-page"><ol class="me-list">${this.questions.map(row).join('')}</ol></div>
+      <div class="ls-foot">${missed.length ? '<button type="button" class="wk-main" id="de-study">Kaçırdıklarımı çalış</button>' : ''}<button type="button" class="${missed.length ? 'wk-dark' : 'wk-main'}" id="me-home-btn">Bitir</button></div>`);
+    this.on('de-study', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed, { skipSetup: true }); currentGameInstance.init(); });
+    this.on('me-home-btn', () => closeGame());
+  }
+}
+Object.assign(GAMES, { 'yds-paragraf': YdsTextGame, 'yds-deneme': YdsExamGame, 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
 
 // ---------------------------------------------------------------------------------------------- Uygulamaya bağlanma
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('YDS sekmesi:', e); } };   // sekmedeki bir hata uygulamayı durdurmasın
