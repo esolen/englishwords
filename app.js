@@ -2788,18 +2788,18 @@ class FlashcardsGame {
     };
     const ok = this.frame('<h1 class="wk-mid wk-title">Kelime Kartları</h1>', '', `
       <div class="wk-page fc-setup">
-        <h2>Mod</h2>
-        <div class="fc-opts">${FlashcardSettings.MODES.map(mode).join('')}</div>
+        ${ScopeTour.on ? `<p class="wk-note">${ScopeTour.note('gösterilecek')}</p>` : `<h2>Mod</h2>
+        <div class="fc-opts">${FlashcardSettings.MODES.map(mode).join('')}</div>`}
         <h2>Yön</h2>
         <div class="fc-opts cols-3">
           ${opt('dir', 'en-tr', 'İng → Türk', s.dir === 'en-tr', 'İngilizceden Türkçeye')}
           ${opt('dir', 'tr-en', 'Türk → İng', s.dir === 'tr-en', 'Türkçeden İngilizceye')}
           ${opt('dir', 'mixed', 'Karışık', s.dir === 'mixed')}
         </div>
-        <h2>Kart sayısı</h2>
+        ${ScopeTour.on ? '' : `<h2>Kart sayısı</h2>
         <div class="fc-opts cols-4">
           ${FlashcardSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}
-        </div>
+        </div>`}
         <label class="fc-toggle">
           <input type="checkbox" id="fc-auto-speak" ${s.autoSpeak ? 'checked' : ''}>
           <span>İngilizce kelimeyi kendiliğinden seslendir</span>
@@ -2846,6 +2846,7 @@ class FlashcardsGame {
     };
     const words = this.sourceWords
       ? uniqueByEn(this.sourceWords)
+      : ScopeTour.on ? ScopeTour.take({ gameType: 'flashcards' })
       : uniqueByEn(WordProgress.order(uniqueByEn(this.modeWords(this.activeMode())), { gameType: 'flashcards', limit: this.settings.size }));
     this.queue = words.map(w => ({ word: w, dir: this.pickDir() }));
     this.currentIndex = 0;
@@ -3227,11 +3228,12 @@ class FlashcardsGame {
       <div class="wk-page wk-end">
         <div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>
+        ${ScopeTour.on ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
         <dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
         <h2>Bu destedeki kelimeler</h2>
         <div class="wk-rows">${words.map(row).join('')}</div>
         <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>
-      </div>`, '<button type="button" id="fc-new-deck" class="wk-main">Yeni deste</button>');
+      </div>`, '<button type="button" id="fc-new-deck" class="wk-main">' + (ScopeTour.on ? ScopeTour.button() : 'Yeni deste') + '</button>');
     if (!ok) return;
     this.on('fc-new-deck', () => this.restart(null, { skipSetup: true }));
     this.on('fc-settings', () => this.restart(null, {}));
@@ -3487,6 +3489,31 @@ function synonymExplainText(q) {
 }
 
 // --- Çoktan Seçmeli Test Ayarları (localStorage'da kalıcı) ---
+// Belirli kelimelerle açılan oyun (YDS): mod ve sayı sorulmaz, seçilen kelimelerin hepsi sırayla sorulur.
+// Çok kelime en çok 60'lık eşit turlara bölünür; sorulanlar kapsamda durur, oyun kapanınca unutulur.
+const ScopeTour = {
+  MAX: 60,
+  get on() { return !!WordStore.scope; },
+  rest() {
+    const s = WordStore.scope, asked = s.asked || (s.asked = new Set());
+    return uniqueWords(s.words).filter(w => !asked.has(WordProgress.key(w)));
+  },
+  tours(n) { return Math.max(1, Math.ceil(n / this.MAX)); },
+  take(opts) {
+    let rest = this.rest();
+    if (!rest.length) { WordStore.scope.asked.clear(); rest = this.rest(); }
+    const n = Math.ceil(rest.length / this.tours(rest.length)), out = WordProgress.order(rest, { ...opts, limit: n, size: n });
+    out.forEach(w => WordStore.scope.asked.add(WordProgress.key(w)));
+    return out;
+  },
+  note(verb) {
+    const n = uniqueWords(WordStore.scope.words).length, t = this.tours(n), say = n.toLocaleString('tr');
+    return t === 1 ? `Seçtiğiniz ${say} kelimenin hepsi ${verb}.` : `Seçtiğiniz ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
+  },
+  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : 'Bütün kelimeler soruldu'; },
+  button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
+};
+
 const QuizSettings = {
   KEY: 'mc_quiz_settings_v1',
   direction: 'en-to-tr', // 'en-to-tr' | 'tr-to-en' | 'mixed'
@@ -3839,17 +3866,17 @@ class MultipleChoiceGame extends MqScreen {
     if (!this.frame(2, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Çoktan Seçmeli</h1></div></div>
       <div class="mq-page">
-        <h2>Mod</h2>
-        <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>
+        ${ScopeTour.on ? `<p class="mq-note">${ScopeTour.note('sorulacak')}</p>` : `<h2>Mod</h2>
+        <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>`}
         ${this.synMode ? '<p class="mq-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
         <h2>Yön</h2>
         <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
-        <h2>Soru sayısı <small id="quiz-from"></small></h2>
-        <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>
+        ${ScopeTour.on ? '' : `<h2>Soru sayısı <small id="quiz-from"></small></h2>
+        <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>`}
         ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
       </div>
       <button type="button" class="mq-main" id="quiz-start">Başla</button>`)) return;
-    const from = () => { document.getElementById('quiz-from').textContent = `${uniqueWords(this.modeWords(this.activeMode())).length.toLocaleString('tr')} kelimeden`; };
+    const from = () => { if (!ScopeTour.on) document.getElementById('quiz-from').textContent = `${uniqueWords(this.modeWords(this.activeMode())).length.toLocaleString('tr')} kelimeden`; };
     from();
     this.root.querySelectorAll('[data-group]').forEach(btn => btn.addEventListener('click', () => {
       const g = btn.dataset.group, v = btn.dataset.value;
@@ -4060,7 +4087,7 @@ class MultipleChoiceGame extends MqScreen {
   _startNewTest() {
     this.retryOnly = false;
     this._resetSessionState();
-    this.words = this._pickNewWords(this.settings.size);
+    this.words = ScopeTour.on ? ScopeTour.take({ gameType: 'multiple-choice' }) : this._pickNewWords(this.settings.size);
     this.render();
   }
 
@@ -4075,6 +4102,7 @@ class MultipleChoiceGame extends MqScreen {
 
   // Küçük havuzda (ör. günün 60 kelimesi) kaç kelimenin henüz sorulmadığı
   _leftText() {
+    if (ScopeTour.on) return `<br>${ScopeTour.left()}`;
     if (this.retryOnly || this.allWords.length > 500) return '';
     const n = uniqueWords(this.allWords).filter(w => !this.seenSessionWordIds.has(String(w.id))).length;
     return `<br>${n ? `Sorulmayan ${n} kelime kaldı` : 'Bütün kelimeler soruldu, yeni test baştan başlar'}`;
@@ -4098,7 +4126,7 @@ class MultipleChoiceGame extends MqScreen {
         : '<p class="mq-note">Hepsini bildiniz.</p>'}
       </div>
       ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}
-      <button type="button" class="mq-main" id="quiz-next-test-btn">Yeni test</button>`)) return;
+      <button type="button" class="mq-main" id="quiz-next-test-btn">${ScopeTour.on ? ScopeTour.button() : 'Yeni test'}</button>`)) return;
     this.on('quiz-next-test-btn', () => this._startNewTest());
     this.on('quiz-retry-btn', () => this._retryWrongs());
     this.root.querySelectorAll('.quiz-wrong-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
@@ -4818,8 +4846,8 @@ class FillBlanksGame extends MqScreen {
       <div class="mq-page fb-menu">
         <section>
           <h2>Alıştırma</h2>
-          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. ${uniqueWords(WordStore.getWords()).length.toLocaleString('tr')} kelimeden kaç soru olsun?</p>
-          <div class="mq-seg" role="group" aria-label="Soru sayısı">${QuizSettings.SIZES.map(n => `<button type="button" data-size="${n}" class="${n === FillBlanksGame.size() ? 'on' : ''}" aria-pressed="${n === FillBlanksGame.size()}">${n}</button>`).join('')}</div>
+          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. ${ScopeTour.on ? ScopeTour.note('sorulacak') : `${uniqueWords(WordStore.getWords()).length.toLocaleString('tr')} kelimeden kaç soru olsun?`}</p>
+          ${ScopeTour.on ? '' : `<div class="mq-seg" role="group" aria-label="Soru sayısı">${QuizSettings.SIZES.map(n => `<button type="button" data-size="${n}" class="${n === FillBlanksGame.size() ? 'on' : ''}" aria-pressed="${n === FillBlanksGame.size()}">${n}</button>`).join('')}</div>`}
           <button type="button" id="fb-practice-btn" class="mq-main">Alıştırmaya başla</button>
         </section>
         <section>
@@ -4884,6 +4912,7 @@ class FillBlanksGame extends MqScreen {
   // Önce cümlesi olan kelimeler; yetmezse kalan yer anlamdan sorularla dolar
   _pick() {
     if (this.retryWords) return shuffleArray(uniqueWords(this.retryWords));
+    if (ScopeTour.on) return ScopeTour.take({ gameType: 'fill-blanks', skill: 'context' });
     const active = WordStore.getWords();
     const pool = uniqueWords(synonymModeWords(active) || active);
     const size = FillBlanksGame.size();
@@ -5121,6 +5150,7 @@ class FillBlanksGame extends MqScreen {
     const ok = this.results.filter(r => r.correct).length;
     const up = this.results.filter(r => r.after > r.before).length;
     const missed = this.results.filter(r => !r.correct).map(r => r.word);
+    const again = ScopeTour.on ? ScopeTour.button() : 'Yeni tur';
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('fill-blanks', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
@@ -5129,14 +5159,14 @@ class FillBlanksGame extends MqScreen {
     if (!this.frame(2, `${this._headHtml('Tur bitti')}
       <div class="mq-page">
         <p class="mq-big" id="fb-score">${ok}/${total}</p>
-        <p class="mq-sum">İlk seferde bildiğiniz kelime</p>
+        <p class="mq-sum">İlk seferde bildiğiniz kelime${ScopeTour.on ? `<br>${ScopeTour.left()}` : ''}</p>
         ${up ? `<p class="mq-sum">${up} kelime bir aşama ilerledi.</p>` : ''}
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
         ${list('Bildikleriniz', this.results.filter(r => r.correct))}
       </div>
       <div class="ls-foot">
-        ${missed.length ? '<button type="button" id="blank-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="fb-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="blank-new-btn" class="wk-link">Yeni tur</button></div>'
-          : '<button type="button" id="fb-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="blank-new-btn" class="wk-dark">Yeni tur</button>'}
+        ${missed.length ? '<button type="button" id="blank-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="fb-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="blank-new-btn" class="wk-link">' + again + '</button></div>'
+          : '<button type="button" id="fb-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="blank-new-btn" class="wk-dark">' + again + '</button>'}
       </div>`)) return;
     this.on('blank-retry-btn', () => this._restart(missed));
     this.on('blank-new-btn', () => this._restart(null));

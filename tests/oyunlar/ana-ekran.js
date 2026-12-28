@@ -157,7 +157,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
 
   // kelime durumları
   await nav('bugun'); await G(()=>{window.W0=WordStore.words;WordStore.setWords([]);}); ok(await G(()=>document.getElementById('empty-library-banner').getClientRects().length>0&&!document.getElementById('hs-today').getClientRects().length),'kelime yoksa yalnızca "Tekrar dene"'); await p.screenshot({path:OUT+'ana-bos.png'});
-  ok(await G(()=>!/Kelime ekle|listeni ekle/i.test(document.body.textContent)&&!document.getElementById('word-db-modal')),'kullanıcıda "Kelime ekle" yok'); await p.click('#empty-retry-btn'); await p.waitForFunction(()=>WordStore.words.length===W0.length); ok(true,'"Tekrar dene" kelimeleri getirir'); await G(()=>WordStore.setWords([]));
+  ok(await G(()=>!/Kelime ekle|listeni ekle/i.test(document.body.textContent)&&!document.getElementById('word-db-modal')),'kullanıcıda "Kelime ekle" yok'); await p.click('#empty-retry-btn'); await p.waitForFunction(()=>WordStore.words.length===W0.length&&!AuthStore.degraded); ok(true,'"Tekrar dene" kelimeleri getirir'); await G(()=>WordStore.setWords([]));
   await G(()=>{AuthStore.wordState='yukleniyor';AuthStore.renderWordState();}); ok(await t('words-state-text')==='Kelimeler yükleniyor…'&&await t('hs-title')===null,'yüklenirken sayı uydurulmaz'); await G(()=>{AuthStore.wordState='hazir';WordStore.setWords(W0);});
 
   // çıkış: sonraki kullanıcı temiz ekranla başlar
