@@ -1,8 +1,8 @@
 /* YDS sekmesi (yds/OKU.md). Ana ekranın renkleri ve sınıfları kullanılır; yeni renk yalnızca başvuru uyarısıdır (--yds-uyari). */
 :root { --yds-uyari: #ffb59a; }
 
-/* Altı bölümlü menü: yalnızca sekme açıkken; dar telefonda yazılar sığsın */
-@media (max-width: 899px) { #app-nav.yds-six > button { min-width: 0; padding-left: 0; padding-right: 0; font-size: min(.75rem, 3.05vw); letter-spacing: -.01em; } #app-nav.yds-six .hs-pill { width: 44px; } }
+/* Altı bölümlü menü: yalnızca sekme açıkken. Yazı en az 12 px; yerler eşit değil, ada göre bölünür (kısa adlar uzunlara yer açar) */
+@media (max-width: 899px) { #app-nav.yds-six > button { flex: 1 1 auto; min-width: 44px; padding-left: 0; padding-right: 0; font-size: clamp(12px, .8125rem, max(12px, 3.6vw)); letter-spacing: -.01em; } #app-nav.yds-six .hs-pill { width: 44px; } }
 
 /* Günün üç adımı: sırası gelen adım büyür, açıklaması ve tek sarı düğme onda durur */
 .yds-steps { margin: 20px 0 0; padding: 0; list-style: none; }
@@ -19,6 +19,7 @@
 .yds-bar b { display: block; height: 100%; border-radius: 4px; background: var(--hs-yazi); }
 .yds-steps .n .yds-count { margin-top: 8px; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .hs button.yds-link, .hs-sheet button.yds-link { display: block; min-height: 48px; margin: 8px auto 0; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.hs .yds-steps button.yds-link { margin: 0; padding: 0; }
 .hs-sheet button.yds-link.sol { margin: -10px 0 4px; padding: 0; text-decoration: none; color: var(--hs-soluk); }
 .hs button.yds-more { margin-top: 18px; border-top: 1px solid var(--hs-cizgi); border-bottom: 0; }
 .yds-more .hs-t, #yds-sheet .hs-t { flex: 1; }
@@ -87,6 +88,9 @@
 .yds-two button:active { background: var(--hs-cizgi); }
 .yds-undo { display: block; min-width: 120px; min-height: 48px; margin: 8px auto calc(12px + env(safe-area-inset-bottom, 0px)); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--hs-yazi); }
 .yds-undo:disabled { opacity: 0; }
+.yds-undo#yds-yeter { margin: -8px auto calc(10px + env(safe-area-inset-bottom, 0px)); padding: 0 12px; }
+.yds-undo:has(+ #yds-yeter) { margin-bottom: 8px; }
+#yds-yeter:disabled { visibility: hidden; }
 @media (max-width: 340px) { .yds-two { gap: 8px; padding: 0 12px; } .yds-two button { font-size: 1.0625rem; } }
 
 /* Oyunlarla pekiştirin: önce hangi kelimeler, sonra oyunlar */

@@ -81,7 +81,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Oyun açıkken geri tuşu `closeGame()` çağırır (uygulamadan çıkmaz). `launchGame` geçmişe tek kayıt koyar, `closeGame` geri alır; oyunlar bununla ilgilenmez,
   `history`'ye doğrudan DOKUNMAYIN. `history.back()` gecikmeli çalışır: `own` bayrağı "kapat + hemen yeni oyun aç" durumunda yeni oyunun kapanmasını önler.
+- Yarıda çıkışı sorması gereken oyun `onBack()` yazar: `true` = geri tuşunu kendim karşıladım (oyun açık kalır, `BackButton` geçmiş kaydını yeniler), `false` = çıkılsın. Şu an yalnızca Mini Deneme'dedir.
 - Test: `tests/oyunlar/geri-tusu.js`.
+
+## Oyun sonu düğmeleri ve sayaç
+
+- Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
+  Kolaydan Zora, Seviyemi Bul, Zorlu Kelimeler ve Kelime Çarkı sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
+- Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar; çubuk yalnızca asıl soruları sayar ve geri gitmez.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
 
@@ -185,7 +192,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## YDS Mini Deneme (`MiniExamGame`, Boşluk Doldurma seçim ekranından)
 
 - Ayrı kart yok. `.mq.me`: üstte çıkış, kalan süre, "Bitir"; altında yatay kayan soru haritası; son soruda "Sonraki"nin yerini "Denemeyi bitir" alır. Onay ekran içi paneldir (arkası `inert`).
-  Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Çıkış oku cevap verildiyse aynı panelle sorar (`leave`); art arda iki denemede yeterli kelime varsa aynı kelime gelmez (`last`). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
+  Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Çıkış oku ve telefonun geri tuşu cevap verildiyse aynı panelle sorar (`leave`, `onBack`; panel açıkken geri = Vazgeç); art arda iki denemede yeterli kelime varsa aynı kelime gelmez (`last`). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
   1 dk) ya da süresiz. 5'ten az cümleli kelime ya da cümle dosyası yoksa düğme pasif, nedeni yazılı.
 - 4 şık = cevap + elle yazılmış 3 çeldirici; 5. şık eklemeyin, `pickDistractorWords` KULLANMAYIN (iki doğru şık). Cümle ve şık sırası soru başına bir kez.
 - **Sınav:** bitene kadar doğru/yanlış, aşama, ipucu, çeviri, dinle, skor gösterilmez; DOM'da `data-correct` benzeri işaret OLMAZ.
@@ -292,7 +299,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Kolaydan Zora (`step-by-step-lessons`, `.ls`, 2D)
 
 - **Tam ekran, `MqScreen` çerçevesi** (`.mq.ls`; kullanıcı 3D dağ yerine ana ekranla aynı sade görünümü istedi). Seviye listesi (`.ls-level`, seçili beyaz; yarım ders o seviyedeyse düğme "Derse devam et"), kart Kelime Kartları'nın `WkCard`'ıdır
-  ("Anlamını gör" → "Sıradaki" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Ana ekrana dön" vardır.
+  ("Anlamını gör" → "Sıradaki" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Bitir" vardır.
   "Geçmek için 8 doğru" yalnızca ilk soruda yazar. Sarı yalnızca o ekranın ana düğmesinde. Yıldız bildirimi testte kelimeyi yazmaz (cevabı verirdi).
 - Akış: seviye listesi (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
 - Test: bankada cümlesi olan kelime cümle içinde (`recall`; cümle az önce kartta görüldüğü için `context` GÖNDERMEYİN), diğerleri yarı yarıya
@@ -580,7 +587,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
 - `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu, Kolaydan Zora ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
-- Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte bilgi yargısı yazılmaz.
+- Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte yalnızca anlamına bakılan kartlar sayılır ve listelenir ("Baktığınız kelimeler"), bilgi yargısı yazılmaz.
 - `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar. Test: `tests/oyunlar/kelime-kartlari.js`.
 
 ## E-posta ve "Şifremi unuttum"
@@ -700,6 +707,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
 - Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
+  Altı bölümde menü yazısı 12-13 pikseldir ve sütunlar yazıya göre genişler (`yds.css`); 320 pikselde de sığmalıdır.
 - **Gün gün plan (kullanıcı isteği):** N. gün = yüklenen listenin N. yüzlüğü (`dayWords`); sıra dosyadan gelir, karıştırılmaz, seviyeye göre dizilmez, seviye atlatılmaz. Ekranda takvim tarihi değil gün numarası yazar: ara verilince kaldığı günden sürer (`packet`, `nextDay`).
   Kalan kelimeler günün 100'ünden düşmez; öğrenilmeyi bekleyen 100'ü bulursa o gün yeni gün açılmaz (`WAIT_MAX`, `hold`); o gün başlık "Bekleyen kelimeler"dir, eski gün numarası YAZILMAZ (`paused`).
   Ayırma özeti günün tamamını sayar (`dayStats`). Yanlış "Biliyorum" plandaki günde yazıya dokunarak düzeltilir (`fix`). Gün erken biterse "N. güne geç" (`openNext`). "Gün gün plan" penceresi (`sheet('days'|'day')`) günleri ve kelimelerini gösterir.
@@ -707,6 +715,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Ekran sade (kullanıcı isteği):** yalnızca günün üç adımı (`steps`: Eskileri hatırlayın → Bildiklerinizi ayırın → Yenilerini öğrenin; ilk gün hatırlama sona geçer). Açıklama ve tek sarı düğme sırası gelen adımdadır.
   Toplam, hedef, oyunlar, sınav tarihi, "nasıl çalışır", özet `#yds-sheet` penceresindedir (`sheet(view)`: days / day / pick / info / exam / how); ana sayfaya sayı kutusu EKLEMEYİN. Ekranda "eleme" değil "ayırma" yazar.
   Günlük sayıyı otomatik belirleme önerisi BEKLİYOR (kullanıcı "dursun" dedi). Kelime sırası liste dosyasındadır.
+- **Erken öğrenme (`LEARN_MIN`, 10):** öğrenilecek 10 kelime birikince ayırma ekranında "Şimdilik yeter, öğrenmeye geç", YDS sayfasında ikinci adımda "Öğrenmeye geç" bağlantısı çıkar (`go(true)`). Sarı düğme ayırmada kalır; plan değişmez: ayrılmayanlar aynı günde bekler.
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
 - Kaçan gün birikmez, hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 300 (`REVIEW_MAX`; 60 yeni kelimeye 200 yetmiyordu; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).

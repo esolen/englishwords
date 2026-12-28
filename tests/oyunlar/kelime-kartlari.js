@@ -168,10 +168,11 @@ async function masaustu(b){
   // bitiş
   await page.evaluate(()=>{FlashcardSettings.autoSpeak=false; currentGameInstance.restart(null,{skipSetup:true}); currentGameInstance.reduced=true;});
   const bitir=await page.evaluate(async()=>{const g=currentGameInstance, bekle=()=>new Promise(r=>setTimeout(r,170)); let i=0; const n=g.queue.length;
-    while(document.getElementById('wk-card')){ if(i<3) g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); i++; await bekle(); } return {n,i,t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length, num:document.querySelector('.wk-num').textContent};});
-  ok(bitir.i===bitir.n&&bitir.rows===bitir.n&&bitir.num==='3'&&/kelimeye baktınız/.test(bitir.t)&&!/[Tt]ahmin/.test(bitir.t)&&!/[Bb]ildi|Zorlan|[Yy]anlış/.test(bitir.t),'bitiş: yalnızca anlamı açılanlar sayılır, yargı yok',bitir);
+    while(document.getElementById('wk-card')){ if(i<3) g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); i++; await bekle(); } return {n,i,t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length, h:document.querySelector('.wk-end h2').textContent, dl:[...document.querySelectorAll('.wk-end dd')].map(x=>+x.textContent), num:document.querySelector('.wk-num').textContent};});
+  ok(bitir.i===bitir.n&&bitir.rows===3&&bitir.num==='3'&&bitir.h==='Baktığınız kelimeler'&&bitir.dl.every(x=>x<=3)&&/kelimeye baktınız/.test(bitir.t)&&!/[Tt]ahmin/.test(bitir.t)&&!/[Bb]ildi|Zorlan|[Yy]anlış/.test(bitir.t),'bitiş: yalnızca anlamı açılanlar sayılır ve listelenir, yargı yok',bitir);
   await page.screenshot({path:OUT+'fc_end.png'});
-  ok(await page.$('#fc-retry-hard')===null&&await page.$('#fc-new-deck')!==null,'bitişte tek ana düğme: Yeni deste');
+  ok(await page.evaluate(()=>[...document.querySelectorAll('#wk .ls-foot button')].map(b=>b.id+(b.matches('.wk-main')?'*':'')).join()==='fc-home*,fc-new-deck'),'bitişte tek ana düğme: Bitir, altında Yeni deste');
+  ok(await page.evaluate(()=>{const g=currentGameInstance,l=g.looked; g.looked=new Set(); g.renderComplete(); const r=!document.querySelector('.wk-row')&&!document.querySelector('.wk-end dl')&&!document.querySelector('.wk-end h2'); g.looked=l; return r;}),'hiç anlam açılmadıysa liste ve sayılar yazılmaz');
   await page.evaluate(()=>currentGameInstance.renderComplete());
   await tik(page,'#fc-settings'); ok(!!(await page.$('.fc-setup')),'Ayarlar → ayar ekranı');
   // karışık + uzun deste

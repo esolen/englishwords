@@ -28,6 +28,14 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   await geri(); s=await st(); ok(!s.oyun&&s.ana,'o oyunda da geri tuşu çalışır',s);
   await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.restart(null,{skipSetup:true}); launchGame('time-attack');}); await p.waitForTimeout(250); await geri(); s=await st();
   ok(!s.oyun&&s.ana&&s.n<=n0+1,'oyundan oyuna geçince tek geri yeter',s);
+  // Mini Deneme: cevap verildiyse geri tuşu ekrandaki okla aynı soruyu sorar
+  await p.waitForFunction(()=>HomeScreen.page&&!currentGameInstance); await p.evaluate(()=>{const u=uniqueWords(WordStore.getWords()).filter(w=>/^[a-z]+$/.test(w.en)); SentenceBank.map=new Map(u.slice(0,30).map((w,i)=>[w.en,[['The lamp near the _ was old.','Lamba eskiydi.',['maple','river','stone']]]]));});
+  const deneme=async()=>{await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForSelector('#fb-exam-btn:not([disabled])'); await p.waitForTimeout(450); await p.click('#fb-exam-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='exam'); await p.waitForTimeout(450);};
+  const pn=()=>p.evaluate(()=>{const e=document.getElementById('me-confirm'); return {panel:!!(currentGameInstance&&e&&!e.hidden),faz:currentGameInstance&&currentGameInstance.phase,cevap:currentGameInstance&&currentGameInstance.questions.filter(q=>q.choice!==null).length};});
+  await deneme(); await geri(); s=await st(); ok(!s.oyun&&s.ana&&!s.kayit,'deneme: cevap yokken geri doğrudan çıkar',s);
+  await deneme(); await p.click('#me-options button'); await geri(); let d=await pn(); s=await st(); ok(s.oyun&&s.kayit&&d.panel&&d.faz==='exam'&&d.cevap===1,'deneme: cevap varken geri onay paneli açar, deneme sürer',{s,d});
+  await geri(); d=await pn(); s=await st(); ok(s.oyun&&s.kayit&&!d.panel&&d.faz==='exam'&&d.cevap===1,'deneme: panel açıkken geri paneli kapatır',{s,d});
+  await geri(); await p.waitForTimeout(450); await p.click('#me-yes'); await p.waitForTimeout(300); s=await st(); ok(!s.oyun&&s.ana&&!s.kayit&&s.n<=n0+1,'"Evet, çık" sonrası geçmiş temiz',s);
   // geri tuşuyla çıkışta verilmiş cevap kaybolmaz
   const k=await p.evaluate(()=>{launchGame('flashcards'); const g=currentGameInstance; g.startDeck(); const w=g.entry.word; g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); return WordProgress.key(w);}); await geri();
   ok(await p.evaluate(k=>WordProgress.map.has?WordProgress.map.get(k).seen>0:WordProgress.map[k].seen>0,k),'geri tuşuyla çıkınca verilen cevap durur');

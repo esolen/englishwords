@@ -9,6 +9,7 @@ const PACKET = 100, GOALS = [60, 30], BLOCK = 10, TURN = 30;
 const WAIT_MAX = 100;         // öğrenilmeyi bekleyen kelime bu kadarsa yeni gün açılmaz, önce onlar öğrenilir
 // Planın bölümleri yalnızca bu uzunluktaki liste için bilinir (sıra liste dosyasından gelir); başka listede başlık yazılmaz
 const PARTS = { total: 11287, list: [{ from: 1, name: 'Çıkmış sınavlardaki kelimeler', source: 'çıkmış sınavlardan', note: 'En sık çıkandan başlar.' }, { from: 70, name: 'Derslerde geçen kelimeler', source: 'derslerden', note: 'Çıkmış sınavlarda rastlanmayanlar.' }, { from: 84, name: 'Yedek kelimeler', source: 'yedek listeden', note: 'Yetişmezse sorun değil.' }] };
+const LEARN_MIN = 10;         // öğrenilecek kelime bu kadar olunca ayırma bitmeden de öğrenmeye geçilebilir (plan değişmez, kalanlar aynı günde bekler)
 const REVIEW_MAX = 300;       // günde en çok bu kadar tekrar; kalan borç gibi gösterilmez, sonraki günlere kalır
 const CHECK_DAYS = 7, CHECK_MAX = 40;
 const DUE_HIGH = 300, DUE_OK = 200;   // hedefi 30'a indirme / yeniden 60'a çıkarma önerisi için bekleyen tekrar sayısı
@@ -281,15 +282,15 @@ const YdsTab = {
     const next = undecided.length ? 0 : this.nextDay();
     const more = Store.get('s:devam') === today, full = n.o >= goal && !more;
     const want = more ? BLOCK : Math.min(BLOCK, goal - n.o - met.length);
+    const study = met.length >= BLOCK || (met.length && (!fresh.length || want <= 0)) ? 'soru' : fresh.length ? 'kart' : '';
     let step;
     if (reviews.length) step = 'tekrar';
     else if (final) step = 'son';
     else if (full) step = 'tamam';
     else if (undecided.length) step = 'eleme';
-    else if (met.length >= BLOCK || (met.length && (!fresh.length || want <= 0))) step = 'soru';
-    else if (fresh.length) step = 'kart';
+    else if (study) step = study;
     else step = next ? 'getir' : 'bitti';
-    return { step, no: pk.no, hold: !!pk.hold, paused: !!pk.hold && !decided, n, goal, final, reviews, dueTotal: due.length, checks: c, learn, met, fresh, undecided, decided, pk, next, learned, full, more,
+    return { step, study, early: step === 'eleme' && learn.length >= LEARN_MIN, no: pk.no, hold: !!pk.hold, paused: !!pk.hold && !decided, n, goal, final, reviews, dueTotal: due.length, checks: c, learn, met, fresh, undecided, decided, pk, next, learned, full, more,
       cards: fresh.slice(0, Math.max(1, want)), quiz: met.slice(0, BLOCK * 2) };
   },
 
@@ -331,14 +332,15 @@ const YdsTab = {
   open(id, words, opts = {}, free = false) { if (words.length) launchGame(id, { ...opts, words, scope: this.scope(words, free) }); },
 
   // Tek düğme: sıradaki işi açar
-  go() {
-    const p = this.plan();
-    if (p.step === 'tekrar') this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Tekrar' });
-    else if (p.step === 'eleme') this.open('yds-eleme', p.undecided);
-    else if (p.step === 'kart') this.open('yds-kart', p.cards);
-    else if (p.step === 'soru') this.open('yds-tekrar', p.quiz, { title: 'Öğrendiklerinizi deneyin' });
-    else if (p.step === 'getir') { this.openNext(); this.go(); }
-    else if (p.step === 'tamam') {
+  // early: ayırma bitmeden öğrenmeye geçiş; yalnızca o an açılan iş değişir, günün planı ve ayrılmamış kelimeler durur
+  go(early = false) {
+    const p = this.plan(), step = early && p.early ? p.study : p.step;
+    if (step === 'tekrar') this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Tekrar' });
+    else if (step === 'eleme') this.open('yds-eleme', p.undecided);
+    else if (step === 'kart') this.open('yds-kart', p.cards);
+    else if (step === 'soru') this.open('yds-tekrar', p.quiz, { title: 'Öğrendiklerinizi deneyin' });
+    else if (step === 'getir') { this.openNext(); this.go(); }
+    else if (step === 'tamam') {
       Store.set('s:devam', this.today());
       if (p.next && !p.learn.length) this.openNext();
       HomeScreen.render();
@@ -403,6 +405,7 @@ const YdsTab = {
       : p.step === 'tamam' || (['bitti', 'getir'].includes(p.step) && n.o) ? { on: 'd', name: 'Yenilerini öğrendiniz', text: word(n.o) }
       : p.step === 'getir' ? { on: 'd', name: 'Yenilerini öğrenin', text: 'Bugün öğrenilecek yeni kelime çıkmadı.' }
       : p.step === 'bitti' ? { on: 'd', name: 'Yenilerini öğrenin', text: 'Listede yeni kelime kalmadı.' }
+      : p.early ? { on: '', name: 'Yenilerini öğrenin', text: `${n.o ? `Bugün ${word(n.o)} öğrendiniz. ` : ''}${word(p.learn.length)} öğrenilmeyi bekliyor. Ayırmaya sonra da devam edebilirsiniz.`, link: 'Öğrenmeye geç' }
       : { on: '', name: 'Yenilerini öğrenin', text: n.o ? `Bugün ${word(n.o)} öğrendiniz.` : 'Onar onar: önce kart, sonra soru.' };
     return firstDay ? [sort, learn, old] : [old, sort, learn];
   },
@@ -428,10 +431,10 @@ const YdsTab = {
         <i aria-hidden="true">${s.on === 'd' ? svg(ICON.ok) : i + 1}</i>
         <h2>${s.name}</h2><p>${s.text}</p>
         ${s.bar ? `<div class="yds-bar" aria-hidden="true"><b style="width:${Math.min(100, n.o / p.goal * 100)}%"></b></div><p class="yds-count">${n.o < p.goal ? `Bugün öğrenilen: ${num(n.o)} / ${p.goal}${p.met.length && p.step === 'kart' ? `. Bilemediğiniz ${num(p.met.length)} kelime yeniden sorulacak.` : ''}` : `Bugün ${num(n.o)} kelime öğrendiniz.`}</p>` : ''}
-        ${s.button ? `<button type="button" class="hs-go" data-yds="go">${s.button}</button>` : ''}</li>`).join('')}</ol>
+        ${s.button ? `<button type="button" class="hs-go" data-yds="go">${s.button}</button>` : ''}${s.link ? `<button type="button" class="yds-link" data-yds="learn">${s.link}</button>` : ''}</li>`).join('')}</ol>
       ${done ? `<p class="hs-lead">${done}</p>` : ''}
       ${p.step === 'getir' ? `<button type="button" class="hs-go" data-yds="go">${p.next}. güne geç</button>` : ''}
-      ${p.step === 'tamam' && (p.next || !over) ? `<button type="button" class="yds-link" data-yds="go">${p.learn.length ? '10 kelime daha öğren' : p.undecided.length ? 'Ayırmaya devam et' : `${p.next}. güne geç`}</button>` : ''}
+      ${p.step === 'tamam' && (p.next || !over) ? `<button type="button" class="yds-link" data-yds="go">${p.undecided.length ? 'Ayırmaya devam et' : p.learn.length ? '10 kelime daha öğren' : `${p.next}. güne geç`}</button>` : ''}
       ${tip ? `<div class="yds-tip"><p>${tip.text}</p><div><button type="button" data-yds="goal" data-goal="${tip.goal}">Hedefi ${tip.goal} yap</button><button type="button" data-yds="keep">${p.goal}'${p.goal === 30 ? 'da' : 'ta'} kalsın</button></div></div>` : ''}
       ${this.gamesHtml()}
       <button type="button" class="hs-item yds-more" data-yds="days"><span class="hs-t"><b>Gün gün plan</b></span>${CHEV}</button>
@@ -555,6 +558,7 @@ const YdsTab = {
     if (!b) return;
     const act = b.dataset.yds, again = () => HomeScreen.render();
     if (act === 'go') this.go();
+    else if (act === 'learn') this.go(true);
     else if (act === 'info' || act === 'days') this.sheet(act);
     else if (act === 'play') this.open(b.dataset.game, this.playWords(b.dataset.pool), {}, b.dataset.pool === 'gunler');
     else if (act === 'choose') { this.picked = new Set(this.myDays()); this.sheet('pick'); }
@@ -708,7 +712,10 @@ class YdsSortGame extends MqScreen {
         <div class="yds-word"><h1 lang="en" id="yds-en"></h1><button type="button" class="mq-round" id="yds-say" aria-label="Dinle">${this.icon('sound')}</button></div></div>
       <p class="yds-rule">Anlamını hemen söyleyebiliyorsanız "Biliyorum" deyin. Emin değilseniz "Bilmiyorum".</p>
       <div class="yds-two"><button type="button" id="yds-hayir">Bilmiyorum</button><button type="button" id="yds-evet">Biliyorum</button></div>
-      <button type="button" class="yds-undo" id="yds-geri">Geri al</button>`)) return;
+      <button type="button" class="yds-undo" id="yds-geri">Geri al</button>
+      <button type="button" class="yds-undo" id="yds-yeter">Şimdilik yeter, öğrenmeye geç</button>`)) return;
+    this.on('yds-yeter', () => YdsTab.go(true));
+    this.wait = YdsTab.all.filter(w => YdsTab.state(w) === 'l').length;
     this.on('yds-hayir', () => this.answer(false));
     this.on('yds-evet', () => this.answer(true));
     this.on('yds-geri', () => this.undo());
@@ -724,6 +731,7 @@ class YdsSortGame extends MqScreen {
     $('yds-no').textContent = `${this.i + 1}/${this.words.length}`;
     $('yds-bar').style.transform = `scaleX(${this.i / this.words.length})`;
     $('yds-geri').disabled = !this.i;
+    $('yds-yeter').disabled = this.wait < LEARN_MIN;     // yeri baştan ayrılır, düğmeler oynamaz
     this.say(w.en);
     this.at = performance.now();
   }
@@ -732,12 +740,14 @@ class YdsSortGame extends MqScreen {
     const w = this.words[this.i];
     YdsTab.decide(w, yes ? 'k' : 'l');
     YdsTab.count('e');
+    if (!yes) this.wait++;
     this.i++;
     if (this.i >= this.words.length) this.end(); else this.draw();
   }
   undo() {
     if (this.done || !this.i) return;
     this.i--;
+    if (YdsTab.state(this.words[this.i]) === 'l') this.wait--;
     YdsTab.decide(this.words[this.i], '');
     YdsTab.count('e', -1);
     this.draw();
@@ -762,8 +772,8 @@ class YdsCardsGame extends FlashcardsGame {
   restart(words) { this.destroy(); currentGameInstance = new YdsCardsGame(words); currentGameInstance.init(); }
   renderComplete() {
     super.renderComplete();
-    ['fc-settings', 'fc-new-deck'].forEach(id => $(id)?.remove());
-    const foot = document.querySelector('#wk .wk-foot');
+    ['fc-settings', 'fc-home', 'fc-new-deck'].forEach(id => $(id)?.remove());
+    const foot = document.querySelector('#wk .ls-foot');
     if (!foot) return;
     const rest = this.sourceWords.filter(w => YdsTab.state(w) === 'l'), skipped = rest.filter(w => WordProgress.stageOf(w) < 1).length;
     if (skipped) document.querySelector('#wk .wk-end .wk-num + p')?.insertAdjacentHTML('afterend', `<p class="wk-note" id="yds-skip">Çevirmediğiniz ${skipped} kelime şimdi sorulmayacak, kartı yeniden gelecek.</p>`);

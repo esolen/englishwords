@@ -573,6 +573,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-dark:active { background: var(--hs-yuzey); }
 .wk-foot .wk-again, .wk-foot .wk-again ~ .wk-main { flex: 1 1 0; padding: 0 2px; font-size: 17px; white-space: nowrap; }
 .wk-foot .wk-undo { flex: 0 0 48px; display: grid; place-items: center; }
+.wk-foot .wk-undo:disabled, .dg-nav #diff-prev-btn:disabled { visibility: hidden; }   /* ilk kartta "Önceki" görünmez, yeri durur */
 
 .wk-page { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 0 20px 8px; margin-bottom: 12px; }
 #fc-claim { margin-top: -12px; min-height: calc(52px + env(safe-area-inset-bottom, 0px)); }
@@ -661,7 +662,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .mq-round.on svg { fill: currentColor; }
 .mq-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--hs-cizgi); overflow: hidden; }
 .mq-bar i { display: block; height: 100%; border-radius: 3px; background: #fff; transform-origin: left; }
-.mq-no { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mq-no { flex: none; white-space: nowrap; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mq-word { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; padding: 8px 20px 18px; }
 .mq-word > :first-child { margin-top: auto; }
 .mq-word > :last-child { margin-bottom: auto; }
@@ -1065,7 +1066,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .mt-end { background: var(--toprak); box-shadow: 0 0 0 100vmax var(--toprak); clip-path: inset(0 -100vmax -100vmax); }
 .mt-end .mt-scene { margin-left: -20px; margin-right: -20px; background: var(--hs-zemin); box-shadow: 0 0 0 100vmax var(--hs-zemin); }
 .mt-end h1 { font-family: Outfit, Inter, system-ui, sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2; padding-top: 8px; }
-.mt-end ~ .mq-main { position: relative; }
+.mt-end ~ .ls-foot { position: relative; }
 @media (hover: hover) and (pointer: fine) { .mt-card em { display: block; } }
 @media (min-width: 700px) { .mq-in.mt-wide { max-width: 640px; } .mt-board { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } .mt-board.tr-wide { grid-template-columns: var(--en, 42%) minmax(0,1fr); } }
 @media (max-width: 350px) { .mt-board { gap: 0 34px; padding: 2px 10px 10px; } .mt-col { gap: 7px; } .mt-col.tr .mt-card { padding: 2px 6px 2px 20px; } .mt-scene { height: max(120px, min(78.4vw, 100dvh - 318px)); } }
@@ -1614,6 +1615,7 @@ a.gate-switch { margin-top: 0; font-weight: 400; color: var(--hs-soluk); }
 .wl button { cursor: pointer; }
 .wl-top { display: flex; justify-content: space-between; min-height: 44px; }
 .wl-link { min-height: 44px; padding: 0 2px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+#wl-back { min-width: 52px; margin-left: -8px; }
 .wl-bar { flex: none; height: 8px; margin: 6px 0 18px; border-radius: 4px; background: var(--hs-cizgi); }
 .wl-bar i { display: block; height: 100%; border-radius: 4px; background: var(--hs-vurgu); }
 .wl-say { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }

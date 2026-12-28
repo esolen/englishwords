@@ -2205,7 +2205,11 @@ const BackButton = {
       else if (HomeScreen.page !== 'bugun' && !(history.state && history.state.sayfa)) history.pushState({ sayfa: HomeScreen.page }, '');
       if (Sheet.anyOpen()) this.sheetOpened();   // kapanır kapanmaz yeni pencere açıldıysa
     } else if (Sheet.anyOpen()) Sheet.closeAll();   // geri tuşu: yalnızca pencere kapanır, arkadaki bölüm değişmez
-    else if (currentGameInstance && !this.armed()) closeGame();
+    else if (currentGameInstance && !this.armed()) {
+      const g = currentGameInstance;
+      if (!(g.onBack && g.onBack())) closeGame();   // oyun geri tuşunu kendi karşıladıysa (Mini Deneme'nin onayı) açık kalır
+      else if (currentGameInstance) this.opened();
+    }
     else if (!currentGameInstance) HomeScreen.show((history.state && history.state.sayfa) || 'bugun');
   }
 };
@@ -3226,7 +3230,8 @@ class FlashcardsGame {
   renderComplete() {
     const words = [];
     const seen = new Set();
-    this.queue.forEach(e => { const id = String(e.word.id); if (!seen.has(id)) { seen.add(id); words.push(e.word); } });
+    // Sayılar ve liste yalnızca anlamına bakılan kartlardır: açılmadan geçilen kart hiçbir yerde sayılmaz
+    this.queue.forEach(e => { const id = String(e.word.id); if (this.looked.has(id) && !seen.has(id)) { seen.add(id); words.push(e.word); } });
     const { moved, dueSoon } = this.progressSummary(words);
     const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>`;
     const ok = this.frame('<h1 class="wk-mid wk-title">Deste bitti</h1>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
@@ -3234,12 +3239,14 @@ class FlashcardsGame {
         <div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>
         ${ScopeTour.on ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
-        <dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
-        <h2>Bu destedeki kelimeler</h2>
-        <div class="wk-rows">${words.map(row).join('')}</div>
+        ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
+        <h2>Baktığınız kelimeler</h2>
+        <div class="wk-rows">${words.map(row).join('')}</div>` : ''}
         <p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>
-      </div>`, '<button type="button" id="fc-new-deck" class="wk-main">' + (ScopeTour.on ? ScopeTour.button() : 'Yeni deste') + '</button>');
+      </div>`, '');
     if (!ok) return;
+    document.getElementById('wk-foot').outerHTML = endFoot({ home: 'fc-home', again: 'fc-new-deck', label: ScopeTour.on ? ScopeTour.button() : 'Yeni deste', tour: ScopeTour.more });
+    this.on('fc-home', () => closeGame());
     this.on('fc-new-deck', () => this.restart(null, { skipSetup: true }));
     this.on('fc-settings', () => this.restart(null, {}));
   }
@@ -3519,8 +3526,21 @@ const ScopeTour = {
     return t === 1 ? `Seçtiğiniz ${say} kelimenin hepsi ${verb}.` : `Seçtiğiniz ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
   },
   left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : 'Bütün kelimeler soruldu'; },
+  get more() { return this.on && this.rest().length > 0; },
   button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
 };
+
+// Bütün oyun sonlarında aynı düğmeler. Kaçan kelime varsa sarı düğme "Kaçırdıklarımı çalış", altında "Bitir" (oyun, açıldığı bölüme döner),
+// yeni tur en altta bağlantı. Kaçan yoksa sarı düğme "Bitir". tour: YDS'den açılan oyunda sorulmamış kelime kaldıysa "Sıradaki tur" öndedir.
+function endFoot({ missed, study, home, again, label, tour = false }) {
+  const main = (id, text) => `<button type="button" id="${id}" class="wk-main">${text}</button>`;
+  const dark = (id, text) => `<button type="button" id="${id}" class="wk-dark">${text}</button>`;
+  const link = (id, text) => `<div class="ls-links"><button type="button" id="${id}" class="wk-link">${text}</button></div>`;
+  const STUDY = 'Kaçırdıklarımı çalış';
+  return `<div class="ls-foot">${tour ? main(again, label) + dark(home, 'Bitir') + (missed ? link(study, STUDY) : '')
+    : missed ? main(study, STUDY) + dark(home, 'Bitir') + link(again, label)
+    : main(home, 'Bitir') + dark(again, label)}</div>`;
+}
 
 const QuizSettings = {
   KEY: 'mc_quiz_settings_v1',
@@ -3692,6 +3712,22 @@ class MqScreen {
     opts.style.flexShrink = 0;
     this.fit();
     if (box.scrollHeight > box.clientHeight + 1) { opts.remove(); this.fit(); }
+  }
+
+  // Tur sayacı: toplam, seçilen soru sayısında sabit kalır. Araya giren tekrarda "Tekrar", asıl sorular bitince kalan tekrarlar
+  // "Tekrar 1/3" yazar. Çubuk yalnızca asıl sorularla ilerler: tekrarda oynamaz, sondaki tekrarlarda dolu kalır.
+  _count(unit) {
+    const main = (list) => list.filter(e => !e.repeat).length, all = main(this.queue), n = main(this.queue.slice(0, this.index + 1));
+    if (!this.queue[this.index].repeat) return { text: `${n}/${all}`, label: `${unit} ${n} / ${all}`, bar: n / all };
+    const last = this.queue.reduce((k, e, i) => (e.repeat ? k : i), -1);
+    const text = this.index > last ? `Tekrar ${this.index - last}/${this.queue.length - 1 - last}` : 'Tekrar';
+    return { text, label: text.replace('/', ' / '), bar: n / all };
+  }
+
+  _countHtml(unit) {
+    const c = this._count(unit);
+    return `<div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${c.bar})"></i></div>
+      <span class="mq-no" aria-label="${c.label}">${c.text}</span>`;
   }
 
   exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" data-tap-free aria-label="Menüye dön">${this.icon('back')}</button>`; }
@@ -4177,8 +4213,8 @@ class MultipleChoiceGame extends MqScreen {
         : '<p class="mq-note">Hepsini bildiniz.</p>'}
         ${right.length ? `<h2>Bulduğunuz pullar</h2><div class="mc-album">${right.map((w, i) => this._stampHtml(i, `<b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>`, 'item')).join('')}</div>` : ''}
       </div>
-      ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}
-      <button type="button" class="mq-main" id="quiz-next-test-btn">${ScopeTour.on ? ScopeTour.button() : 'Yeni test'}</button>`)) return;
+      ${endFoot({ missed: wrong.length, study: 'quiz-retry-btn', home: 'quiz-home-btn', again: 'quiz-next-test-btn', label: ScopeTour.on ? ScopeTour.button() : 'Yeni test', tour: ScopeTour.more })}`)) return;
+    this.on('quiz-home-btn', () => closeGame());
     this.on('quiz-next-test-btn', () => this._startNewTest());
     this.on('quiz-retry-btn', () => this._retryWrongs());
     this.root.querySelectorAll('.quiz-wrong-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
@@ -4290,7 +4326,7 @@ class DifficultWordsGame extends MqScreen {
       <div class="ls-state"><h2>${title}</h2></div>
       <div class="ls-foot">
         <button type="button" class="wk-main" id="diff-review-btn">Günlük tekrara geç</button>
-        <button type="button" class="wk-dark" id="diff-home-btn">Ana ekrana dön</button>
+        <button type="button" class="wk-dark" id="diff-home-btn">Bitir</button>
       </div>`)) return;
     this.say(title);
     this.on('diff-review-btn', () => launchGame('review-center'));
@@ -4817,8 +4853,8 @@ class MatchingGame extends MqScreen {
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
         <button type="button" class="ta-link" id="matching-diff-btn2">Yaprak sayısını değiştir</button>
       </div>
-      ${missed.length ? '<button type="button" class="mq-main two" id="matching-study-btn">Karıştırdıklarımı çalış</button>' : ''}
-      <button type="button" class="mq-main" id="matching-new-btn">Yeni ağaç</button>`)) return;
+      ${endFoot({ missed: missed.length, study: 'matching-study-btn', home: 'matching-home-btn', again: 'matching-new-btn', label: 'Yeni ağaç' })}`)) return;
+    this.on('matching-home-btn', () => closeGame());
     this.root.classList.remove('mt-wide');
     this.root.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
     this.on('matching-new-btn', () => this.startGame());
@@ -4940,7 +4976,6 @@ class FillBlanksGame extends MqScreen {
     this.index = 0;
     this.score = 0;
     this.streak = 0;
-    this.bar = 0;               // üst çubuk geri gitmesin (tekrarlar toplamı büyütür)
     this.results = [];
     this.fixed = new Set();
     this.phase = 'loading';
@@ -5025,7 +5060,7 @@ class FillBlanksGame extends MqScreen {
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
       if (!this.queue.length) {
         this.frame(2, `${this._headHtml('Boşluk doldurma')}<div class="ls-state"><p>Aktif havuzda kelime yok.</p></div>
-          <button type="button" class="mq-main" id="fb-home-btn">Ana ekrana dön</button>`);
+          <button type="button" class="mq-main" id="fb-home-btn">Geri dön</button>`);
         this.on('fb-home-btn', () => closeGame());
         return;
       }
@@ -5090,14 +5125,7 @@ class FillBlanksGame extends MqScreen {
     return /(^|[.!?]\s)$/.test(before) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
   }
 
-  // Üst çubuk: n/toplam
-  _topHtml() {
-    const n = this.index + 1, total = this.queue.length;
-    this.bar = Math.max(this.bar, n / total);
-    return `<div class="mq-top">${this.exitHtml()}
-      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.bar})"></i></div>
-      <span class="mq-no" aria-label="Soru ${n} / ${total}">${n}/${total}</span></div>`;
-  }
+  _topHtml() { return `<div class="mq-top">${this.exitHtml()}${this._countHtml('Soru')}</div>`; }
 
   render() {
     const q = this.q = this._buildQuestion(this.queue[this.index]);
@@ -5332,10 +5360,7 @@ class FillBlanksGame extends MqScreen {
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
         ${list('Bildikleriniz', this.results.filter(r => r.correct))}
       </div>
-      <div class="ls-foot">
-        ${missed.length ? '<button type="button" id="blank-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="fb-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="blank-new-btn" class="wk-link">' + again + '</button></div>'
-          : '<button type="button" id="fb-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="blank-new-btn" class="wk-dark">' + again + '</button>'}
-      </div>`)) return;
+      ${endFoot({ missed: missed.length, study: 'blank-retry-btn', home: 'fb-home-btn', again: 'blank-new-btn', label: again, tour: ScopeTour.more })}`)) return;
     this.on('blank-retry-btn', () => this._restart(missed));
     this.on('blank-new-btn', () => this._restart(null));
     this.on('fb-home-btn', () => closeGame());
@@ -5412,7 +5437,7 @@ class MiniExamGame extends MqScreen {
     const pool = MiniExamGame.pool();
     if (pool.length < MiniExamGame.MIN) {
       this.frame(2, `${this._headHtml('Mini deneme')}<div class="ls-state"><p>Deneme için yeterli cümleli kelime yok.</p></div>
-        <button type="button" class="mq-main" id="me-home-btn">Ana ekrana dön</button>`);
+        <button type="button" class="mq-main" id="me-home-btn">Geri dön</button>`);
       this.on('me-home-btn', () => closeGame());
       return;
     }
@@ -5578,8 +5603,16 @@ class MiniExamGame extends MqScreen {
     this._marks();
   }
 
-  // Üstteki çıkış oku: cevap verildiyse yanlışlıkla çıkılmasın diye sorar (telefonun geri tuşu doğrudan çıkar, cevaplar yine kaydedilir)
+  // Üstteki çıkış oku: cevap verildiyse yanlışlıkla çıkılmasın diye sorar
   leave() { if (this.phase === 'exam' && this.questions.some(q => q.choice !== null)) this._ask(true); else closeGame(); }
+
+  // Telefonun geri tuşu oktan farksızdır; onay açıkken yalnızca onu kapatır. true: oyun açık kalır (BackButton.popped)
+  onBack() {
+    if (this.confirming) { this._closeAsk(); return true; }
+    if (this.phase !== 'exam' || !this.questions.some(q => q.choice !== null)) return false;
+    this._ask(true);
+    return true;
+  }
 
   _ask(leave = false) {
     if (this._tick()) return;
@@ -5695,10 +5728,7 @@ class MiniExamGame extends MqScreen {
         <p class="mq-sum" id="me-sum">${total - right - blank} yanlış · ${blank} boş · ${this._clock(Math.round(this.usedMs / 1000))}</p>
         <ol class="me-list">${rows.map(row).join('')}</ol>
       </div>
-      <div class="ls-foot">
-        ${missed.length ? '<button type="button" id="me-study-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="me-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="me-again-btn" class="wk-link">Yeni deneme</button></div>'
-          : '<button type="button" id="me-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="me-again-btn" class="wk-dark">Yeni deneme</button>'}
-      </div>`)) return;
+      ${endFoot({ missed: missed.length, study: 'me-study-btn', home: 'me-home-btn', again: 'me-again-btn', label: 'Yeni deneme' })}`)) return;
     const open = (game) => { this.destroy(); currentGameInstance = game; game.init(); };
     this.on('me-study-btn', () => open(new FillBlanksGame(missed)));
     this.on('me-again-btn', () => open(new MiniExamGame(this.timed)));
@@ -5891,7 +5921,7 @@ class TwinBridgeGame extends MqScreen {
       <div class="ls-state"><h2>Henüz yeterli ikiz kelime yok</h2><p>Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.</p></div>
       <div class="ls-foot">
         <button type="button" class="wk-main" id="tb-review">Derse başla</button>
-        <button type="button" class="wk-dark" id="tb-home">Ana ekrana dön</button>
+        <button type="button" class="wk-dark" id="tb-home">Geri dön</button>
       </div>`)) return;
     this.on('tb-review', () => launchGame('step-by-step-lessons', { lesson: true }));
     this.on('tb-home', () => closeGame());
@@ -5926,8 +5956,9 @@ class TwinBridgeGame extends MqScreen {
   }
 
   _topHtml(n) {
+    const c = this.queue[this.index].repeat ? this._count() : { text: `${n}/${this.total}`, label: `Kelime ${n} / ${this.total}` };
     return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}${this._bridgeHtml()}
-      <span class="mq-no" id="tb-count" aria-label="Kelime ${n} / ${this.total}">${n}/${this.total}</span></div></div>`;
+      <span class="mq-no" id="tb-count" aria-label="${c.label}">${c.text}</span></div></div>`;
   }
 
   // Yazımda farklı kalan harfler altı çizili ve kalın
@@ -6082,10 +6113,7 @@ class TwinBridgeGame extends MqScreen {
         ${list('Bir daha bakalım', missed)}
         ${list('Ayırdıklarınız', clean)}
       </div>
-      <div class="ls-foot">
-        ${missed.length ? '<button type="button" id="tb-retry" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="tb-home" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="tb-new" class="wk-link">Yeni tur</button></div>'
-          : '<button type="button" id="tb-home" class="wk-main">Ana ekrana dön</button><button type="button" id="tb-new" class="wk-dark">Yeni tur</button>'}
-      </div>`)) return;
+      ${endFoot({ missed: missed.length, study: 'tb-retry', home: 'tb-home', again: 'tb-new', label: 'Yeni tur' })}`)) return;
     const start = (pairs) => { this.destroy(); currentGameInstance = new TwinBridgeGame(pairs); currentGameInstance.init(); };
     this.on('tb-retry', () => start(missed));
     this.on('tb-new', () => start(null));
@@ -6625,7 +6653,6 @@ class ReviewCenterGame extends MqScreen {
     this.index = 0;
     this.score = 0;
     this.streak = 0;
-    this.bar = 0;           // üst çubuk geri gitmesin (tekrarlar toplamı büyütür)
     this.results = [];      // { word, correct, before, after } — yalnızca ilk cevaplar
     this.fixed = new Set(); // yanlış yapılıp aynı turda düzeltilenler
     this.phase = 'intro';
@@ -6690,7 +6717,7 @@ class ReviewCenterGame extends MqScreen {
     updateGameScore(0);
     if (this.words.length === 0) {
       this.frame(2, `${this._headHtml('Günlük tekrar')}<div class="ls-state"><p>Aktif havuzda kelime yok.</p></div>
-        <button type="button" class="mq-main" id="review-home-btn">Ana ekrana dön</button>`);
+        <button type="button" class="mq-main" id="review-home-btn">Geri dön</button>`);
       this.on('review-home-btn', () => closeGame());
       return;
     }
@@ -6813,14 +6840,7 @@ class ReviewCenterGame extends MqScreen {
     return { word, entry, dir, s, options };
   }
 
-  // Üst çubuk: n/toplam; araya giren tekrarlar toplamı büyütse de çubuk geri gitmez
-  _topHtml() {
-    const n = this.index + 1, total = this.queue.length;
-    this.bar = Math.max(this.bar, n / total);
-    return `<div class="mq-top">${this.exitHtml()}
-      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.bar})"></i></div>
-      <span class="mq-no" aria-label="Kart ${n} / ${total}">${n}/${total}</span></div>`;
-  }
+  _topHtml() { return `<div class="mq-top">${this.exitHtml()}${this._countHtml('Kart')}</div>`; }
 
   render() {
     const q = this.q = this._buildQuestion(this.queue[this.index]);
@@ -7011,10 +7031,7 @@ class ReviewCenterGame extends MqScreen {
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
         ${list('Bildikleriniz', this.results.filter(r => r.correct))}
       </div>
-      <div class="ls-foot">
-        ${missed.length ? '<button type="button" id="review-retry-btn" class="wk-main">Kaçırdıklarımı çalış</button><button type="button" id="review-home-btn" class="wk-dark">Ana ekrana dön</button><div class="ls-links"><button type="button" id="review-new-btn" class="wk-link">Yeni tur</button></div>'
-          : '<button type="button" id="review-home-btn" class="wk-main">Ana ekrana dön</button><button type="button" id="review-new-btn" class="wk-dark">Yeni tur</button>'}
-      </div>`)) return;
+      ${endFoot({ missed: missed.length, study: 'review-retry-btn', home: 'review-home-btn', again: 'review-new-btn', label: 'Yeni tur' })}`)) return;
     this.on('review-retry-btn', () => this._restart(missed));
     this.on('review-new-btn', () => this._restart(null));
     this.on('review-home-btn', () => closeGame());
@@ -7572,8 +7589,8 @@ class TimeAttackGame extends MqScreen {
         : this.correctCount ? '<p class="mq-note">Hepsini bildiniz.</p>' : ''}
         <button type="button" class="ta-link" id="ta-change">Süreyi ya da türü değiştir</button>
       </div>
-      ${missed.length ? '<button type="button" class="mq-main two" id="ta-study">Kaçırdıklarımı çalış</button>' : ''}
-      <button type="button" class="mq-main" id="ta-replay">Yeniden oyna</button>`)) return;
+      ${endFoot({ missed: missed.length, study: 'ta-study', home: 'ta-home', again: 'ta-replay', label: 'Yeniden oyna' })}`)) return;
+    this.on('ta-home', () => closeGame());
     this.root.querySelectorAll('.ta-speak').forEach(b => b.addEventListener('click', () => AudioService.speak(b.dataset.word)));
     this.on('ta-replay', () => this.countdown(this.duration));
     this.on('ta-change', () => this.renderSetup());
@@ -7748,7 +7765,7 @@ class StepByStepLessonsGame extends MqScreen {
       <div class="ls-state"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p></div>
       <div class="ls-foot">
         ${retry ? '<button type="button" id="lesson-error-retry" class="wk-main">Tekrar dene</button>' : ''}
-        <button type="button" id="lesson-exit" class="wk-link">Ana ekrana dön</button>
+        <button type="button" id="lesson-exit" class="wk-link">Geri dön</button>
       </div>`);
     this._on('lesson-error-retry', retry);
     this._on('lesson-exit', () => closeGame());
@@ -8043,12 +8060,8 @@ class StepByStepLessonsGame extends MqScreen {
     return Object.assign(item, { options: shuffleArray([{ text: text(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, tr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false, word: d }))]) });
   }
 
-  // Üst çubuk: 3/10; tekrar sorularında yalnızca kaçırılanlar sayılır
   _quizTop(q) {
-    const [n, total] = q.repeat ? [this.index - this.total + 1, this.queue.length - this.total] : [this.index + 1, this.total];
-    return `<div class="mq-top">${this.exitHtml()}
-      <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${n / total})"></i></div>
-      <span class="mq-no" aria-label="Soru ${n} / ${total}">${n}/${total}</span>
+    return `<div class="mq-top">${this.exitHtml()}${this._countHtml('Soru')}
       <button type="button" class="mq-round" id="quiz-star" aria-label="Favorilere ekle ya da çıkar">${this.icon('star')}</button></div>`;
   }
 
@@ -8245,7 +8258,7 @@ class StepByStepLessonsGame extends MqScreen {
       </div>
       <div class="ls-foot">
         ${passed ? '<button type="button" id="lesson-next-btn" class="wk-main">Sonraki ders</button>' : '<button type="button" id="lesson-retry-btn" class="wk-main">Dersi tekrar et</button>'}
-        <button type="button" id="lesson-home-btn" class="wk-dark">Ana ekrana dön</button>
+        <button type="button" id="lesson-home-btn" class="wk-dark">Bitir</button>
         <div class="ls-links">
           <button type="button" id="lesson-map-btn" class="wk-link">Seviyeler</button>
           ${passed && missed.length ? '<button type="button" id="lesson-study-btn" class="wk-link">Kaçırdıklarımı çalış</button>' : ''}
@@ -8554,7 +8567,7 @@ class LevelTestGame extends StepByStepLessonsGame {
       </div>
       <div class="ls-foot">
         <button type="button" id="lt-go" class="wk-main">Seviye ${L} dersine başla</button>
-        <button type="button" id="lt-home" class="wk-dark">Ana ekrana dön</button>
+        <button type="button" id="lt-home" class="wk-dark">Bitir</button>
         <div class="ls-links">
           <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
           ${missed.length ? '<button type="button" id="lt-cards" class="wk-link">Bilmediklerimi çalış</button>' : ''}

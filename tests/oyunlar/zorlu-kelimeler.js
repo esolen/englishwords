@@ -42,7 +42,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>txt()); ok(/Hepsine baktınız\./.test(r),'son karttan sonra sakin bitiş',r);
   await tik('#diff-review-btn'); ok(await G(()=>currentGameInstance.constructor.name==='ReviewCenterGame'),'"Günlük tekrara geç"');
   await G(()=>{closeGame(); hard(1); launchGame('difficult-words');}); await tik('#diff-mastered-btn');
-  ok(await G(()=>/Zorlu listeniz boş\./.test(txt())),'son kelime çıkarılınca "Zorlu listeniz boş."'); await tik('#diff-home-btn'); ok(await G(()=>!currentGameInstance),'"Ana ekrana dön"');
+  ok(await G(()=>/Zorlu listeniz boş\./.test(txt())),'son kelime çıkarılınca "Zorlu listeniz boş."'); await tik('#diff-home-btn'); ok(await G(()=>!currentGameInstance),'"Bitir" oyunu kapatır');
   ok(await G(()=>LOG.length===0),'hiçbir ilerleme kaydı yazılmaz');
   // Küçük telefonlar ve büyük yazı
   for(const [w,h] of [[320,568],[360,640],[390,780]]) for(const root of [0,21]) {

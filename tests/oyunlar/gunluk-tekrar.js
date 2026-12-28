@@ -43,13 +43,16 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   const bt=await p.textContent('#mq'); ok(bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Seçtiğiniz/.test(bt)&&/Bu turda bir daha sorulacak/.test(bt),'yanlışta tüm anlam + seçilenin anlamı',bt);
   ok(await G(()=>currentGameInstance.queue.length===11&&currentGameInstance.queue[4].repeat===1&&currentGameInstance.queue[4].word===currentGameInstance.q.word),'yanlış kelime 4 kart sonra tekrar gelir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(1000); ok(await G(()=>currentGameInstance.index===1&&!currentGameInstance.locked),'Enter tek kart ilerletir');
-  ok(await G(()=>Math.abs(parseFloat(document.querySelector('.mq-bar i').style.transform.slice(7))-Math.max(2/11,1/10))<0.001),'üst çubuk: tekrar eklense de geri gitmez');
+  ok(await G(()=>Math.abs(parseFloat(document.querySelector('.mq-bar i').style.transform.slice(7))-2/10)<0.001&&document.querySelector('.mq-no').textContent==='2/10'),'üst çubuk: tekrar eklense de geri gitmez, toplam 10 kalır');
+  await G(()=>{window.SAY=[]; new MutationObserver(()=>{const n=document.querySelector('.mq-no'),b=document.querySelector('.mq-bar i'); if(n&&b){const s=n.textContent+'|'+b.style.transform; if(SAY[SAY.length-1]!==s)SAY.push(s);}}).observe(document.getElementById('game-stage'),{childList:true,subtree:true});});
   await G(()=>{ReviewCenterGame.CORRECT_DELAY=20;});
   await G(()=>step(true));
   for(let i=2;i<11;i++){ if(i===4){ // tekrar kartında yine yanlış
       const c=await G(()=>currentGameInstance.q.word.wrongCount); await G(()=>pick(false).click()); ok(await G(()=>currentGameInstance.q.word.wrongCount)===c,'tekrar kartında ikinci yanlış yeniden sayılmaz'); await p.waitForSelector('#review-continue'); await G(()=>document.getElementById('review-continue').click()); }
     else await G(()=>step(true)); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
   await G(async()=>{while(currentGameInstance.phase==='play')await step(true);});
+  { const s=await G(()=>SAY.map(x=>[x.split('|')[0],parseFloat(x.split('|')[1].slice(7))]));
+    ok(s.every(([t])=>/^(\d+\/10|Tekrar( \d+\/\d+)?)$/.test(t))&&s.some(([t])=>/^Tekrar/.test(t))&&s.every((x,i)=>!i||x[1]>=s[i-1][1]-0.001),'sayaç: toplam hep 10, tekrar kartında "Tekrar", çubuk hiç geri gitmez',s); }
   await p.waitForTimeout(600); await p.screenshot({path:OUT+'rv_done.png'});
   ok(await G(()=>currentGameInstance.results.length===10&&currentGameInstance.results.filter(r=>!r.correct).length===1&&currentGameInstance.fixed.size===1),'bitiş: 10 kelime, 1 yanlış, düzeltildi');
   ok(await G(()=>{const g=currentGameInstance,rows=[...document.querySelectorAll('.mq-miss')],up=g.results.filter(r=>r.after>r.before),N=WordProgress.STAGE_NAMES; return document.getElementById('rv-score').textContent==='9/10'&&rows.length===10&&rows[0].querySelector('b').textContent===g.results.find(r=>!r.correct).word.en&&/Bu turda düzeltildi/.test(rows[0].textContent)&&up.every(r=>rows.some(x=>x.textContent.includes(r.word.en)&&x.textContent.includes(N[r.before]+' → '+N[r.after])))&&document.querySelectorAll('.mq-sum')[0].textContent==='İlk seferde bildiğiniz kelime'&&document.querySelectorAll('.mq-sum')[1].textContent.startsWith(up.length+' kelime bir aşama ilerledi.')&&document.getElementById('review-retry-btn').classList.contains('wk-main');}),'sonuç: puan, önce kaçırılanlar, aşama değişimi yazıyla, ana düğme kaçırdıklarım');
