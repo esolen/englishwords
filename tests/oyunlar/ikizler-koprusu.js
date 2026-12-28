@@ -71,7 +71,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // Çift dokunuş: açıklama ve sıradaki ekran atlanmaz
   const wrongSide=await p.evaluate(()=>1-currentGameInstance.q.right); await p.click(`[data-side="${wrongSide}"]`); await p.waitForSelector('#tb-continue'); await p.click('#tb-continue'); await p.waitForTimeout(100);
   ok(await p.evaluate(()=>currentGameInstance.phase==='explain'),'açıklama gelir gelmez dokunmak atlatmaz'); await p.screenshot({path:OUT+'ikiz-aciklama.png'});
-  await p.waitForTimeout(450); await p.evaluate(()=>{window.I=currentGameInstance.index;}); await p.click('#tb-continue'); await p.click('[data-side="0"]');
+  await p.waitForTimeout(450); await p.evaluate(()=>{window.I=currentGameInstance.index;});
+  // İkinci dokunuş beklemeden yapılır: p.click düğmenin durmasını bekler, o da 400 ms'lik korumanın sonuna denk gelir
+  await p.click('#tb-continue');
+  { const b = await p.evaluate(() => { const r = document.querySelector('[data-side="0"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }); await p.mouse.click(b[0], b[1]); }
   ok(await p.evaluate(()=>currentGameInstance.index===I+1&&currentGameInstance.phase==='ask'),'"Devam"a çift dokunuş sıradaki soruyu cevaplamaz');
   // Küçük telefonlar ve büyük yazı: taşma, kesilme, üst üste binme yok; dokunma en az 44px
   for(const [w,h] of [[320,568],[360,640],[390,780]]) for(const root of [0,21]) {
