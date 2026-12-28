@@ -241,7 +241,7 @@ async function ekAnlam(b){
   const dosya=require('../../vendor/ek-anlam.json'); ok(Object.entries(dosya).every(([k,v])=>/^[0-9a-z]{7}$/.test(k)&&typeof v==='string'&&v.trim())&&Object.keys(dosya).length>2000,'ek dosya: anahtarlar özet, karşılıklar dolu');
   const {page:p,errs}=await setup(b,{viewport:{width:390,height:780},serviceWorkers:'block'});
   let istek=0, birak, mod='bekle'; const kapi=new Promise(r=>birak=r);
-  await p.route(/ek-anlam\.json/,async r=>{istek++; if(mod==='yok') return r.fulfill({status:500,body:'x'}); await kapi; await r.fulfill({json:{[ozet('zorbik')]:'lomur, tapi; çelbe',[ozet("dalp o'mir")]:'-e vuçmak',[ozet('scarce')]:'YANLIŞ'}});});
+  await p.route(/ek-anlam\.json/,async r=>{istek++; if(mod==='yok') return r.fulfill({status:500,body:'x'}); await kapi; await r.fulfill({json:{[ozet('zorbik')]:'lomur, tapi; çelbe',[ozet("dalp o'mir")]:'-e vuçmak',[ozet('scarce')]:'YANLIŞ',[ozet('plentiful|scarce')]:'az, yetersiz'}});});
   const satir=()=>p.evaluate(()=>[...document.querySelectorAll('.kd-w')].map(x=>[x.querySelector('b').textContent,...[...x.querySelectorAll('i')].map(y=>y.textContent.replace(/\u2060/g,''))].join('|')).join(' # '));
   const ac=async()=>{await p.evaluate(()=>{launchGame('flashcards'); currentGameInstance.startDeck();}); await KART(p,{en:'abundant',tr:'bol',synonyms:['Zorbik','bilinmez'],antonyms:['scarce','dalp  o’mir']}); await press(p,' '); await tik(p,'#fc-syn-btn');};
   await p.waitForTimeout(300); ok(istek===0,'ek dosya açılışta inmez',istek);
@@ -252,6 +252,11 @@ async function ekAnlam(b){
   ok(s==='Zorbik|lomur, tapi|çelbe # bilinmez # scarce|kıt # dalp  o’mir|-e vuçmak','sonradan inince açık satırlar dolar; listedeki anlam önceliklidir, bilinmeyen uydurulmaz',s);
   ok(await p.evaluate(n=>JSON.stringify(WordStore.getAllWords())===n&&!WordStore.getAllWords().some(w=>/zorbik/i.test(w.en)),n0),'kelime listesi değişmez');
   ok(await p.evaluate(()=>{const w={en:'abundant',tr:'bol'}; return synonymExplainText({word:w,correct:'zorbik',correctTr:''})==='abundant ≈ zorbik (lomur, tapi; çelbe) · abundant = bol'&&synonymExplainText({word:w,correct:'zorbik',correctTr:'kıt'})==='abundant ≈ zorbik (kıt) · abundant = bol'&&synonymExplainText({word:w,correct:'bilinmez',correctTr:''})==='abundant ≈ bilinmez · abundant = bol';}),'eş anlamlı modunun açıklaması da aynı karşılığı yazar');
+  // Başlığa özel karşılık: listedeki anlam o ilişkiye uymuyorsa yalnızca o kartta değişir
+  await KART(p,{en:'Plentiful',tr:'bol',synonyms:['zorbik'],antonyms:['Scarce']}); await press(p,' '); await tik(p,'#fc-syn-btn'); s=await satir(); ok(s==='zorbik|lomur, tapi|çelbe # Scarce|az, yetersiz','başlığa özel karşılık o kartta listedeki anlamın önüne geçer',s);
+  await KART(p,{en:'abundant',tr:'bol',synonyms:['plentiful'],antonyms:['scarce']}); await press(p,' '); await tik(p,'#fc-syn-btn'); s=await satir(); ok(/scarce\|kıt$/.test(s),'başka başlıkta listedeki anlam aynen kalır',s);
+  ok(await p.evaluate(()=>{const f=(en)=>synonymPairText({word:{en,tr:'bol'},correct:'scarce',correctTr:'kıt'}); return f('plentiful')==='plentiful ≈ scarce (az, yetersiz)'&&f('abundant')==='abundant ≈ scarce (kıt)';}),'eş anlamlı modunun açıklaması da başlığa bakar');
+  ok(await p.evaluate(n=>JSON.stringify(WordStore.getAllWords())===n,n0),'başlığa özel karşılık listeyi değiştirmez');
   await p.evaluate(()=>closeGame()); await ac(); ok(istek===2&&/lomur/.test(await satir()),'ikinci açılışta yeniden inmez',istek); ok(errs.length===0,'ek dosya: sayfa hatası yok',errs);
   // Gerçek dosya service worker'ın deposunda kalır: internet kesikken de okunur
   const {page:q}=await setup(b,{viewport:{width:390,height:780}}); await q.waitForFunction(()=>navigator.serviceWorker.controller);

@@ -2880,9 +2880,9 @@ class FlashcardsGame {
     const syn = clean(word.synonyms, 5), ant = clean(word.antonyms, 3);
     return syn.length || ant.length ? { syn, ant, name: !ant.length ? 'Eş anlamlılar' : !syn.length ? 'Zıt anlamlılar' : 'Eş ve zıt anlamlılar' } : null;
   }
-  // Satır: İngilizcesi ve Türkçesi yan yana. Önce listedeki anlam, listede yoksa ek dosyadaki; hiçbir anlam kısaltılmaz.
+  // Satır: İngilizcesi ve Türkçesi yan yana. Önce bu başlığa özel karşılık, sonra listedeki anlam, listede yoksa ek dosyadaki; hiçbir anlam kısaltılmaz.
   relativeRow(x) {
-    const tr = (this.meaningOf && this.meaningOf.get(normEn(x))) || ExtraMeanings.get(x);
+    const tr = ExtraMeanings.pair(this.entry.word.en, x) || (this.meaningOf && this.meaningOf.get(normEn(x))) || ExtraMeanings.get(x);
     return `<div class="kd-w"><b lang="en">${escapeHtml(x)}</b>${tr ? `<span>${(Meanings.cut(tr, ';') || [tr]).map(g => `<i>${trHtml(g)}</i>`).join('')}</span>` : ''}</div>`;
   }
 
@@ -3490,7 +3490,7 @@ function buildSynonymQuestion(word, count = 4) {
 
 // Cevaptan sonra gösterilen açıklama (anlamların TAMAMI)
 function synonymPairText(q) {
-  const tr = q.correctTr || ExtraMeanings.get(q.correct);
+  const tr = ExtraMeanings.pair(q.word.en, q.correct) || q.correctTr || ExtraMeanings.get(q.correct);
   return `${q.word.en} ≈ ${q.correct}${tr ? ` (${tr})` : ''}`;
 }
 function synonymExplainText(q) { return `${synonymPairText(q)} · ${q.word.en} = ${q.word.tr}`; }
@@ -4842,9 +4842,10 @@ class MatchingGame extends MqScreen {
 // ============================================================================
 // Eş/zıt anlamlı olarak geçen ama listede kendi başına bulunmayan kelimelerin Türkçesi (`vendor/ek-anlam.json`: { özet: türkçe }).
 // Anahtar api/_levels.js'teki özettir (liste repoya açık yazılmaz). Kelime listesi DEĞİLDİR: soru, şık ve listeye girmez;
-// listedeki anlam her zaman önceliklidir. İçerik değişince `?v=` artar (üretici: tests/araclar/ek-anlam-uret.js).
+// listedeki anlam önceliklidir. Tek istisna çift karşılığıdır (`pair`, özet "başlık|ilişkili"): kelimenin listedeki anlamı o ilişkiye
+// uymuyorsa yalnızca o başlığın yanında uygun anlam yazar (average ≈ mean: "ortalama"). İçerik değişince `?v=` artar (üretici: tests/araclar/ek-anlam-uret.js).
 const ExtraMeanings = {
-  URL: 'vendor/ek-anlam.json?v=1.0',
+  URL: 'vendor/ek-anlam.json?v=1.1',
   map: null,
   loading: null,
   // İnmezse boş döner, sonraki açılışta yeniden denenir
@@ -4858,13 +4859,14 @@ const ExtraMeanings = {
     }
     return this.loading;
   },
-  hash(en) {
-    const key = String(en || '').toLowerCase().replace(/[‘’´`]/g, "'").replace(/\(\s+/g, '(').split(/\s+/).filter(Boolean).join(' ');
+  key(en) { return String(en || '').toLowerCase().replace(/[‘’´`]/g, "'").replace(/\(\s+/g, '(').split(/\s+/).filter(Boolean).join(' '); },
+  hash(key) {
     let h = 2166136261;
     for (const b of new TextEncoder().encode(key)) h = Math.imul(h ^ b, 16777619) >>> 0;
     return h.toString(36).padStart(7, '0');
   },
-  get(en) { return (this.map && this.map[this.hash(en)]) || ''; }
+  get(en) { return (this.map && this.map[this.hash(this.key(en))]) || ''; },
+  pair(head, en) { return (this.map && this.map[this.hash(this.key(head) + '|' + this.key(en))]) || ''; }
 };
 
 // Cümle bankası: `sentences.json` ({ kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …] }, boşluk "_").
