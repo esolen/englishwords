@@ -99,7 +99,9 @@
 .hs .yds-pool button { flex: 1; min-width: 0; min-height: 60px; padding: 8px 12px; border: 2px solid var(--hs-kenar); border-radius: 14px; font-size: .9375rem; font-weight: 600; line-height: 1.25; text-align: left; color: var(--hs-yazi); }
 .yds-pool b { display: block; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .hs .yds-pool button[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--hs-zemin); }
-.yds-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.yds-games { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.yds-games button { grid-column: span 2; }
+.yds-games button:nth-child(n+4) { grid-column: span 3; }   /* beş oyun: üç + iki, boş yer kalmaz */
 .hs .yds-games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 10px 4px; border-radius: 16px; background: var(--hs-yuzey); font-size: .9375rem; font-weight: 700; line-height: 1.2; text-align: center; color: var(--hs-yazi); }
 .yds-games svg { width: 26px; height: 26px; }
 .hs .yds-games button:active { background: var(--hs-cizgi); }

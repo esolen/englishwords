@@ -35,7 +35,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 
   // 5) Zamana Karşı
   const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
-  ok(cards.length===8&&cards.includes('time-attack')&&cards.includes('word-wheel'),'ana ekranda 8 oyun, Zamana Karşı geri geldi',cards);
+  ok(cards.length===7&&cards.includes('time-attack')&&!cards.includes('word-wheel'),'ana ekranda 7 oyun, Zamana Karşı var, Kelime Çarkı yok',cards);
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
   await page.waitForTimeout(450); await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(2200);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});

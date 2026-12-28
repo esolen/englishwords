@@ -368,7 +368,7 @@ const YdsTab = {
   },
   // [oyun, ad, simge, gereken en az kelime]
   GAMES: [['flashcards', 'Kelime Kartları', 'layers', 1], ['multiple-choice', 'Çoktan Seçmeli', 'list-checks', 4], ['fill-blanks', 'Boşluk Doldurma', 'text-cursor-input', 4],
-    ['matching', 'Kelime Ağacı', 'tree-deciduous', 6], ['time-attack', 'Zamana Karşı', 'hourglass', 4], ['word-wheel', 'Kelime Çarkı', 'loader', 20]],
+    ['matching', 'Kelime Ağacı', 'tree-deciduous', 6], ['time-attack', 'Zamana Karşı', 'hourglass', 4]],
   gamesHtml() {
     this.build();
     const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length };

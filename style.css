@@ -1073,43 +1073,6 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 @media (max-height: 640px) { .mt-explain .mq-miss { padding: 12px 0; } }
 @media (prefers-reduced-motion: reduce) { .mt-tree .new, .mt-card.in { animation: none; } }
 
-/* ============================================================================
-   KELİME ÇARKI (.ww) — .mq çerçevesi; üstte ipucu, ortada bulmaca, altta harf çarkı. Yerleşim: WordWheelGame._layout
-   ============================================================================ */
-.ww-area { position: relative; flex: 1; min-height: 0; }
-.ww-main { height: 100%; display: flex; flex-direction: column; }
-.ww-clue { flex: none; max-height: 34%; overflow-y: auto; touch-action: pan-y; padding: 6px 20px 10px; }
-.ww-mean { font-weight: 700; line-height: 1.24; overflow-wrap: anywhere; }
-.ww-hint { padding-top: 3px; font-size: 16px; color: var(--hs-soluk); }
-.ww-play { position: relative; flex: 1; min-height: 0; }
-.ww-board { position: absolute; inset: 0; }
-.ww-cell { position: absolute; display: grid; place-items: center; padding: 0; line-height: 1; font-weight: 700; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; color: var(--hs-zemin); border-radius: 7px; background: var(--hs-yuzey); }
-.ww-cell.on { background: var(--hs-zemin); box-shadow: inset 0 0 0 2.5px #fff; z-index: 1; }
-.ww-cell.open { background: var(--hs-soluk); }
-.ww-cell.open.on { background: #fff; }
-.ww-cell.pop { animation: ww-pop .24s cubic-bezier(.05,.7,.1,1) var(--d, 0ms) backwards; }
-@keyframes ww-pop { from { transform: scale(.55); opacity: 0; } }
-.ww-note { position: absolute; left: 0; right: 0; z-index: 2; width: fit-content; max-width: calc(100% - 24px); min-height: 44px; margin: 0 auto !important; padding: 9px 16px; border-radius: 14px; display: block; text-align: center; font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; background: var(--hs-yuzey); cursor: pointer; }
-.ww-note:empty { display: none; }
-.ww-note.away { visibility: hidden; }   /* yeri durur: bulmaca harf kurarken oynamaz */
-.ww-word { position: absolute; left: 50%; transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border-radius: 14px; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: .05em; color: #fff; pointer-events: none; }
-.ww-word.ready { pointer-events: auto; background: #fff; color: var(--hs-zemin); }
-.ww-wheel { position: absolute; border-radius: 50%; touch-action: none; cursor: pointer; background: var(--hs-yuzey); }
-.ww-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.ww-letter { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); border-radius: 50%; font-family: 'Atkinson Next', Inter, system-ui, sans-serif; font-weight: 700; line-height: 1; color: #fff; pointer-events: none; }
-.ww-letter.on { color: var(--hs-zemin); background: #fff; }
-.ww-tool { position: absolute; width: 66px; height: 58px; display: grid; justify-items: center; align-content: center; gap: 2px; border-radius: 14px; font-size: 14px; font-weight: 600; color: inherit; }
-.ww-tool:active { background: var(--hs-yuzey); }
-.ww-wheel.shake { animation: ww-shake .32s; }
-@keyframes ww-shake { 25% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
-.ww-over { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: var(--hs-zemin); }
-.ww-over.hidden { display: none; }
-.ww-over .mq-page h2 { font-size: 20px; }
-.ww-one .mq-miss b { font-size: 34px; line-height: 1.2; }
-.ww-one .mq-miss span { font-size: 21px; padding-top: 4px; }
-.ww-sent { padding: 6px 0 12px; font-size: 19px; line-height: 1.45; }
-.ww-sent b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
-@media (prefers-reduced-motion: reduce) { .ww-cell.pop, .ww-wheel.shake { animation: none; } }
 
 /* Yönetim paneli: sözlük içe aktarma */
 .admin-check { display: flex; gap: .5rem; align-items: flex-start; font-size: .78rem; color: #cbd5e1; cursor: pointer; }

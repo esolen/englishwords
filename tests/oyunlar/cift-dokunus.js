@@ -129,24 +129,6 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   await wait(400); await tap(await card('en',i)); s=await mt(); ok(s.sel,'ağaç: kısa süre sonra kart seçilir',s);
   });
 
-  // ---- Kelime Çarkı
-  await bolum('çark',async()=>{
-  const wwStart=async()=>{await open('word-wheel'); await p.waitForSelector('.ww-letter');};
-  const ww=()=>G(()=>({n:LOG.length,phase:g().phase,path:g().path.length,hint:g().p.slots.filter(s=>s.hinted).length}));
-  await open('word-wheel'); await p.waitForSelector('.ww-letter');
-  await wwStart(); xy=await mid('#ww-show'); await twice(xy,200); await wait(300); s=await ww();
-  ok(s.phase==='explain'&&s.n===1,'çark: "Göster"e çift dokunuş açıklamayı atlatmaz',s);
-  const wc=await mid('#ww-continue'); await tap(wc); await wait(150);
-  const tool=await mid('#ww-show'); const before=(await ww()).n; await tap(tool); await wait(150); s=await ww();
-  ok(s.phase==='play'&&s.n===before,'çark: "Devam"ın ardından hemen "Göster"e dokunuş sayılmaz',s);
-  await wait(500); await twice(await mid('#ww-hint'),600); await wait(100); s=await ww();
-  ok(s.hint>=1,'çark: kısa süre sonra düğmeler çalışır',s);
-  // harf sürükleme ve dokunma korumadan etkilenmez
-  await wwStart(); xy=await G(()=>{const r=document.getElementById('ww-wheel').getBoundingClientRect(), s=g().spots[0]; return [r.left+s.x,r.top+s.y];});
-  await G(()=>TapGuard.arm(document.getElementById('mq'))); await tap(xy); await wait(50); s=await ww();
-  ok(s.path===1,'çark: harfe dokunmak korumadan etkilenmez',s);
-  });
-
   await p.screenshot({path:OUT+'cift-dokunus.png'});
   ok(!errs.length,'sayfa hatası yok',errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);

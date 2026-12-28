@@ -48,7 +48,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
 - **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
   (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (ders, İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
-- Kaldırılan oyunlar geri EKLENMEZ: Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası**
+- Kaldırılan oyunlar geri EKLENMEZ: Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası, Kelime Çarkı** (`word-wheel`)
   (bombanın "3 can" fikri Zamana Karşı'da yaşar). Eski kayıtlar (`word_arena_best_v1`, `night_courier_best_v1`, sunucudaki skorlar, kelime ilerlemesi) SİLİNMEZ.
 - Seviye ilerlemesi yalnızca sunucu `leveled_up` döndüğünde (ilgili seviyenin TÜM kelimeleri
   tamamlanınca) yükselir; başarılı ama eksik testte aynı seviyede sonraki 10 kelime gelir.
@@ -87,7 +87,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Oyun sonu düğmeleri ve sayaç
 
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
-  Kolaydan Zora, Seviyemi Bul, Zorlu Kelimeler ve Kelime Çarkı sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
+  Kolaydan Zora, Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
 - Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar; çubuk yalnızca asıl soruları sayar ve geri gitmez.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
@@ -229,9 +229,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   (`#game-modules-grid .game-card[data-game]`).
 - Düzenleme modu (Sırala / Bitti) kapalıyken satıra dokunmak oyunu açar; açıkken `editing` guard açmayı engeller, tutamaç ve kilit görünür.
   Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (8 kart, üç grup):
+- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (7 kart, üç grup):
   Öğren: step-by-step-lessons, flashcards · Pekiştir: review-center, multiple-choice, fill-blanks ·
-  Oyna: matching, word-wheel, time-attack.
+  Oyna: matching, time-attack.
   Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
 
 ## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
@@ -249,8 +249,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Kelimeler: arama, Hepsi / Favorilerim / Zorlu; aşama adı
   kelimenin yanında ("Yeni" yazılmaz), anlamların tamamı. Ben yalnızca ayardır: seviye, günlük hedef,
   ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
-- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez. 20'den az kelime görülmüşken
-  Çark satırında "Birkaç dersten sonra açılır" yazar (`data-text` asıl açıklamadır). Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
+- Kelimeler: arama `foldTr()` ile Türkçe harf farkını saymaz; satıra dokununca kelime kartı (`#word-sheet`, `openWord`) açılır, hiçbir şey kaydetmez.
+  Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
   "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
@@ -498,18 +498,6 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
-## Kelime Çarkı (`word-wheel`, `WheelMaker` + `WordWheelGame`, `.ww`, 2D)
-
-- Harf çarkından kelime kurup küçük çapraz bulmacayı doldurma; ipucu her zaman Türkçe anlamların tamamı (`askTr`). 3 bölüm, bölüm başına 3-5 kelime, süre yok. Oyunlar'da kendi satırı var.
-- `WheelMaker.make`: çarkın harfleri bütün kelimelerden (harf kaynağı, sorulmaz); SORULANLAR görülmüş kelimeler. Bölüm başına en çok 2 yeni kelime (seviyeye kadar,
-  günlük hedefi aşmadan; ilk harfi açık). Filtre açıkken yalnızca filtredeki kelimeler sorulur. Yalnızca boşluksuz 3-7 harfli kelimeler; tahta en çok 8x6 (telefon).
-- Kayıt: açık ipucunun kelimesi `recall` (yeni kelimede `self`); "Harf aç" ile ya da başka ipucu açıkken bulunan `practice`. Yanlış dizilim hata DEĞİLDİR; yalnızca
-  "Göster" `recordMistake` yazar ("Devam" beklenir). Havuzdaki başka kelime bonustur (5 puan, kayıtsız). `Confused` yazılmaz.
-- Tam ekran, `MqScreen` çerçevesi; tuval, kırmızı/yeşil yok. Yerleşim tek yerde: `_layout()`. Çarkın boyu ipucuna bağlı DEĞİLDİR (ipucu değişince çark yerinden oynamaz), yalnızca tahta uyum sağlar (`_board`; altındaki notun boyuna göre de küçülür, örnek cümle kareleri örtmez).
-  Kurulan harfler çarkın üstünde yazar (`#ww-word`; parmak kapatmaz), o sırada not (`#ww-note`) gizlenir. Çerçeveli kareler = açık ipucu, dolu kareler = bulunan harfler.
-- `MqScreen.on(id, fn)` düğme içindir; pencere/çark olayları `_listen` ile bağlanır.
-- Eş anlamlı moduna uygun değil (`SYN_GAMES`'te yok). Test: `tests/oyunlar/kelime-carki.js`.
-
 ## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, `.tb`, 2D)
 
 - Yazımı benzeyen kelimeleri ayırma. Oyunlar'da kendi satırı YOKTUR (kullanıcı kararı: oyun sayısı azaltıldı); yalnızca Günlük Tekrar giriş ekranındaki `#review-twin-btn` açar. 20'den az kelime görülmüşken ve eş anlamlı modunda düğme çıkmaz.
@@ -719,8 +707,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
 - Kaçan gün birikmez, hedef 60/30 (öneri gelir, karar kullanıcının), tekrar günde en çok 300 (`REVIEW_MAX`; 60 yeni kelimeye 200 yetmiyordu; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz).
-  **"Oyunlarla pekiştirin" ana sayfada adımların altındadır (kullanıcı isteği; pencereye ya da ayarlara taşımayın):** altı oyun (`GAMES`), "Bugün öğrendiklerim" / "Bütün öğrendiklerim" (`pool`, `playWords`). Yalnızca kartına bakılmış `l` ve `o` kelimeleri gelir;
-  **İstediğim günler** (`sheet('pick')`, `s:gunler`, kullanıcı isteği: esneklik): herhangi bir gün ya da günler seçilir, altı oyun o kelimelerle açılır. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan, ayırma ve 7 gün yoklaması değişmez.
+  **"Oyunlarla pekiştirin" ana sayfada adımların altındadır (kullanıcı isteği; pencereye ya da ayarlara taşımayın):** beş oyun (`GAMES`), "Bugün öğrendiklerim" / "Bütün öğrendiklerim" (`pool`, `playWords`). Yalnızca kartına bakılmış `l` ve `o` kelimeleri gelir;
+  **İstediğim günler** (`sheet('pick')`, `s:gunler`, kullanıcı isteği: esneklik): herhangi bir gün ya da günler seçilir, beş oyun o kelimelerle açılır. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan, ayırma ve 7 gün yoklaması değişmez.
   **YDS'den açılan oyunda mod ve soru/kart sayısı SORULMAZ (kullanıcı isteği; geri eklemeyin), yön kalır:** kelimeler zaten seçilmiştir, hepsi sorulur. Çoksa `ScopeTour` (`app.js`) en çok 60'lık eşit turlara böler; sorulanlar `scope.asked`'de durur, sonuçta "Sorulmayan N kelime kaldı" ve "Sıradaki tur". Oyunlar bölümündeki ayarlar değişmez, kayıtlı mod/sayı burada uygulanmaz.
   Kullanıcı istemedi, yapmayın: Bugün ekranının YDS'ye yönlendirmesi, YDS'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
   Diğer iki seçimde oyun yeni kelime açmaz, "Biliyorum" denenleri sormaz. Yetmeyen oyun soluk durur, nedeni altında yazar.
