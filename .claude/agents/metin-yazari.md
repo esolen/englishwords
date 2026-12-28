@@ -55,4 +55,5 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Doğru şık metinde yazmayan bir ayrıntı eklemesin (metin "tek başına" demiyorsa "by himself" yazma) ve iki türlü okunmasın ("solved by mistake").
 - Kelime sorusunda kelime metindeki biçimiyle yazılır, şıklar da aynı biçimde olur ("relinquished" → "gave up"). Ödül, ödeme, ilk/tek/son gibi sözlerde kısmi olanı da araştır ("only in 1773" değil "the final payment").
 - Türkçe açıklama metindekinden güçlü söylemez ("better" → "daha iyi", "çok iyi" değil). Yanlış şıklar da metinde geçmeyen yeni bir nesne getirmesin.
+- Çıkarım sorusunun kökü olumlu ve düz kurulur ("the two men ----."); "did not choose to ... ----" gibi olumsuz, tek sözcükle biten kök yazılmaz. Raporda bilinen ama metinde yazmayan yer adı ve nesne (ör. kazının yapıldığı kale) şıklara girmez.
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
