@@ -2750,6 +2750,7 @@ function closeGame() {
   document.body.classList.remove('in-game');
   updateHeaderBadges();
   if (AuthStore.deferred) AuthStore.reconnect();   // oyun sırasında ertelenen tazeleme
+  AppUpdate.apply();
   if (HomeScreen.page === 'kelimeler') Dictionary.enter(); else window.scrollTo({ top: 0, behavior: 'smooth' });
   BackButton.closed();
 }
@@ -3401,7 +3402,7 @@ class FlashcardsGame {
     };
     const ok = this.frame('<h1 class="wk-mid wk-title">Kelime Kartları</h1>', '', `
       <div class="wk-page fc-setup">
-        ${ScopeTour.on ? `<p class="wk-note">${ScopeTour.note('gösterilecek')}</p>` : `<h2>Mod</h2>
+        ${ScopeTour.on ? (this.sourceWords ? '' : `<p class="wk-note">${ScopeTour.note('gösterilecek')}</p>`) : `<h2>Mod</h2>
         <div class="fc-opts">${FlashcardSettings.MODES.map(mode).join('')}</div>`}
         <h2>Yön</h2>
         <div class="fc-opts cols-3">
@@ -3461,7 +3462,7 @@ class FlashcardsGame {
       ? uniqueByEn(this.sourceWords)
       : ScopeTour.on ? ScopeTour.take({ gameType: 'flashcards' })
       : uniqueByEn(WordProgress.order(uniqueByEn(this.modeWords(this.activeMode())), { gameType: 'flashcards', limit: this.settings.size }));
-    this.queue = words.map(w => ({ word: w, dir: this.pickDir() }));
+    this.queue = words.map(w => ({ word: w, dir: this.pickDir(w) }));
     this.currentIndex = 0;
     this.looked.clear();
     this.peeked.clear();
@@ -9846,6 +9847,44 @@ const AuthStore = {
   }
 };
 
+// Yeni sürüm: telefonda uygulama günlerce kapanmadan durur, öne gelince eski sürümle sürerdi. Öne gelişte yenisi sorulur;
+// kullanıcıyı bölmeden (oyun, pencere, yazı kutusu açık değilken ve ekrana dokunmadan önce ya da uygulama arkadayken) sayfa bir kez yenilenir.
+const AppUpdate = {
+  EVERY: 60000, QUIET: 10000,   // iki sorgu arası; öne gelişten sonra yenilemenin göze batmayacağı süre
+  reg: null, ready: false, asked: Date.now(), front: Date.now(), touched: false,
+  ask() {
+    if (!this.reg || Date.now() - this.asked < this.EVERY) return;
+    this.asked = Date.now();
+    this.reg.update().catch(() => { /* internet yok */ });
+  },
+  // Açık sayfa zaten yeni sürümse (ağdan yeni açıldıysa) yenilenmez
+  async check() {
+    try {
+      const r = await fetch('/index.html'), html = r.ok ? await r.text() : '';
+      const mine = [...document.querySelectorAll('script[src*="?v="], link[href*="?v="]')].map(e => e.getAttribute('src') || e.getAttribute('href')).filter(u => /^(app|style|yds|vendor)\b/.test(u));
+      this.ready = /app\.js\?v=/.test(html) && mine.some(u => !html.includes(`"${u}"`));
+    } catch (e) { return; }
+    this.apply();
+  },
+  apply() {
+    if (!this.ready || currentGameInstance || Sheet.anyOpen() || AdminPanel.el || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+    if (!Welcome.el.hidden || (!AuthStore.user && [...document.querySelectorAll('#auth-gate input, form input')].some(i => i.value))) return;   // yarım yazılmış giriş silinmesin
+    if (!document.hidden && (this.touched || Date.now() - this.front > this.QUIET)) return;   // arkaya geçince yenilenir
+    this.ready = false;
+    location.reload();
+  },
+  watch(reg) {
+    this.reg = reg;
+    let first = !navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) first = false; else this.check(); });
+    document.addEventListener('pointerdown', () => { this.touched = true; }, true);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { this.front = Date.now(); this.touched = false; this.ask(); }
+      this.apply();
+    });
+  }
+};
+
 // PWA Service Worker Kaydı (Progressive Web App Registration)
 function registerPwaServiceWorker() {
   if ('serviceWorker' in navigator) {
@@ -9853,6 +9892,7 @@ function registerPwaServiceWorker() {
       navigator.serviceWorker.register('/sw.js')
         .then((reg) => {
           console.log('PWA ServiceWorker kayıt başarılı, scope:', reg.scope);
+          AppUpdate.watch(reg);
         })
         .catch((err) => {
           console.warn('PWA ServiceWorker kayıt uyarısı:', err);

@@ -236,6 +236,14 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await e.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-eski')),null,{timeout:8000});
   ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez'); await e.x.close();
 
+  // 15b. Uygulama açık kalmışken yeni sürüm çıkarsa: öne gelince kendiliğinden yenilenir; kullanıcı dokunduysa ya da oyundaysa beklenir
+  { const g=await fresh(); let acilis=0; g.pg.on('load',()=>acilis++); const v=()=>G(g.pg,()=>document.querySelector('script[src*="app.js"]').src.split('v=')[1]), one=()=>G(g.pg,()=>{AppUpdate.asked=0;document.dispatchEvent(new Event('visibilitychange'));});
+    await g.pg.goto(ROOT+'/'); await g.pg.waitForFunction(()=>!!navigator.serviceWorker.controller&&!!AppUpdate.reg,null,{timeout:8000}); await stored(g.pg); await one(); await g.pg.waitForTimeout(1500); ok(acilis===1,'sürüm aynıyken sayfa yenilenmez',acilis);
+    await fetch(ROOT+'/__yeni?v=99.1'); await one(); await G(g.pg,()=>{AppUpdate.touched=true;}); await g.pg.waitForFunction(()=>AppUpdate.ready,null,{timeout:8000}); ok(acilis===1,'ekrana dokunan kullanıcının önünde yenilenmez');
+    await G(g.pg,()=>{currentGameInstance={};document.dispatchEvent(new Event('visibilitychange'));}); await g.pg.waitForTimeout(500); ok(acilis===1,'oyun açıkken yenilenmez'); await G(g.pg,()=>{currentGameInstance=null;});
+    await one(); await g.pg.waitForFunction(()=>/v=99\.1/.test(document.querySelector('script[src*="app.js"]')?.src||''),null,{timeout:8000}).catch(()=>{}); await g.pg.waitForTimeout(2500); ok(await v()==='99.1'&&acilis===2,'öne gelince yeni sürüme bir kez geçer',[await v(),acilis]);
+    await fetch(ROOT+'/__yeni'); await g.x.close(); }
+
   // 16. Yarım kurulum (app.js inmedi): eski depo durur ve açar; tamamlanınca temizlenir
   const h=await fresh(); await h.pg.goto(ROOT+'/manifest.json');
   await G(h.pg,async()=>{const c=await caches.open('kelime-ezber-cache-v0');for(const u of ['/','/index.html'])await c.put(u,new Response('<p id="eski">eski sürüm</p>',{headers:{'Content-Type':'text/html'}}))});

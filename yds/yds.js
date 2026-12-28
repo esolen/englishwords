@@ -370,7 +370,7 @@ const YdsTab = {
     else if (s.kind === 'oyun') this.play('multiple-choice');
     else if (s.kind === 'sec') this.start(s.no);
     else if (s.kind === 'tamam' && s.here) { const next = this.nextDay(s.no); if (next) { Store.set('s:gun', next); this.view = 0; HomeScreen.render(); } }
-    else if (s.kind === 'tamam') { const w = this.dayWords(s.no), l = w.filter(x => !['k', 'b'].includes(this.state(x))); this.open('flashcards', l.length ? l : w, {}, true); }
+    else if (s.kind === 'tamam') this.dayCards(s.no);
   },
   review(p = this.plan()) { this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Tekrar' }); },
 
@@ -378,10 +378,7 @@ const YdsTab = {
   play(id) {
     const no = this.no, q = this.portion(no), g = this.GAMES.find(x => x[0] === id), known = (w) => ['k', 'b'].includes(this.state(w));
     const seen = this.dayWords(no).filter(w => !this.isFree(w) && !known(w) && (this.state(w) !== 'l' || WordProgress.stageOf(w) >= 1));
-    // Kartlar soru sormaz: parçayı tamamlamaz, bakılmamış kart varsa onları açar
-    if (id === 'flashcards' && this.now().kind === 'kart') return this.go();
-    // Süren parça yoksa günün bütün kelimeleri gelir; anlamına bakılan yeni kelime öğrenilecekler arasına girer, öteki oyunlar da onu sorar
-    if (id === 'flashcards' && !q.ready.length && !this.finalWeek()) return this.dayCards(no);
+    if (id === 'flashcards') return this.dayCards(no);
     if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast(`Önce Kartlar'dan ${no}. günün kelimelerine bakın; oyunlar baktığınız kelimeleri sorar.`, 'info');
     // Az kelimede oyunun gereken sayısı günün öteki çalışılmış kelimelerinden tamamlanır
     const fill = (list, min) => [...new Set([...list, ...seen, ...this.dayWords(no).filter(known), ...this.all.filter(w => list.length < min && this.state(w) === 'o')])].slice(0, Math.max(min, list.length));
@@ -391,11 +388,17 @@ const YdsTab = {
     if (q.ready.length) { scope.part = true; scope.left = () => q.ready.filter(w => this.state(w) === 'l'); Store.set('s:gun', no); this.view = 0; }
     launchGame(id, { words, scope });
   },
+  // Kartlar kutusu: ne durumda olunursa olsun ayar ekranı çıkmadan günün BÜTÜN kartları açılır; bakılmayanlar önce, bilinenler sonda.
+  // Soru sormaz, parçayı tamamlamaz; anlamına bakılan yeni kelime öğrenilecekler arasına girer, öteki oyunlar da onu sorar.
   dayCards(no) {
-    const words = this.dayWords(no), scope = this.scope(words, true), skillOf = scope.skillOf;
+    const q = this.portion(no), mine = new Set(q.fresh), known = (w) => ['k', 'b'].includes(this.state(w)), rank = (w) => (mine.has(w) ? 0 : known(w) ? 3 : WordProgress.stageOf(w) < 1 ? 1 : 2);
+    const words = this.dayWords(no).filter(w => !this.finalWeek() || !this.isFree(w)).map((w, i) => [rank(w), i, w]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+    if (!words.length) return showToast('Sınav haftasında yeni kelime açılmıyor; bu günde baktığınız kelime yok.', 'info');
+    const scope = this.scope(words, true), skillOf = scope.skillOf;
     scope.looks = true;
     scope.skillOf = (w, skill) => (skill === 'card' && this.isFree(w) ? skill : skillOf(w, skill));
-    launchGame('flashcards', { words, scope });
+    if (q.fresh.length && no !== this.cur) { Store.set('s:gun', no); Store.set('s:atla', this.today()); this.view = 0; }
+    launchGame('yds-kart', { words, scope });
   },
   // Oyunların kelimeleri: yalnızca öğrenilmiş ya da kartına bakılmış olanlar (oyun yeni kelime açmaz, bilinenleri sormaz)
   playWords(pool = this.pool) {
@@ -844,11 +847,14 @@ class YdsSortGame extends MqScreen {
 class YdsCardsGame extends FlashcardsGame {
   constructor(words, opts) { super(words || [], opts || { skipSetup: true }); this.skipSetup = true; }
   init(opts) { if (opts && opts.words) this.sourceWords = opts.words.slice(); super.init(); }
-  pickDir() { return 'en-tr'; }           // ilk tanışma her zaman İngilizceden
-  restart(words) { this.destroy(); currentGameInstance = new YdsCardsGame(words); currentGameInstance.init(); }
+  pickDir(w) { return w && WordProgress.stageOf(w) < 1 ? 'en-tr' : super.pickDir(w); }           // ilk tanışma her zaman İngilizceden
+  restart(words, opts) {
+    if (!words && opts && !opts.skipSetup) return this.renderSetup();   // sondaki "Ayarlar": yalnızca yön ve ses
+    this.destroy(); currentGameInstance = new YdsCardsGame(words || this.sourceWords); currentGameInstance.init();
+  }
   renderComplete() {
     super.renderComplete();
-    ['fc-settings', 'fc-home', 'fc-new-deck'].forEach(id => $(id)?.remove());
+    ['fc-home', 'fc-new-deck'].forEach(id => $(id)?.remove());
     const foot = document.querySelector('#wk .ls-foot');
     if (!foot) return;
     [...document.querySelectorAll('#wk .wk-end .wk-note')].filter(e => /^(Bakılmayan|Bütün kelimeler)/.test(e.textContent)).forEach(e => e.remove());   // tur sayacı bu destede tutulmaz

@@ -694,6 +694,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `GET /api/words` sorguları aynı anda çalışır; sıraya dizmeyin. "Yükleniyor" yazıları `.late` ile ancak 1,2 sn sonra görünür.
 - **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).
 - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
+- **Yeni sürüm (`AppUpdate`):** telefonda uygulama kapanmadan durur, öne gelince eski sürümle sürerdi. Öne gelişte (`EVERY` 1 dk) `sw.js` yeniden sorulur; yeni sürüm kurulunca sayfa bir kez yenilenir: yalnızca oyun, pencere, yazı kutusu, karşılama ve panel
+  kapalıyken ve ya öne gelişten sonraki `QUIET` (10 sn) içinde ekrana dokunulmamışken ya da uygulama arkadayken. Açık sayfa zaten yeniyse yenilenmez. Testte yeni sürüm: `/__yeni?v=99.1`.
 - SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
 - `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).
 - İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası yalnızca daha önce açıldıysa.
@@ -725,7 +727,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
 - Kaçan gün birikmez, tekrar günde en çok 300 (`REVIEW_MAX`; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
 - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf, part?, left? } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz). Pekiştirin kutusu parça sürerken onun kelimeleriyle, yoksa günün çalışılmış kelimeleriyle açılır (`play`).
-  **Kartlar ayrıdır (`dayCards`):** oyun bekleyen parça yoksa günün BÜTÜN kelimelerini açar (kullanıcı: "sürekli 5 kartta döndürüyor, diğerlerini göstermiyor"); anlamına bakılan yeni kelime `l` olur ve öteki oyunlara da girer. Sınav haftasında yeni kelime göstermez.
+  **Kartlar kutusu ayrıdır (`dayCards`):** hangi durumda olunursa olsun (parça, oyun bekleyen parça, hatırlama) ayar ekranı ÇIKMADAN günün BÜTÜN kartlarını açar: önce bakılmayanlar (parçanınkiler başta), sonra bakılanlar, en sonda bilinenler
+  (kullanıcı iki kez bildirdi: "sürekli 5 kartta döndürüyor", "kartlar gözükmüyor"). Anlamına bakılan yeni kelime `l` olur ve öteki oyunlara da girer. Yön ve ses deste sonundaki "Ayarlar"dadır. Sınav haftasında yeni kelime göstermez.
   **Kendi seçtiğim kelimeler** (dişli; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler ya da istenen günler, beş oyunla. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
   **YDS'den açılan oyunda mod ve soru/kart sayısı SORULMAZ (kullanıcı isteği), yön kalır.** Çoksa `ScopeTour` (`app.js`) en çok 60'lık eşit turlara böler; sorulanlar `scope.asked`'de durur.
   Kullanıcı istemedi, yapmayın: Bugün ekranının YDS'ye yönlendirmesi, YDS'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
