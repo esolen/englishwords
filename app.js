@@ -3707,16 +3707,24 @@ class MqScreen {
   }
 }
 
-// Çoktan Seçmeli (2D, tam ekran): üst yarı seviyenin rengi + soru, alt yarı koyu zeminde dört şık.
-//  * Doğruda satır seviye rengine dolar, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
+// Çoktan Seçmeli (2D, tam ekran): kelime bir mektubun üstünde, dört şık dört uzun pul.
+//  * Doğruda pul zarfa yapışır ve damgalanır, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
 //  * Doğru/yanlış renkle değil işaret + yazıyla anlatılır (kırmızı/yeşil seviye renkleriyle karışır).
 class MultipleChoiceGame extends MqScreen {
   static OPTION_COUNT = 4;
-  static CORRECT_DELAY = 1250;      // doğru cevapta dolan satır bu kadar görünür
+  static CORRECT_DELAY = 1000;      // doğru pul zarfta bu kadar görünür
   static SYN_CORRECT_DELAY = 1900;  // eş anlamlı modunda açıklamayı okumaya zaman
   static WRONG_DELAY = 650;         // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
+  // Pulların süsü; kelimeyle ilgisi yoktur, cevabı ele vermez
+  static MOTIFS = [
+    '<circle cx="46" cy="18" r="10"/><path d="M4 34q5-7 10 0t10 0 10 0 10 0 10 0 6 0V52H4z"/>',
+    '<path d="M4 52 24 14l12 20 8-10 16 28z"/>',
+    '<path d="M29 6v30H15zM34 14v22h13zM11 40h40l-6 12H17z"/>',
+    '<path d="M14 50a11 11 0 0 1 1-22 15 15 0 0 1 28-3 13 13 0 0 1 5 25z"/><circle cx="54" cy="16" r="6"/>'
+  ];
   constructor() {
     super();
+    this.cls = 'mc';
     this.settings = QuizSettings.load();
     const all = WordStore.getWords();
     // Eş Anlamlılarla Çalış: yalnızca eş anlamlısı olan kelimeler, soru "≈ ?" biçiminde
@@ -3916,6 +3924,47 @@ class MultipleChoiceGame extends MqScreen {
 
   _listenHtml() { return `<button type="button" class="mq-round" id="quiz-listen-btn" aria-label="Dinle">${this.icon('sound')}</button>`; }
 
+  _motif(i) { return `<svg class="mc-motif" viewBox="0 0 64 56" fill="currentColor" aria-hidden="true">${MultipleChoiceGame.MOTIFS[i % 4]}</svg>`; }
+
+  // Zarf: üstte pulun yeri, altında sorulan kelime. Cevaptan sonra yalnızca pulun yeri dolar, zarf yerinden oynamaz.
+  _letterHtml(en, slot, title, extra = '') {
+    return `<div class="mc-env">
+        <div class="mq-word">
+          <div class="mc-row"><div class="mc-side">${en ? this._listenHtml() : ''}</div><div class="mc-slot ${slot ? 'open' : ''}" id="mc-slot">${slot}</div></div>
+          ${title}${extra}
+        </div>
+      </div>`;
+  }
+
+  _stampHtml(i, body, cls = '') { return `<div class="mc-stamp ${cls}" data-pul="${i % 4}"><div>${body}</div>${this._motif(i)}</div>`; }
+
+  // Doğru pul zarfa yapışır. Yazısı pula sığmayacak kadar uzunsa pul resimli yapışır, anlam listede kalır (hiçbir anlam kesilmez).
+  _stick(btn, i, html, en) {
+    const slot = document.getElementById('mc-slot');
+    if (!slot) return;
+    slot.innerHTML = `${this._stampHtml(i, `<span ${en ? '' : 'lang="en"'}>${html}</span>`, 'on')}<svg class="mc-mark" viewBox="0 0 96 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-width="2"><circle cx="64" cy="32" r="29"/><circle cx="64" cy="32" r="23"/><path d="M0 17q8-6 16 0t14 0M0 27q8-6 16 0t12 0M0 37q8-6 16 0t12 0M0 47q8-6 16 0t14 0"/></g><path stroke-width="4.5" d="m53 33 8 8 14-17"/></svg>`;
+    const text = slot.querySelector('.mc-stamp > div');
+    const over = () => text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1;
+    let f = parseFloat(getComputedStyle(text).fontSize);
+    while (over() && f > 14) text.style.fontSize = `${--f}px`;
+    if (over()) { text.innerHTML = ''; slot.classList.add('pic'); } else btn.classList.add('gone');
+  }
+
+  // Uzun anlamda önce kelime, sonra zarftaki pulun yazısı küçülür
+  fit() {
+    super.fit();
+    const low = this.root && this.root.querySelector('.mq-opts'), up = this.root && this.root.querySelector('.mq-word');
+    const over = (e) => e.scrollHeight > e.clientHeight + 1;
+    if (low) for (let f = parseFloat(low.style.fontSize) || 20; f < 20; f++) {   // zarfa yer açmadıysa pul yazısı geri büyür
+      const was = over(up); low.style.fontSize = `${f + 1}px`;
+      if (over(low) || (over(up) && !was)) { low.style.fontSize = `${f}px`; break; }
+    }
+    const t = this.root && this.root.querySelector('.mc-stamp.big > div'), box = this.root && this.root.querySelector('.mq-word');
+    if (!t) return;
+    t.style.fontSize = '';
+    for (let f = parseFloat(getComputedStyle(t).fontSize); f > 15 && box.scrollHeight > box.clientHeight + 1;) t.style.fontSize = `${--f}px`;
+  }
+
   render() {
     if (!this.words.length) {
       this.frame(2, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kelime bulunamadı</h1></div></div><div class="mq-page"><p class="mq-note">Bu test için uygun kelime yok.</p></div>`);
@@ -3923,19 +3972,16 @@ class MultipleChoiceGame extends MqScreen {
     }
     this.phase = 'play';
     const q = this._ensureQuestion(), w = q.word, en = q.isEnToTr;
-    const ask = q.syn ? 'Eş anlamlısı hangisi?' : en ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
+    const ask = q.syn ? 'Eş anlamlısıyla yola çıksın' : 'Hangi pulla yola çıksın?';
     const optLang = q.syn || !en ? 'lang="en"' : '';
     updateGameScore(this.score);
     if (!this.frame(this.levelOf(w), `
       <div class="mq-up">${this._topHtml()}
-        <div class="mq-word">
-          <h1 ${en ? 'lang="en"' : ''}>${trHtml(en ? w.en : askTr(w))}</h1>
-          ${en && w.ipa ? `<p class="mq-ipa">[${escapeHtml(w.ipa)}]</p>` : ''}
-          <div class="mq-ask" id="mq-ask"><span>Seviye ${this.levelOf(w)} · ${this.retryOnly ? 'Tekrar · ' : ''}${ask}</span>${en ? this._listenHtml() : ''}</div>
-        </div>
+        ${this._letterHtml(en, '', `<h1 ${en ? 'lang="en"' : ''}>${trHtml(en ? w.en : askTr(w))}</h1>`, en && w.ipa ? `<p class="mq-ipa">[${escapeHtml(w.ipa)}]</p>` : '')}
+        <div class="mq-ask" id="mq-ask"><span>${this.retryOnly ? 'Tekrar · ' : ''}${ask}</span></div>
       </div>
       <div class="mq-opts" id="quiz-options-container">
-        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-correct="${!!o.isCorrect}" data-index="${i}"><em>${i + 1}</em><span ${optLang}>${trHtml(o.text)}</span></button>`).join('')}
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-pul="${i}" data-correct="${!!o.isCorrect}" data-index="${i}"><span ${optLang}>${trHtml(o.text)}</span><em>${this._motif(i)}<i>${i + 1}</i></em></button>`).join('')}
       </div>`)) return;
     this._bindTop();
     this.root.querySelectorAll('.mq-opt').forEach(btn => btn.addEventListener('click', () => this._handleAnswer(btn)));
@@ -4009,6 +4055,8 @@ class MultipleChoiceGame extends MqScreen {
     this.say(isCorrect ? 'Doğru' : `Yanlış. Doğrusu: ${q.syn ? q.syn.correct : q.isEnToTr ? word.tr : word.en}`);
 
     if (isCorrect) {
+      this._stick(btn, index, trHtml(q.options[index].text), !q.syn && q.isEnToTr);
+      if (!q.syn) document.getElementById('mq-ask').innerHTML = '<span>Doğru</span>';
       if (q.syn) {
         document.getElementById('mq-ask').outerHTML = `<p id="quiz-syn-note" class="mq-ask">${trHtml(synonymExplainText(q.syn))}</p>`;
         this.fit();
@@ -4024,21 +4072,16 @@ class MultipleChoiceGame extends MqScreen {
     if (this.phase !== 'play' || !this.answered) return;
     const q = this.currentQuestion, w = q.word, chosen = q.options[this.answered.index];
     const cw = chosen && chosen.word;
-    const label = '<small>Doğrusu</small>';
-    const right = q.syn
-      ? `<div class="mq-right">${label}<span lang="en">${escapeHtml(q.syn.correct)}</span></div>`
-      : `<div class="mq-right">${q.isEnToTr ? label : ''}${Meanings.html(w.tr)}</div>`;
+    const at = q.options.findIndex(o => o.isCorrect), pick = this.answered.index;
+    const stamp = this._stampHtml(at, q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : q.isEnToTr ? Meanings.html(w.tr) : `<span lang="en">${escapeHtml(w.en)}</span>`, 'big');
     this.frame(this.levelOf(w), `
       <div class="mq-up">${this._topHtml()}
-        <div class="mq-word">
-          ${q.isEnToTr ? '' : '<p class="mq-over">Doğrusu</p>'}
-          <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml()}</div>
-          ${right}</div>
-        </div>
+        <p class="mc-title">Yanlış. Doğrusu bu pul:</p>
+        ${this._letterHtml(true, stamp, q.isEnToTr ? `<h1 lang="en">${escapeHtml(w.en)}</h1>` : `<h1>${Meanings.html(w.tr)}</h1>`)}
       </div>
       <div class="mq-why kr" data-level="${WkCard.color(w)}" id="mc3d-back">
         ${q.syn ? `<p id="quiz-syn-note">${trHtml(synonymExplainText(q.syn))}</p>` : '<div id="mq-sent"></div>'}
-        <div class="mq-chosen">${this.icon('x')}<div><strong>Yanlış. Seçtiğiniz:</strong><span>${escapeHtml(cw ? cw.en : chosen.text)}${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>
+        <div class="mq-chosen"><div class="mc-stamp mini" data-pul="${pick}">${this._motif(pick)}</div><div><strong>Seçtiğiniz pul:</strong><span><b lang="en">${escapeHtml(cw ? cw.en : chosen.text)}</b>${cw ? ` = ${trHtml(cw.tr)}` : ''}</span></div></div>
       </div>
       <button type="button" class="mq-main" id="mc3d-continue">Devam</button>`);
     this._bindTop();
@@ -4112,18 +4155,19 @@ class MultipleChoiceGame extends MqScreen {
   renderComplete() {
     this.phase = 'done';
     this.locked = false;
-    const total = this.answers.length, wrong = this.wrongWords;
+    const total = this.answers.length, wrong = this.wrongWords, right = this.answers.filter(a => a.isCorrect).map(a => a.word);
     if (!this.frame(2, `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${this.retryOnly ? 'Tekrar bitti' : 'Test bitti'}</h1></div>
-        <div class="mq-word"><p class="mq-big">${this.correctCount}/${total}</p>
-          <p class="mq-sum">${this.retryOnly ? 'Bu kez bildiğiniz kelime' : 'İlk seferde bildiğiniz kelime'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}${this._leftText()}</p></div>
+      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Pul albümünüz</h1></div>
+        <div class="mc-sum"><p class="mq-big">${this.correctCount}/${total}</p>
+          <p class="mq-sum">${this.retryOnly ? 'Bu kez bulduğunuz pul' : 'İlk seferde bulduğunuz pul'}<br>Puan ${this.score} · En uzun seri ${this.maxCombo}${this._leftText()}</p></div>
       </div>
       <div class="mq-page">
-        ${wrong.length ? `<h2>Bir daha bakalım</h2>${wrong.map(w => `
-          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>
-            <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
+        ${wrong.length ? `<h2>Bir daha bakalım</h2><div class="mc-album">${wrong.map(w => `
+          <div class="mc-empty"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
+            <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}</div>
           ${!this.retryOnly && wrong.some(w => isWordInHardList(w)) ? '<p class="mq-note">Zorlandığınız kelimeler Zorlu listenizde.</p>' : ''}`
         : '<p class="mq-note">Hepsini bildiniz.</p>'}
+        ${right.length ? `<h2>Bulduğunuz pullar</h2><div class="mc-album">${right.map((w, i) => this._stampHtml(i, `<b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>`, 'item')).join('')}</div>` : ''}
       </div>
       ${wrong.length ? '<button type="button" class="mq-main two" id="quiz-retry-btn">Yanlışları tekrar et</button>' : ''}
       <button type="button" class="mq-main" id="quiz-next-test-btn">${ScopeTour.on ? ScopeTour.button() : 'Yeni test'}</button>`)) return;

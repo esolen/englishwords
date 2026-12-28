@@ -146,14 +146,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Çoktan Seçmeli (`multiple-choice`, `.mq-*`, 2D)
 
-- **Tam ekran, ana ekranla aynı görünüm** (`--hs-*` deniz mavisi; kullanıcı eski koyu zeminli, seviye renkli hâlini "uygulama ile alakası yok" diye reddetti). Çerçeve Kelime Kartları'nın `.wk` sınıfındandır;
-  seviye rengi KULLANILMAZ, "Seviye N" yazar. Dört şık çerçeveli kutudur. Gölge, derinlik, 3D ve kırmızı/yeşil YOK: doğru = kutu beyaza dolar + ✓, yanlış = üstü çizilir + ✗ + "Yanlış" yazısı. Vurgu sarısı yalnızca ana düğmede.
+- **Mektup ve uzun pullar** (kullanıcı seçti; sade kutuları "çok çirkin" bulmuştu; `.mc-*`): kelime zarfın üstünde, dört şık dört uzun pul, zarfta BOŞ pul yeri. Bu oyunda "Seviye N" yazılmaz: pul renkleri seviye renklerine benzer, ipucu sanılır (kullanıcı fark etti; renkler kalır). Soru satırı "Hangi pulla yola çıksın?".
+  Pul renkleri ve resimleri sıraya bağlı süstür, kelimeyle ilgisi yoktur, cevabı ele vermez. Doğruda pul hemen zarfa yapışır ve ✓ damgası alır (`_stick`; bekletici hareket YOK, 1 sn sonra kendiliğinden ilerler); zarf ve pullar yerinden oynamaz.
+  Yazısı zarftaki yere sığmayan pul resimli yapışır, anlam listede kalır. Yanlış = üstü çizilir + ✗, sonra zarfta doğru pul (anlamların tamamı), cümle ve "Seçtiğiniz pul". Tur sonu "Pul albümünüz": kaçanlar kesik çizgili boş yer. Kırmızı/yeşil doğru-yanlış rengi, 3D, ses yok.
   Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır).
 - Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru, kaç kelime arasından sorulduğu (sonuçta küçük havuzda kalan kelime sayısı); `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
 - Soru YALNIZCA `_ensureQuestion()` ile üretilir; yıldız şıkları karıştırmaz. Çeldiriciler `pickDistractorWords()`.
-- Doğruda kendiliğinden ilerler; yanlışta 0,65 sn sonra `_explain()`: anlamların tamamı, `SentenceBank` cümlesi, seçilen şıkkın anlamı; **"Devam" beklenir**.
+- Doğruda kendiliğinden ilerler; yanlışta 0,65 sn sonra `_explain()`: anlamların tamamı (zarftaki pulda), `SentenceBank` cümlesi, seçilen şıkkın anlamı; **"Devam" beklenir**.
 - **Tekrar turu alıştırmadır:** doğrular `practice`, yanlışlar yeniden `recordMistake` / `Confused.add` EDİLMEZ (eskiden iki tekrar kelimeyi Zorlu listesinden çıkarıyordu).
 - Klavye 1-4 / A-D, R, Enter; Ctrl/Cmd/Alt'lı ve basılı tutulan (`e.repeat`) tuş cevap SAYILMAZ. TR→EN'de cevaptan önce ses verilmez.
 - `fit()` yazıyı sığana kadar küçültür (kesilmez). Ölçüm `mq-enter` giriş hareketi EKLENMEDEN yapılır; yoksa taşmış sanıp her kelimeyi küçültür.
