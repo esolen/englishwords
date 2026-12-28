@@ -158,3 +158,38 @@
 .yds-foot button[hidden] { display: none !important; }
 .yds-foot .hs-go { grid-column: 1 / -1; margin-top: 4px; }
 .yds-foot .hs-go:disabled { opacity: .5; }
+
+/* Paragraf: beyaz sayfada metin, altta dokunulan kelimenin anlamı ya da soru */
+.yp-text { position: relative; flex: 0 1 auto; min-height: 0; margin: 8px 16px 0; padding: 18px 20px; overflow-y: auto; touch-action: pan-y; border-radius: 18px; background: #fff; color: #17324c; font-size: 1.1875rem; line-height: 1.5; }
+.yp-text h2 { margin-bottom: 8px; font-family: Outfit, Inter, sans-serif; font-size: 1.375rem; font-weight: 700; line-height: 1.2; color: var(--hs-zemin); }
+.yp-text p + p { margin-top: 12px; }
+.yp-text::after { content: ""; position: sticky; bottom: -18px; display: block; height: 32px; margin-top: -32px; background: linear-gradient(rgba(255,255,255,0), #fff); opacity: 0; pointer-events: none; }
+.yp-text.alt::after { opacity: 1; }
+.yp-w { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.yp-w.on { background: #a5d3ff; box-shadow: 0 0 0 3px #a5d3ff; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.yp-s.iz { background: #ffe45c; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.yp-word { flex: none; display: flex; align-items: center; gap: 14px; min-height: 84px; margin: 12px 16px auto; padding: 10px 6px 10px 16px; border-radius: 14px; background: #a5d3ff; color: #17324c; }
+.yp-word b { max-width: 45%; font-family: 'Atkinson Next', Inter, sans-serif; font-size: 1.3125rem; font-weight: 700; line-height: 1.2; }
+.yp-word div { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.yp-word button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; color: inherit; }
+.yp-word.bos { background: none; padding: 10px 16px; color: var(--hs-soluk); font-size: 1rem; line-height: 1.4; }
+.yp-word + .mq-main { margin-top: 12px; }
+.yp-kap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.yp-kap .yp-text { font-size: 1.0625rem; padding: 14px 18px; }
+.yp-kap .yp-word { position: absolute; left: 0; right: 0; bottom: 0; min-height: 64px; margin: 0 16px; border-radius: 0 0 18px 18px; }
+.yp-kap .yp-word.bos { display: none; }
+.yp-kap .yp-text.acik { padding-bottom: 116px; }   /* dokunulan kelime anlam şeridinin altında kalmaz */
+.yp .mq-top h1 { flex: 1; }
+.yp .mq-no { padding-right: 12px; }
+.yp-ask { flex: none; padding: 14px 20px 6px; font-size: 1.1875rem; font-weight: 700; line-height: 1.35; color: var(--hs-yazi); }
+.yp-gap { display: inline-block; width: 64px; border-bottom: 2px solid currentColor; }
+.yp .mq-opts { flex: none; font-size: 1.0625rem; gap: 8px; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.yp .mq-opts button { min-height: 52px; padding: 7px 14px; gap: 12px; font-weight: 500; line-height: 1.3; }
+.yp .mq-opts .correct { font-weight: 700; }
+.yp .mq-opts:has(.correct) { padding-bottom: 0; }
+.yp-why { flex: none; margin: 4px 20px 6px; padding: 12px 16px; border-radius: 14px; background: var(--hs-yuzey); font-size: 1.0625rem; line-height: 1.45; color: var(--hs-yazi); }
+.yp-why b { font-weight: 700; }
+.yp-iki > div { padding: 12px 0; border-top: 1px solid var(--hs-cizgi); font-size: 1.0625rem; line-height: 1.45; }
+.yp-iki > div:first-child { border-top: 0; padding-top: 4px; }
+.yp-iki p + p { margin-top: 4px; color: var(--hs-soluk); }
+@media (max-height: 700px) { .yp-text { font-size: 1.0625rem; line-height: 1.5; padding: 14px 16px; } .yp-kap .yp-text { font-size: 1rem; padding: 10px 14px; } .yp-word { min-height: 70px; margin-top: 8px; } .yp .mq-opts { gap: 6px; font-size: 1rem; padding-top: 2px; } .yp .mq-opts button { min-height: 46px; padding: 4px 12px; } .yp-ask { padding-top: 8px; font-size: 1.0625rem; } .yp-why { padding: 8px 14px; font-size: 1rem; } .yp .mq-main { margin-top: 8px; } }

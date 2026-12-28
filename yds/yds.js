@@ -111,6 +111,7 @@ const YdsTab = {
   order: null,       // özet → { band, i } (sira.json)
   ready: false,
   exams: [],
+  texts: null,       // günlerin metinleri (paragraf.json)
   words: [], all: [], byKey: new Map(), builtFrom: null, builtList: null,
 
   get on() { return Store.get('s:acik') === 1; },
@@ -142,6 +143,7 @@ const YdsTab = {
     this.loading = true;
     try {
       if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
+      if (!this.texts) fetch('yds/paragraf.json?v=1.0').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
       let copy = this.next || this.list || await ListCopy.read();
       if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();
@@ -419,6 +421,20 @@ const YdsTab = {
 
   // ------------------------------------------------------------------------------------------ Ekran
   exams3: [['Paragraf', 'book'], ['Deneme', 'form'], ['Quiz', 'quiz']],
+  textOf(no) { return (this.texts && this.texts.gun[no]) || null; },
+  // Kutunun altındaki yazı: hazır olmayan "Hazırlanıyor", çözülen günün en iyi sonucu
+  examNote(ad, no) {
+    const t = ad === 'Paragraf' && this.textOf(no);
+    if (!t) return 'Hazırlanıyor';
+    const best = Store.get('s:par:' + no);
+    return typeof best === 'number' ? `${best} / ${t.q.length}` : `${t.q.length} soru`;
+  },
+  exam(ad) {
+    const no = this.no;
+    if (!this.unlocked(no)) showToast(`${ad}, ${no}. günün bütün kelimeleri öğrenilince açılır.`, 'info');
+    else if (ad === 'Paragraf' && this.textOf(no)) this.open('yds-paragraf', this.dayWords(no), { no });
+    else showToast(`${ad} hazırlanıyor.`, 'info');
+  },
   panelHtml(s) {
     const { kind, no, day, left, q, here, p } = s, done = day.known + day.learned, all = !left, word = (n) => `${num(n)} kelime`;
     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
@@ -459,7 +475,7 @@ const YdsTab = {
       <div class="yds-head"><h2>Pekiştirin</h2></div>
       <div class="yds-row bes${s.kind === 'oyun' ? ' vur' : ''}">${this.GAMES.map(([id, name, icon, , ad]) => `<button type="button" data-yds="game" data-game="${id}" aria-label="${name}"><i data-lucide="${icon}" aria-hidden="true"></i><span>${ad}</span></button>`).join('')}</div>
       <div class="yds-head"><h2>Sınava hazırlanın</h2>${open ? '' : `<span>Kalan ${num(s.left)} kelime</span>`}</div>
-      <div class="yds-row uc${open ? '' : ' kilitli'}">${this.exams3.map(([ad, icon]) => `<button type="button" data-yds="exam" data-name="${ad}" ${open ? '' : `aria-label="${ad}, kilitli"`}>${svg(ICON[open ? icon : 'lock'])}<span>${ad}</span>${open ? '<small>Hazırlanıyor</small>' : ''}</button>`).join('')}</div>`;
+      <div class="yds-row uc${open ? '' : ' kilitli'}">${this.exams3.map(([ad, icon]) => `<button type="button" data-yds="exam" data-name="${ad}" ${open ? '' : `aria-label="${ad}, kilitli"`}>${svg(ICON[open ? icon : 'lock'])}<span>${ad}</span>${open ? `<small>${this.examNote(ad, s.no)}</small>` : ''}</button>`).join('')}</div>`;
     if (window.lucide) lucide.createIcons();
     if (same) box.querySelector(same)?.focus({ preventScroll: true });
     const step = s.kind + s.no;
@@ -609,7 +625,7 @@ const YdsTab = {
     else if (act === 'drop') { Store.set('s:parca:' + this.no, []); again(); }
     else if (act === 'skip') { Store.set('s:atla', this.today()); again(); }
     else if (act === 'review') this.leave(() => this.review());
-    else if (act === 'exam') showToast(this.unlocked(this.no) ? `${b.dataset.name} hazırlanıyor.` : `${b.dataset.name}, ${this.no}. günün bütün kelimeleri öğrenilince açılır.`, 'info');
+    else if (act === 'exam') this.exam(b.dataset.name);
     else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => this.open(game, this.playWords(pool), {}, pool === 'gunler')); }
     else if (act === 'choose') { this.picked = new Set(this.myDays()); this.sheet('pick'); }
     else if (act === 'pool') { this.pool = b.dataset.pool; this.sheet('play'); $('yds-sheet').querySelector(`[data-pool="${this.pool}"]`)?.focus({ preventScroll: true }); }
@@ -838,7 +854,137 @@ class YdsReviewGame extends ReviewCenterGame {
     if (again) { again.className = 'wk-dark'; home.parentNode.insertBefore(home, again); }
   }
 }
-Object.assign(GAMES, { 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
+
+// Paragraf: metni oku (kelimeye dokununca anlamı), 4 soru, cevabın geçtiği cümle, sonunda metnin Türkçesi.
+// Kelime ilerlemesi YAZMAZ; günün en iyi sonucu hesapta durur (s:par:<gün>).
+class YdsTextGame extends MqScreen {
+  init(opts) {
+    this.cls = 'yp';
+    this.no = opts.no;
+    this.text = YdsTab.textOf(this.no);
+    this.right = 0;
+    this.keyHandler = (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = String(e.key).toLowerCase(), i = '1234'.includes(k) ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
+      if (k === 'enter' && !(document.activeElement && document.activeElement.matches('button'))) this.root.querySelector('.mq-main, .wk-main')?.click();
+      else if (this.asking && k.length === 1 && i >= 0) this.answer(i);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', this.keyHandler);
+    this.read();
+  }
+
+  // ---- Metin: her kelime (ya da öbek) dokunulabilir
+  wordsHtml(s) {
+    const { w, f } = YdsTab.texts, phrases = Object.keys(f).sort((a, b) => b.length - a.length).join('|');
+    return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|[A-Za-z]+`, 'gi'), (m, at, all) => {
+      const k = m.toLowerCase();
+      if (m[0] === '&' || (/\d/.test(all[at - 1] || '') && k.length < 3)) return m;   // 19th, 1840s
+      return `<span class="yp-w" data-k="${k}">${m}</span>`;
+    });
+  }
+  meaning(k) {
+    const { w, f } = YdsTab.texts, h = [].concat(f[k] || w[k] || k), low = h[0].toLowerCase();
+    if (h[1]) return { en: h[0], tr: h[1] };
+    const hit = YdsTab.byKey.get(low) || WordStore.getDistractorPool().find(x => String(x.en || '').toLowerCase() === low);
+    return { en: h[0], tr: hit ? hit.tr : '' };
+  }
+  textHtml(hit = -1) {
+    let i = -1;
+    return this.text.p.map(p => `<p>${p.map(([en]) => `<span class="yp-s${++i === hit ? ' iz' : ''}">${this.wordsHtml(en)}</span>`).join(' ')}</p>`).join('');
+  }
+  // Parmak iki kelimenin arasına gelse de en yakın kelime seçilir
+  nearest(e, box) {
+    const own = e.target.closest('.yp-w');
+    if (own) return own;
+    let best = null, d = 14;
+    box.querySelectorAll('.yp-w').forEach(el => { for (const r of el.getClientRects()) { const n = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (n < d) { d = n; best = el; } } });
+    return best;
+  }
+  bindText() {
+    const box = $('yp-text');
+    box.addEventListener('click', (e) => {
+      const el = this.nearest(e, box), on = box.querySelector('.yp-w.on');
+      if (on) on.classList.remove('on');
+      if (el && el !== on) { el.classList.add('on'); this.showWord(el.dataset.k); } else this.showWord(null);
+    });
+    box.addEventListener('scroll', () => this.fade(), { passive: true });
+    this.fade();
+  }
+  fade() { const b = $('yp-text'); if (b) b.classList.toggle('alt', b.scrollTop + b.clientHeight < b.scrollHeight - 4); }
+  showWord(k) {
+    const box = $('yp-word');
+    if (!k) { $('yp-text').classList.remove('acik'); box.className = 'yp-word bos'; box.innerHTML = this.asking || this.done ? '' : '<p>Bilmediğiniz kelimeye dokunun, anlamı burada görünür.</p>'; return; }
+    const m = this.meaning(k);
+    box.className = 'yp-word';
+    box.innerHTML = `<b lang="en">${escapeHtml(m.en)}</b><div>${m.tr ? Meanings.html(m.tr) : 'Anlamı listenizde yok.'}</div><button type="button" id="yp-say" aria-label="Dinle">${this.icon('sound')}</button>`;
+    this.on('yp-say', () => AudioService.speak(m.en));
+    const page = $('yp-text'), el = page.querySelector('.yp-w.on');
+    if (this.asking || this.done) {
+      page.classList.add('acik');
+      const over = el.getBoundingClientRect().bottom + 8 - box.getBoundingClientRect().top;
+      if (over > 0) page.scrollTop += over;
+    }
+    this.say(`${m.en}: ${m.tr}`);
+  }
+
+  read() {
+    this.asking = this.done = false;
+    if (!this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf</h1><span class="mq-no">${this.no}. gün</span></div>
+      <div class="yp-text" id="yp-text" lang="en" tabindex="0"><h2>${escapeHtml(this.text.t)}</h2>${this.textHtml()}</div>
+      <div class="yp-word bos" id="yp-word" aria-live="polite"></div>
+      <button type="button" class="mq-main" id="yp-go">Sorulara geç</button>`)) return;
+    this.bindText();
+    this.showWord(null);
+    this.on('yp-go', () => this.start());
+  }
+  start() { this.i = 0; this.right = 0; this.missed = []; this.ask(); }
+
+  ask() {
+    const [, stem, opts] = this.text.q[this.i];
+    this.asking = true; this.done = false;
+    this.options = shuffleArray(opts.map((text, k) => ({ text, ok: k === 0 })));
+    this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf</h1><span class="mq-no" aria-label="Soru ${this.i + 1} / ${this.text.q.length}">${this.i + 1}/${this.text.q.length}</span></div>
+      <div class="yp-kap"><div class="yp-text" id="yp-text" lang="en" tabindex="0">${this.textHtml()}</div><div class="yp-word bos" id="yp-word" aria-live="polite"></div></div>
+      <h2 class="yp-ask" lang="en">${escapeHtml(stem).replace('----', '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</h2>
+      <div class="mq-opts" id="yp-opts" lang="en">${this.options.map((o, k) => `<button type="button" class="mq-opt" data-k="${k}"><em aria-hidden="true">${'ABCD'[k]}</em><span>${escapeHtml(o.text)}</span></button>`).join('')}</div>`);
+    this.bindText();
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.k))));
+  }
+  answer(k) {
+    if (!this.asking) return;
+    this.asking = false; this.done = true;
+    const [kind, , , at, note] = this.text.q[this.i], ok = this.options[k].ok, tr = this.text.p.flat()[at][1];
+    if (ok) this.right++; else this.missed.push(this.i);
+    this._mark('yp-opts', this.options, k);
+    this.root.querySelectorAll('.mq-opt.dim').forEach(b => b.remove());
+    $('yp-text').innerHTML = this.textHtml(at);
+    this.showWord(null);
+    // Ayrıntı sorusunda cümlenin Türkçesi nedeni zaten söyler; ötekilerde kısa açıklama
+    $('yp-opts').insertAdjacentHTML('beforebegin', `<div class="yp-why"><b>${ok ? 'Doğru' : 'Yanlış'}. Cevap boyalı cümlede.</b><p>${kind === 'Ayrıntı' ? trHtml(tr) : trHtml(note)}</p></div>`);
+    this.root.insertAdjacentHTML('beforeend', `<button type="button" class="mq-main" id="yp-next">Devam</button>`);
+    TapGuard.arm(this.root);
+    this.on('yp-next', () => { if (++this.i < this.text.q.length) this.ask(); else this.end(); });
+    this.say(`${ok ? 'Doğru' : 'Yanlış'}. ${kind === 'Ayrıntı' ? tr : note}`);
+    const box = $('yp-text'), iz = box.querySelector('.iz');
+    box.scrollTop = Math.max(0, iz.offsetTop - Math.max(8, (box.clientHeight - iz.offsetHeight) / 2));
+    this.fade();
+  }
+
+  end() {
+    const n = this.text.q.length, key = 's:par:' + this.no, best = Store.get(key);
+    if (typeof best !== 'number' || this.right > best) { Store.set(key, this.right); Store.push(); }
+    this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf bitti</h1></div>
+      <div class="mq-page"><p class="mq-big">${this.right}/${n}</p><p class="mq-sum">${this.missed.length ? `Bir daha bakılacak soru türü: ${[...new Set(this.missed.map(i => this.text.q[i][0].toLocaleLowerCase('tr')))].join(', ')}.` : 'Soruların hepsini bildiniz.'}</p>
+        <h2>Metnin Türkçesi</h2><div class="yp-iki">${this.text.p.flat().map(([en, tr]) => `<div><p lang="en">${escapeHtml(en)}</p><p>${trHtml(tr)}</p></div>`).join('')}</div></div>
+      <div class="ls-foot"><button type="button" class="wk-main" id="yp-home">Bitir</button><button type="button" class="wk-dark" id="yp-again">Yeniden çöz</button></div>`);
+    this.on('yp-home', () => closeGame());
+    this.on('yp-again', () => this.read());
+  }
+  destroy() { this.asking = false; window.removeEventListener('keydown', this.keyHandler); }
+}
+Object.assign(GAMES, { 'yds-paragraf': YdsTextGame, 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
 
 // ---------------------------------------------------------------------------------------------- Uygulamaya bağlanma
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('YDS sekmesi:', e); } };   // sekmedeki bir hata uygulamayı durdurmasın
