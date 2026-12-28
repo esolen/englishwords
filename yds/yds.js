@@ -6,7 +6,7 @@
 (() => {
 'use strict';
 const PACKET = 100, GOALS = [60, 30], TURN = 30;
-const MIN_PART = 10;   // parçada bundan az kelime kaldıysa Pekiştirin kutuları günün öteki kelimelerini de sorar
+const MIN_DAY = 10;   // günde sorulacak bundan az kelime kaldıysa (çoğuna "Biliyorum" denmişse) oyun bilinenlerle tamamlanır
 const SIZES = [20, 30, 40, 50];   // günün kelimeleri bu parçalarla çalışılır; son seçenek "Hepsi"
 // Planın bölümleri yalnızca bu uzunluktaki liste için bilinir (sıra liste dosyasından gelir); başka listede başlık yazılmaz
 const PARTS = { total: 11287, list: [{ from: 1, name: 'Çıkmış sınavlardaki kelimeler', source: 'çıkmış sınavlardan', note: 'En sık çıkandan başlar.' }, { from: 70, name: 'Derslerde geçen kelimeler', source: 'derslerden', note: 'Çıkmış sınavlarda rastlanmayanlar.' }, { from: 84, name: 'Yedek kelimeler', source: 'yedek listeden', note: 'Yetişmezse sorun değil.' }] };
@@ -302,9 +302,10 @@ const YdsTab = {
     const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
     const final = this.finalWeek(), n = this.days(today), goal = this.goal;
     const checks = [], due = [], learn = [];
-    let learned = 0;
+    let learned = 0, done = 0;   // done: günlerin panelindeki "öğrenildi" sayılarının toplamı (Biliyorum dahil)
     this.all.forEach(w => {
       const s = this.state(w), p = WordProgress.get(w);
+      if (s !== 'l' && !this.isFree(w)) done++;
       if (s === 'l') { learn.push(w); return; }
       if (s === 'k') { if (addDays(this.today(Store.items['w:' + WordProgress.key(w)].at), CHECK_DAYS) <= today) checks.push(w); return; }
       if (s === 'b' || this.isFree(w)) return;   // sırası gelmemiş kelime tekrar olarak sorulmaz
@@ -314,7 +315,7 @@ const YdsTab = {
     due.sort((a, b) => WordProgress.get(a).due - WordProgress.get(b).due);
     const room = Math.max(0, REVIEW_MAX - n.t), c = checks.slice(0, Math.min(room, Math.max(CHECK_MAX, room - due.length)));   // yer varsa hepsi: yazan sayı gerçekten sorulandır
     const reviews = [...due.slice(0, room - c.length), ...c];
-    return { no: this.cur, n, goal, final, reviews, dueTotal: due.length, checks: c, learn, learned, skipped: Store.get('s:atla') === today };
+    return { no: this.cur, n, goal, final, reviews, dueTotal: due.length, checks: c, learn, learned, done, skipped: Store.get('s:atla') === today };
   },
 
   // Son 7 günün tekrar başarısı; az sayıda cevapla yüzde söylenmez
@@ -384,21 +385,20 @@ const YdsTab = {
     const no = this.no, q = this.portion(no), g = this.GAMES.find(x => x[0] === id), known = (w) => ['k', 'b'].includes(this.state(w));
     const seen = this.dayWords(no).filter(w => !this.isFree(w) && !known(w) && (this.state(w) !== 'l' || WordProgress.stageOf(w) >= 1));
     if (id === 'flashcards') return this.dayCards(no);
-    // Günün bakılmamış kelimesi varken oyun aynı birkaç kelimeye takılmaz: kartları bitmiş bir parça tamamlanmıyorsa günün bütün kelimeleri sorulur
-    const rest = this.finalWeek() ? [] : this.dayWords(no).filter(w => WordProgress.stageOf(w) < 1 && !known(w));
-    if (rest.length && !exact && !(q.step === 'oyun' && q.ready.length >= MIN_PART)) return this.dayGame(id, no, [...new Set([...q.ready, ...rest, ...seen])], g);
-    if (!q.ready.length && !seen.length && !this.dayWords(no).some(known)) return showToast('Sınav haftasında yeni kelime açılmıyor; bu günde baktığınız kelime yok.', 'info');
-    // Az kelimede oyunun gereken sayısı günün öteki çalışılmış kelimelerinden tamamlanır
-    const fill = (list, min) => [...new Set([...list, ...seen, ...this.dayWords(no).filter(known), ...this.all.filter(w => list.length < min && this.state(w) === 'o')])].slice(0, Math.max(min, list.length));
-    const words = q.ready.length ? (id === 'matching' ? fill(q.ready, g[3]) : q.ready) : fill(seen, g[3]);
-    if (!q.ready.length && words.length < g[3] || id === 'matching' && words.length < g[3]) return showToast(`${g[1]} için en az ${g[3]} kelime gerekiyor. Başka bir oyun seçin.`, 'info');
+    // Pekiştirin kutuları ne durumda olunursa olsun günün bütün kelimelerini sorar (kalan birkaç kelimeye takılmaz); parçayı yalnızca sarı düğme tamamlar
+    const rest = this.finalWeek() ? [] : this.dayWords(no).filter(w => WordProgress.stageOf(w) < 1 && !known(w)), whole = [...new Set([...q.ready, ...rest, ...seen])];
+    if (!exact || !q.ready.length) return this.dayGame(id, no, whole, g);
+    // Parçada çok az kelime kaldıysa günün öteki çalışılmış kelimeleri araya girer: tek kelime üst üste sorulmaz
+    const min = id === 'matching' ? g[3] : MIN_DAY, words = [...new Set([...q.ready, ...seen, ...this.dayWords(no).filter(known), ...this.all.filter(w => this.state(w) === 'o')])].slice(0, Math.max(min, q.ready.length));
+    if (words.length < g[3]) return showToast(`${g[1]} için en az ${g[3]} kelime gerekiyor. Başka bir oyun seçin.`, 'info');
     const scope = this.scope(words, true);
-    if (q.ready.length) { scope.part = true; scope.left = () => q.ready.filter(w => this.state(w) === 'l'); Store.set('s:gun', no); this.view = 0; }
+    scope.part = true; scope.left = () => q.ready.filter(w => this.state(w) === 'l'); Store.set('s:gun', no); this.view = 0;
     launchGame(id, { words, scope });
   },
   // Önce kartına bakılıp tamamlanmayanlar, sonra hiç bakılmayanlar, en sonda öğrenilenler. Yeni kelimeyi bilen öğrenmiş sayılır, bilemeyen onu öğrenileceklere ekler.
   dayGame(id, no, words, g) {
-    if (words.length < g[3]) words = [...new Set([...words, ...this.dayWords(no), ...this.all.filter(w => this.state(w) === 'o')])].slice(0, g[3]);
+    if (words.length < MIN_DAY) words = [...new Set([...words, ...this.dayWords(no).filter(w => !this.isFree(w)), ...this.all.filter(w => this.state(w) === 'o')])].slice(0, MIN_DAY);
+    if (words.length < g[3]) return showToast(this.finalWeek() ? 'Sınav haftasında yeni kelime açılmıyor; bu günde baktığınız kelime yok.' : `${g[1]} için en az ${g[3]} kelime gerekiyor. Başka bir oyun seçin.`, 'info');
     const scope = this.scope(words, true), skillOf = scope.skillOf;
     scope.day = true;
     scope.skillOf = (w, skill) => (this.isFree(w) ? skill : skillOf(w, skill));
@@ -423,7 +423,7 @@ const YdsTab = {
     const today = this.today();
     return this.all.filter(w => {
       const x = Store.items['w:' + WordProgress.key(w)], v = x ? x.v : '', g = WordProgress.get(w);
-      if (!g || !g.seen || !['l', 'o'].includes(v)) return false;
+      if (!g || !g.seen || !(['l', 'o'].includes(v) || (!v && g.stage >= 1))) return false;   // kararsız: YDS dışında (derste, oyunda) öğrenilmiş
       return pool === 'hepsi' || (v === 'o' ? this.today(x.at) : this.today(g.seen)) === today;
     });
   },
@@ -612,7 +612,7 @@ const YdsTab = {
         <dt>Hatırlama</dt><dd>Öğrendiğiniz kelime ertesi gün, sonra giderek uzayan aralıklarla yeniden sorulur. Yanlış bilinen kelime daha sık gelir.</dd>
         <dt>Son hafta</dt><dd>Sınavdan önceki ${FINAL_DAYS} gün yeni kelime gelmez, yalnızca bildikleriniz tazelenir.</dd></dl>`
         : `<h2 id="yds-sheet-title">İlerlemem ve ayarlar</h2>
-        <p class="yds-total"><b>${num(p.learned)}</b> kelime öğrendiniz</p>
+        <p class="yds-total"><b>${num(p.done)}</b> kelime öğrenildi</p>
         <p class="hs-sub">${r === null ? 'Ne kadarını hatırladığınız birkaç günlük çalışmadan sonra burada yazacak.' : `Son 7 günde sorulan kelimelerin %${Math.round(r * 100)} kadarını hatırladınız.`}</p>
         ${tip ? `<div class="yds-tip"><p>${tip.text}</p><div><button type="button" data-yds="goal" data-goal="${tip.goal}">Hedefi ${tip.goal} yap</button><button type="button" data-yds="keep">${p.goal}'${p.goal === 30 ? 'da' : 'ta'} kalsın</button></div></div>` : ''}
         ${p.reviews.length ? `<button type="button" class="hs-item" data-yds="review"><span class="hs-t"><b>Eski kelimeleri hatırla</b></span><span class="yds-val">${num(p.reviews.length)}</span>${CHEV}</button>` : ''}

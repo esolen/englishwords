@@ -32,7 +32,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(r.h==='Kalan can: 3'&&r.p&&r.left>14000&&r.left<=15000&&r.lives===3&&r.b===''&&r.s===80&&r.n===5,'doğruda süre her soruda baştan başlar, can ve puan doğru',r);
   await p.screenshot({path:OUT+'can_q.png'});
   // yanlış: −1 can, Devam beklenir, süre kesilmez
-  r=await G(async()=>{const w=g.q.word; window.W1=w; LOG.length=0; const i=g.q.options.findIndex(x=>!x.correct),c=g.q.options[i].word; g.answer(i); await new Promise(f=>setTimeout(f,600)); const a=g.pausedLeft; await new Promise(f=>setTimeout(f,500)); const t=document.getElementById('mq').innerText; return {l:g.lives,h:document.querySelectorAll('#ta-lives .full').length,same:a===g.pausedLeft&&a>13000,t,full:t.includes(w.tr)&&t.includes(c.tr),n:LOG.length};});
+  r=await G(async()=>{const w=g.q.word; window.W1=w; LOG.length=0; const i=g.q.options.findIndex(x=>!x.correct),c=g.q.options[i].word; g.answer(i); await new Promise(f=>setTimeout(f,600)); const a=g.pausedLeft; await new Promise(f=>setTimeout(f,500)); const t=document.getElementById('mq').innerText.replace(/\s*;\s*/g,'; '); return {l:g.lives,h:document.querySelectorAll('#ta-lives .full').length,same:a===g.pausedLeft&&a>13000,t,full:t.includes(w.tr)&&t.includes(c.tr),n:LOG.length};});
   ok(r.l===2&&r.h===2&&r.same&&r.full&&/Yanlış. Seçtiğiniz:[\s\S]*2 canınız kaldı/.test(r.t)&&r.n===1,'yanlış: bir can gider, süre durur, anlamların tamamı',r); await p.screenshot({path:OUT+'can_yanlis.png'});
   await p.keyboard.press('Enter'); await wait(150); ok(await G(()=>g.timeLeftMs()>14000&&g.pausedLeft==null&&g.lives===2),'Devam: yeni soru dolu süreyle');
   // süre dolunca

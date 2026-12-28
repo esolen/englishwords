@@ -55,6 +55,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   // uzun anlam: blok büyür, metin kesilmez
   const lg=await G(()=>{const g=currentGameInstance; const w=[...WordStore.getAllWords()].sort((a,b)=>b.tr.length-a.tr.length)[0]; g.q={word:w,dir:'tr-to-en',locked:false,options:g.q.options}; g.render(); const b=document.querySelector('.mq-word'); return {n:w.tr.length,full:b.textContent.includes(w.tr),over:b.scrollHeight-b.clientHeight};});
   await p.waitForTimeout(600); await p.screenshot({path:OUT+'ta_long.png'}); ok(lg.full&&lg.over<=1,'en uzun anlam ekrana sığıyor',lg);
+  // çok yanlışta tur aynı birkaç kelimeye takılmaz (kullanıcı: "sürekli aynı kelimeler dönüyor")
+  { const r=await G(()=>{const e=currentGameInstance, g=Object.create(e); Object.assign(g,{asked:0,tries:new Map(),retryQueue:[],queue:e._order(),last:null,wasRetry:false}); const k=[]; for(let i=0;i<40;i++){const w=g.pickWord(); g.asked++; k.push(w.en); const key=WordProgress.key(w), n=g.tries.get(key)||0; g.tries.set(key,n+1); if(n<2)g.retryQueue.push({word:w,dueAt:g.asked+(n?8:3)});} const c={}; k.forEach(x=>c[x]=(c[x]||0)+1); return {farkli:Object.keys(c).length,cok:Math.max(...Object.values(c)),ardarda:k.some((x,i)=>i&&x===k[i-1])};});
+    ok(r.farkli>=18&&r.cok<=4&&!r.ardarda,'40 sorunun hepsi yanlışken de en az 18 ayrı kelime gelir',r); }
   // son 10 sn
   await G(()=>{const g=currentGameInstance; g.endTime=Date.now()+8000; g.nextQuestion();}); await p.waitForTimeout(1200); await p.screenshot({path:OUT+'ta_low.png'}); ok(await G(()=>document.getElementById('ta-sec').classList.contains('low')),'son 10 sn uyarısı');
   // son saniyede yanlış → Sonucu gör
