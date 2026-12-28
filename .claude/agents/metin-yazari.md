@@ -41,4 +41,7 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Sayfalar açılmıyorsa (WebFetch) uğraşma; arama sonuçlarının özetleri yeterlidir, iki ayrı kaynakta gör.
 - Türkçe çeviride iki bağlacı üst üste koyma ("Ancak bazıları … olmasa da"). Çeviriyi İngilizcesiz okuyunca doğal gelmeli.
 - Kelime sorusunun doğru şıkkı gerçekten yerine geçebilmeli (valid: "proper" değil "acceptable").
+- Yalnızca popüler anlatıda geçen bilgi "It is said that" / "According to a popular story" ile verilir; "her zaman" gibi kesin sözler kaynakta yoksa "almost" ile yumuşatılır.
+- Birkaç yılda eskiyecek ifade yazma ("almost a century" yerine "about a century").
+- Türkçe açıklama yalnızca metinde yazanı söyler (metinde olmayan "liste" sözcüğü açıklamaya girmişti).
 - Sözlükteki kalıp yanlış yerde eşleşebilir ("on their own face", "on their own" değildir); denetimdeki sayıya güvenme.
