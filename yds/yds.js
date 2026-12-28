@@ -143,7 +143,7 @@ const YdsTab = {
     this.loading = true;
     try {
       if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
-      if (!this.texts) fetch('yds/paragraf.json?v=1.0').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
+      if (!this.texts) fetch('yds/paragraf.json?v=1.1').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
       let copy = this.next || this.list || await ListCopy.read();
       if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();
@@ -422,9 +422,10 @@ const YdsTab = {
   // ------------------------------------------------------------------------------------------ Ekran
   exams3: [['Paragraf', 'book'], ['Deneme', 'form'], ['Quiz', 'quiz']],
   textOf(no) { return (this.texts && this.texts.gun[no]) || null; },
+  examText(no) { return (this.textOf(no) || {}).d || null; },   // denemenin kendi metni
   // Kutunun altındaki yazı: hazır olmayan "Hazırlanıyor", çözülen günün en iyi sonucu
   examNote(ad, no) {
-    const t = ad !== 'Quiz' && this.textOf(no);
+    const t = ad === 'Paragraf' ? this.textOf(no) : ad === 'Deneme' ? this.examText(no) : null;
     if (!t) return 'Hazırlanıyor';
     const exam = ad === 'Deneme', best = Store.get((exam ? 's:den:' : 's:par:') + no), n = t.q.length + (exam ? YdsExamGame.WORDS : 0);
     return typeof best === 'number' ? `${best} / ${n}` : `${n} soru`;
@@ -433,7 +434,7 @@ const YdsTab = {
     const no = this.no;
     if (!this.unlocked(no)) showToast(`${ad}, ${no}. günün bütün kelimeleri öğrenilince açılır.`, 'info');
     else if (ad === 'Paragraf' && this.textOf(no)) this.open('yds-paragraf', this.dayWords(no), { no });
-    else if (ad === 'Deneme' && this.textOf(no)) this.open('yds-deneme', this.dayWords(no), { no }, true);
+    else if (ad === 'Deneme' && this.examText(no)) this.open('yds-deneme', this.dayWords(no), { no }, true);
     else showToast(`${ad} hazırlanıyor.`, 'info');
   },
   panelHtml(s) {
@@ -986,7 +987,7 @@ class YdsTextGame extends MqScreen {
   destroy() { this.asking = false; window.removeEventListener('keydown', this.keyHandler); }
 }
 
-// Deneme: günün kelimelerinden 16 cümle sorusu + günün metninden 4 soru, süreli. Süre, seçim, çıkışta sorma ve cevapların
+// Deneme: günün kelimelerinden 16 cümle sorusu + denemeye özel metinden 4 soru, süreli. Süre, seçim, çıkışta sorma ve cevapların
 // tek seferde yazılması MiniExamGame'dendir. Doğru ve yanlış yalnızca sonda görünür; en iyi sonuç hesapta durur (s:den:<gün>).
 class YdsExamGame extends MiniExamGame {
   static WORDS = 16;
@@ -995,7 +996,7 @@ class YdsExamGame extends MiniExamGame {
   init(opts) {
     this.cls = 'me yp de';
     this.no = opts.no;
-    this.text = YdsTab.textOf(this.no);
+    this.text = YdsTab.examText(this.no);
     this.form = this.review = false;
     this.frame(2, `${this._headHtml('Deneme')}<div class="ls-state"><p>Sorular hazırlanıyor…</p></div>`);
     SentenceBank.load().then(() => { if (this.phase === 'loading') this._start(); });
@@ -1142,7 +1143,8 @@ class YdsExamGame extends MiniExamGame {
         ${q.word ? `<p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p><p class="me-res-tr">${escapeHtml(q.tr)}</p><p class="me-res-mean"><b lang="en">${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>${mine}`
           : `<p class="me-res-sent" lang="en">${escapeHtml(q.stem)}</p><p class="me-res-mean">Doğrusu: <b lang="en">${escapeHtml(q.answer)}</b></p>${mine}<p class="me-res-mean" lang="en">${escapeHtml(lines[q.at][0])}</p><p class="me-res-tr">${trHtml(lines[q.at][1])}</p>${q.note && q.kind !== 'Ayrıntı' ? `<p class="me-res-mean">${trHtml(q.note)}</p>` : ''}`}</li>`;
     };
-    this.frame(2, `${this._headHtml('Cevaplar')}<div class="mq-page"><ol class="me-list">${this.questions.map(row).join('')}</ol></div>
+    this.frame(2, `${this._headHtml('Cevaplar')}<div class="mq-page"><ol class="me-list">${this.questions.map(row).join('')}</ol>
+        <h2>Metnin Türkçesi</h2><div class="yp-iki">${lines.map(([en, tr]) => `<div><p lang="en">${escapeHtml(en)}</p><p>${trHtml(tr)}</p></div>`).join('')}</div></div>
       <div class="ls-foot">${missed.length ? '<button type="button" class="wk-main" id="de-study">Kaçırdıklarımı çalış</button>' : ''}<button type="button" class="${missed.length ? 'wk-dark' : 'wk-main'}" id="me-home-btn">Bitir</button></div>`);
     this.on('de-study', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed, { skipSetup: true }); currentGameInstance.init(); });
     this.on('me-home-btn', () => closeGame());
