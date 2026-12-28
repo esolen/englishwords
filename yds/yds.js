@@ -837,7 +837,7 @@ class YdsCardsGame extends FlashcardsGame {
     if (!foot) return;
     [...document.querySelectorAll('#wk .wk-end .wk-note')].filter(e => /^(Bakılmayan|Bütün kelimeler)/.test(e.textContent)).forEach(e => e.remove());   // tur sayacı bu destede tutulmaz
     const rest = this.sourceWords.filter(w => YdsTab.state(w) === 'l'), skipped = rest.filter(w => WordProgress.stageOf(w) < 1).length;
-    if (skipped) document.querySelector('#wk .wk-end .wk-num + p')?.insertAdjacentHTML('afterend', `<p class="wk-note" id="yds-skip">Çevirmediğiniz ${skipped} kelimenin kartı yeniden gelecek.</p>`);
+    if (skipped) document.querySelector('#wk .wk-end p')?.insertAdjacentHTML('afterend', `<p class="wk-note" id="yds-skip">Çevirmediğiniz ${skipped} kelimenin kartı yeniden gelecek.</p>`);
     foot.insertAdjacentHTML('beforeend', `<button type="button" class="wk-main" id="yds-next">${skipped ? 'Devam et' : 'Oyun seç'}</button>`);
     $('yds-next').addEventListener('click', () => closeGame());
   }
