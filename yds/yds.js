@@ -143,7 +143,7 @@ const YdsTab = {
     this.loading = true;
     try {
       if (!this.exams.length) fetch('yds/takvim.json').then(r => r.json()).then(o => { this.exams = o.sinavlar; HomeScreen.render(); }).catch(() => { /* kart çıkmaz */ });
-      if (!this.texts) fetch('yds/paragraf.json?v=1.1').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
+      if (!this.texts) fetch('yds/paragraf.json?v=1.2').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; HomeScreen.render(); }).catch(() => { /* sonraki açılışta yeniden denenir */ });
       let copy = this.next || this.list || await ListCopy.read();
       if (!copy && !version && !device && !this.order) try {
         const o = await (await fetch('yds/sira.json')).json(), m = new Map();
@@ -425,6 +425,7 @@ const YdsTab = {
   examText(no) { return (this.textOf(no) || {}).d || null; },   // denemenin kendi metni
   // Kutunun altındaki yazı: hazır olmayan "Hazırlanıyor", çözülen günün en iyi sonucu
   examNote(ad, no) {
+    if (ad === 'Quiz') { const n = Math.min(YdsQuizGame.WORDS, this.dayWords(no).length), best = Store.get('s:quiz:' + no); return typeof best === 'number' ? `${best} / ${n}` : `${n} soru`; }
     const t = ad === 'Paragraf' ? this.textOf(no) : ad === 'Deneme' ? this.examText(no) : null;
     if (!t) return 'Hazırlanıyor';
     const exam = ad === 'Deneme', best = Store.get((exam ? 's:den:' : 's:par:') + no), n = t.q.length + (exam ? YdsExamGame.WORDS : 0);
@@ -435,6 +436,7 @@ const YdsTab = {
     if (!this.unlocked(no)) showToast(`${ad}, ${no}. günün bütün kelimeleri öğrenilince açılır.`, 'info');
     else if (ad === 'Paragraf' && this.textOf(no)) this.open('yds-paragraf', this.dayWords(no), { no });
     else if (ad === 'Deneme' && this.examText(no)) this.open('yds-deneme', this.dayWords(no), { no }, true);
+    else if (ad === 'Quiz') this.open('yds-quiz', this.dayWords(no), { no }, true);
     else showToast(`${ad} hazırlanıyor.`, 'info');
   },
   panelHtml(s) {
@@ -1150,7 +1152,152 @@ class YdsExamGame extends MiniExamGame {
     this.on('me-home-btn', () => closeGame());
   }
 }
-Object.assign(GAMES, { 'yds-paragraf': YdsTextGame, 'yds-deneme': YdsExamGame, 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
+// Quiz: günün kelimelerinden 10 karışık soru (anlamı, İngilizcesi, cümle içinde, dinleyince). Cevap hemen görünür ve o anda yazılır;
+// sonda hangi türde zorlanıldığı ve kaçan kelimeler çıkar. En iyi sonuç hesapta durur (s:quiz:<gün>).
+class YdsQuizGame extends MqScreen {
+  static WORDS = 10;
+  static KINDS = { anlam: ['Anlamı', 'Bu kelimenin anlamı hangisi?', 3], ing: ['İngilizcesi', 'Bunun İngilizcesi hangisi?', 2], cumle: ['Cümle içinde', 'Boşluğa hangisi gelir?', 3], ses: ['Dinleyince', 'Duyduğunuz kelimenin anlamı hangisi?', 2] };
+  static NEXT = 1000;   // anlam ve İngilizce sorusunda doğru cevaptan sonra kendiliğinden ilerler
+  static asked = {};    // gün → bu oturumda sorulanlar: yeni quizde önce sorulmamışlar gelir
+  // Okunuşu başka bir kelimeyle aynı olan ya da iki türlü okunanlar yalnızca dinleyerek sorulmaz (soru havuzu değildir)
+  static SAME = new Set('accept affect aid aisle aloud alter ant arc ascent aunt ball band bare base bean bear beat bee berry birth blue board bored bow brake bread break build bury buy cache capital cash cell cent cereal chilly choose cite close clothes coarse complement content cord core corps council counsel course creek current dear desert dessert die discrete due dye effect except eye fair fare feat find flour flower flu for foul four fur gate gene great guest hair hall hay heal hear herd hire hole horse hour idle in invalid isle key knot know lane lead leak least lessen lesson lie live loan mail main male manner meat medal meet mind minute mist morning muscle naval need new night no none nose not object one or ore pain pair palate pale past patience pause peace pear peer personal pie piece plain plane pole poll pray presence present prey principal principle profit prophet rain raise read real record red refuse reign rein right ring rite road role roll root rough route sail sale sauce scene scent sea see seem seize sell serial sew sight site so soar sole some son sort soul source stair stake stare steak steal steel storey story straight strait suite sum sun sweet symbol tail tale tear team tense their there throne through tide to toe too two use vein waist wait war warn waste wave way weak wear weather week weigh weight whether which whole wind wine witch wood would wrap write'.split(' '));
+
+  init(opts) {
+    this.cls = 'yp qz';
+    this.no = opts.no;
+    this.keyHandler = (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !this.root) return;
+      const k = String(e.key).toLowerCase(), i = k.length !== 1 ? -1 : '1234'.includes(k) ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
+      if (k === 'enter' && !(document.activeElement && document.activeElement.matches('button'))) this.root.querySelector('.mq-main, .wk-main')?.click();
+      else if (k === 'r') $('qz-say')?.click();
+      else if (this.asking && i >= 0) this.answer(i);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', this.keyHandler);
+    this.frame(2, `${this.topHtml('Quiz')}<div class="ls-state"><p class="late">Sorular hazırlanıyor…</p></div>`);
+    SentenceBank.load().then(() => { if (!this.gone) this.start(); });
+  }
+  topHtml(title) { return `<div class="mq-top">${this.exitHtml()}<h1>${title}</h1>${this.items ? '' : `<span class="mq-no">${this.no}. gün</span>`}</div>`; }
+
+  canHear() {
+    if (!('speechSynthesis' in window)) return false;
+    const v = window.speechSynthesis.getVoices();   // liste geç gelebilir: boşsa engel sayılmaz
+    return !v.length || v.some(x => /^en/i.test(x.lang));
+  }
+  start() {
+    const Q = YdsQuizGame, key = (w) => WordProgress.key(w), all = uniqueWords(YdsTab.dayWords(this.no)), size = Math.min(Q.WORDS, all.length);
+    let fresh = all.filter(w => !(Q.asked[this.no] || new Set()).has(key(w)));
+    if (fresh.length < size) { Q.asked[this.no] = new Set(); fresh = all; }
+    const pool = shuffleArray(fresh), take = (n, ok) => { const out = []; for (let i = 0; i < pool.length && out.length < n;) if (ok(pool[i])) out.push(...pool.splice(i, 1)); else i++; return out; };
+    const sent = (w) => { const s = SentenceBank.get(w); return !!s && (s.distractors || []).length > 2; };
+    const heard = (w) => /^[a-z]+(?:[ -][a-z]+)*$/i.test(w.en) && !Q.SAME.has(w.en.toLowerCase());
+    const pick = { ses: this.canHear() ? take(Q.KINDS.ses[2], heard) : [], cumle: take(Q.KINDS.cumle[2], sent), ing: take(Q.KINDS.ing[2], () => true) };
+    pick.anlam = take(size - pick.ses.length - pick.cumle.length - pick.ing.length, () => true);
+    this.items = shuffleArray(Object.entries(pick).flatMap(([kind, list]) => list.map(w => this.build(kind, w, all))));
+    Q.asked[this.no] = new Set([...(Q.asked[this.no] || []), ...this.items.map(q => key(q.word))]);
+    this.i = 0;
+    this.ask();
+  }
+  build(kind, word, all) {
+    if (kind === 'cumle') {
+      const s = SentenceBank.get(word);
+      return { kind, word, s, options: shuffleArray([{ text: s.answer, word, ok: true }, ...s.distractors.slice(0, 3).map(text => ({ text, word: YdsTab.byKey.get(normEn(text)) }))]) };
+    }
+    const tr = kind !== 'ing', text = (w) => (tr ? askTr(w) : w.en);
+    return { kind, word, options: shuffleArray([{ text: text(word), word, ok: true }, ...pickDistractorWords(all, word, 3, tr ? 'tr' : 'en').map(w => ({ text: text(w), word: w }))]) };
+  }
+
+  stripHtml() {
+    return `<ol class="qz-serit">${this.items.map((q, k) => { const s = q.right === undefined ? '' : q.right ? 'd' : 'y'; return `<li class="${s || (k === this.i ? 'su' : '')}" aria-label="${k + 1}. soru${s ? (q.right ? ': doğru' : ': yanlış') : k === this.i ? ', şimdi' : ''}">${s ? this.icon(q.right ? 'ok' : 'x') : k + 1}</li>`; }).join('')}</ol>`;
+  }
+  ask() {
+    const q = this.items[this.i], { kind, word } = q, tr = kind === 'anlam' || kind === 'ses';
+    this.asking = true;
+    const body = kind === 'ses' ? `<button type="button" class="qz-dinle" id="qz-say" data-tap-free aria-label="Dinle">${this.icon('sound')}</button><p class="qz-ip">Yeniden dinlemek için dokunun</p><button type="button" class="qz-yok" id="qz-mute">Şu an dinleyemiyorum</button>`
+      : kind === 'cumle' ? `<p class="qz-cum" lang="en">${escapeHtml(q.s.text).replace('_', '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>`
+        : `<p class="qz-soz"${kind === 'anlam' ? ' lang="en"' : ''}>${kind === 'anlam' ? escapeHtml(word.en) : trHtml(askTr(word))}</p>`;
+    if (!this.frame(2, `${this.topHtml('Quiz')}${this.stripHtml()}
+      <div class="qz-kart" id="qz-card"><h2>${YdsQuizGame.KINDS[kind][1]}</h2><div class="qz-orta">${body}</div></div>
+      <div class="mq-opts" id="qz-opts"${tr ? '' : ' lang="en"'}>${q.options.map((o, k) => `<button type="button" class="mq-opt" data-k="${k}"><em aria-hidden="true">${'ABCD'[k]}</em><span>${tr ? trHtml(o.text) : escapeHtml(o.text)}</span></button>`).join('')}</div>`)) return;
+    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.k))));
+    this.fitCard();
+    if (kind === 'ses') {
+      this.on('qz-say', () => AudioService.speak(word.en));
+      this.on('qz-mute', () => this.mute());
+      AudioService.speak(word.en);
+    }
+  }
+  // Dinleme soruları bu quizde yazılı sorulur; şıklar aynı kalır
+  mute() {
+    if (!this.asking) return;
+    window.speechSynthesis && window.speechSynthesis.cancel();
+    this.items.forEach(q => { if (q.kind === 'ses' && q.right === undefined) q.kind = 'anlam'; });
+    this.ask();
+  }
+
+  answer(k) {
+    const q = this.items[this.i], o = q.options[k];
+    if (!this.asking || !o) return;
+    this.asking = false;
+    q.right = !!o.ok;
+    const [game, skill] = q.kind === 'cumle' ? ['fill-blanks', 'context'] : ['multiple-choice', q.kind === 'ing' ? 'recall' : 'recognition'];
+    if (q.right) WordStore.recordSuccess(q.word.id, game, skill);
+    else { WordStore.recordMistake(q.word.id, game, skill); if (o.word && q.kind !== 'cumle') Confused.add(q.word, o.word); }
+    this._mark('qz-opts', q.options, k);
+    this.root.querySelector('.qz-serit').outerHTML = this.stripHtml();
+    this.say(`${q.right ? 'Doğru' : 'Yanlış'}. ${q.word.en}: ${q.word.tr}`);
+    if (q.right && (q.kind === 'anlam' || q.kind === 'ing')) { this.timer = setTimeout(() => this.next(), YdsQuizGame.NEXT); return; }
+    // Yanlışta, cümlede ve dinlemede cevap kartta açılır; "Devam" beklenir
+    this.root.querySelectorAll('.mq-opt.dim').forEach(b => b.remove());
+    const w = q.word, mine = !q.right && o.word;
+    $('qz-card').innerHTML = `<h2>${q.right ? 'Doğru' : 'Yanlış'}</h2><div class="qz-orta ac">
+      ${q.s ? `<p class="qz-cum" lang="en">${SentenceBank.filled(q.s)}</p><p class="qz-tr">${trHtml(q.s.tr)}</p>` : ''}
+      <div class="qz-bas"><b lang="en">${escapeHtml(w.en)}</b><button type="button" id="qz-say" aria-label="Dinle">${this.icon('sound')}</button></div>${Meanings.html(w.tr)}
+      ${mine ? `<p class="qz-sec">Seçtiğiniz: <b lang="en">${escapeHtml(o.word.en)}</b> = ${trHtml(o.word.tr)}</p>` : ''}</div>`;
+    this.root.insertAdjacentHTML('beforeend', '<button type="button" class="mq-main" id="qz-next">Devam</button>');
+    TapGuard.arm(this.root);
+    this.on('qz-say', () => AudioService.speak(w.en));
+    this.on('qz-next', () => this.next());
+    this.fitCard();
+  }
+  next() { clearTimeout(this.timer); if (this.gone) return; if (++this.i < this.items.length) this.ask(); else this.end(); }
+
+  // Yazı kesilmez: önce karttaki yazı biraz küçülür; cevap açıkken kartta da yazan şıklar kalkar; sonra ikisi de küçülür, yine sığmazsa kart kayar
+  fitCard() {
+    const card = $('qz-card'), opts = $('qz-opts'), box = card.querySelector('.qz-orta');
+    opts.classList.remove('mq-enter');
+    const over = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;
+    let k = 1, f = parseFloat(getComputedStyle(opts).fontSize);
+    const small = (min) => { while (over() && k > min) { k -= 0.04; card.style.setProperty('--k', k); } };
+    small(0.82);
+    if (over() && card.querySelector('.qz-sec')) opts.querySelector('.wrong')?.remove();
+    if (over() && !this.asking) opts.querySelector('.correct')?.remove();
+    while (over() && f > 14.5) { f -= 0.5; opts.style.fontSize = `${f}px`; }
+    small(0.68);
+  }
+
+  end() {
+    const n = this.items.length, right = this.items.filter(q => q.right).length, missed = this.items.filter(q => !q.right).map(q => q.word), key = 's:quiz:' + this.no, best = Store.get(key);
+    if (typeof best !== 'number' || right > best) { Store.set(key, right); Store.push(); }
+    WordProgress.flush();
+    const rows = Object.entries(YdsQuizGame.KINDS).map(([kind, [name]]) => {
+      const list = this.items.filter(q => q.kind === kind), r = list.filter(q => q.right).length;
+      return list.length ? `<div><span>${name}</span><span class="qz-nok" aria-hidden="true">${list.map((_, i) => `<i class="${i < r ? 'd' : ''}"></i>`).join('')}</span><b>${r}/${list.length}</b></div>` : '';
+    }).join('');
+    const m = missed.length, study = m === 1 ? 'Bu kelimeyi çalış' : m === 2 ? 'Bu ikisini çalış' : `Bu ${m} kelimeyi çalış`;
+    if (!this.frame(2, `${this.topHtml('Quiz bitti')}
+      <div class="mq-page"><p class="mq-big" id="qz-score">${right} / ${n}</p><p class="mq-sum">${this.no}. günün kelimelerinden</p>
+        <h2>Nasıl sorulunca bildiniz?</h2><div class="de-liste qz-tur">${rows}</div>
+        ${m ? `<h2>Bir daha bakalım</h2><div class="de-liste no">${missed.map((w, i) => `<div><span><b lang="en">${escapeHtml(w.en)}</b>${trHtml(w.tr)}</span><button type="button" class="qz-kucuk" data-i="${i}" data-tap-free aria-label="Dinle: ${escapeHtml(w.en)}">${this.icon('sound')}</button></div>`).join('')}</div>` : ''}</div>
+      <div class="ls-foot">${m ? `<button type="button" class="wk-main" id="qz-study">${study}</button>` : ''}<button type="button" class="${m ? 'wk-dark' : 'wk-main'}" id="qz-home">Bitir</button></div>`)) return;
+    this.root.querySelectorAll('.qz-kucuk').forEach(b => b.addEventListener('click', () => AudioService.speak(missed[b.dataset.i].en)));
+    this.on('qz-study', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed, { skipSetup: true }); currentGameInstance.init(); });
+    this.on('qz-home', () => closeGame());
+  }
+  destroy() { this.gone = true; this.asking = false; clearTimeout(this.timer); window.removeEventListener('keydown', this.keyHandler); if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+}
+Object.assign(GAMES, { 'yds-quiz': YdsQuizGame, 'yds-paragraf': YdsTextGame, 'yds-deneme': YdsExamGame, 'yds-eleme': YdsSortGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame });
 
 // ---------------------------------------------------------------------------------------------- Uygulamaya bağlanma
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('YDS sekmesi:', e); } };   // sekmedeki bir hata uygulamayı durdurmasın
