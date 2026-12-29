@@ -3507,7 +3507,7 @@ const ScopeTour = {
   },
   note(verb) {
     const n = uniqueWords(WordStore.scope.words).length, t = this.tours(n), say = n.toLocaleString('tr');
-    return t === 1 ? `Seçtiğiniz ${say} kelimenin hepsi ${verb}.` : `Seçtiğiniz ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
+    return t === 1 ? `Bu ${say} kelimenin hepsi ${verb}.` : `Bu ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
   },
   left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : 'Bütün kelimeler soruldu'; },
   get more() { return this.on && this.rest().length > 0; },

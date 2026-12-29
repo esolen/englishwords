@@ -558,6 +558,11 @@ const YdsTab = {
     const kind = here && p.reviews.length && !p.skipped ? 'tekrar' : !left ? 'tamam' : p.final && q.step !== 'oyun' ? 'son' : q.step || 'sec';
     return { kind, no, day, left, q, here, p };
   },
+  // Hatırlamadan sonra ne geleceği; bölüm bittiyse yeni kelimesi kalmamıştır, sıradaki bölüm söylenir
+  after(s) {
+    const W = this.W, n = s.left ? 0 : this.nextDay(s.no);
+    return s.left ? `Ardından ${s.no}. ${W.in} yeni kelimeleri gelir.` : n ? `Ardından ${n}. ${W.e} geçebilirsiniz.` : 'Günün yeni kelimeleri bitti.';
+  },
   go(no = this.no) {
     const s = this.now(this.plan(), no);
     if (s.kind === 'tekrar') this.review(s.p);
@@ -759,7 +764,7 @@ const YdsTab = {
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     let body;
-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : `Ardından ${no}. ${W.in} yeni kelimeleri gelir`}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
+    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
     else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? end : ''); }
     else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '')
@@ -778,7 +783,7 @@ const YdsTab = {
     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const change = link('drop', 'Sayıyı değiştir');
     let body = '';
-    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` Ardından yeni kelimeler gelir.`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `Önce kısa bir hatırlama. Ardından ${no}. ${W.in} yeni kelimeleri gelir.`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
+    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `Önce kısa bir hatırlama. ${this.after(s)}`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
     else if (kind === 'tamam') { const next = this.nextDay(no); body = here ? go(next ? `${next}. ${W.e} geç` : 'Öğrendiklerimi hatırla') : go('Yeniden çalış'); }
     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi tazeleyin.') + go('Öğrendiklerimi hatırla');
     else if (kind === 'kart') body = text(`Bakacağınız ${num(q.fresh.length)} kart kaldı.`) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
