@@ -6193,6 +6193,7 @@ class ReviewCenterGame extends MqScreen {
   static CORRECT_DELAY = 1300;
   static SYN_CORRECT_DELAY = 1900;
   static WRONG_DELAY = 650;   // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
+  static WRONG_SHOW = 1500;   // pencereli turda yanlış bu kadar görünür, sayfa açılmadan geçilir (dokununca hemen)
   static REPEAT_GAP = 4;      // yanlış kelime 4 kart sonra aynı turda tekrar gelir
   static MAX_REPEATS = 2;
   static SEEN_MIN = 5;        // hedef doluyken turda bu kadar görülmüş kelime varsa yeni eklenmez
@@ -6212,7 +6213,8 @@ class ReviewCenterGame extends MqScreen {
     this.index = 0;
     this.score = 0;
     this.streak = 0;
-    this.results = [];      // { word, correct, before, after } — yalnızca ilk cevaplar
+    this.look = -1;         // tur sonunda kaçanlar tek tek gösterilirken sırası
+    this.results = [];      // { word, correct, before, after, q, pick } — yalnızca ilk cevaplar
     this.fixed = new Set(); // yanlış yapılıp aynı turda düzeltilenler
     this.phase = 'intro';
     this.locked = false;
@@ -6425,6 +6427,12 @@ class ReviewCenterGame extends MqScreen {
 
   _topHtml() { return `<div class="mq-top">${this.exitHtml()}${this._countHtml('Kart')}</div>`; }
 
+  _count(unit) {
+    if (this.phase !== 'bak') return super._count(unit);
+    const n = this.look + 1, all = this.missed.length;
+    return { text: `${n}/${all}`, label: `Kaçırdığınız kelime ${n} / ${all}`, bar: n / all };
+  }
+
   render() {
     const q = this.q = this._buildQuestion(this.queue[this.index]);
     const { word, entry, dir } = q;
@@ -6465,7 +6473,7 @@ class ReviewCenterGame extends MqScreen {
     if (e.ctrlKey || e.metaKey || e.altKey) return;   // Ctrl+R, Ctrl+1 gibi tarayıcı kısayolları çalışsın
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const key = String(e.key || '').toLowerCase();
-    if (this.phase !== 'play' || !this.q || this.waiting) return;
+    if ((this.phase !== 'play' && this.phase !== 'bak') || !this.q || this.waiting) return;
     const enter = key === 'enter' || key === ' ';
     // Basılı tutulan tuş sonraki soruyu cevaplamasın, açıklamayı atlatmasın
     if (e.repeat) { if (enter) e.preventDefault(); return; }
@@ -6474,6 +6482,7 @@ class ReviewCenterGame extends MqScreen {
       if (enter && other && other.id !== 'review-continue') return;   // odaktaki düğme kendi işini yapsın
       if (enter || key === 'arrowright') { e.preventDefault(); this._advance(); return; }
     }
+    if (this.brief && (enter || key === 'arrowright')) { e.preventDefault(); this._advance(); return; }
     // TR→EN ve cümle sorusunda cevaptan önce dinletmek cevabı verir
     if (key === 'r' && (this.locked || this.q.dir === 'en-to-tr' || this.q.dir === 'syn')) { e.preventDefault(); AudioService.speak(this.q.word.en); return; }
     if (this.locked) return;
@@ -6511,13 +6520,14 @@ class ReviewCenterGame extends MqScreen {
       }
     }
     const after = WordProgress.stageOf(word);
-    if (!entry.repeat) this.results.push({ word, correct, before, after });
+    if (!entry.repeat) this.results.push({ word, correct, before, after, q, pick: i });
     updateGameScore(this.score);
     this._mark('review-options', q.options, i);
     this.say(correct ? 'Doğru' : q.met ? 'Yeni bir kelime' : 'Yanlış');
     const move = after > before ? `${WordProgress.STAGE_NAMES[after]} aşamasına geçti`
       : after < before ? `${WordProgress.STAGE_NAMES[after]} aşamasına döndü` : '';
     if (!correct) {
+      if (this.room && !q.met) { this._brief(); return; }
       q.note = [move, q.again ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
       this.timer = setTimeout(() => this._explain(i), ReviewCenterGame.WRONG_DELAY);
     } else this._right([q.syn ? trHtml(synonymExplainText(q.syn)) : '', this.room && dir !== 'sentence' ? '' : move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ') || 'Doğru');
@@ -6541,6 +6551,36 @@ class ReviewCenterGame extends MqScreen {
     if (ask) { ask.innerHTML = `<span>${note}</span>${this._listenHtml('review-listen')}`; bind(); }
     this.fit();
     this.timer = setTimeout(() => this._advance(), q.syn ? ReviewCenterGame.SYN_CORRECT_DELAY : ReviewCenterGame.CORRECT_DELAY);
+  }
+
+  // Pencereli turda yanlış: sayfa açılmaz (kullanıcı isteği). Şıklarda ✗ ve ✓ kısa süre durur, sonra sıradaki gelir;
+  // dokununca ya da Enter'la hemen geçilir. Açıklama tur sonundadır (_lookBack).
+  _brief() {
+    const q = this.q, text = `Yanlış${q.again ? ' · Bir daha sorulacak' : ''}`, ask = document.querySelector('#rv-ask span'), opts = document.getElementById('review-options');
+    if (ask) ask.textContent = text;
+    this.say(`Yanlış. Doğrusu: ${q.options.find(o => o.correct).text}`);
+    this.brief = true;
+    opts.classList.add('tp-gec');   // kapalı şıklar dokunuşu yutmasın
+    TapGuard.arm(this.root);        // çift dokunuş yanlışı göstermeden geçmesin
+    this.root.querySelectorAll('.mq-up, .tp-masa').forEach(el => el.addEventListener('click', (e) => { if (!e.target.closest('button') && this.q === q) this._advance(); }));
+    this.timer = setTimeout(() => this._advance(), ReviewCenterGame.WRONG_SHOW);
+  }
+
+  // Tur sonu: kaçan kelimeler tek tek; anlamı, cümlesi ve ilk seçtiğiniz
+  _lookBack() {
+    this._save();
+    if (!this.room || !this.missed.length) { this.renderEnd(); return; }
+    this.phase = 'bak';
+    this.locked = true;
+    RoomWindow.sail(1);
+    this._lookNext();
+  }
+
+  _lookNext() {
+    if (++this.look >= this.missed.length) { this.renderEnd(); return; }
+    const r = this.missed[this.look];
+    this.q = r.q;
+    this._page(r.pick);
   }
 
   _bindContinue() {
@@ -6581,20 +6621,22 @@ class ReviewCenterGame extends MqScreen {
 
   // Pencereli turda cevap sayfası: kelime kartı yerinde durur, biletlerin yerine anlamlar ve cümle gelir. i yoksa cevap doğrudur.
   _page(i = -1) {
-    const q = this.q, w = q.word, wrong = i >= 0;
+    const q = this.q, w = q.word, wrong = i >= 0, look = this.phase === 'bak', last = look && this.look === this.missed.length - 1;
     this.frame(this.levelOf(w), `
       <div class="mq-up">${this._topHtml()}
         <div class="tp-bos">${wrong ? '' : `<div id="rv-hard" class="ls-hard">${hardWordLearnButtonHtml(w)}</div>`}</div>
-        <div class="mq-word"><h1 lang="en">${escapeHtml(w.en)}</h1><div class="mq-ask"><span>${wrong ? 'Doğrusu' : 'Doğru'}</span>${this._listenHtml('review-listen')}</div></div>
+        <div class="mq-word"><h1 lang="en">${escapeHtml(w.en)}</h1><div class="mq-ask"><span>${look ? (q.met ? 'Yeni kelime' : 'Kaçırdığınız kelime') : wrong ? 'Doğrusu' : 'Doğru'}</span>${this._listenHtml('review-listen')}</div></div>
       </div>
       <div class="tp-masa"><div class="mq-why kr" data-level="${WkCard.color(w)}" id="rv-why">
           <div class="tp-anlam">${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : Meanings.html(w.tr)}</div>
           <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : q.s ? this._sentencePair(q.s) : ''}</div>
           ${wrong ? this._chosenHtml(q.options[i], q.met) : ''}
-          ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
+          ${q.note && !look ? `<p class="rv-next">${q.note}</p>` : ''}
         </div>
-        <button type="button" class="mq-main" id="review-continue">Devam</button></div>`);
+        ${look && !last ? `<div class="tp-iki"><button type="button" class="mq-main" id="review-skip">Geç</button><button type="button" class="mq-main" id="review-continue">Sıradaki</button></div>`
+          : `<button type="button" class="mq-main" id="review-continue">${look ? 'Sonuca geç' : 'Devam'}</button>`}</div>`);
     this._enter();
+    this.on('review-skip', () => this.renderEnd());
     this.awaitingContinue = true;
     if (!wrong && window.lucide) window.lucide.createIcons();
     this.on('review-listen', () => AudioService.speak(w.en));
@@ -6603,28 +6645,37 @@ class ReviewCenterGame extends MqScreen {
   }
 
   _advance() {
+    if (this.phase === 'bak') { this._lookNext(); return; }
     if (this.phase !== 'play' || !this.answered) return;
     clearTimeout(this.timer);
     this.answered = false;
     this.awaitingContinue = false;
+    this.brief = false;
     this.index++;
-    if (this.index >= this.queue.length) this.renderEnd();
+    if (this.index >= this.queue.length) this._lookBack();
     else this.render();
   }
 
   // ------------------------------------------------------------------ Sonuç
+  // Puan son cevapla birlikte bir kez yazılır: kaçanlara bakarken çıkılsa da tur sayılır
+  _save() {
+    if (this.missed) return;
+    this.missed = this.results.filter(r => !r.correct);
+    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('review-center', this.score, []); } catch (e) { /* yoksay */ }
+    WordProgress.flush();
+  }
+
   renderEnd() {
+    this._save();
     this.phase = 'done';
     window.removeEventListener('keydown', this.keyHandler);
     const total = this.results.length;
     const ok = this.results.filter(r => r.correct).length;
     const up = this.results.filter(r => r.after > r.before).length;
-    const missed = this.results.filter(r => !r.correct).map(r => r.word);
+    const missed = this.missed.map(r => r.word);
     const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 2);
     // Atölye'nin turunda havuz yalnızca o turun kelimeleridir: yarının sayısı buradan çıkmaz, yazılmaz
     const next = ScopeTour.on ? 0 : this.pool.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < tomorrow.getTime(); }).length;
-    try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('review-center', this.score, []); } catch (e) { /* yoksay */ }
-    WordProgress.flush();
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
       r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';

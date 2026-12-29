@@ -39,18 +39,22 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await G(()=>{const e=new KeyboardEvent('keydown',{key:'1',ctrlKey:true,cancelable:true}); window.dispatchEvent(e); return !e.defaultPrevented&&!currentGameInstance.locked;}),'Ctrl+1 engellenmez');
   ok(await G(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'1',repeat:true,cancelable:true})); return !currentGameInstance.locked;}),'basılı tutulan tuş cevap sayılmaz');
   const w0=await G(()=>({w:currentGameInstance.q.word,c:currentGameInstance.q.word.wrongCount||0}));
-  await G(()=>pick(false).click()); await p.waitForSelector('#review-continue'); await p.waitForTimeout(300); await p.screenshot({path:OUT+'rv_wrong.png'});
-  const bt=await p.textContent('#mq'); ok(bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Seçtiğiniz/.test(bt)&&/Bu turda bir daha sorulacak/.test(bt),'yanlışta tüm anlam + seçilenin anlamı',bt);
+  await G(()=>{const w=currentGameInstance.q.word,k=WordProgress.key(w); if(!(WordProgress.get(w)||{}).seen)WordProgress.map.set(k,Object.assign(WordProgress._blank(),{stage:1,seen:1,due:1}));});   // ilk tanışma değil
+  await G(()=>pick(false).click()); await p.waitForTimeout(300); await p.screenshot({path:OUT+'rv_wrong.png'});
+  const kisa=()=>G(()=>({b:document.querySelector('#rv-ask span').textContent,ok:document.querySelectorAll('#review-options .correct').length,x:document.querySelectorAll('#review-options .wrong').length,sayfa:!!document.querySelector('#review-continue, .mq-why')}));
+  let kr=await kisa(); ok(kr.b==='Yanlış · Bir daha sorulacak'&&kr.ok===1&&kr.x===1&&!kr.sayfa,'yanlışta sayfa açılmaz: seçilen ✗, doğrusu ✓',kr);
   ok(await G(()=>currentGameInstance.queue.length===11&&currentGameInstance.queue[4].repeat===1&&currentGameInstance.queue[4].word===currentGameInstance.q.word),'yanlış kelime 4 kart sonra tekrar gelir');
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(1000); ok(await G(()=>currentGameInstance.index===1&&!currentGameInstance.locked),'Enter tek kart ilerletir');
   ok(await G(()=>Math.abs(parseFloat(document.querySelector('.mq-bar i').style.transform.slice(7))-2/10)<0.001&&document.querySelector('.mq-no').textContent==='2/10'),'üst çubuk: tekrar eklense de geri gitmez, toplam 10 kalır');
   await G(()=>{window.SAY=[]; new MutationObserver(()=>{const n=document.querySelector('.mq-no'),b=document.querySelector('.mq-bar i'); if(n&&b){const s=n.textContent+'|'+b.style.transform; if(SAY[SAY.length-1]!==s)SAY.push(s);}}).observe(document.getElementById('game-stage'),{childList:true,subtree:true});});
-  await G(()=>{ReviewCenterGame.CORRECT_DELAY=20;});
+  await G(()=>{ReviewCenterGame.CORRECT_DELAY=20; ReviewCenterGame.WRONG_SHOW=20;});
   await G(()=>step(true));
   for(let i=2;i<11;i++){ if(i===4){ // tekrar kartında yine yanlış
-      const c=await G(()=>currentGameInstance.q.word.wrongCount); await G(()=>pick(false).click()); ok(await G(()=>currentGameInstance.q.word.wrongCount)===c,'tekrar kartında ikinci yanlış yeniden sayılmaz'); await p.waitForSelector('#review-continue'); await G(()=>document.getElementById('review-continue').click()); }
+      const c=await G(()=>currentGameInstance.q.word.wrongCount); await G(()=>pick(false).click()); ok(await G(()=>currentGameInstance.q.word.wrongCount)===c,'tekrar kartında ikinci yanlış yeniden sayılmaz'); }
     else await G(()=>step(true)); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
   await G(async()=>{while(currentGameInstance.phase==='play')await step(true);});
+  // tur sonunda kaçan kelime: tüm anlamları, seçilen ve anlamı
+  { const bt=await p.textContent('#mq'),s=await G(()=>currentGameInstance.phase); ok(s==='bak'&&bt.includes('Kaçırdığınız kelime')&&bt.includes('1/1')&&bt.includes(w0.w.en)&&bt.includes(w0.w.tr)&&/Seçtiğiniz/.test(bt)&&/Sonuca geç/.test(bt)&&!/Geç(?!i)/.test(bt.replace('Sonuca geç',''))&&!/bir daha sorulacak/.test(bt),'tur sonunda kaçan kelime anlamlarıyla gösterilir',[s,bt]); await p.waitForTimeout(450); await p.click('#review-continue'); await G(()=>{SAY=SAY.filter(x=>!x.startsWith('1/1|'));}); }
   { const s=await G(()=>SAY.map(x=>[x.split('|')[0],parseFloat(x.split('|')[1].slice(7))]));
     ok(s.every(([t])=>/^(\d+\/10|Tekrar( \d+\/\d+)?)$/.test(t))&&s.some(([t])=>/^Tekrar/.test(t))&&s.every((x,i)=>!i||x[1]>=s[i-1][1]-0.001),'sayaç: toplam hep 10, tekrar kartında "Tekrar", çubuk hiç geri gitmez',s); }
   await p.waitForTimeout(600); await p.screenshot({path:OUT+'rv_done.png'});
@@ -64,7 +68,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
       RoomWindow._move=function(to,d){PR.push(to); return M.call(this,to,d);}; window.CIZ=0; RoomWindow.draw=function(t){CIZ++; return D.call(this,t);};
       const ws=uniqueWords(WordStore.getWords()).slice(400,400+n); launchGame('yds-tekrar',{scope:{words:ws,all:WordStore.getAllWords()}});},n).then(()=>p.waitForSelector('.tp-masa',{state:'attached'}));
     const geri=()=>G(()=>{RoomWindow._move=RoomWindow._M; RoomWindow.draw=RoomWindow._D;});
-    await G(()=>{SentenceBank.map=SentenceBank.map||new Map(); ReviewCenterGame.CORRECT_DELAY=20;}); await kur(5);
+    await G(()=>{SentenceBank.map=SentenceBank.map||new Map(); ReviewCenterGame.CORRECT_DELAY=ReviewCenterGame.WRONG_SHOW=20;}); await kur(5);
     let r=await G(()=>{const c=document.querySelector('#rw-on'),s=c.querySelector('.rw-perde').getBoundingClientRect(),q=(x,y)=>document.querySelector('.tp-bekle')&&getComputedStyle(document.querySelector(x)).opacity;
       return {is:c.dataset.is,z:getComputedStyle(c).zIndex,alt:Math.round(s.bottom-document.querySelector('.tp-masa').getBoundingClientRect().bottom),h1:q('.mq-word h1'),sik:q('.mq-opt span'),bekle:currentGameInstance.waiting};});
     ok(r.is==='aciliyor'&&r.z==='3'&&r.alt>=-1&&r.h1==='0'&&r.sik==='0'&&r.bekle,'tur başında kapalı perde bütün sahneyi örter, kelime ve şıklar görünmez',r);
@@ -76,7 +80,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
       while(g.index<g.queue.length-1&&g.phase==='play'){ayni=ayni&&document.getElementById('rw')===w&&document.getElementById('rw-on')===c&&!document.querySelector('.tp-bekle,.tp-geldi'); yer.push(document.querySelector('.rw-tekne').style.transform); await step(true);}
       return {ayni,ciz:CIZ-n,pr:PR.join(),yer:new Set(yer).size,q:g.queue.length};});
     ok(r.ayni&&r.ciz===0&&r.pr==='1'&&r.yer>=4,'kelimeler arasında perde yeniden kurulmaz, hiç çizilmez; yalnızca tekne ilerler',r);
-    await G(()=>step(true)); r=await G(()=>({ph:currentGameInstance.phase,pr:PR.join()})); ok(r.ph==='done'&&r.pr==='1,0','perde tur bitince bir kez kapanır',r);
+    await G(()=>step(true)); r=await G(()=>({ph:currentGameInstance.phase,pr:PR.join()})); ok(r.ph==='bak'&&r.pr==='1','kaçanlara bakılırken perde açık kalır',r);
+    await G(()=>document.getElementById('review-continue').click()); r=await G(()=>({ph:currentGameInstance.phase,pr:PR.join()})); ok(r.ph==='done'&&r.pr==='1,0','perde tur bitince bir kez kapanır',r);
     await p.waitForTimeout(1500); ok(await G(()=>RoomWindow.t===0&&CIZ<400&&document.getElementById('rw-on').dataset.is==='kapali'),'perde tam kapanır'); await p.screenshot({path:OUT+'rv_perde_son.png'});
     // yarıda çıkış, hemen yeni tur: eski hareket yeni perdeye karışmaz
     await kur(3); await p.waitForTimeout(250); await kur(3); ok(await G(()=>RoomWindow.t<0.2),'yarıda çıkıp yeniden açınca perde baştan başlar'); await p.waitForFunction(()=>RoomWindow.t===1); await p.waitForTimeout(700);
@@ -88,7 +93,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     await geri(); await G(()=>closeGame()); await p.waitForTimeout(500); }
 
   // ---- cümle sorusu ("Biliyor" ve üstü) ----
-  await G(()=>{WordProgress.flush=async()=>{}; ReviewCenterGame.CORRECT_DELAY=1300;
+  await G(()=>{WordProgress.flush=async()=>{}; ReviewCenterGame.CORRECT_DELAY=1300; ReviewCenterGame.WRONG_SHOW=1500;
+    window.bak=()=>{const g=currentGameInstance; g.queue.length=g.index+1; g._advance();};   // tur burada bitsin
     const U=uniqueWords(WordStore.getWords()).slice(300,320); window.U=U;
     // Özgün, uydurma örnek cümle
     SentenceBank.map=new Map(U.map(w=>[w.en.toLowerCase(),[['The old clock near the _ window stopped again.','Pencerenin yanındaki eski saat yine durdu.',['maple','river','stone']]]]));
@@ -105,15 +111,24 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.click('#review-continue'); ok(await G(()=>currentGameInstance.index===1),'"Devam" ilerletir');
   r=await G(()=>{one(U[1],2); pick(false).click(); const g=currentGameInstance; return {log:LOG,adds:ADDS,rep:g.queue[4]&&[g.queue[4].dir,g.queue[4].repeat,g.queue[4].word===U[1]]};});
   ok(r.log.length===1&&r.log[0][1]===false&&r.log[0][3]==='context'&&!r.adds&&JSON.stringify(r.rep)==='["sentence",1,true]','cümlede yanlış: context, karıştırma yazılmaz, tekrarı yine cümle',r);
-  await p.waitForSelector('#review-continue'); await p.waitForTimeout(450);
-  r=await G(()=>document.getElementById('mq').textContent); ok(/The old clock near the/.test(r)&&/yine durdu/.test(r),'cümle sorusunda yanlış: dolu cümle ve çevirisi',r);
-  r=await G(async()=>{const g=currentGameInstance; document.getElementById('review-continue').click(); g.index=4; g.render(); const d=g.q.dir,n=WordProgress.stageOf(U[1]); LOG.length=0; pick(true).click(); return [d,n,LOG[0][3],ADDS];});
+  // dokununca hemen geçilir; çift dokunuş yanlışı göstermeden geçmez
+  { await p.waitForFunction(()=>!currentGameInstance.waiting); await G(()=>{currentGameInstance.render();}); await p.waitForTimeout(450); const k=await G(()=>currentGameInstance.q.options.findIndex(o=>!o.correct)),q=await p.locator(`#review-options [data-i="${k}"]`).boundingBox(),x=q.x+q.width/2,y=q.y+q.height/2;
+    await p.mouse.dblclick(x,y); await p.waitForTimeout(150); const a=await G(()=>[currentGameInstance.index,currentGameInstance.answered]); ok(a.join()==='0,true','yanlışa çift dokunmak kelimeyi geçirmez',a);
+    await p.waitForTimeout(450); await p.mouse.click(x,y); ok(await G(()=>currentGameInstance.index===1),'yanlışta dokununca beklemeden geçilir');
+    await G(()=>{one(U[1],2); pick(false).click();}); await p.waitForTimeout(1200); const b=await G(()=>currentGameInstance.index); await p.waitForTimeout(600); ok(b===0&&await G(()=>currentGameInstance.index===1),'dokunulmazsa kendiliğinden geçer');
+    await G(()=>{one(U[1],2); pick(false).click();}); }
+  r=await G(()=>{bak(); return document.getElementById('mq').textContent;}); ok(/The old clock near the/.test(r)&&/yine durdu/.test(r),'cümle sorusunda yanlış: dolu cümle ve çevirisi',r);
+  r=await G(async()=>{const g=one(U[1],2); pick(false).click(); clearTimeout(g.timer); g.index=4; g.render(); const d=g.q.dir,n=WordProgress.stageOf(U[1]); LOG.length=0; pick(true).click(); return [d,n,LOG[0][3],ADDS];});
   ok(JSON.stringify(r)==='["sentence",1,"practice",0]','tekrar kartı yine cümle ve "practice" (aşama 1\'e düşse de)',r);
   r=await G(()=>[one(U[2],1).q.dir,one(U[3],0).q.dir]); ok(r.every(d=>d==='en-to-tr'),'Yeni/Tanıdık kelimede cümle sorulmaz',r);
   r=await G(()=>{SynonymMode.on=true; const w=uniqueWords(WordStore.getWords()).find(x=>synonymsOf(x).length); SentenceBank.map.set(w.en.toLowerCase(),SentenceBank.map.values().next().value); const d=one(w,3).q.dir; SynonymMode.on=false; return d;}); ok(r==='syn','eş anlamlı modunda cümle sorusu yok',r);
   // yanlış açıklamasında örnek cümle (cümle olmayan soruda da)
-  await G(()=>{one(U[4],1); pick(false).click();}); await p.waitForSelector('#review-continue');
+  await G(()=>{one(U[4],1); pick(false).click(); bak();}); await p.waitForSelector('#review-continue');
   r=await G(()=>[currentGameInstance.q.dir,document.querySelector('.mq-why').textContent,ADDS]); ok(r[0]==='en-to-tr'&&/The old clock near the .* window/.test(r[1])&&/yine durdu/.test(r[1])&&r[2]===1,'yanlış açıklamasında örnek cümle ve çevirisi',r);
+  // iki kaçan: sırayla gelir, "Geç" doğrudan sonuca götürür; puan bir kez yazılır, bakarken çıkılsa da yazılmıştır
+  r=await G(()=>{const g=one(U[6],1); g.waiting=false; window.PUAN=0; const R=AuthStore.recordStatToBackend; AuthStore.recordStatToBackend=function(id){if(id==='review-center')PUAN++;}; pick(false).click(); g.queue=[g.queue[0],{word:U[7],repeat:0}]; g._advance(); WordProgress.map.set(WordProgress.key(U[7]),Object.assign(WordProgress._blank(),{stage:1,seen:1,due:1})); pick(false).click(); PUAN=0; bak();
+    const d=()=>[document.querySelector('.mq-no').textContent,document.querySelector('.mq-word h1').textContent,!!document.getElementById('review-skip')].join(), o=[d()===['1/2',U[6].en,true].join(),PUAN===1]; window.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true})); o.push(d()===['2/2',U[7].en,false].join()); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true})); o.push(g.phase==='done',PUAN===1,document.querySelectorAll('.mq-miss').length===2);
+    const h=one(U[6],1); pick(false).click(); h.results.push(h.results[0]); bak(); document.getElementById('review-skip').click(); o.push(h.phase==='done'); AuthStore.recordStatToBackend=R; return o;}); ok(r.every(Boolean),'kaçanlar tek tek, "Geç" sonuca götürür, puan bir kez',r);
   // cümle dosyası inmezse eski soru türü
   // cümleler inerken yazı çıkmaz: perde kapalı bekler
   await G(()=>{window.BANK=SentenceBank.map; SentenceBank.map=null; SentenceBank.loading=new Promise(r=>{window.GELDI=r;}); one(U[5],3);}); await p.waitForTimeout(150);
@@ -146,9 +161,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     await k.evaluate(()=>{const g=currentGameInstance; g._start(); g.queue=[{word:X,repeat:0},...g.queue.filter(e=>e.word!==X)]; g.render();}); await k.waitForTimeout(400); await fit('cümle sorusu');
     ok(await k.evaluate(()=>currentGameInstance.q.dir==='sentence'),`${w}x${h} uzun örnekte cümle sorusu açık`);
     await k.evaluate(()=>pick(true).click()); await k.waitForTimeout(400); await fit('cümle doğru'); await k.screenshot({path:OUT+`rv_${w}${big?'b':''}_cumle.png`});
-    await k.evaluate(()=>{const g=currentGameInstance; X.wrongCount=0; WordProgress.map.get(WordProgress.key(X)).stage=1; g.queue[g.index]={word:X,repeat:0}; g.render(); pick(false).click();}); await k.waitForTimeout(1200); await fit('yanlış, çok uzun anlam'); await k.screenshot({path:OUT+`rv_${w}${big?'b':''}_yanlis.png`});
-    ok(await k.evaluate(()=>{const r=document.getElementById('review-continue').getBoundingClientRect(); return r.top>0&&r.bottom<=innerHeight;}),`${w}x${h} Devam görünür`);
-    await k.evaluate(()=>{const g=currentGameInstance; g.queue.length=g.index+1; g.answered=true; g._advance();}); await k.waitForTimeout(300); await fit('sonuç');
+    await k.evaluate(()=>{const g=currentGameInstance; X.wrongCount=0; WordProgress.map.get(WordProgress.key(X)).stage=1; g.queue[g.index]={word:X,repeat:0}; g.render(); pick(false).click(); clearTimeout(g.timer);}); await k.waitForTimeout(400); await fit('yanlış'); await k.evaluate(()=>{const g=currentGameInstance; g.results.push(g.results[g.results.length-1]); g.queue.length=g.index+1; g._advance();}); await k.waitForTimeout(400); await fit('kaçan, çok uzun anlam'); await k.screenshot({path:OUT+`rv_${w}${big?'b':''}_yanlis.png`});
+    ok(await k.evaluate(()=>['review-skip','review-continue'].every(i=>{const r=document.getElementById(i).getBoundingClientRect(); return r.top>0&&r.bottom<=innerHeight&&r.right<=innerWidth&&r.height>=44;})),`${w}x${h} Geç ve Sıradaki görünür`);
+    await k.evaluate(()=>currentGameInstance.renderEnd()); await k.waitForTimeout(300); await fit('sonuç');
     await k.evaluate(()=>{closeGame(); launchGame('review-center'); document.getElementById('review-stubborn-btn').click(); const g=currentGameInstance; const o=uniqueWords(WordStore.getWords())[9]; Confused.add(X,o); Confused.add(X,o); g.queue[0]={word:X,teach:true,repeat:0}; g.render();}); await k.waitForTimeout(500); await fit('inatçı kartı'); await k.screenshot({path:OUT+`rv_${w}${big?'b':''}_inatci.png`});
     ok(await k.evaluate(()=>{const r=document.getElementById('st-continue').getBoundingClientRect(); return r.bottom<=innerHeight;}),`${w}x${h} inatçıda Devam hep görünür`);
     ok(!k.errs.length,`${w}x${h} sayfa hatası yok`,k.errs); await k.context().close();
@@ -158,7 +173,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await m.evaluate(HELP);
   await m.evaluate(()=>launchGame('review-center')); await m.waitForTimeout(400); await m.screenshot({path:OUT+'rv_ph_intro.png'});
   await m.evaluate(()=>{const g=currentGameInstance; const w=WordStore.getWords().find(x=>x.en.length<9&&x.tr.length<20); g.queue[0]={word:w,repeat:0};}); await m.tap('#review-start-btn'); await m.waitForFunction(()=>currentGameInstance.phase==='play'); await m.waitForTimeout(700); await m.screenshot({path:OUT+'rv_ph.png'});
-  await m.evaluate(()=>pick(false).click()); await m.waitForTimeout(1200); await m.screenshot({path:OUT+'rv_ph_wrong.png'});
+  await m.evaluate(()=>{const g=currentGameInstance; pick(false).click(); if(!g.q.met){g.queue.length=g.index+1; g._advance();}}); await m.waitForTimeout(1200); await m.screenshot({path:OUT+'rv_ph_wrong.png'});
   ok(await m.evaluate(()=>{const r=document.getElementById('review-continue').getBoundingClientRect(); return r.top>0&&r.bottom<=innerHeight&&document.documentElement.scrollWidth<=innerWidth+1;}),'telefonda Devam görünür, taşma yok');
   ok(p.errs.length===0&&m.errs.length===0,'sayfa hatası yok',[p.errs,m.errs]);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);

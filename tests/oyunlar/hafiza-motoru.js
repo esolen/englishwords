@@ -48,9 +48,9 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   // --- Tekrar Merkezi turu ---
   await page.evaluate(()=>launchGame('review-center')); await page.waitForTimeout(400);
   await page.screenshot({path:OUT+'mem2_review.png'});
-  await page.click('#review-start-btn'); await page.waitForFunction(()=>currentGameInstance.phase==='play'); await page.evaluate(()=>{ReviewCenterGame.CORRECT_DELAY=20;});
-  for(let i=0;i<90;i++){ if(await page.evaluate(()=>currentGameInstance.phase==='done')) break; const wr=i<12&&i%3===2; const ix=await page.evaluate(()=>currentGameInstance.index);
-    await page.evaluate((wr)=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>o.correct!==wr)}"]`).click(),wr); if(wr) await page.waitForSelector('#review-continue'); if(await page.$('#review-continue')) await page.keyboard.press('Enter');
+  await page.click('#review-start-btn'); await page.waitForFunction(()=>currentGameInstance.phase==='play'); await page.evaluate(()=>{ReviewCenterGame.CORRECT_DELAY=20; ReviewCenterGame.WRONG_SHOW=20;});
+  for(let i=0;i<90;i++){ if(await page.evaluate(()=>{if(currentGameInstance.phase==='bak')currentGameInstance.renderEnd(); return currentGameInstance.phase==='done';})) break; const wr=i<12&&i%3===2; const ix=await page.evaluate(()=>currentGameInstance.index);
+    await page.evaluate((wr)=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>o.correct!==wr)}"]`).click(),wr); if(await page.evaluate(()=>currentGameInstance.answered&&!!currentGameInstance.q.met)) await page.waitForSelector('#review-continue'); if(await page.$('#review-continue')) await page.keyboard.press('Enter');
     await page.waitForFunction(n=>currentGameInstance.index>n,ix); }
   await page.screenshot({path:OUT+'mem3_end.png'});
   const endTxt=await page.evaluate(()=>document.getElementById('game-stage').innerText);

@@ -425,13 +425,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   altında İnatçı ve İkizler satırları; raf ve grafik YOK); zamanı gelen → zorlu (en çok %30, son 30 dk'da sorulanlar hariç) → order.
   "Biliyor"+ ve bankada cümlesi olan kelime boşluklu cümleyle sorulur (bankanın 3 çeldiricisi, ipucu yok, `context`, doğruda da "Devam",
   `Confused` yazılmaz; eş anlamlı modunda yok; cümle dosyası en çok 3 sn beklenir). Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2;
-  aynı tür, `practice`, ikinci yanlış sayılmaz). Yanlışta açıklama (örnek cümle dahil) ve "Devam". Cevaptan önce DOM'da doğru şık işareti ve aşama adı olmaz.
+  aynı tür, `practice`, ikinci yanlış sayılmaz). Yanlış: bkz. "Hatırlama ekranı". Cevaptan önce DOM'da doğru şık işareti ve aşama adı olmaz.
   Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca giriş ekranı atlanır. Ortak parçalar `MqScreen`'dedir (`_mark`, `_showSentence`,
   `_chosenHtml`, `_missHtml`). Test: `tests/oyunlar/gunluk-tekrar.js`.
 - **Hatırlama ekranı: tren penceresi** (kullanıcı seçti; `RoomWindow`, `.rw`, `.tp`; Günlük Tekrar ve Atölye'nin hatırlaması aynıdır, giriş ekranı ve İnatçı turu deniz mavisi kalır). Pencerede Ana Menü'nün denizi (gün düzeni: günbatımı + fener, durak: gündüz + ada), altında kelime kartı ve dört bilet.
   Cümleler inerken yazı çıkmaz, perde kapalı bekler; Ana Menü'de hatırlama sıradaysa cümleler önceden iner.
   **Perde yalnızca tur başlarken açılır, tur bitince kapanır**; kelimeler arasında oynamaz (`this.back` katmanı bir kez kurulur). Kapalıyken BÜTÜN sahneyi örter; ilk kelime ve şıklar perde açılınca belirir. Yarıda çıkışta kapanmaz. Sonuç kapalı perdenin önünde yazar ("30 kelimenin 27'sini hatırladınız").
-  Tekne bilinen yere kadar yolda ilerler; **kelime kartı tekneyi ve yolu örtmez** (`--sahne`: önce yazı küçülür). Renkler kompartımanın sıcak tonlarıdır, lacivert/mavi yazı ve şerit koymayın; bilet renkleri süstür. Cevap (yanlış ve cümle) aynı sayfada `_page` ile açılır. Düzene dokununca gerçek listeyle ölçün.
+  **Yanlışta açıklama sayfası AÇILMAZ** (kullanıcı isteği; `_brief`): seçilen ✗, doğrusu ✓, 1,5 sn (`WRONG_SHOW`) sonra sıradaki, dokununca hemen; kelime aynı turda yine sorulur. Tur sonunda kaçanlar tek tek gelir (`_lookBack`: anlamlar, cümle, ilk seçilen; "Geç" sonuca götürür; perde açık kalır, puan bundan önce yazılır).
+  İlk kez karşılaşılan kelimede (`q.met`) ve İnatçı turunda açıklama hemen açılır. Şıklar ve Boşluk Doldurma'da bu düzen UYGULANMAZ: orada yeni kelime öğrenilir.
+  Tekne bilinen yere kadar yolda ilerler; **kelime kartı tekneyi ve yolu örtmez** (`--sahne`: önce yazı küçülür). Renkler kompartımanın sıcak tonlarıdır, lacivert/mavi yazı ve şerit koymayın; bilet renkleri süstür. Cümlede doğru cevap aynı sayfada `_page` ile açılır. Düzene dokununca gerçek listeyle ölçün.
 
 ## Zaten bilinen kelime (beceri `known`)
 
