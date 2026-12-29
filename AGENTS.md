@@ -71,11 +71,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   önce `.claude/agents/gelistirici.md` dosyasını okuyup ona uyması istenir.
 - `kelime-yazari` ajanı (Sonnet) yalnızca yeni kelime listesinin 50'lik paketlerini yazar; ana ajan her paketi denetler, bulduğu yeni hata türünü ajan dosyasındaki
   "dersler" bölümüne ekler. Plan: `.claude/planlar/kelime-yol-haritasi.md`. Kullanıcı liste bitene kadar turların sormadan sürmesini onayladı (kapsamı planda). Kelime verisi repoya KONMAZ (repo açık).
-- **İki ajanlı düzen (kullanıcı isteği):** (1) hata arayan: oyunları sürekli dener, kayma, kopma, takılma, yanlış sayım arar; (2) taslak hazırlayan: var olan ekranlarda iyileştirme taslağı çizer (İstatistik, Seviyemi Bul, cümleler). İkisi de kod YAZMAZ, tur tur çalışır ve her turun sonunda ana ajana sorar;
-  ana ajan doğrular, karar verir, kullanıcıya raporlar, sonraki turu yönlendirir. **Oyunların bugünkü yapısı ve görünümü değişmez**; kesin hatalar düzeltilir, görünüm taslağı kullanıcı onayı olmadan uygulanmaz.
+- **İki ajanlı döngü (kullanıcı kararı):** `ogrenci` (kullanır, yaşadığını yazar) + `denetci` (ölçer, nedenini bulur, öğrencinin bulgularını doğrular ya da çürütür). İkisi de kod YAZMAZ. Ana ajan karar verir ve raporlar; **her turun sonunda kullanıcıya sorulur, cevap gelmeden yeni tur başlamaz.** Sormadan yalnızca kesin hatalar düzeltilir; görünüm, oyun düzeni ve öğrenme kuralları sorulur. Konular sırayla: öğrenme, hatalar, yeni kullanıcı. Kurallar: `.claude/planlar/iki-ajan-dongusu.md`.
+  Eski "hata arayan" ve "taslak hazırlayan" ajanların yerine geçti. **Oyunların bugünkü yapısı ve görünümü onaysız değişmez.**
 - **Doğruluk denetçisi (üçüncü ajan, kullanıcı isteği):** kelimelerin anlamını, cümlelerini, şıklarını ve Paragraf/Deneme metinlerini 5 günlük paketler hâlinde (500 kelime + metinleri) denetler: önce soruyu cevabı görmeden çözer, sonra karşılaştırır; şüpheliyi internette sözlükten doğrular. Aramaya yalnızca tek kelime ya da genel bilgi yazılır, liste topluca dışarı gönderilmez.
   Kelime ve anlam değişikliği yalnızca liste hâlinde kullanıcıya sunulur, onaysız UYGULANMAZ. Rapor repoya konmaz.
-- Bu üçü dışında aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
+- Döngünün ikilisi dışında aynı anda tek ajan (doğruluk denetçisi yalnızca kullanıcı isteyince). Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
 
 ## Telefonun geri tuşu (`BackButton`)
 
