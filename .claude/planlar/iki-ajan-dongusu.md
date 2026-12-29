@@ -24,3 +24,6 @@
 - Kelimelere ve anlamlara dokunulmaz; şüpheliler liste hâlinde sunulur. Canlıya yalnızca "Ana dala birleştir" ile geçilir.
 - Yalnızca yerel sunucu. Raporlar depoya konmaz. Reddedilen fikir sonraki turun görevine yazılır, yeniden önerilmesin.
 - "Ajan gitsin" ya da "durdur" denince ikisi de durur.
+
+## Otomatik gece çalışması (29-30 Aralık 2026, yalnızca o gece)
+Kullanıcı kararları ana ajana bıraktı ve soru sorulmamasını istedi. Kararlar ayrı dalda, her biri ayrı kayıtla uygulanır; canlıya geçilmez, kelimeler değişmez, sabah tek özet verilir.

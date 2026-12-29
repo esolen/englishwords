@@ -370,7 +370,7 @@ const YdsTab = {
     if (this.mode !== 'gun' || !p.auto || p.at === today || !x || !this.words.length) return;
     const c = this.calc(x.sinav);
     Store.set('s:plan', { ...p, at: today });
-    if (c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10)) this.resize(c.per);
+    if (c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10)) { this.resize(c.per); Store.set('s:yenisayi', [today, c.per]); }   // o gün Ana Menü'de bir satırla söylenir
   },
   restDay() { return this.mode === 'gun' && (this.plan0.off || []).includes(new Date().getDay()); },
   choose(mode, { exam, size, auto = false, off = [] } = {}) {
@@ -760,15 +760,16 @@ const YdsTab = {
     const top = soon ? `<p>${escapeHtml(Exams.name(x))}, ${Exams.weekday(x.sinav)}</p><h1>${days ? `${num(days)} gün kaldı` : 'Sınav bugün'}</h1>` : c.name ? `<p>${c.k}. bölüm</p><h1>${c.name}</h1>` : `<h1>${c.k}. bölüm</h1>`;
     // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
     const end = `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
+    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() ? `<p class="yol-son">Planınız yenilendi: günde ${num(fresh[1])} kelime.</p>` : end;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     let body;
     if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
-    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? end : ''); }
+    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
     else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '')
-      + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + end;
+      + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
     const rows = [
       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
       s.kind !== 'tekrar' && p.reviews.length ? this.row('review', 'repeat', 'Eski kelimeleri hatırlayın', word(Math.min(p.reviews.length, TURN))) : '',
