@@ -3455,7 +3455,7 @@ function buildSynonymQuestion(word, count = 4) {
   const correctWord = byEn.get(normEn(correct)) || null;
   const banned = new Set([normEn(word.en), ...syns.map(normEn),
     ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
-  const avoid = new Set(quizMeanings(word.tr));
+  const own = new Set(syns.map(normEn)), avoid = new Set(quizMeanings(word.tr));
   if (correctWord) quizMeanings(correctWord.tr).forEach(m => avoid.add(m));
   // Şıklar aynı "biçimde" olsun (tek kelime / kalıp / parantezli) ki biçim cevabı ele vermesin
   const shape = (t) => (/\s/.test(t.trim()) ? 'm' : 's') + (/[()\/]/.test(t) ? 'p' : '');
@@ -3467,7 +3467,7 @@ function buildSynonymQuestion(word, count = 4) {
     const k = normEn(w.en);
     if (!k || banned.has(k) || !String(w.tr || '').trim()) continue;
     const ws = synonymsOf(w).map(normEn);
-    if (ws.includes(normEn(word.en)) || ws.includes(normEn(correct))) continue;
+    if (ws.includes(normEn(word.en)) || ws.includes(normEn(correct)) || ws.some(x => own.has(x))) continue;   // ortak eş anlamlısı olan aday da doğru sayılabilir (maintain: preserve / purport)
     if (Array.isArray(w.antonyms) && w.antonyms.map(normEn).includes(normEn(word.en))) continue;
     if (meaningsOverlap(quizMeanings(w.tr), avoid)) continue;
     banned.add(k);

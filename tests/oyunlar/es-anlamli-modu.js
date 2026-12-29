@@ -36,6 +36,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
         const ow=WordStore.getAllWords().find(x=>normEn(x.en)===normEn(o.text)); if(ow&&meaningsOverlap(meaningSet(ow.tr),meaningSet(w.tr))) bad.push(w.en+'≡'+o.text);} }
     return {bad,nul};});
   ok(qa.bad.length===0&&qa.nul<5,'300 soru: tek doğru şık, çeldirici eş anlamlı/aynı anlamlı değil',qa);
+  // sorulan kelimeyle ortak eş anlamlısı olan kelime çeldirici olamaz (ikisi de doğru sayılabilirdi)
+  ok(await p.evaluate(()=>{const ws=WordStore.getWords().filter(w=>synonymsOf(w).length), a=ws[0], s=synonymsOf(a)[0], es=[...WordStore.getAllWords()].filter(w=>w!==a&&normEn(w.en)!==normEn(s)&&!synonymsOf(a).map(normEn).includes(normEn(w.en))), eski=es.map(w=>w.synonyms), temiz=es.slice(0,12), kirli=new Set(es.slice(12).map(w=>normEn(w.en))); es.slice(12).forEach(w=>{w.synonyms=[...(w.synonyms||[]),synonymsOf(a)[synonymsOf(a).length-1]];}); let kotu=0; for(let i=0;i<60;i++) buildSynonymQuestion(a,4).options.forEach(o=>{if(!o.correct&&kirli.has(normEn(o.text)))kotu++;}); es.forEach((w,i)=>{w.synonyms=eski[i];}); return kotu===0;}),'ortak eş anlamlısı olan kelime çeldirici olmaz');
   // Çoktan Seçmeli
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(600);
   const mc=await p.evaluate(()=>({h:document.getElementById('game-stage').innerText.slice(0,200), syn:!!currentGameInstance.currentQuestion.syn, all:currentGameInstance.words.every(w=>synonymsOf(w).length)}));
