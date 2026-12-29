@@ -31,6 +31,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   const bicim=await page.evaluate(()=>{const W=[['fv1','koşmak, kaçmak'],['fv2','silmek'],['fv3','yıkmak; bozmak'],['fv4','(suyu) dökmek'],['fn1','masa'],['fn2','ekmek'],['fn3','hızlı'],['fn4','deniz'],['fk','sorun; yayımlamak'],['fy','yemek']].map(([en,tr],i)=>({id:'f'+i,en,tr,ydsLevel:2}));
     const ek=(w)=>pickDistractorWords(W,w,3,'tr').map(x=>x.en); let v=true,n=true,k=0; for(let i=0;i<20;i++){v=v&&ek(W[0]).every(x=>/^f[vky]/.test(x)); n=n&&ek(W[4]).every(x=>/^f[nky]/.test(x)); k+=ek(W[0]).filter(x=>/^f[ky]/.test(x)).length;} return [v,n,k>0,...W.slice(5).map(w=>verbForm(w.tr))];});
   ok(JSON.stringify(bicim)==='[true,true,true,0,0,0,-1,-1]','şıkların biçimi eşlenir: fiilin yanında fiil, ismin yanında fiil yok; karışık anlamlı her ikisinde de çıkar (yoksa cevabı ele verirdi)',bicim);
+  ok(await page.evaluate(()=>{const a={id:1,en:'ago1',tr:'önce'},q=(tr)=>isSafeDistractor({id:2,en:'z',tr},a,quizMeanings(a.tr)); return !q('-den önce; daha önce')&&q('önceki')&&q('sonra')&&!meaningsOverlap(meaningSet('-den önce'),meaningSet('önce'));}),'"önce" ile "-den önce" aynı soruda şık olmaz; panelin karşılaştırması değişmez');
   // 4) Eşleştirme: 30 turda ortak anlamlı çift yok
   let mBad=0;
   for(let i=0;i<30;i++){ mBad+=await page.evaluate(()=>{launchGame('matching'); const g=currentGameInstance; const ws=g._pickPairs(14).map(c=>c.word); let bad=0;

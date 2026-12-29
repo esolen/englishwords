@@ -3313,6 +3313,13 @@ function meaningSet(tr) {
     .map(x => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'))
     .filter(Boolean));
 }
+// Soru ve şık seçerken: "-den önce" ile "önce" aynı anlam sayılır (ikisi birden şık olursa iki doğru cevap doğar).
+// Panelin tekrar ayıklaması bunu KULLANMAZ: orada anlamlar birebir karşılaştırılır.
+function quizMeanings(tr) {
+  const out = meaningSet(tr);
+  [...out].forEach(m => { const x = m.replace(/^(?:-\S+\s+|\.\.\.\s*)+/, ''); if (x) out.add(x); });
+  return out;
+}
 function meaningsOverlap(a, b) {
   for (const x of a) if (b.has(x)) return true;
   return false;
@@ -3340,7 +3347,7 @@ function isSafeDistractor(w, correctWord, correctMeanings) {
   if (!w || String(w.id) === String(correctWord.id)) return false;
   if (!normEn(w.en) || !String(w.tr || '').trim()) return false;
   if (normEn(w.en) === normEn(correctWord.en)) return false;
-  return !meaningsOverlap(meaningSet(w.tr), correctMeanings);
+  return !meaningsOverlap(quizMeanings(w.tr), correctMeanings);
 }
 
 // Türkçesi fiil mi: 1 = bütün anlamlar -mak/-mek, 0 = hiçbiri, -1 = karışık ya da belirsiz ("yemek").
@@ -3360,7 +3367,7 @@ function verbForm(tr) {
 // Verilen havuz yetmezse tüm kelimelerden tamamlar; böylece şık sayısı eksik kalmaz.
 function pickDistractorWords(pool, correctWord, count, side) {
   const targetPos = resolveWordPos(correctWord);
-  const correctMeanings = meaningSet(correctWord.tr);
+  const correctMeanings = quizMeanings(correctWord.tr);
   const textOf = (w) => side === 'tr' ? String(w.tr || '').trim().toLocaleLowerCase('tr') : normEn(w.en);
   const seen = new Set([textOf(correctWord)]);
   const usedMeanings = new Set(correctMeanings);
@@ -3384,7 +3391,7 @@ function pickDistractorWords(pool, correctWord, count, side) {
   // Yakın seviyeden şık: kolay kelimenin yanında çok ileri kelime durursa cevap eleyerek bulunur
   const L = Number(correctWord.ydsLevel) || 0, near = (list) => { const s = shuffleArray(list); return L ? [...s.filter(w => Math.abs((w.ydsLevel || L) - L) < 2), ...s.filter(w => Math.abs((w.ydsLevel || L) - L) > 1)] : s; };
   for (const w of [...near(samePos.filter(fits)), ...near(otherPos.filter(fits)), ...near(samePos.filter(w => !fits(w))), ...near(otherPos.filter(w => !fits(w)))]) {
-    const ms = meaningSet(w.tr);
+    const ms = quizMeanings(w.tr);
     if (meaningsOverlap(ms, usedMeanings)) continue;
     ms.forEach(m => usedMeanings.add(m));
     out.push(w);
@@ -3444,8 +3451,8 @@ function buildSynonymQuestion(word, count = 4) {
   const correctWord = byEn.get(normEn(correct)) || null;
   const banned = new Set([normEn(word.en), ...syns.map(normEn),
     ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
-  const avoid = meaningSet(word.tr);
-  if (correctWord) meaningSet(correctWord.tr).forEach(m => avoid.add(m));
+  const avoid = quizMeanings(word.tr);
+  if (correctWord) quizMeanings(correctWord.tr).forEach(m => avoid.add(m));
   // Şıklar aynı "biçimde" olsun (tek kelime / kalıp / parantezli) ki biçim cevabı ele vermesin
   const shape = (t) => (/\s/.test(t.trim()) ? 'm' : 's') + (/[()\/]/.test(t) ? 'p' : '');
   const want = shape(correct);
@@ -3458,14 +3465,14 @@ function buildSynonymQuestion(word, count = 4) {
     const ws = synonymsOf(w).map(normEn);
     if (ws.includes(normEn(word.en)) || ws.includes(normEn(correct))) continue;
     if (Array.isArray(w.antonyms) && w.antonyms.map(normEn).includes(normEn(word.en))) continue;
-    if (meaningsOverlap(meaningSet(w.tr), avoid)) continue;
+    if (meaningsOverlap(quizMeanings(w.tr), avoid)) continue;
     banned.add(k);
     (shape(w.en) === want && resolveWordPos(w) === wantPos ? same : other).push(w);
     if (same.length >= 40) break;
   }
   const used = new Set(avoid), picked = [];
   for (const w of [...same, ...other]) {
-    const ms = meaningSet(w.tr);
+    const ms = quizMeanings(w.tr);
     if (meaningsOverlap(ms, used)) continue;
     ms.forEach(m => used.add(m));
     picked.push(w);
@@ -3881,7 +3888,7 @@ class MultipleChoiceGame extends MqScreen {
       <div class="mq-page">
         ${ScopeTour.on ? `<p class="mq-note">${ScopeTour.note('sorulacak')}</p>` : `<h2>Mod</h2>
         <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>`}
-        ${this.synMode ? '<p class="mq-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
+        ${this.synMode ? '<p class="mq-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
         <h2>Yön</h2>
         <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
         ${ScopeTour.on ? '' : `<h2>Soru sayısı</h2>
@@ -4490,7 +4497,7 @@ class MatchingGame extends MqScreen {
       const syns = synonymsOf(w);
       const right = this.synMode ? shuffleArray(syns)[0] : askTr(w);
       if (!right || !w.en) return;
-      const p = { word: w, key: normEn(w.en), right, meanings: meaningSet(w.tr), syns: new Set(syns.map(normEn)) };
+      const p = { word: w, key: normEn(w.en), right, meanings: quizMeanings(w.tr), syns: new Set(syns.map(normEn)) };
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
     if (ScopeTour.part) shuffleArray(WordStore.scope.left()).forEach(tryAdd);   // önce daha bilinmemiş kelimeler; kalan yapraklar parçanın gerisinden
@@ -6844,12 +6851,12 @@ class StubbornReviewGame extends ReviewCenterGame {
     const word = entry.word;
     const pool = WordStore.getQuizDistractorPool();
     const partner = Confused.partner(word);
-    const mix = partner && isSafeDistractor(partner, word, meaningSet(word.tr)) ? partner : null;
+    const mix = partner && isSafeDistractor(partner, word, quizMeanings(word.tr)) ? partner : null;
     let others = pickDistractorWords(pool, word, mix ? 8 : 3, 'en');
     if (mix) {
-      const taken = meaningSet(mix.tr);
+      const taken = quizMeanings(mix.tr);
       const free = others.filter(d => normEn(d.en) !== normEn(mix.en));
-      const clean = free.filter(d => !meaningsOverlap(meaningSet(d.tr), taken));
+      const clean = free.filter(d => !meaningsOverlap(quizMeanings(d.tr), taken));
       others = [mix, ...(clean.length >= 2 ? clean : free).slice(0, 2)];
     }
     const options = shuffleArray([
@@ -7093,7 +7100,7 @@ class TimeAttackGame extends MqScreen {
         <p class="mq-note">Kelimeyi bilin, bomba arkadaşınıza geçsin. Fitil sönmez, bomba geri gelir. Üç bomba elinizde patlarsa tur biter.</p>
         <h2>Fitil ne kadar uzun olsun?</h2>
         <div class="mq-modes ta-fuses">${TimeAttackGame.FUSES.map(([n, ad, not]) => `<button type="button" class="ta-dur ${n === this.fuse ? 'on' : ''}" aria-pressed="${n === this.fuse}" data-duration="${n}">${ad}<span>${not}</span></button>`).join('')}</div>
-        ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">Eş Anlamlılarla Çalış açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
+        ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
         ${best ? `<p class="mq-note" id="ta-best">Bu fitille rekorunuz: ${best} kez elden ele.</p>` : ''}
       </div>
       <button type="button" class="mq-main" id="ta-start">Başla</button>`)) return;
