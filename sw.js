@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4.2.3';
+const CACHE_VERSION = 'v4.2.4';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -109,7 +109,8 @@ self.addEventListener('fetch', (event) => {
   const navigate = request.mode === 'navigate';
   // Sorgulu sayfa açılışı (?reset=, ?verify_email=) tek kullanımlık anahtar taşır: saklanmaz
   const secret = navigate && !!url.search;
-  const home = navigate && !external && (url.pathname === '/' || url.pathname === '/index.html');
+  // Uygulamanın kendi sürüm sorgusu da (/index.html) sayfadır: dosyaları eksikken tek başına saklanırsa internetsiz açılış boş kalırdı
+  const home = !external && (url.pathname === '/index.html' || (navigate && url.pathname === '/'));
 
   const network = fetch(request);
   // Geç de gelse depo güncellenir

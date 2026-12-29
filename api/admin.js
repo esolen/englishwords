@@ -361,7 +361,9 @@ module.exports = async function handler(req, res) {
            lvl >= 1 && lvl <= 5 ? MANUAL + lvl : 0, id, libraryId]
         );
         await logAction(pool, admin, 'library_update', english, `${before.english} = ${before.turkish}  →  ${english} = ${turkish}`);
-        return ok({ message: 'Kelime güncellendi.' });
+        const renamed = before.english.trim().toLowerCase() !== english.toLowerCase();
+        if (before.turkish !== turkish) await ydsSekme.fixMeaning(pool, before.english, before.turkish, turkish).catch(e => console.warn('Atölye listesi güncellenemedi:', e && e.message));
+        return ok({ message: renamed ? 'Kelime güncellendi. İngilizcesi Atölye\'de eski yazımıyla kalır.' : 'Kelime güncellendi.' });
       }
 
       if (action === 'library_delete') {

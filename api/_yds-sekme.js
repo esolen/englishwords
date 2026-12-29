@@ -122,4 +122,14 @@ async function admin(pool, body, ok, fail, log, libraryId) {
   return fail(400, 'Geçersiz işlem.');
 }
 
-module.exports = { get, save, admin };
+// Panelde düzeltilen anlam, çalışılan listeye de geçer; yoksa düzeltme yalnızca Sözlük'te görünürdü. Aynı başlık iki kez varsa yalnızca eski anlamı tutan satır değişir.
+// Kelimenin İngilizcesi burada DEĞİŞMEZ: kararlar kelimenin adıyla durur, ad değişirse öğrenilmiş kelime yeni görünürdü.
+async function fixMeaning(pool, english, before, turkish) {
+  await tables(pool);
+  const r = await pool.query(`UPDATE yds_words y SET word = jsonb_set(word, '{tr}', to_jsonb($3::text)) WHERE ready AND LOWER(word->>'en') = LOWER($1) AND word->>'tr' <> $3
+    AND (word->>'tr' = $2 OR (SELECT COUNT(*) FROM yds_words z WHERE z.ready AND LOWER(z.word->>'en') = LOWER($1)) = 1)`, [english.trim(), before, turkish]);
+  if (r.rowCount) await pool.query('UPDATE yds_words SET version = GREATEST(version + 1, $1) WHERE ready', [Date.now()]);
+  return r.rowCount;
+}
+
+module.exports = { get, save, admin, fixMeaning };

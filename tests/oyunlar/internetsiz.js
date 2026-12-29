@@ -254,6 +254,9 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await fetch(ROOT+'/__boz?f=/'); await h.pg.goto(ROOT+'/'); ok(!!(await h.pg.$('#eski')),'sunucu hatasında eski depodaki sayfa açılır');
   await fetch(ROOT+'/__boz'); await h.pg.goto(ROOT+'/'); await h.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-v0')),null,{timeout:8000});
   ok(await has(h.pg,yeni,'/index.html'),'sayfa ve dosyaları tamamlanınca eski depo silinir');
+  // Güncelleme yarıda kalırsa uygulamanın kendi sürüm sorgusu sayfayı dosyasız saklamaz (internetsiz açılış boş kalırdı)
+  { const sorgu=()=>G(h.pg,async(n)=>{const c=await caches.open(n), yds=(await c.keys()).find(r=>/yds\/yds\.js/.test(r.url)), var1=!!yds; for(const r of await c.keys()) if(/yds\/yds\.js|index\.html/.test(r.url))await c.delete(r); await fetch('/index.html').then(r=>r.text()); await new Promise(r=>setTimeout(r,700)); return [var1,!!(await c.match('/index.html')),(await c.keys()).some(r=>/yds\/yds\.js/.test(r.url))];},yeni);
+    await fetch(ROOT+'/__boz?f=/yds/yds.js'); const a=await sorgu(); await fetch(ROOT+'/__boz'); const b2=await sorgu(); ok(a.join()==='true,false,false'&&b2.slice(1).join()==='true,true','yarım güncelleme: dosyası inmeyen sayfa saklanmaz',[a,b2]); }
   // yerel dosyada 500 / 404: saklı kopya
   await stored(h.pg);
   for(const f of ['/','/app.js','/style.css']){ await fetch(ROOT+'/__boz?f='+f); await h.pg.goto(ROOT+'/');
