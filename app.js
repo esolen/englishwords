@@ -3642,23 +3642,6 @@ class MqScreen {
     });
   }
 
-  // Doğru cümle sorusu: cümle tamamlanır, çevirisi ve "Devam" gelir, yalnızca doğru şık kalır
-  _showSentence({ sentence, word, listId, askId, note, listenId, mainId, bind }) {
-    const h = this.root && this.root.querySelector('.mq-word h1'), ask = document.getElementById(askId);
-    if (!h || !ask) return;
-    this.root.querySelectorAll('.mq-opt.dim, .ls-need').forEach(b => b.remove());
-    h.innerHTML = `<span lang="en">${SentenceBank.filled(sentence)}</span>`;
-    ask.innerHTML = `<span>${note}</span>${this._listenHtml(listenId)}`;
-    ask.insertAdjacentHTML('beforebegin', `<div class="ls-tr"><p>${escapeHtml(sentence.tr)}</p><div class="mn-card kr" data-level="${WkCard.color(word)}"><b lang="en">${escapeHtml(word.en)}</b>${Meanings.html(word.tr)}</div></div>`);
-    this.root.insertAdjacentHTML('beforeend', `<button type="button" class="mq-main" id="${mainId}">Devam</button>`);
-    bind();
-    // Uzun cümle küçük ekrana sığmazsa şık kalkar (cevap zaten cümlede altı çizili); yazı kesilmez
-    const opts = document.getElementById(listId), box = this.root.querySelector('.mq-word');
-    opts.style.flexShrink = 0;
-    this.fit();
-    if (box.scrollHeight > box.clientHeight + 1) { opts.remove(); this.fit(); }
-  }
-
   // Tur sayacı: toplam, seçilen soru sayısında sabit kalır. Araya giren tekrarda "Tekrar", asıl sorular bitince kalan tekrarlar
   // "Tekrar 1/3" yazar. Çubuk yalnızca asıl sorularla ilerler: tekrarda oynamaz, sondaki tekrarlarda dolu kalır.
   _count(unit) {
@@ -3677,6 +3660,8 @@ class MqScreen {
 
   exitHtml() { return `<button type="button" class="mq-round" id="mq-exit" data-tap-free aria-label="Menüye dön">${this.icon('back')}</button>`; }
 
+  _big(english, n) { return english ? (n > 14 ? 46 : 60) : (n > 90 ? 26 : n > 40 ? 30 : 38); }
+
   // Yazılar sığana kadar küçülür: önce soru, sonra alttaki metin. Kesilmez; en küçükte de sığmazsa kendi içinde kayar.
   fit() {
     const root = this.root, h = root && root.querySelector('.mq-word h1');
@@ -3686,7 +3671,7 @@ class MqScreen {
     const n = h.textContent.length;
     const wide = () => h.scrollWidth > h.clientWidth + 1;
     const over = () => wide() || word.scrollHeight > word.clientHeight + 1 || (low && low.scrollHeight > low.clientHeight + 1);
-    let f = h.lang ? (n > 14 ? 46 : 60) : (n > 90 ? 26 : n > 40 ? 30 : 38);
+    let f = this._big(h.lang, n);
     let t = low ? parseFloat(getComputedStyle(low).fontSize) : 0;
     const set = () => { h.style.fontSize = `${f}px`; if (low) low.style.fontSize = `${t}px`; };
     set();
@@ -6094,6 +6079,112 @@ class TwinBridgeGame extends MqScreen {
 
 GAMES['twin-bridge'] = TwinBridgeGame;
 
+// Hatırlama turunun penceresi: perde, deniz, tekne. Soruların ARKASINDA tek kez kurulur, kelime değişince yeniden çizilmez.
+// Perde yalnızca tur başlarken açılır (open), tur bitince kapanır (close); aradaki kelimelerde yalnızca tekne ilerler (sail).
+const RoomWindow = {
+  MS: 680,
+  HOLD: 160,     // kapalı perde önce bir an görünür
+  FOLDS: 6,
+  PATH: 'M60 298Q150 300 176 276T268 236',
+  PELMET: `M0 30${Array.from({ length: 6 }, (_, i) => `Q${i * 65 + 32.5} 54 ${(i + 1) * 65} 30`).join('')}`,
+  TICKET: '<svg width="28" height="30" viewBox="20 12 30 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M23 33h24l-4 9H27zM35 29V15l9 14zM31 29V20l-5 9z"/></svg>',
+  t: 0,          // 0 kapalı, 1 açık
+  raf: 0,
+  timer: 0,
+
+  get el() { return document.getElementById('rw'); },
+  get cloth() { return document.getElementById('rw-on'); },
+  fit: () => RoomWindow.draw(RoomWindow.t),
+
+  html() {
+    this._stop();
+    this.t = 0;
+    window.removeEventListener('resize', this.fit);
+    window.addEventListener('resize', this.fit);
+    const day = !!(window.YdsTab && window.YdsTab.mode === 'durak');   // kendi hızında çalışanda Ana Menü gibi gündüz ve adalar
+    const c = day ? ['#bfe0ea', '#d3eaf0', '#4f9fb8', '#3c87a4', '#6cb78f'] : ['#f3c89d', '#efb092', '#4087a8', '#33708f', '#5aa37a'];
+    const band = (y, f) => `<rect x="-1500" y="${y}" width="3400" height="2000" fill="${f}"/>`;
+    const palm = '<path d="M-3 0Q-6-28 4-52" stroke="#8a5a3c" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M4-52Q-14-68-30-50-14-56 4-52zM4-52Q22-70 38-52 20-58 4-52zM4-52Q-12-50-20-34-6-44 4-52zM4-52Q20-50 26-34 12-44 4-52z" fill="#3f8763"/>';
+    const goal = day
+      ? `<ellipse cx="290" cy="238" rx="74" ry="11" fill="#f1d9a6"/><path d="M236 236Q290 188 344 236z" fill="${c[4]}"/><g transform="translate(296 216)">${palm}</g>`
+      : `<path d="M214 236Q274 176 390 210H1900V236z" fill="${c[4]}"/><g transform="translate(262 122)"><g class="rw-isik" fill="#fff0c4"><path d="M46 10l70-14v30zM-2 10l-90-14v30z"/></g><path d="M10 26h24l7 86H3z" fill="#fff8ea"/><path d="M8.500 48h27l1.800 20H6.700zM5 86h34l1.700 20H3.400z" fill="#e98469"/><rect x="8" y="8" width="28" height="18" fill="#ffe9ad"/><rect x="4" y="24" width="36" height="6" rx="3" fill="#1c3a55"/><path d="M4 8L22-6 40 8z" fill="#c9604c"/></g>`;
+    const sky = day ? '<g fill="#fffaf0" transform="translate(0 50)"><path d="M108 132a13 13 0 0 1 4-25 18 18 0 0 1 35-3 14 14 0 0 1 8 28zM214 100a9 9 0 0 1 3-17 13 13 0 0 1 25-2 10 10 0 0 1 5 19z"/></g>' : '<circle class="rw-gunes" cx="118" cy="200" r="42" fill="#ffeecb"/>';
+    const side = (k) => `<g data-k="${k}">${'<path/>'.repeat(this.FOLDS * 3)}<path class="rw-serit"/><path class="rw-bag"/></g>`;
+    return `<div class="rw" id="rw" data-is="kapali" aria-hidden="true"><div class="rw-cam">
+        <svg class="rw-deniz" viewBox="22 112 346 208" preserveAspectRatio="xMidYMid meet">${band(-1700, c[0])}${band(172, c[1])}${sky}${band(226, c[2])}<path d="M-1500 296Q-600 296 0 290 200 266 390 290 1000 296 1900 296V2000H-1500z" fill="${c[3]}"/>${goal}
+          <g stroke="#fff" stroke-opacity=".4" stroke-width="4" stroke-linecap="round"><path d="M300 266h30M250 296h24M150 322h30M46 250h26"/></g>
+          <path class="rw-yol" d="${this.PATH}" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 11" opacity=".9"/>
+          <g class="rw-tekne"><path d="M-35-4h70l-10 18h-50z" fill="#e98469"/><path d="M-35-4h70v-4h-70z" fill="#fff8ea"/><path d="M-1-8V-54L27-10zM-5-8V-42L-27-10z" fill="#fff8ea"/></g></svg></div></div>
+      <div class="rw rw-on" id="rw-on" data-is="kapali" aria-hidden="true"><svg class="rw-perde" viewBox="0 0 390 800" preserveAspectRatio="none">${side(0)}${side(1)}</svg>
+      <svg class="rw-ust" viewBox="0 0 390 46" preserveAspectRatio="none"><path d="${this.PELMET}V0H0z" fill="#b14d3b"/><path d="${this.PELMET}" fill="none" stroke="#e8c79b" stroke-width="5"/>${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${i * 65 + 32.5} 8V34" stroke="#c9604c" stroke-width="16" stroke-linecap="round" opacity=".75"/>`).join('')}<rect width="390" height="10" fill="#e8c79b"/><rect y="10" width="390" height="3" fill="#8f3b2c" opacity=".5"/></svg></div>`;
+  },
+
+  // Perdeyi t yerine çizer. Kapalıyken bütün sahneyi (pencere, kelime, biletler) örter; açılınca iki yanda pencerenin kenarına toplanır.
+  draw(t) {
+    const el = this.cloth, svg = el && el.querySelector('.rw-perde');
+    this.t = t;
+    if (!svg || !svg.clientWidth) return;
+    const unit = 390 / svg.clientWidth, H = svg.clientHeight * unit, cam = this.el.querySelector('.rw-cam').offsetHeight * unit;
+    svg.setAttribute('viewBox', `0 0 390 ${H.toFixed(1)}`);
+    const mix = (a, b) => a + (b - a) * t, N = this.FOLDS;
+    // üst kenar, bağlandığı yer, etek: iç kenarın yeri ve yüksekliği
+    const top = mix(199, 84), tie = mix(199, 25), hem = mix(199, 40), yt = mix(H * .55, cam * .56), yb = mix(H, cam * .56 + 46);
+    el.querySelectorAll('.rw-perde g').forEach(g => {
+      const X = (x) => (g.dataset.k === '1' ? 390 - x : x).toFixed(1), Y = (y) => y.toFixed(1);
+      const down = (f) => { const a = top * f, b = tie * f, c = hem * f; return `${X(a)} 0C${X(a)} ${Y(yt * .55)} ${X(b + (a - b) * .2)} ${Y(yt * .8)} ${X(b)} ${Y(yt)}Q${X(b)} ${Y(yt + (yb - yt) * .5)} ${X(c)} ${Y(yb)}`; };
+      const up = (f) => { const a = top * f, b = tie * f, c = hem * f; return `L${X(c)} ${Y(yb)}Q${X(b)} ${Y(yt + (yb - yt) * .5)} ${X(b)} ${Y(yt)}C${X(b + (a - b) * .2)} ${Y(yt * .8)} ${X(a)} ${Y(yt * .55)} ${X(a)} 0`; };
+      const p = g.querySelectorAll('path');
+      for (let i = 0; i < N; i++) {
+        // her kıvrım: gölge, orta ton, ışık
+        [[0, .3, '#b35140'], [.28, .72, '#c65e4a'], [.7, 1.01, '#d06a55']].forEach(([a, b, color], k) => {
+          const q = p[i * 3 + k];
+          q.setAttribute('d', `M${down((i + a) / N)}${up(Math.min(1, (i + b) / N))}z`);
+          q.setAttribute('fill', color);
+        });
+      }
+      const w = mix(7, 5), y = yb - w - 3;
+      p[N * 3].setAttribute('d', `M${X(0)} ${Y(y)}L${X(hem - (hem - tie) * .12)} ${Y(y)}`);
+      p[N * 3].setAttribute('stroke-width', w);
+      p[N * 3 + 1].setAttribute('d', `M${X(0)} ${Y(yt - 5)}Q${X(tie * .6)} ${Y(yt + 5)} ${X(tie + 1)} ${Y(yt - 1)}`);
+      p[N * 3 + 1].setAttribute('opacity', Math.max(0, (t - .7) / .3).toFixed(2));
+    });
+  },
+
+  _stop() { cancelAnimationFrame(this.raf); clearTimeout(this.timer); },
+
+  _move(to, done = () => {}) {
+    const el = this.cloth;
+    this._stop();
+    if (!el) return;
+    el.dataset.is = to ? 'aciliyor' : 'kapali';     // kapalıyken ve açılırken soruların önünde, açıkken arkasında durur
+    const end = () => { this._stop(); if (this.cloth !== el) return; this.draw(to); if (to) el.dataset.is = 'acik'; done(); };
+    const from = this.t, start = performance.now() + (to ? this.HOLD : 0);
+    if (from === to || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { end(); return; }
+    const step = (now) => {
+      if (this.cloth !== el) return;   // oyundan çıkıldı
+      const k = Math.min(1, Math.max(0, (now - start) / this.MS)), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+      this.draw(from + (to - from) * e);
+      if (k < 1) this.raf = requestAnimationFrame(step); else end();
+    };
+    this.draw(from);
+    this.raf = requestAnimationFrame(step);
+    // Uygulama arkaya geçerse kareler durur: perde yarıda kalmasın
+    this.timer = setTimeout(end, this.MS + this.HOLD + 400);
+  },
+
+  open(done) { this._move(1, done); },
+  close() { this._move(0); },
+
+  // Tekne: turun ne kadarı bitti (0-1). Güneş alçalır, fenerin ışığı belirginleşir.
+  sail(f) {
+    const el = this.el, path = el && el.querySelector('.rw-yol');
+    if (!path) return;
+    const p = Math.min(1, Math.max(0, f)), q = path.getPointAtLength(path.getTotalLength() * p * .86);
+    el.style.setProperty('--f', p.toFixed(3));
+    el.querySelector('.rw-tekne').style.transform = `translate(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px) scale(${(1 - p * .4).toFixed(3)})`;
+  }
+};
+
 // ============================================================================
 // MODÜL: GÜNLÜK TEKRAR MERKEZİ (review-center) — hafıza motoruyla çalışır (2D, .mq + .rv)
 // ----------------------------------------------------------------------------
@@ -6120,6 +6211,7 @@ class ReviewCenterGame extends MqScreen {
   constructor(retryWords = null) {
     super();
     this.cls = 'rv';
+    this.back = this.room ? RoomWindow.html() : '';
     this.retryMode = !!(retryWords && retryWords.length);
     this.size = 20;
     try { const n = Number(localStorage.getItem(ReviewCenterGame.SIZE_KEY)); if (ReviewCenterGame.SIZES.includes(n)) this.size = n; } catch (e) { /* yoksay */ }
@@ -6142,6 +6234,19 @@ class ReviewCenterGame extends MqScreen {
   }
 
   get stage() { return document.getElementById('game-stage'); }
+
+  // Sorular pencere önünde (tren kompartımanı) sorulur; İnatçı turunda öğretme kartları olduğu için pencere yoktur
+  get room() { return true; }
+
+  // Giriş ekranı deniz mavisi kalır; pencere tur başlayınca görünür
+  _enter() {
+    if (!this.room || !this.root) return;
+    this.root.parentNode.classList.add('tp');
+    this.root.parentNode.classList.remove('tp-geldi');   // belirme yalnızca ilk soruda
+    if (this.phase === 'loading') RoomWindow.draw(0);
+  }
+
+  _big(english, n) { return !this.room ? super._big(english, n) : english ? (this.awaitingContinue ? 34 : n > 14 ? 34 : 44) : (n > 90 ? 20 : n > 40 ? 23 : 28); }
 
   // Aynı İngilizce kelime (ör. kütüphane + kendi kopyası) bir turda iki kez sorulmasın
   _unique(list) {
@@ -6270,6 +6375,7 @@ class ReviewCenterGame extends MqScreen {
     if (SentenceBank.map || SynonymMode.on) { this._play(); return; }
     this.phase = 'loading';
     this.frame(2, `${this._headHtml('Günlük tekrar')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
+    this._enter();
     const wait = new Promise(resolve => { this.timer = setTimeout(resolve, ReviewCenterGame.BANK_WAIT); });
     Promise.race([SentenceBank.load(), wait]).then(() => {
       if (this.phase !== 'loading') return;   // beklerken oyundan çıkıldı
@@ -6281,6 +6387,16 @@ class ReviewCenterGame extends MqScreen {
   _play() {
     this.phase = 'play';
     this.render();
+    if (!this.room) return;
+    // Perde turda bir kez açılır; ilk kelime ve şıklar perde açılınca görünür (kullanıcı isteği), sonraki kelimeler beklemez
+    const box = this.root.parentNode;
+    box.classList.add('tp-bekle');
+    this.waiting = true;
+    RoomWindow.open(() => {
+      this.waiting = false;
+      box.classList.replace('tp-bekle', 'tp-geldi');
+      if (this.phase === 'play') TapGuard.arm(this.root);
+    });
   }
 
   // ------------------------------------------------------------------- Soru
@@ -6331,18 +6447,22 @@ class ReviewCenterGame extends MqScreen {
     const english = dir === 'en-to-tr' || dir === 'syn';
     const h1 = dir === 'sentence' ? this._blankHtml(q.s)
       : `<h1 ${english ? 'lang="en"' : ''}>${trHtml(english ? word.en : askTr(word))}</h1>`;
+    const hard = '<div id="rv-hard" class="ls-hard"></div>';
     if (!this.frame(this.levelOf(word), `
       <div class="mq-up">${this._topHtml()}
+        ${this.room ? `<div class="tp-bos">${hard}</div>` : ''}
         <div class="mq-word">
           ${h1}
           ${english && word.ipa ? `<p class="mq-ipa">[${escapeHtml(word.ipa)}]</p>` : ''}
-          <div class="mq-ask" id="rv-ask"><span>${tag} · ${label}</span>${english ? this._listenHtml('review-listen') : ''}</div>
+          <div class="mq-ask" id="rv-ask"><span>${this.room && !entry.repeat && tag !== 'Yeni kelime' ? '' : `${tag} · `}${label}</span>${english ? this._listenHtml('review-listen') : ''}</div>
         </div>
       </div>
-      <div class="mq-opts" id="review-options">
-        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${english && dir !== 'syn' ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}
-      </div>
-      <div id="rv-hard" class="ls-hard"></div>`)) return;
+      <div class="tp-masa"><div class="mq-opts" id="review-options">
+        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${this.room ? RoomWindow.TICKET : i + 1}</em><span ${english && dir !== 'syn' ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}
+      </div></div>
+      ${this.room ? '' : hard}`)) return;
+    this._enter();
+    if (this.room) RoomWindow.sail(this.queue.slice(0, this.index).filter(e => !e.repeat).length / Math.max(1, this.queue.filter(e => !e.repeat).length));
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.i))));
     this.on('review-listen', () => AudioService.speak(word.en));
     this.fit();
@@ -6354,7 +6474,7 @@ class ReviewCenterGame extends MqScreen {
     if (e.ctrlKey || e.metaKey || e.altKey) return;   // Ctrl+R, Ctrl+1 gibi tarayıcı kısayolları çalışsın
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const key = String(e.key || '').toLowerCase();
-    if (this.phase !== 'play' || !this.q) return;
+    if (this.phase !== 'play' || !this.q || this.waiting) return;
     const enter = key === 'enter' || key === ' ';
     // Basılı tutulan tuş sonraki soruyu cevaplamasın, açıklamayı atlatmasın
     if (e.repeat) { if (enter) e.preventDefault(); return; }
@@ -6409,7 +6529,7 @@ class ReviewCenterGame extends MqScreen {
     if (!correct) {
       q.note = [move, q.again ? 'Bu turda bir daha sorulacak' : ''].filter(Boolean).join(' · ');
       this.timer = setTimeout(() => this._explain(i), ReviewCenterGame.WRONG_DELAY);
-    } else this._right([q.syn ? trHtml(synonymExplainText(q.syn)) : '', move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ') || 'Doğru');
+    } else this._right([q.syn ? trHtml(synonymExplainText(q.syn)) : '', this.room && dir !== 'sentence' ? '' : move, entry.repeat ? 'Bu sefer oldu' : this._nextText(word)].filter(Boolean).join(' · ') || 'Doğru');
   }
 
   _nextText(word) {
@@ -6425,12 +6545,7 @@ class ReviewCenterGame extends MqScreen {
     const hard = document.getElementById('rv-hard');
     if (hard) { hard.innerHTML = hardWordLearnButtonHtml(w); TapGuard.arm(hard); if (window.lucide) window.lucide.createIcons(); }
     const bind = () => this.on('review-listen', () => AudioService.speak(w.en));
-    if (q.dir === 'sentence') {
-      this.awaitingContinue = true;
-      this._showSentence({ sentence: q.s, word: w, listId: 'review-options', askId: 'rv-ask', note, listenId: 'review-listen', mainId: 'review-continue',
-        bind: () => { bind(); this._bindContinue(); } });
-      return;
-    }
+    if (q.dir === 'sentence') { q.note = note; this._page(); return; }   // yalnızca pencereli turda cümle sorulur
     const ask = document.getElementById('rv-ask');
     if (ask) { ask.innerHTML = `<span>${note}</span>${this._listenHtml('review-listen')}`; bind(); }
     this.fit();
@@ -6448,6 +6563,7 @@ class ReviewCenterGame extends MqScreen {
   // Yanlıştan sonra: doğrusu (anlamların TAMAMI), örnek cümle, seçilenin anlamı. "Devam" beklenir.
   _explain(i) {
     if (this.phase !== 'play' || !this.answered) return;
+    if (this.room) { this._page(i); return; }
     const q = this.q, w = q.word, english = q.dir === 'en-to-tr' || q.dir === 'syn';
     this.frame(this.levelOf(w), `
       <div class="ls-back">
@@ -6469,6 +6585,29 @@ class ReviewCenterGame extends MqScreen {
     this.on('review-listen', () => AudioService.speak(w.en));
     this.fit();
     document.getElementById('rv-why').classList.add('mq-enter');
+    this._bindContinue();
+  }
+
+  // Pencereli turda cevap sayfası: kelime kartı yerinde durur, biletlerin yerine anlamlar ve cümle gelir. i yoksa cevap doğrudur.
+  _page(i = -1) {
+    const q = this.q, w = q.word, wrong = i >= 0;
+    this.frame(this.levelOf(w), `
+      <div class="mq-up">${this._topHtml()}
+        <div class="tp-bos">${wrong ? '' : `<div id="rv-hard" class="ls-hard">${hardWordLearnButtonHtml(w)}</div>`}</div>
+        <div class="mq-word"><h1 lang="en">${escapeHtml(w.en)}</h1><div class="mq-ask"><span>${wrong ? 'Doğrusu' : 'Doğru'}</span>${this._listenHtml('review-listen')}</div></div>
+      </div>
+      <div class="tp-masa"><div class="mq-why kr" data-level="${WkCard.color(w)}" id="rv-why">
+          <div class="tp-anlam">${q.syn ? `<span lang="en">${escapeHtml(q.syn.correct)}</span>` : Meanings.html(w.tr)}</div>
+          <div>${q.syn ? `<p>${trHtml(synonymExplainText(q.syn))}</p>` : q.s ? this._sentencePair(q.s) : ''}</div>
+          ${wrong ? this._chosenHtml(q.options[i], q.met) : ''}
+          ${q.note ? `<p class="rv-next">${q.note}</p>` : ''}
+        </div>
+        <button type="button" class="mq-main" id="review-continue">Devam</button></div>`);
+    this._enter();
+    this.awaitingContinue = true;
+    if (!wrong && window.lucide) window.lucide.createIcons();
+    this.on('review-listen', () => AudioService.speak(w.en));
+    this.fit();
     this._bindContinue();
   }
 
@@ -6498,19 +6637,32 @@ class ReviewCenterGame extends MqScreen {
       r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
     const sum = [up ? `${up} kelime bir aşama ilerledi.` : '', next ? `Yarın akşama kadar ${next} tekrar gelecek.` : ''].filter(Boolean).join(' ');
-    if (!this.frame(2, `${this._headHtml('Tur bitti')}
+    const page = (html) => (this.room ? `<div class="mq-top">${this.exitHtml()}</div>
+        <div class="tp-levha"><h1>Hatırlama bitti</h1><p id="rv-score">${this._sumText(ok, total)}</p></div><div class="tp-son">${html}</div>`
+      : `${this._headHtml('Tur bitti')}${html}`);
+    if (!this.frame(2, page(`
       <div class="mq-page">
-        <p class="mq-big" id="rv-score">${ok}/${total}</p>
-        <p class="mq-sum">İlk seferde bildiğiniz kelime</p>
+        ${this.room ? '' : `<p class="mq-big" id="rv-score">${ok}/${total}</p>
+        <p class="mq-sum">İlk seferde bildiğiniz kelime</p>`}
         ${sum ? `<p class="mq-sum">${sum}</p>` : ''}
         ${this._endNote()}
         ${list('Bir daha bakalım', this.results.filter(r => !r.correct))}
         ${list('Bildikleriniz', this.results.filter(r => r.correct))}
       </div>
-      ${endFoot({ missed: missed.length, study: 'review-retry-btn', home: 'review-home-btn', again: 'review-new-btn', label: 'Yeni tur' })}`)) return;
+      ${endFoot({ missed: missed.length, study: 'review-retry-btn', home: 'review-home-btn', again: 'review-new-btn', label: 'Yeni tur' })}`))) return;
+    this._enter();
+    if (this.room) { RoomWindow.sail(1); RoomWindow.close(); }   // perde yalnızca burada, tur gerçekten bitince kapanır
     this.on('review-retry-btn', () => this._restart(missed));
     this.on('review-new-btn', () => this._restart(null));
     this.on('review-home-btn', () => closeGame());
+  }
+
+  // "30 kelimenin 27'sini hatırladınız": sayının eki okunuşuna göre
+  _sumText(ok, total) {
+    if (!ok) return `${total} kelimeye baktınız`;
+    if (ok === total) return total === 1 ? 'Kelimeyi hatırladınız' : `${total} kelimenin hepsini hatırladınız`;
+    const unit = ['', 'ini', 'sini', 'ünü', 'ünü', 'ini', 'sını', 'sini', 'ini', 'unu'], ten = ['', 'unu', 'sini', 'unu', 'ını', 'sini', 'ını', 'ini', 'ini', 'ını'];
+    return `${total} kelimenin ${ok}'${ok % 10 ? unit[ok % 10] : ok % 100 ? ten[ok % 100 / 10] : 'ünü'} hatırladınız`;
   }
 
   _restart(words) {
@@ -6540,6 +6692,8 @@ class StubbornReviewGame extends ReviewCenterGame {
     super();
     this.queue = this._buildQueue(this.words);
   }
+
+  get room() { return false; }
 
   _pickSession() { return this._stubbornWords().slice(0, StubbornReviewGame.SIZE); }
 

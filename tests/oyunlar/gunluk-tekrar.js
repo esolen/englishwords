@@ -55,9 +55,37 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     ok(s.every(([t])=>/^(\d+\/10|Tekrar( \d+\/\d+)?)$/.test(t))&&s.some(([t])=>/^Tekrar/.test(t))&&s.every((x,i)=>!i||x[1]>=s[i-1][1]-0.001),'sayaç: toplam hep 10, tekrar kartında "Tekrar", çubuk hiç geri gitmez',s); }
   await p.waitForTimeout(600); await p.screenshot({path:OUT+'rv_done.png'});
   ok(await G(()=>currentGameInstance.results.length===10&&currentGameInstance.results.filter(r=>!r.correct).length===1&&currentGameInstance.fixed.size===1),'bitiş: 10 kelime, 1 yanlış, düzeltildi');
-  ok(await G(()=>{const g=currentGameInstance,rows=[...document.querySelectorAll('.mq-miss')],up=g.results.filter(r=>r.after>r.before),N=WordProgress.STAGE_NAMES; return document.getElementById('rv-score').textContent==='9/10'&&rows.length===10&&rows[0].querySelector('b').textContent===g.results.find(r=>!r.correct).word.en&&/Bu turda düzeltildi/.test(rows[0].textContent)&&up.every(r=>rows.some(x=>x.textContent.includes(r.word.en)&&x.textContent.includes(N[r.before]+' → '+N[r.after])))&&document.querySelectorAll('.mq-sum')[0].textContent==='İlk seferde bildiğiniz kelime'&&document.querySelectorAll('.mq-sum')[1].textContent.startsWith(up.length+' kelime bir aşama ilerledi.')&&document.getElementById('review-retry-btn').classList.contains('wk-main');}),'sonuç: puan, önce kaçırılanlar, aşama değişimi yazıyla, ana düğme kaçırdıklarım');
+  ok(await G(()=>{const g=currentGameInstance,rows=[...document.querySelectorAll('.mq-miss')],up=g.results.filter(r=>r.after>r.before),N=WordProgress.STAGE_NAMES; return document.getElementById('rv-score').textContent==='10 kelimenin 9\'unu hatırladınız'&&rows.length===10&&rows[0].querySelector('b').textContent===g.results.find(r=>!r.correct).word.en&&/Bu turda düzeltildi/.test(rows[0].textContent)&&up.every(r=>rows.some(x=>x.textContent.includes(r.word.en)&&x.textContent.includes(N[r.before]+' → '+N[r.after])))&&document.querySelectorAll('.mq-sum')[0].textContent.startsWith(up.length+' kelime bir aşama ilerledi.')&&document.getElementById('review-retry-btn').classList.contains('wk-main');}),'sonuç: puan, önce kaçırılanlar, aşama değişimi yazıyla, ana düğme kaçırdıklarım');
   await p.click('#review-retry-btn'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance.words.length===1&&currentGameInstance.phase==='play'),'kaçırdıklarımı tekrar et');
   await G(()=>pick(true).click()); await p.waitForTimeout(100); await G(()=>closeGame()); await p.waitForTimeout(900);
+
+  // ---- pencere ve perde: turda bir kez açılır, bir kez kapanır; kelimeler arasında kıpırdamaz ----
+  { const kur=(n)=>p.evaluate(n=>{closeGame(); window.PR=[]; const M=RoomWindow._move,D=RoomWindow.draw; RoomWindow._M=M; RoomWindow._D=D;
+      RoomWindow._move=function(to,d){PR.push(to); return M.call(this,to,d);}; window.CIZ=0; RoomWindow.draw=function(t){CIZ++; return D.call(this,t);};
+      const ws=uniqueWords(WordStore.getWords()).slice(400,400+n); launchGame('yds-tekrar',{scope:{words:ws,all:WordStore.getAllWords()}});},n).then(()=>p.waitForSelector('.tp-masa',{state:'attached'}));
+    const geri=()=>G(()=>{RoomWindow._move=RoomWindow._M; RoomWindow.draw=RoomWindow._D;});
+    await G(()=>{SentenceBank.map=SentenceBank.map||new Map(); ReviewCenterGame.CORRECT_DELAY=20;}); await kur(5);
+    let r=await G(()=>{const c=document.querySelector('#rw-on'),s=c.querySelector('.rw-perde').getBoundingClientRect(),q=(x,y)=>document.querySelector('.tp-bekle')&&getComputedStyle(document.querySelector(x)).opacity;
+      return {is:c.dataset.is,z:getComputedStyle(c).zIndex,alt:Math.round(s.bottom-document.querySelector('.tp-masa').getBoundingClientRect().bottom),h1:q('.mq-word h1'),sik:q('.mq-opt span'),bekle:currentGameInstance.waiting};});
+    ok(r.is==='aciliyor'&&r.z==='3'&&r.alt>=-1&&r.h1==='0'&&r.sik==='0'&&r.bekle,'tur başında kapalı perde bütün sahneyi örter, kelime ve şıklar görünmez',r);
+    r=await G(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'1',cancelable:true})); return currentGameInstance.locked;}); ok(!r,'perde açılırken tuş cevap sayılmaz');
+    await p.waitForFunction(()=>document.querySelector('#rw-on').dataset.is==='acik'); await p.waitForTimeout(300);
+    r=await G(()=>({t:RoomWindow.t,o:getComputedStyle(document.querySelector('.mq-word h1')).opacity,z:getComputedStyle(document.querySelector('#rw-on')).zIndex}));
+    ok(r.t===1&&r.o==='1'&&r.z==='auto','perde açılınca kelime görünür, perde soruların arkasına geçer',r);
+    r=await G(async()=>{const w=document.getElementById('rw'),c=document.getElementById('rw-on'),n=CIZ,g=currentGameInstance; let ayni=true,yer=[]; await step(false);
+      while(g.index<g.queue.length-1&&g.phase==='play'){ayni=ayni&&document.getElementById('rw')===w&&document.getElementById('rw-on')===c&&!document.querySelector('.tp-bekle,.tp-geldi'); yer.push(document.querySelector('.rw-tekne').style.transform); await step(true);}
+      return {ayni,ciz:CIZ-n,pr:PR.join(),yer:new Set(yer).size,q:g.queue.length};});
+    ok(r.ayni&&r.ciz===0&&r.pr==='1'&&r.yer>=4,'kelimeler arasında perde yeniden kurulmaz, hiç çizilmez; yalnızca tekne ilerler',r);
+    await G(()=>step(true)); r=await G(()=>({ph:currentGameInstance.phase,pr:PR.join()})); ok(r.ph==='done'&&r.pr==='1,0','perde tur bitince bir kez kapanır',r);
+    await p.waitForTimeout(1500); ok(await G(()=>RoomWindow.t===0&&CIZ<400&&document.getElementById('rw-on').dataset.is==='kapali'),'perde tam kapanır'); await p.screenshot({path:OUT+'rv_perde_son.png'});
+    // yarıda çıkış, hemen yeni tur: eski hareket yeni perdeye karışmaz
+    await kur(3); await p.waitForTimeout(250); await kur(3); ok(await G(()=>RoomWindow.t<0.2),'yarıda çıkıp yeniden açınca perde baştan başlar'); await p.waitForFunction(()=>RoomWindow.t===1); await p.waitForTimeout(700);
+    ok(await G(()=>RoomWindow.t===1&&!document.querySelector('.tp-bekle')),'yeni turda perde açık kalır');
+    await G(()=>{window._raf=window.requestAnimationFrame; window.requestAnimationFrame=()=>0;}); await kur(3); await p.waitForTimeout(1600);
+    ok(await G(()=>{window.requestAnimationFrame=_raf; return RoomWindow.t===1&&!currentGameInstance.waiting&&!document.querySelector('.tp-bekle');}),'kareler durursa (uygulama arkada) perde yarıda kalmaz');
+    await p.emulateMedia({reducedMotion:'reduce'}); await kur(3); ok(await G(()=>RoomWindow.t===1&&!currentGameInstance.waiting),'hareket azaltma açıkken perde beklemeden açıktır'); await p.emulateMedia({reducedMotion:'no-preference'});
+    ok(await G(()=>{const g=currentGameInstance; return [[1,'1\'ini'],[2,'2\'sini'],[3,'3\'ünü'],[6,'6\'sını'],[9,'9\'unu'],[10,'10\'unu'],[20,'20\'sini'],[40,'40\'ını'],[27,'27\'sini'],[100,'100\'ünü']].every(([n,t])=>g._sumText(n,300)===`300 kelimenin ${t} hatırladınız`)&&g._sumText(0,5)==='5 kelimeye baktınız'&&g._sumText(5,5)==='5 kelimenin hepsini hatırladınız';}),'sonuç cümlesinde sayı ekleri doğru');
+    await geri(); await G(()=>closeGame()); await p.waitForTimeout(500); }
 
   // ---- cümle sorusu ("Biliyor" ve üstü) ----
   await G(()=>{WordProgress.flush=async()=>{}; ReviewCenterGame.CORRECT_DELAY=1300;
@@ -106,6 +134,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
         const bl=[...root.children].filter(vis); bl.forEach((e,i)=>{const r=e.getBoundingClientRect(); if(i&&bl[i-1].getBoundingClientRect().bottom>r.top+1)out.push('üst üste '+e.className); if(r.bottom>innerHeight+1)out.push('ekran dışı '+e.className);});
         // kaydırılamayan bir kutuda içerik kalmasın
         root.querySelectorAll('.mq-up,.mq-word,.mq-opts,.mq-why,.mq-page,.wk-body').forEach(e=>{if(vis(e)&&e.scrollHeight>e.clientHeight+2&&getComputedStyle(e).overflowY==='visible')out.push('sığmıyor '+e.className);});
+        // tekne ve yolu kelime kartının arkasında kalmaz (kullanıcı isteği)
+        const kart=root.querySelector('.tp-bos ~ .mq-word'); if(kart&&['.rw-tekne','.rw-yol'].some(s=>document.querySelector(s).getBoundingClientRect().bottom>kart.getBoundingClientRect().top))out.push('tekne örtülü');
         return out.slice(0,6);}).then(r=>ok(!r.length,`${w}x${h}${big?' 21px':''} ${ad}`,r));
     await k.evaluate(()=>launchGame('review-center')); await k.waitForTimeout(400); await fit('giriş');
     ok(await k.evaluate(()=>{const r=document.getElementById('review-start-btn').getBoundingClientRect(); return r.bottom<=innerHeight;}),`${w}x${h} Başla görünür`);

@@ -54,7 +54,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
     await page.waitForFunction(n=>currentGameInstance.index>n,ix); }
   await page.screenshot({path:OUT+'mem3_end.png'});
   const endTxt=await page.evaluate(()=>document.getElementById('game-stage').innerText);
-  ok(/Tur bitti/.test(endTxt)&&/Kaçırdıklarımı çalış/.test(endTxt),'bitiş ekranı + kaçırılanları tekrar et');
+  ok(/Hatırlama bitti/.test(endTxt)&&/Kaçırdıklarımı çalış/.test(endTxt),'bitiş ekranı + kaçırılanları tekrar et');
   const missed=await page.evaluate(()=>currentGameInstance.results.filter(r=>!r.correct).length);
   await page.waitForTimeout(450); await page.click('#review-retry-btn'); await page.waitForTimeout(400);
   ok(await page.evaluate(()=>currentGameInstance.words.length)===missed,'"Kaçırdıklarımı tekrar et" yalnızca yanlışları getiriyor');
