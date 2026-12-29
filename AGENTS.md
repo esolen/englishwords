@@ -420,7 +420,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `GET /api/words?progress=1` ile tazelenir. İlerleme okunamazsa sunucu `progress: null` döner (boş nesne "hepsi yeni" demektir).
 - Skor/istatistik (`/api/statistics/update`) bu kuyruğun dışındadır; toplam arttırdığı için tekrar gönderilmez.
 - **Aralık büyümesi:** Kelime, sorulan becerinin tavanındaysa (ör. "Biliyor" + tanıma) zamanında yapılan her doğruda aralık ikiye
-  katlanır (3→6→12→…→120). Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini ipucusuz cümle soruları
+  katlanır (3→6→12→…→120). "Zamanında" saate değil güne göredir: akşam çalışılan kelime üç gün sonra sabah bilinince de uzar. Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini ipucusuz cümle soruları
   gönderir: Boşluk Doldurma (Alıştırma, Mini Deneme) ve Günlük Tekrar; "Bağlamda"/"Usta" aşamaları oradan dolar.
 - Günlük Tekrar (`ReviewCenterGame`, `.rv`, 2D, `MqScreen`): giriş ekranı (sayı + tek satır içerik, 10/20/30 `review_session_size_v1`, "Başla",
   altında İnatçı ve İkizler satırları; raf ve grafik YOK); zamanı gelen → zorlu (en çok %30, son 30 dk'da sorulanlar hariç) → order.

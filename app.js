@@ -613,7 +613,7 @@ const WordProgress = {
           p.advDay = today;
           p.interval = this.INTERVALS[p.stage];
           advanced = true;
-        } else if (cap >= 2 && p.stage >= cap && p.due > 0 && p.due <= now && p.advDay !== today) {
+        } else if (cap >= 2 && p.stage >= cap && p.due > 0 && this.today(p.due) <= today && p.advDay !== today) {   // saat değil gün: o günün tekrarı sabah da sorulur
           // Bu becerinin tavanındaki kelime: zamanında yapılan her doğru aralığı ikiye katlar
           // (yoksa "Biliyor" kelimeler sonsuza dek 3 günde bir sorulur ve tekrar yükü birikir)
           p.interval = Math.min(this.MAX_INTERVAL, Math.max(this.INTERVALS[p.stage], p.interval * 2));

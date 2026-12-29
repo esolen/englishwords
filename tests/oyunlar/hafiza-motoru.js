@@ -27,6 +27,10 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
     P.record(w,true,'flashcards','',t0+40*D); out.push(P.get(w).stage);           // kart ustayı düşürmez: 4
     P.map.delete('testwordx'); P.dirty.delete('testwordx'); return out;});
   ok(JSON.stringify(r)==='[1,1,2,2,3,2,10,2,3,7,4,21,4]','aşama kuralları (aynı gün 1 aşama, beceri sınırları, düşüş, aralıklar)',r);
+  // tekrar günü geldiyse sabah da zamanındadır: aralık saatine bakılmadan uzar; bir gün önceki doğru uzatmaz
+  const gun=await page.evaluate(()=>{const w={en:'TestWordY'},P=WordProgress,D=86400000,aksam=new Date('2026-12-21T20:00:00').getTime(),out=[]; const kur=()=>P.map.set('testwordy',Object.assign(P._blank(),{stage:2,interval:3,due:aksam+3*D,seen:aksam,advDay:'2026-12-20'}));
+    kur(); P.record(w,true,'multiple-choice','',aksam+3*D-11*3600000); out.push(P.get(w).interval); kur(); P.record(w,true,'multiple-choice','',aksam+2*D); out.push(P.get(w).interval); P.map.delete('testwordy'); P.dirty.delete('testwordy'); return out;});
+  ok(gun.join()==='6,3','aralık güne göre uzar (saat erken olsa da)',gun);
   // zorlu listeden çıkış: 2 doğru gerekir
   const hard=await page.evaluate(()=>{const w=WordStore.getAllWords().find(x=>x.en==='brief'); WordStore.recordSuccess(w.id,'multiple-choice','practice'); WordStore.recordMistake(w.id,'multiple-choice'); const a=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); const b=w.wrongCount; WordStore.recordSuccess(w.id,'multiple-choice'); return [a>0,b>0,w.wrongCount];});
   ok(hard[0]&&hard[1]&&hard[2]===0,'zorlu kelime tek doğruyla çıkmıyor, ikinci doğruda çıkıyor',hard);
