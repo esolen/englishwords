@@ -1310,7 +1310,7 @@ const HomeScreen = {
   // Haftanın tek cümlelik özeti. Sayılar gerçektir; az çalışılan hafta suçlanmaz, kayıt yoksa tahmin yazılmaz.
   weekText(days, seen, due) {
     const n = days.filter(d => d.answers).length, sum = (f) => days.reduce((a, d) => a + d[f], 0), fresh = sum('fresh'), moved = sum('moved');
-    const next = due ? ` ${due > WordProgress.BACKLOG_LIMIT ? 'Bazı kelimelerin' : this.num(due) + ' kelimenin'} tekrar zamanı geldi, dilerseniz Ana Menü'den hatırlayabilirsiniz.` : '';
+    const next = due ? ` ${due > WordProgress.BACKLOG_LIMIT ? 'Bazı kelimelerin' : this.num(due) + ' kelimenin'} tekrar zamanı geldi, dilerseniz Ana Menü'den açabilirsiniz.` : '';
     if (!seen) return 'Hoş geldiniz. Çalıştıkça haftanızın özetini burada bulacaksınız.';
     if (!n) return `Çalıştıkça haftanızın özetini burada bulacaksınız.${next}`;
     const parts = [fresh && `${this.num(fresh)} yeni kelimeyle tanıştınız`, moved && `${this.num(moved)} kelime hafızanıza biraz daha yerleşti`].filter(Boolean);
