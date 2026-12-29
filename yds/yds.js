@@ -386,7 +386,7 @@ const YdsTab = {
   // Bölümlerin `from`dan sonrası yeni boyda; ileride çalışılmış bölümler kendi yerinde ve boyunda kalır. held: yalnızca böyle bölüm varsa döner
   split(from, size, held = false) {
     const out = [...this.runs.filter(r => r[0] < from), [from, size]];
-    const later = this.packs.filter((p, i) => i >= this.cur - 1 && p.from >= from && p.to > p.from && (o => o.wait || o.known || o.learned)(this.dayStats(i + 1)));
+    const later = this.packs.filter((p, i) => i >= this.cur - 1 && p.from >= from && p.to > p.from && p.words.some(([w]) => this.state(w)));   // başka yerde cevaplanmış tek kelime bölümü tutmaz: günlük sayı uygulanmazdı
     if (held && !later.length) return null;
     later.forEach(p => {
       if (out[out.length - 1][0] === p.from) out.pop();
@@ -1142,7 +1142,7 @@ class YdsSetupPage extends YolPage {
     this.fresh = !Store.get('s:duzen') && !Store.get('s:gun') && !YdsTab.all.some(w => YdsTab.state(w));
     this.exam = null; this.size = 0; this.off = YdsTab.plan0.off || [];
     this.mode = Store.get('s:duzen') || (YdsTab.mode === 'gun' || this.fresh ? 'gun' : 'durak');
-    if (step === 'sayi') { this.exam = Exams.target(); this.size = YdsTab.plan0.auto ? 0 : YdsTab.packSize; }
+    if (step === 'sayi') { this.exam = Exams.mine(); this.size = YdsTab.plan0.auto ? 0 : YdsTab.packSize; if (!this.exam) step = 'sinav'; }   // sınavı geçti: önce yenisi seçilir
     this.go(step);
   }
   go(step, back = false) { if (!back && this.step) this.trail.push(this.step); this.step = step; this[step](); }
