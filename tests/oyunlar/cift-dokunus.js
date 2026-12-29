@@ -123,11 +123,8 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
   ok(!s.sel,'ağaç: "Başla"dan hemen sonra kart dokunuşu sayılmaz',s);
   await mtStart(); let [i,j]=await pair(0,true); await twice(await card('en',i),100,await card('tr',j)); await wait(100); s=await mt();
   ok(s.m===1&&s.n===1,'ağaç: iki kartı 100 ms arayla seçmek çalışır',s);
-  await mtStart(); [i,j]=await pair(0,false); await twice(await card('en',i),100,await card('tr',j)); await p.waitForSelector('#mt-continue'); await wait(100);
-  await tap(await mid('#mt-continue')); await wait(100); s=await mt(); ok(s.phase==='explain','ağaç: açıklama açılır açılmaz "Devam" sayılmaz',s);
-  await wait(500); const cxy=await mid('#mt-continue'); await tap(cxy); await wait(100); await tap(await card('en',i)); await wait(100); s=await mt();
-  ok(s.phase==='play'&&!s.sel&&s.n===1,'ağaç: "Devam"ın ardından hemen gelen dokunuş kart seçmez',s);
-  await wait(400); await tap(await card('en',i)); s=await mt(); ok(s.sel,'ağaç: kısa süre sonra kart seçilir',s);
+  await mtStart(); [i,j]=await pair(0,false); await twice(await card('en',i),100,await card('tr',j)); await wait(100); s=await mt(); ok(s.phase==='play'&&s.n===1&&!s.sel,'ağaç: yanlışta oyun durmaz',s);
+  await tap(await card('en',i)); s=await mt(); ok(s.sel&&s.n===1,'ağaç: yanlıştan hemen sonraki dokunuş kartı seçer (beklenmez)',s);
   });
 
   await p.screenshot({path:OUT+'cift-dokunus.png'});
