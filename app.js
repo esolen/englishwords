@@ -7271,9 +7271,9 @@ class TimeAttackGame extends MqScreen {
     BombRoom.fit(up);
     const H = up.clientHeight, k = BombRoom.k, n = h ? h.textContent.length : 0;
     if (tag) {
-      const cap = H < 260 ? H - 24 : H * .5, w = Math.min(up.clientWidth - 24, (n > 34 ? 330 : 226) * k);
+      const cap = H < 260 ? H - 24 : H * .5, w = Math.min(up.clientWidth - 24, Math.max(H < 260 ? 260 : 0, (n > 34 ? 330 : 226) * k));   // yan telefonda sahne küçük, kelime kesilmesin
       tag.style.width = `${w}px`;
-      let f = h.lang ? 40 * Math.min(1.25, k) : n > 60 ? 21 : n > 28 ? 25 : 30;
+      let f = h.lang ? Math.max(H < 260 ? 24 : 0, 40 * Math.min(1.25, k)) : n > 60 ? 21 : n > 28 ? 25 : 30;
       h.style.fontSize = `${f}px`;
       while ((h.scrollWidth > h.clientWidth + 1 || tag.scrollHeight > cap) && f > 15) h.style.fontSize = `${--f}px`;
       tag.style.maxHeight = `${cap}px`;
@@ -8458,7 +8458,7 @@ const AuthStore = {
       leaving = true;
       if (currentGameInstance instanceof MiniExamGame) closeGame();   // yarım denemenin cevapları oturum açıkken yazılsın
       // Önce bekleyenler gönderilir (en çok 4 sn), SONRA oturum kapatılır; tersi olursa sunucu kayıtları reddeder
-      const sendAll = async () => { while (WordProgress.busy) await new Promise(r => setTimeout(r, 50)); await WordProgress.flush(); await ListSync.flush(); };
+      const sendAll = async () => { while (WordProgress.busy) await new Promise(r => setTimeout(r, 50)); await WordProgress.flush(); await ListSync.flush(); if (window.YdsTab) await YdsTab.Store.push(); };
       await Promise.race([sendAll().catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
       leaving = false;
       const waiting = WordProgress.dirty.size + WordProgress.sending.size + Object.keys(ListSync.pending()).length;

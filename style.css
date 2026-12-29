@@ -1851,5 +1851,6 @@ body.sozluk:not(.in-game), body.sozluk:not(.in-game) main { overflow: visible !i
   .sz { margin-bottom: -40px; }
   .hs-sheet.sz-page { inset: 0 0 0 112px; margin: 0; height: auto; border-radius: 0; }
 }
+@media (max-height: 480px) and (min-width: 560px) { .wk-scene:not(.kd-scene) .wk-next { display: none; } }   /* arkadaki deste düğmelere biniyordu */
 /* Yan tutulan telefon: dört bilet iki sütunda, hepsi kaydırmadan görünür */
 @media (max-height: 480px) and (min-width: 560px) { .tp { --sahne: 40px; --kart-boy: 78px; } .tp .mq-opts { grid-template-columns: 1fr 1fr; } }

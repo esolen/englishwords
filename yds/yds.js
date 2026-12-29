@@ -70,7 +70,8 @@ const Store = {
       ok = r.ok;
     } catch (e) { /* bağlantı yok: cihazda bekler */ }
     this.busy = false;
-    if (!ok || this.uid !== uid) return;
+    if (this.uid !== uid) return;
+    if (!ok) { if (!keepalive) this.timer = setTimeout(() => this.push(), 30000); return; }   // sunucu dönünce kendiliğinden gider
     sent.forEach(([n, , at]) => { if (this.items[n] && this.items[n].at === at) delete this.dirty[n]; });
     this.write();
     if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 300);
@@ -147,7 +148,7 @@ const YdsTab = {
   // Metinler bölümlerin iç sırasını da belirler: liste onlarla birlikte açılır, en çok 5 sn beklenir
   loadTexts() {
     if (this.texts) return Promise.resolve();
-    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.29').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
+    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.30').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
     return Promise.race([this.textJob, new Promise(ok => setTimeout(ok, 5000))]);
   },
 
@@ -759,7 +760,8 @@ const YdsTab = {
     else art = Art.stops(no, f, this.lastDay);
     const top = soon ? `<p>${escapeHtml(Exams.name(x))}, ${Exams.weekday(x.sinav)}</p><h1>${days ? `${num(days)} gün kaldı` : 'Sınav bugün'}</h1>` : c.name ? `<p>${c.k}. bölüm</p><h1>${c.name}</h1>` : `<h1>${c.k}. bölüm</h1>`;
     // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
-    const end = `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
+    const tight = soon && gun && rest * 7 / Math.max(1, 7 - (this.plan0.off || []).length) > days;   // az günde çalışanda bölüm sınavdan sonra biter: iki sayı çelişmesin
+    const end = tight ? '' : `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
     const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() ? `<p class="yol-son">Planınız yenilendi: günde ${num(fresh[1])} kelime.</p>` : end;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
@@ -1132,7 +1134,12 @@ class YdsSetupPage extends YolPage {
   act(a, b) {
     const id = b.dataset.id;
     if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.pickLevel = Number(id); this.mark(id); }
-    else if (a === 'soru') { if (this.fresh) this.welcome(); else if (this.mode === 'gun') this.go('sinav'); else { YdsTab.choose('durak'); this.done(); } }
+    else if (a === 'soru') { if (this.fresh) this.welcome(); else if (this.mode === 'gun') {
+        // Gün gün düzene dönen kişinin sınavı ve kendi seçtiği sayı durur; yeniden sorulmaz (sınav Ben'den değişir)
+        const x = YdsTab.mode !== 'gun' && Store.get('s:plan') ? Exams.target() : null;
+        if (x) { this.exam = x; this.size = YdsTab.plan0.auto ? 0 : YdsTab.packSize; }
+        this.go(x ? 'plan' : 'sinav');
+      } else { YdsTab.choose('durak'); this.done(); } }
     else if (a === 'duzey') {
       if (!this.pickLevel) { closeGame(); return; }
       const on = !!YdsTab.easy.length || !!$('ys-kolaysiz')?.checked;

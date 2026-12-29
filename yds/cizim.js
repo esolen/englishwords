@@ -44,7 +44,7 @@ window.YolArt = (() => {
   function stops(no, f, last) {
     const [x, y] = at(LEG, .14 + Math.min(1, f) * .5);
     return scene(474, sky('#bfe0ea') + band(172, '#4f9fb8') + swell(267, '#4390ac') + swell(371, '#37809c'),
-      `${cloud(318, 60, .8)}${cloud(262, 112, .5)}<path d="${LEG}" ${DOTS}/>${no < last ? `<path d="M300 290Q250 250 200 246T112 214 180 186" ${DOTS}/>${isle(98, 214, .85)}${tag(98, 240, `${no + 1}. durak`)}` : ''}
+      `${cloud(318, 60, .8)}${cloud(312, 118, .5)}<path d="${LEG}" ${DOTS}/>${no < last ? `<path d="M300 290Q250 250 200 246T112 214 180 186" ${DOTS}/>${isle(98, 214, .85)}${tag(98, 240, `${no + 1}. durak`)}` : ''}
       ${no > 1 ? isle(82, 392, 1.15) + palm(84, 376, .75) + tag(82, 427, `${no - 1}. durak`) : ''}${isle(306, 296, 1.15)}${palm(318, 282, .9)}${tag(306, 331, `${no}. durak`, true)}${boat(x, y - 20, .72)}`);
   }
   // Tamamlanan durak / gün: bayraklı ada

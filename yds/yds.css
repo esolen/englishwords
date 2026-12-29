@@ -138,6 +138,7 @@
 .ys-sayi button, .ys-gunler button { flex: 1 1 0; min-width: 44px; min-height: 50px; border-radius: 25px; box-shadow: inset 0 0 0 1.5px #456f97; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ys-gunler { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .ys-gunler button { border-radius: 14px; font-size: min(.9375rem, 4.2vw); min-width: 0; }
+@media (max-width: 379px) { .ys-gunler { grid-template-columns: repeat(4, minmax(0, 1fr)); } }   /* yedisi yan yana 44 px'in altına iniyordu */
 .ys-boy { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 70px; margin-bottom: 8px; padding: 8px 18px; border-radius: 18px; box-shadow: inset 0 0 0 2px #456f97; text-align: left; }
 .ys-boy > b { flex: 0 0 2.2em; font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ys-boy > b, .ys-boy span b { line-height: 1.25; }
