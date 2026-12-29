@@ -4290,7 +4290,7 @@ class DifficultWordsGame extends MqScreen {
 //  * Tahtada en çok 5 çift durur (telefonda kaydırma gerekmez); 2 çift çözülünce yerine 2 yeni çift gelir.
 //  * Her doğru çift ağaca bir yaprak, turun her beşte biri resme bir parça ekler. Hareket beklenmez.
 //  * Aynı sütundan ikinci kart seçmek yalnızca seçimi değiştirir, YANLIŞ SAYILMAZ.
-//  * Yanlışta süre durur, iki kelimenin de tüm anlamları gösterilir ve "Devam" beklenir; +3 sn ceza (rasgele tıklama
+//  * Yanlışta oyun durmaz, iki kart kısa süre ✗ gösterir; anlamlar bitişte listelenir; +3 sn ceza (rasgele tıklama
 //    rekor kırmasın). Zorlu listesine yalnızca ilk seçilen (sorulan) kelime, turda bir kez yazılır.
 //  * Cevabı açıklamada görülen kelimeler ve mecburen doğru olan son çift 'practice' ile kaydedilir (aşama atlatmaz).
 //  * Eş anlamlı modunda "kelime ≈ eş anlamlısı" eşleştirilir.
