@@ -144,7 +144,7 @@ const YdsTab = {
   // Metinler bölümlerin iç sırasını da belirler: liste onlarla birlikte açılır, en çok 5 sn beklenir
   loadTexts() {
     if (this.texts) return Promise.resolve();
-    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.27').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
+    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.28').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
     return Promise.race([this.textJob, new Promise(ok => setTimeout(ok, 5000))]);
   },
 
@@ -996,7 +996,6 @@ class YdsSetupPage extends YolPage {
     this.fresh = !Store.get('s:duzen') && !Store.get('s:gun') && !YdsTab.all.some(w => YdsTab.state(w));
     this.exam = null; this.size = 0; this.off = YdsTab.plan0.off || [];
     this.mode = Store.get('s:duzen') || (YdsTab.mode === 'gun' || this.fresh ? 'gun' : 'durak');
-    this.from = LevelFocus.level > 1 ? 'seviye' : 'bas';
     if (step === 'sayi') { this.exam = Exams.target(); this.size = YdsTab.plan0.auto ? 0 : YdsTab.packSize; }
     this.go(step);
   }
@@ -1010,8 +1009,11 @@ class YdsSetupPage extends YolPage {
     this.show({ art: Art.shore(), back: false, title: 'Nasıl çalışmak istersiniz?', body: `${this.choices([['gun', 'Sınava hazırlanıyorum', 'Sınavınızı seçin, günlük planınız hazır gelsin'], ['durak', 'Kendi hızımda', 'Tarih yok, durak durak ilerleyin']], this.mode)}
       <p class="soluk">Kararınızı sonradan Ben bölümünden değiştirebilirsiniz.${this.fresh ? '' : ' Öğrendiğiniz kelimeler aynen kalır.'}</p>${Welcome.mailed ? '<p class="soluk">E-postanıza doğrulama bağlantısı gönderdik. Uygun olduğunuzda onaylayın.</p>' : ''}`, foot: this.main('soru', 'Devam') });
   }
-  nereden() {
-    this.show({ art: Art.shore(), title: 'Nereden başlayalım?', body: this.choices([['bas', 'En baştan', 'İngilizcem az ya da hiç yok'], ['seviye', 'Seviyeme göre', '7 kısa metin okuyun, bildiğiniz kelimelerle vakit kaybetmeyin']], this.from), foot: this.main('nereden', 'Devam') });
+  // Ben → Seviyem: kişi kendisi seçer, isteyen sorularla ölçer
+  duzey() {
+    this.pickLevel = this.pickLevel || YdsTab.level;
+    this.show({ art: Art.shore(), title: 'Hangi düzeydesiniz?', body: `${this.choices(Welcome.LEVELS.map(([t, s], i) => [String(i + 1), t, s]), String(this.pickLevel))}
+      <button type="button" class="hs-item" data-do="olc"><span class="hs-t"><b>Sorularla ölçmek istiyorum</b></span>${CHEV}</button>`, foot: this.main('duzey', 'Kaydet') });
   }
   sinav() {
     const day = Exams.day(), all = Exams.open(day).filter(x => between(day, x.sinav) > 0), list = this.more ? all : all.slice(0, 5), t = Store.get('s:sinav');
@@ -1030,7 +1032,7 @@ class YdsSetupPage extends YolPage {
     const row = (a, b) => `<p class="ys-satir"><span>${a}</span><b>${b}</b></p>`;
     this.c = c;
     this.show({ art: Art.shore(), over: `${when}'${Exams.suffix(this.exam.sinav)}`, title: `${num(c.left)} gün var`, body: c.days ? `<p class="soluk ys-kucuk">Size düşen</p><p class="ys-dev"><b>${c.per}</b> kelime, ${this.off.length ? `haftada ${7 - this.off.length} gün` : 'her gün'}</p>
-        <p>${!c.rest ? 'Sınav kelimelerinin hepsini öğrendiniz.' : c.short ? `Bu sürede bütün kelimeler yetişmez. ${c.past ? 'Sınavda en çok çıkan' : 'En sık kullanılan'} ${num(c.total)} kelimeyi seçtik.` : `${c.past ? 'Çıkmış sınavlardaki kalan' : 'Listedeki kalan'} ${num(c.rest)} kelime ${num(c.used)} güne bölündü.`}</p>
+        <p>${!c.rest ? 'Sınav kelimelerinin hepsini öğrendiniz.' : c.short ? `Bu sürede bütün kelimeler yetişmez. ${c.past ? 'Sınavda en çok çıkanlarla' : 'En sık kullanılanlarla'} başlıyoruz.` : `${c.past ? 'Çıkmış sınavlardaki kelimeler' : 'Kelimeler'} ${num(c.used)} güne bölündü.`}</p>
         ${row('Yeni kelimeler', c.used > 1 ? `1. - ${num(c.used)}. gün` : '1. gün')}${row('Yalnızca tekrar', `Son ${FINAL_DAYS} gün`)}
         <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b></span>${CHEV}</button>
         ${keep ? `<button type="button" class="hs-item" data-do="keep"><span class="hs-t"><b>Şu anki düzenim kalsın</b><small>Günde ${now} kelime</small></span>${CHEV}</button>` : ''}`
@@ -1039,7 +1041,7 @@ class YdsSetupPage extends YolPage {
   sayi() {
     const best = YdsTab.calc(this.exam.sinav, this.off).per, list = [...new Set([30, 50, 75, 100, best])].sort((a, b) => a - b), order = [1, 2, 3, 4, 5, 6, 0], n = this.size || best, c = YdsTab.calc(this.exam.sinav, this.off, n);
     this.show({ art: Art.shore(), title: 'Günde kaç kelime?', body: `<div class="ys-sayi" role="radiogroup" aria-label="Günde kaç kelime?">${list.map(k => `<button type="button" role="radio" data-do="size" data-tap-free data-id="${k}" aria-checked="${k === n}">${k}</button>`).join('')}</div>
-      <p>${c.short ? `Bu hızla sınava kadar ${num(c.total)} kelime yetişir.` : `Bu hızla kalan ${num(c.rest)} kelime ${num(c.used)} günde biter.`}${n === best ? '' : ` Önerilen: ${best}.`}</p>
+      <p>${c.short ? 'Bu hızla sınava kadar bütün kelimeler yetişmez.' : `Bu hızla kelimeler ${num(c.used)} günde biter.`}${n === best ? '' : ` Önerilen: ${best}.`}</p>
       <h2>Hangi günler çalışırsınız?</h2><div class="ys-gunler">${order.map(d => `<button type="button" data-do="wd" data-tap-free data-id="${d}" aria-pressed="${!this.off.includes(d)}">${WEEK[d]}</button>`).join('')}</div>
       <p class="soluk">Seçmediğiniz günler dinlenme günüdür. ${this.fresh ? '' : `Yeni sayı ${YdsTab.dayStats(YdsTab.cur).begun ? 'sıradaki' : 'bu'} günden başlar.`}</p>`, foot: this.main('sayi', 'Kaydet') });
   }
@@ -1049,15 +1051,21 @@ class YdsSetupPage extends YolPage {
       <p class="soluk">${STOPS.some(x => x[0] === now) ? '' : `Şu an ${now} kelime. `}Bir durağı bir günde bitirmek zorunda değilsiniz.${YdsTab.dayStats(YdsTab.cur).begun ? ' Yeni sayı sıradaki duraktan başlar.' : ''}</p>`, foot: this.main('boy', 'Kaydet') });
   }
 
+  // Yeni üye düzeyini susamurunun sayfasında seçer. Düzen seçimle birlikte yazılır: yarıda kapanırsa sonraki açılışta yeniden sorulur
+  welcome() {
+    closeGame();
+    Welcome.begin(Store.uid, { onPick: () => YdsTab.choose('durak', { size: 50 }), onBack: () => YdsTab.page('yds-giris', { step: 'soru' }) });
+  }
   done(text) { closeGame(); if (text) showToast(text, 'success'); HomeScreen.render(); }
   act(a, b) {
     const id = b.dataset.id;
-    if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.from = id; this.mark(id); }
-    else if (a === 'soru') { if (this.mode === 'gun') this.go('sinav'); else if (this.fresh) this.go('nereden'); else { YdsTab.choose('durak'); this.done(); } }
-    else if (a === 'nereden') {
-      YdsTab.choose('durak', { size: 50 });
-      if (this.from === 'seviye') { closeGame(); Welcome.begin(Store.uid); } else this.done();
+    if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.pickLevel = Number(id); this.mark(id); }
+    else if (a === 'soru') { if (this.mode === 'gun') this.go('sinav'); else if (this.fresh) this.welcome(); else { YdsTab.choose('durak'); this.done(); } }
+    else if (a === 'duzey') {
+      if (!this.pickLevel) { closeGame(); return; }
+      if (this.pickLevel !== YdsTab.level) { Welcome.setLevel(Store.uid, this.pickLevel); Store.set('s:seviye', { lv: this.pickLevel, of: this.pickLevel }); Store.push(); this.done('Seviyeniz kaydedildi.'); } else this.done();
     }
+    else if (a === 'olc') { closeGame(); launchGame('level-test'); }
     else if (a === 'more') { this.more = true; this.sinav(); }
     else if (a === 'exam') { this.exam = Exams.open().find(x => x.id === id); this.size = 0; this.go('plan'); }
     else if (a === 'num') this.go('sayi');

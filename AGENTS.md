@@ -158,7 +158,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Pul renkleri ve resimleri sıraya bağlı süstür, kelimeyle ilgisi yoktur, cevabı ele vermez. Doğruda pul hemen zarfa yapışır ve ✓ damgası alır (`_stick`; bekletici hareket YOK, 1 sn sonra kendiliğinden ilerler); zarf ve pullar yerinden oynamaz.
   Yazısı zarftaki yere sığmayan pul resimli yapışır, anlam listede kalır. Yanlış = üstü çizilir + ✗, sonra zarfta doğru pul (anlamların tamamı), cümle ve "Seçtiğiniz pul". Tur sonu "Pul albümünüz": kaçanlar kesik çizgili boş yer. Kırmızı/yeşil doğru-yanlış rengi, 3D, ses yok.
   Şıklar `.mq-opt`; `.game-option-btn` KULLANMAYIN (eski kırmızı/yeşil stilleri bulaşır).
-- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru, kaç kelime arasından sorulduğu (sonuçta küçük havuzda kalan kelime sayısı); `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
+- Önce ayar ekranı (`renderSetup` → `start()`): mod (`FlashcardSettings.MODES`, `levelOf`), yön, 10/15/25/60 soru; `QuizSettings` (`mc_quiz_settings_v1`). Klavye ayarı yalnızca
   fareli cihazda görünür. Modda kelime yoksa düğmesi kapalıdır, "Rastgele" kullanılır.
 - `seenSessionWordIds` ile görülmüş kelimeler atlanır ("Yeni test" = 0 kesişim); havuz bitince döngü baştan başlar, test tamamlanır.
 - Soru YALNIZCA `_ensureQuestion()` ile üretilir; yıldız şıkları karıştırmaz. Çeldiriciler `pickDistractorWords()`.
@@ -228,11 +228,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Ana Menü ve Atölye (`yds/yds.js`, çizimler `yds/cizim.js`, `.yol-*`, `.yds-*`, `.raf`)
 
 - Beş bölüm: **Ana Menü / Atölye / Sözlük / İstatistik / Ben** (`data-page`: `bugun`, `yds`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ, iç kimlikler değişmez). Eski Oyunlar bölümü, Kolaydan Zora, havuz filtreleri ve "Hangi kelimelerle?" paneli kaldırıldı.
+- **Toplam kelime sayısı kullanıcıya YAZILMAZ (kullanıcı kararı: 11.000 göz korkutur):** listenin toplamı, kalan ya da hiç bakılmamış kelime sayısı hiçbir ekranda yazmaz. Yerine günün payı ("30 / 50"), gün sayısı ve öğrenilen kelime yazılır. Plan sınava yetişmiyorsa bu, sayı vermeden söylenir. Yönetim paneli dışındadır.
 - **Çalışma düzeni** (`s:duzen`; Ben → Çalışma düzenim): `gun` = sınava göre gün gün, `durak` = tarihsiz, durak durak. Kelimeler, öğrenilenler ve bulunulan yer düzen değişince KAYBOLMAZ. İkisi aynı koddur; adlar `MODES`'tadır.
 - **Bölümler** `s:bolum` = `[[ilk kelimenin yeri, boy], …]` (30-100). `id(no)` kilit ve sonuç kayıtlarının adıdır: yüzlük gün eski numarasıyla, ötekiler `başlangıç-bitiş` ile. Boy değişince yalnızca başlanmamış bölümler yeniden bölünür (`resize`).
 - **Plan** (`calc`, `choose`, `replan`): kalan çıkmış sınav kelimeleri / sınavdan 7 gün öncesine kadarki çalışma günleri, 5'in katına yukarı, 30-100 arası. Önerileni kullananda günde bir kez kalan güne göre yeniden hesaplanır; kendi sayısını seçende (`auto:false`) dokunulmaz.
   Sınav `yds/takvim.json`'dan ya da elle tarih. O dosyadaki `rol` ve `not` hesap sahibinin kişisel notudur, EKRANDA GÖSTERİLMEZ. Son 7 gün yalnızca tekrar (`finalWeek`). Kaçan gün suçlanmaz, borç yazılmaz.
-- **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye "Kendi hızımda" derse "Nereden başlayalım?" (En baştan / Seviyeme göre → `Welcome.begin`). Eski kullanıcıya "Şu anki düzenim kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
+- **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye "Kendi hızımda" derse düzeyini seçer (`Welcome.begin`). Eski kullanıcıya "Şu anki düzenim kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
 - **Ana Menü** (`home`): büyük çizim (gün: günbatımı + deniz feneri; durak: gündüz + adalar), tek sarı düğme (`#hs-start`), en çok iki satır iş. **Atölye** (`render`): ‹ N ›, çubuk, parça sayısı, tek sarı düğme; "Pekiştirin" rafı (beş oyun), "Sınava hazırlanın" rafı (Quiz, Deneme, Paragraf). İkisi de sırayı `now()`'dan okur.
   Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
 - **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`).
@@ -293,7 +294,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
-- Kullanıcının seviyesini ölçer; yalnızca Ben → "Seviyem" (`#level-test-btn`) açar.
+- Kullanıcının seviyesini ölçer; Ben → "Seviyem" → "Sorularla ölçmek istiyorum" açar (karşılamada önerilmez). Listenin kelime sayısı yazılmaz.
 - Ekranlar: giriş (üç kısa satır, "Başla") → soru (soru sayısı değişken: çubuk + "12. soru", toplam yazılmaz; "Bilmiyorum" şıklardan ayrı `.lt-idk`; cevapta doğrusu dolar, 0,7 / 1,4 sn sonra ilerler) →
   sonuç (seviye, tek cümle, seviye oranları `.ls-level`, bilinmeyenler; hiç doğru yoksa oran satırları GÖSTERİLMEZ). Kaydedilemezse `.ls-warn` + "Şimdi dene". Test: `tests/oyunlar/seviyemi-bul.js`, `seviyemi-bul-gorunum.js`.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
@@ -306,21 +307,19 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Karşılama (`Welcome`, `#welcome-view`, `.wl-*`)
 
-- Giriş sorusunda "Kendi hızımda" → "Seviyeme göre" seçilince açılır (`Welcome.begin`): "rahatça anladığınız en zor cümle" (5 cümle) → 7 kısa metin → "Başlangıç noktanız: Seviye N" → Ana Menü. Yüzde, kelime sayısı, doğru/yanlış YAZILMAZ. Yarıda kapanırsa sonraki açılışta `Welcome.offer` sürdürür.
-- **Üslup: kibar "siz"** (kullanıcı kararı: misafir karşılar gibi; "Günde ne kadar vaktin var?" sorgu gibi bulundu). Kişiye seviyesini ya da nasıl hissettiğini SORMAYIN: seviye ölçmez, kullanıcı reddetti.
-- `Placement`: 30 özgün İngilizce metin (5 düzey x anlam/kelime/boşluk), 3 şık + "Emin değilim" (hata sayılmaz, aşağı indirir). Beyan yalnızca başlangıçtır; arada kalınca alttaki seviye. Simülasyon: gereğinden yükseğe koyma ~%7
-  (yalnız beyanla %36); `sim.js` `.claude/planlar/yerlestirme/` içinde, olasılıkları ya da `N`'yi değiştirirseniz yeniden ölçün. Kesin ölçüm isteyen Ben → Seviyemi Bul'u kullanır (`LevelTestGame`, ayrıdır).
-- Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz (çift dokunuş). Yarıda kapanınca kaldığı metinden sürer; "Geri" cevabı siler, aynı metni gösterir.
-- `fresh_account` (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) yalnızca yarım kalan ölçümü sürdürmek içindir. En az 40 kelime ister; yönetici görmez.
-- Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, pick, time, level, answers, lessons, asked}`. `history`'ye dokunmaz.
+- **Soru sorulmaz, kişi düzeyini kendisi seçer (kullanıcı kararı):** "Kendi hızımda" → `Welcome.begin` → "Merhaba! Nereden başlayalım?" (`LEVELS`, beş düzey, Türkçe açıklama) → "Orta düzeyden başlıyoruz" → Ana Menü. Metinli yerleştirme (`Placement`) KALDIRILDI, geri EKLENMEZ. İngilizce cümle, sayı, yüzde, "Seviye N" yazılmaz.
+- Yanlış seçim pahalı değildir: o düzeydeki kelimeler tek soruyla yoklanır, bilinmeyenin kartı gelir, durak sonunda düzey bir basamak kayar (`YdsTab.shift`).
+- Düzen (`s:duzen`) seçimle birlikte yazılır: seçmeden kapanırsa sonraki açılışta baştan sorulur; ayrı durum kaydı ve sunucuda yeni hesap sorgusu yoktur. En az 40 kelime ister; yönetici görmez.
+- Seviye `LessonQueue` ile gider (`Welcome.setLevel`; bağlantı yoksa bekler), kelime ilerlemesi yazılmaz. Sonradan: Ben → Seviyem (`YdsSetupPage.duzey`), orada "Sorularla ölçmek istiyorum" Seviyemi Bul'u açar.
+- Üslup: kibar "siz". Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz. `history`'ye dokunmaz.
 - Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
-  **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Oyun, Ana Menü, Atölye, bildirim ya da boş ekrana EKLEMEYİN.
-  Test sorularında duruşu hep aynıdır (`sakin`), cevaba tepki vermez. SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
-- Testlerde `sunucu.js` `fresh_account`'u yanıttan çıkarır; açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
+  **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada selam verir, düzey seçilince vedalaşır. Oyun, Ana Menü, Atölye, bildirim ya da boş ekrana EKLEMEYİN.
+  SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
+- Testlerde açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
 
 ## İstatistik (`StudyDays`, `HomeScreen.renderStats`)
 
-- Susamuru + haftanın tek cümlelik özeti (`weekText`), son 7 günün cevap çubukları, üç sayı (çalışılan gün / yeni / ilerleyen), aşamalar (ad + tek satır açıklama, `WordProgress.STAGE_NOTES`), önümüzdeki 7 günün tekrarları. Üslup kibar "siz".
+- Susamuru + haftanın tek cümlelik özeti (`weekText`), son 7 günün cevap çubukları, aşamalar ("Yeni" yazılmaz) (ad + tek satır açıklama, `WordProgress.STAGE_NOTES`), önümüzdeki 7 günün tekrarları. Üslup kibar "siz".
 - Az çalışılan ya da boş hafta SUÇLANMAZ ("0 gün çalıştınız" yazılmaz); gün serisi (streak), rozet, bildirim YOK. Kayıt bu bölümle başladı: geçmiş tahmin edilmez.
 - Kayıt tek yerde: `WordProgress.record` → `StudyDays.add` (cevap, ilk görülme, aşama atlama; ilk görülme "ilerleyen" sayılmaz). Cihazda `study_days_v1_<uid>` = `{mine, others}`, cihaz kimliği `study_device_v1` (rastgele).
 - Sunucu: `study_days (user_id, day, device)`; `POST /api/words {action:'progress', days}` satırı en büyük değerle günceller (tekrar gönderim iki kez saymaz), `GET /api/words` ve `?progress=1` `days` döner

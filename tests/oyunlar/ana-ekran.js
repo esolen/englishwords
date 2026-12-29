@@ -82,12 +82,12 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await p.click('[data-list="zorlu"]'); await p.screenshot({path:OUT+'ana-kelimeler.png'});
 
   // ben
-  await nav('ben'); ok(await t('header-username-display')==='ayse'&&await t('hs-level')==='Seviyem: henüz ölçülmedi'&&await t('hs-level-sub')==='Seviyemi bul','ad ve seviye');
+  await nav('ben'); ok(await t('header-username-display')==='ayse'&&await t('hs-level')==='Seviyem: henüz seçilmedi'&&await t('hs-level-sub')==='Seç ya da ölç','ad ve seviye');
   await nav('istatistik'); const beklenen=await G(()=>WordProgress.week(uniqueWords(WordStore.getWords())));
   ok(await G(b=>[...document.querySelectorAll('#hs-week .hs-week>div span')].map(x=>+x.textContent).join()===b.join()&&b[0]>=18,beklenen),'7 gün çubukları İstatistik\'te',beklenen);
-  ok(await G(()=>{const s=WordProgress.summary(WordStore.getAllWords()).stages; return [...document.querySelectorAll('#hs-stages strong')].map(x=>+x.textContent.replace(/\./g,'')).join()===s.join();}),'aşama sayıları'); await nav('ben');
-  ok(await G(()=>!document.querySelector('.admin-panel-btn').getClientRects().length),'yönetim düğmesi normal kullanıcıda yok'); await G(()=>LevelFocus.update(2,true)); await G(()=>HomeScreen.render()); ok(await t('hs-level')==='Seviyem: 2'&&await t('hs-level-sub')==='Seviyemi yeniden ölç','seviye bilinince'); await p.screenshot({path:OUT+'ana-ben.png'});
-  await p.click('#level-test-btn'); ok(await oyun()==='LevelTestGame','Ben\'deki satır seviye testini açar'); await kapat();
+  ok(await G(()=>{const s=WordProgress.summary(WordStore.getAllWords()).stages; return [...document.querySelectorAll('#hs-stages strong')].map(x=>+x.textContent.replace(/\./g,'')).join()===s.slice(1).join();}),'aşama sayıları'); await nav('ben');
+  ok(await G(()=>!document.querySelector('.admin-panel-btn').getClientRects().length),'yönetim düğmesi normal kullanıcıda yok'); await G(()=>LevelFocus.update(2,true)); await G(()=>HomeScreen.render()); ok(await t('hs-level')==='Seviyem: 2'&&await t('hs-level-sub')==='Değiştir ya da yeniden ölç','seviye bilinince'); await p.screenshot({path:OUT+'ana-ben.png'});
+  await p.click('#level-test-btn'); ok(await oyun()==='YdsSetupPage','Ben\'deki satır düzey seçimini açar'); await kapat();
 
   // yerleşim: taşma yok, dokunma alanları yeterli, son satır menünün altında kalmaz; son tur %200 yazı
   const olc=()=>G(()=>{const n=document.getElementById('app-nav').getBoundingClientRect(), dar=n.width>300, sayfa=document.querySelector('.hs-page:not([hidden])'), son=[...sayfa.querySelectorAll('button, select, input, li, .hs-row')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');

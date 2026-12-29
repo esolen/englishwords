@@ -28,7 +28,7 @@ const routes={'/api/words':'api/words.js','/api/auth/login':'api/auth/login.js',
       const f=routes[u.pathname]; if(!f){res.statusCode=404;return res.end('{}');}
       let raw='';req.setEncoding('utf8');req.on('data',c=>raw+=c);req.on('end',async()=>{
         req.query=Object.fromEntries(u.searchParams); try{req.body=raw?JSON.parse(raw):{};}catch(e){req.body=raw;}
-        res.status=(c)=>{res.statusCode=c;return res;}; res.json=(o)=>{if(!KARSILAMA&&o&&o.fresh_account!==undefined){o={...o};delete o.fresh_account;}if(!KARSILAMA&&u.searchParams.get('yds')==='1'&&o&&o.items&&!o.items.some(x=>x[0]==='s:duzen'))o={...o,items:[...o.items,['s:duzen',o.items.some(x=>x[0]==='s:gun')||GUN?'gun':'durak',1]]};res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));return res;};
+        res.status=(c)=>{res.statusCode=c;return res;}; res.json=(o)=>{if(!KARSILAMA&&u.searchParams.get('yds')==='1'&&o&&o.items&&!o.items.some(x=>x[0]==='s:duzen'))o={...o,items:[...o.items,['s:duzen',o.items.some(x=>x[0]==='s:gun')||GUN?'gun':'durak',1]]};res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));return res;};
         try{await require(R+f)(req,res);}catch(e){console.error(e);res.statusCode=500;res.end('{}');}
       });return;
     }

@@ -76,26 +76,17 @@ module.exports = async function handler(req, res) {
       try { await backfillYdsLevels(pool, { userId, force: false, maxRows: 400 }); } catch (e) { console.warn('YDS enrichment skipped:', e && e.message); return list; }
       return fetchVisibleWords(pool, userId, { order: 'DESC' });
     };
-    const [rows, libraryId, progress, lesson, freshRow, wrongWords, studyList, days] = await Promise.all([
+    const [rows, libraryId, progress, lesson, wrongWords, studyList, days] = await Promise.all([
       visible(),
       getLibraryOwnerId(pool),
       safe(fetchProgress(pool, userId), 'Progress fetch'),
       safe(pool.query('SELECT level_number, level_set FROM lesson_progress WHERE user_id = $1', [userId]), 'Lesson level'),   // "Kolaydan Zora" rozeti
-      // Hiçbir iz bırakmamış hesap: karşılama ekranı bir kez yalnızca buna açılır. Emin olunamazsa açılmaz.
-      safe(pool.query(`SELECT NOT (
-          EXISTS (SELECT 1 FROM word_progress WHERE user_id = $1)
-          OR EXISTS (SELECT 1 FROM user_statistics WHERE user_id = $1)
-          OR EXISTS (SELECT 1 FROM user_study_list WHERE user_id = $1)
-          OR EXISTS (SELECT 1 FROM user_words WHERE user_id = $1)
-          OR EXISTS (SELECT 1 FROM lesson_progress WHERE user_id = $1 AND (level_set OR level_number > 1 OR completed_word_ids::text ~ '[[][ ]*["0-9]'))
-        ) AS fresh`, [userId]), 'Fresh account check'),
       safe(fetchWrongWords(pool, userId), 'Wrong words'),       // ayrı istek olmasın: ayrı uçlar ayrı ayrı uyanır
       safe(fetchStudyList(pool, userId), 'Study list'),
       safe(fetchStudyDays(pool, userId), 'Study days')
     ]);
     const lr = lesson && lesson.rows[0];
     const lessonLevel = (lr && lr.level_number) || 1, levelReady = !!lr && (lr.level_set === true || lessonLevel > 1);
-    const fresh = !!freshRow && freshRow.rows[0].fresh === true;
 
     const toWord = (r) => ({
       id: r.id,
@@ -132,7 +123,6 @@ module.exports = async function handler(req, res) {
       library: hash && { hash, same, own: libraryId === userId },
       lesson_level: lessonLevel,
       level_ready: levelReady,      // seviye biliniyor: test çözülmüş ya da 2. seviyeye ulaşılmış
-      fresh_account: fresh,
       days,
       progress
     });
