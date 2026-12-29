@@ -138,6 +138,7 @@ const YdsTab = {
   order: null,       // özet → { band, i } (sira.json)
   ready: false,
   exams: [],
+  textKeys: new WeakMap(),
   texts: null,       // metinler (paragraf.json)
   words: [], all: [], byKey: new Map(), packs: [], builtFrom: null, builtList: null,
 
@@ -276,10 +277,13 @@ const YdsTab = {
   },
   // Metindeki kelimelerin listedeki yazılışları
   keysIn(text) {
+    const known = this.textKeys.get(text);   // liste her yenilendiğinde bütün metinler yeniden taranmasın; metin dosyası değişirse nesneler de değişir
+    if (known) return known;
     const s = new Set(), low = text.p.flat().map(x => x[0]).join(' ').toLowerCase(), { f } = this.texts;
     (low.match(/[a-z]+/g) || []).forEach(k => this.lemmas(k).forEach(x => s.add(x)));
     this.phrases = this.phrases || Object.keys(f).filter(k => k.includes(' '));
     this.phrases.forEach(k => { if (low.includes(k)) s.add(String([].concat(f[k])[0]).toLowerCase()); });
+    this.textKeys.set(text, s);
     return s;
   },
   // "studies" → study, "carried" → carry … Önce elle yazılmış tablo, sonra düzenli ekler

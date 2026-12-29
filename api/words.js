@@ -64,7 +64,7 @@ module.exports = async function handler(req, res) {
 
     // Kelimeye özel cümleler (ayrı istek: kelime listesiyle birlikte yanıt çok büyür)
     if (req.query && req.query.sentences) {
-      return res.status(200).json({ success: true, sentences: await fetchSentences(pool, userId) });
+      return res.status(200).json({ success: true, ...await fetchSentences(pool, userId, String(req.query.h || '')) });
     }
 
     // Sorgular birbirini beklemez (açılış süresi). null = okunamadı, boş liste DÖNMEYİN: istemci "hepsi yeni / hiç yok" sanır.

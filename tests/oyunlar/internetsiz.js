@@ -91,7 +91,8 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   ok(true,'ana ekrana dönünce taze liste gelir');
 
   // 7. Çıkış kopyayı siler, hesaplar karışmaz
-  await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid));
+  const cumle=()=>G(p,async u=>!!await OfflineCopy.sentences(u),uid); await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[]}),uid); const vardi=await cumle();
+  await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid)); ok(vardi&&!(await cumle()),'çıkışta cümle kopyası da silinir');
   await login(p,'zeki'); await ready(p); const zid=await G(p,()=>AuthStore.user.id); await p.waitForTimeout(500);
   net.on=false; await reload(p); await ready(p);
   ok(await G(p,()=>WordStore.words.some(w=>w.en==='zekionly')&&!WordStore.words.some(w=>w.en==='zzyeni')&&!WordStore.studyList.size&&!WordProgress.map.size)&&!(await copy(p,uid)),'ikinci hesap yalnızca kendi verisini görür');

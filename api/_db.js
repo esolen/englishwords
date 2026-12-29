@@ -457,10 +457,14 @@ async function fetchStudyList(pool, userId) {
 }
 
 // Kütüphanenin ve kullanıcının kendi kelimelerine yazılı cümleler: [[english, [cümle, çeviri, çeldiriciler, cevap]]]
-async function fetchSentences(pool, userId) {
+// known = cihazdaki kopyanın özeti: aynıysa birkaç MB ne veritabanından okunur ne de gönderilir (same)
+async function fetchSentences(pool, userId, known = '') {
   const libraryId = await getLibraryOwnerId(pool);
+  const h = await pool.query("SELECT md5(COALESCE(string_agg(md5(english || '|' || sentence::text), '' ORDER BY id), '')) AS hash FROM user_words WHERE (user_id = $1 OR user_id = $2) AND sentence IS NOT NULL", [userId, libraryId || userId]);
+  const hash = h.rows[0].hash;
+  if (known && known === hash) return { hash, same: true };
   const r = await pool.query('SELECT english, sentence FROM user_words WHERE (user_id = $1 OR user_id = $2) AND sentence IS NOT NULL', [userId, libraryId || userId]);
-  return r.rows.map(x => [x.english, x.sentence]);
+  return { hash, sentences: r.rows.map(x => [x.english, x.sentence]) };
 }
 
 // ---------------------------------------------------------------------------

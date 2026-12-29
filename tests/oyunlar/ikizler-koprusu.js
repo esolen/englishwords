@@ -18,6 +18,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await post('register',{username:'bora',password:'Bora12345',email:'b@x.com'});
   await post('register',{username:'bora',password:'Bora12345',email:'b@x.com'});
   let p=await page(b,{viewport:{width:1100,height:900},serviceWorkers:'block'}); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000); p.setDefaultTimeout(9000); const G=(f,a)=>p.evaluate(f,a);
+  // find'daki ucuz ön eleme (baş ve son harfi ayrı) hiçbir ikizi kaçırmaz
+  ok(await G(()=>{const ks=[...new Set(WordStore.getWords().map(w=>normEn(w.en)).filter(k=>/^[a-z]{4,}$/.test(k)))].slice(0,900); let n=0; for(const a of ks) for(const b of ks) if(a<b&&a[0]!==b[0]&&a[a.length-1]!==b[b.length-1]&&TwinPairs.likeness(a,b)) n++; return ks.length>50&&n===0;}),'ön eleme ikiz kaçırmaz');
   let r=await G(()=>{const L=(a,b)=>TwinPairs.likeness(a,b)>0; return {evet:[['affect','effect'],['principal','principle'],['quite','quiet'],['desert','dessert'],['contact','contrast']].filter(x=>!L(...x)),hayir:[['abandon','abandoned'],['conclusion','conclusive'],['favour','favor'],['analyse','analyze'],['table','window'],['cat','car'],['same','same'],['loose','lose']].filter(x=>L(...x))};});
   ok(!r.evet.length&&!r.hayir.length,'ikiz tanımı: yazımı yakın evet; aynı kökün ekli hâli, İngiliz/Amerikan yazımı, kısa kelime hayır',r);
   r=await G(()=>{const w=(en,tr,synonyms=[])=>({id:en,en,tr,synonyms}),C=(a,b)=>TwinPairs.clash(a,b); return [C(w('affect','etkilemek'),w('effect','etki, sonuç')),C(w('a','bir, iki'),w('b','üç; iki')),C(w('a','bir',['b']),w('b','iki')),C(w('a','elektrik akımı'),w('b','hava akımı')),C(w('a','teslim etmek'),w('b','kabul etmek')),C(w('a',''),w('b','x'))];});

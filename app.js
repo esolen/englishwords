@@ -955,10 +955,18 @@ const OfflineCopy = {
     try { if (done) localStorage.setItem(this.HASH, hash); } catch (e) { /* yalnızca hız */ }
   },
 
+  // Kelimelere yazılı cümleler { hash, sentences } (hesaba özeldir, çıkışta silinir)
+  async sentences(uid) {
+    const out = await this._run('readonly', (tx, o) => { const r = tx.objectStore('kopya').get('cumle:' + uid); r.onsuccess = () => { o.v = r.result; }; });
+    return (out && out.v) || null;
+  },
+  saveSentences(uid, v) { return this._run('readwrite', (tx) => { if (this._alive(uid)) tx.objectStore('kopya').put(v, 'cumle:' + uid); }); },
+
   remove(uid) {
     if (!uid) return Promise.resolve();
     return this._run('readwrite', (tx) => {
       tx.objectStore('kopya').delete(String(uid));
+      tx.objectStore('kopya').delete('cumle:' + uid);
       tx.objectStore('harita').delete(String(uid));
       tx.objectStore('ek').delete(this._range(uid));
     });
@@ -4868,11 +4876,11 @@ const SentenceBank = {
     if (this.map && !this.partial) return Promise.resolve(this.map);
     if (!this.loading) {
       // Kelimeye veritabanında yazılı cümle varsa dosyadakinin önüne geçer (anlamı o kelimeye göredir)
-      const own = AuthStore.user ? apiFetch('/api/words?sentences=1').then(r => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
+      const own = AuthStore.user ? this._own(AuthStore.user.id) : Promise.resolve(null);
       this.loading = Promise.all([fetch('sentences.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }), own])
         .then(([j, d]) => {
           const map = new Map(Object.entries(j));
-          this.partial = !!AuthStore.user && !(d && d.sentences);
+          this.partial = !!AuthStore.user && !(d && d.sentences && !d.old);
           ((d && d.sentences) || []).forEach(([en, s]) => map.set(this._key({ en }), [s]));
           this.map = map; this.loading = null;
           return map;
@@ -4880,6 +4888,16 @@ const SentenceBank = {
         .catch(e => { console.warn('Cümleler yüklenemedi:', e); this.loading = null; return new Map(); });
     }
     return this.loading;
+  },
+  // Cihazda kopyası varsa yalnızca özeti gider; değişmediyse cümleler yeniden inmez. Sunucuya ulaşılamazsa kopya kullanılır (old).
+  async _own(uid) {
+    const copy = await OfflineCopy.sentences(uid);
+    try {
+      const r = await apiFetch('/api/words?sentences=1' + (copy ? '&h=' + copy.hash : '')), d = r.ok ? await r.json() : null;
+      if (d && d.same && copy) return copy;
+      if (d && d.sentences) { if (d.hash) OfflineCopy.saveSentences(uid, { hash: d.hash, sentences: d.sentences }); return d; }
+    } catch (e) { /* internet yok */ }
+    return copy && { ...copy, old: true };
   },
   // "access (to)" ile "access to" aynı girdidir; parantezin içi ATILMAZ ("aim (at)" ≠ "aim")
   _key(word) { return String((word && word.en) || '').trim().toLowerCase().replace(/\s+/g, ' '); },
@@ -5760,9 +5778,10 @@ const TwinPairs = {
   likeness(a, b) {
     const m = Math.min(a.length, b.length);
     if (a === b || m < 4 || a.startsWith(b) || b.startsWith(a)) return 0;
+    const [p, s] = this.edges(a, b);
+    if (p + s < m - 2 && (p + s) / m < 0.7) return 0;   // aşağıdaki koşullardan hiçbiri tutmaz: harf farkı boşuna hesaplanmasın
     const d = this.distance(a, b);
     if (d > 2) return 0;
-    const [p, s] = this.edges(a, b);
     if (d === 1 && m < 5 && !(a.length === b.length && [...a].sort().join('') === [...b].sort().join(''))) return 0;
     if (d === 2 && (m < 7 || !p || (p + s) / m < 0.7)) return 0;
     if (p >= 4 && this.SUFFIX.has(a.slice(p)) && this.SUFFIX.has(b.slice(p))) return 0;
@@ -5808,7 +5827,7 @@ const TwinPairs = {
       if (!/^[a-z]{4,}$/.test(k)) return;
       let mask = 0;
       for (const ch of k) mask |= 1 << (ch.charCodeAt(0) - 97);
-      const x = { w, k, mask, seen: seen(w) };
+      const x = { w, k, mask, seen: seen(w), a: k[0], z: k[k.length - 1] };
       if (byLen.has(k.length)) byLen.get(k.length).push(x); else byLen.set(k.length, [x]);
     });
     const bits = (v) => { let c = 0; while (v) { v &= v - 1; c++; } return c; };
@@ -5817,7 +5836,8 @@ const TwinPairs = {
         const others = byLen.get(len + d) || [];
         for (let i = d ? 0 : xi + 1; i < others.length; i++) {
           const y = others[i];
-          if ((!x.seen && !y.seen) || bits(x.mask ^ y.mask) > 4) continue;
+          // Baş ve son harfi ayrı olan çift hiçbir zaman ikiz değildir (likeness): on binlerce kelimede en ucuz eleme
+          if ((!x.seen && !y.seen) || (x.a !== y.a && x.z !== y.z) || bits(x.mask ^ y.mask) > 4) continue;
           const like = this.likeness(x.k, y.k);
           if (like) found.push({ a: x.w, b: y.w, tier: x.seen && y.seen ? 1 : 2, rank: like * 0.5 + need(x.w) + need(y.w) + Math.random() });
         }
