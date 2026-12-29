@@ -43,6 +43,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{launchGame('level-test');g().startTest();}); await G(()=>solve([1,1,1,.4,0])); ok(await G(()=>/Başlangıç noktanız/.test(txt())&&!performance.getEntriesByType('resource').some(e=>/three/.test(e.name))&&!document.querySelector('#game-stage canvas')),'sonuca kadar 3D yüklenmez');
   await p.waitForTimeout(450); await p.click('#lt-home'); ok(await G(()=>!currentGameInstance),'Bitir oyunu kapatır');
   await G(()=>{launchGame('level-test');g().startTest();}); await G(()=>solve([0,0,0,0,0])); ok(await G(()=>g().found.level===1&&!document.querySelector('#game-stage .ls-levels')&&!/%/.test(txt())&&/en kolay kelimelerden başlıyoruz/.test(txt())&&document.querySelectorAll('.lt-missed .mq-miss').length===g().log.length),'hiç bilmeyen: yüzde yok, sıcak cümle, kelimeler anlamlarıyla'); await G(()=>closeGame());
+  await G(()=>{launchGame('level-test');g().startTest();}); await G(()=>solve([1,1,1,0,0])); ok(await G(()=>{const a=document.querySelector('.ls-level.on .ls-name').getBoundingClientRect(),b=document.querySelector('.ls-level.on .ls-count').getBoundingClientRect(); return b.left>=a.right-1&&Math.abs((a.top+a.bottom)-(b.top+b.bottom))<6;}),'sonuçta seçili seviyenin yüzdesi adıyla aynı satırda'); await G(()=>closeGame());
   ok(!p.errs.length,'sayfa hatası yok',p.errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});
