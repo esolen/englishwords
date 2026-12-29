@@ -3617,6 +3617,9 @@ class MqScreen {
     root.dataset.level = level;
     root.innerHTML = html;
     TapGuard.arm(root);
+    // Sayfa değişince basılan düğme silinir, odak boşa düşerdi: ekran okuyucu yeni sorudan sürsün, Tab baştan başlamasın
+    const h = root.querySelector('h1');
+    if (h && (document.activeElement === document.body || !document.activeElement)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
     this.on('mq-exit', () => (this.leave ? this.leave() : closeGame()));
     return true;
   }

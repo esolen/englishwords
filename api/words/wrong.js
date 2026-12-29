@@ -33,10 +33,10 @@ module.exports = async function handler(req, res) {
       const authUser = await requireUser(req, res, pool);
       if (!authUser) return;
       const userId = authUser.id;
-      const word = (body.word || '').trim().toLowerCase();
+      const word = String(body.word || '').trim().toLowerCase();
       const action = body.action || 'add'; // 'add' veya 'remove'
 
-      if (!userId || !word) {
+      if (!userId || !word || word.length > 255) {
         return res.status(400).json({ success: false, error: 'user_id ve word zorunludur.' });
       }
 
@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
         let currentList = Array.isArray(current.wrong_words) ? current.wrong_words : [];
         if (action === 'remove') {
           currentList = currentList.filter(w => String(w).toLowerCase() !== word);
-        } else if (!currentList.map(w => String(w).toLowerCase()).includes(word)) {
+        } else if (currentList.length < 20000 && !currentList.map(w => String(w).toLowerCase()).includes(word)) {
           currentList.push(word);
         }
 

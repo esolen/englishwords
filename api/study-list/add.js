@@ -19,9 +19,9 @@ module.exports = async function handler(req, res) {
     const authUser = await requireUser(req, res, pool);
     if (!authUser) return;
     const userId = authUser.id;
-    const english = (body.english || body.word || '').trim().toLowerCase();
+    const english = String(body.english || body.word || '').trim().toLowerCase();
 
-    if (!userId || !english) {
+    if (!userId || !english || english.length > 255) {
       return res.status(400).json({ success: false, error: 'user_id ve english zorunludur.' });
     }
 

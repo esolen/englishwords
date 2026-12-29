@@ -45,7 +45,7 @@ async function logAction(pool, admin, action, target, detail) {
 async function loadTarget(pool, body) {
   const id = parseInt(body.user_id, 10);
   if (!Number.isInteger(id) || id <= 0) return null;
-  const r = await pool.query('SELECT id, username, email, email_verified, disabled FROM users WHERE id = $1', [id]);
+  const r = await pool.query('SELECT id, username, email, pending_email, email_verified, disabled FROM users WHERE id = $1', [id]);
   return r.rows[0] || null;
 }
 
@@ -187,8 +187,8 @@ module.exports = async function handler(req, res) {
         if (String(body.confirm_username || '').trim().toLowerCase() !== t.username) {
           return fail(400, 'Onay için kullanıcı adını aynen yazmalısın.');
         }
-        await pool.query('DELETE FROM users WHERE id = $1', [t.id]);   // ON DELETE CASCADE: kelimeler, ilerleme, oturumlar
-        await logAction(pool, admin, 'delete_user', t.username, t.email || '');
+        await auth.forgetUser(pool, t);
+        await logAction(pool, admin, 'delete_user', '(silinen hesap)', '');   // gizlilik sayfası: silinen hesabın bilgisi tutulmaz
         return ok({ message: `${t.username} ve tüm verileri silindi.` });
       }
     }

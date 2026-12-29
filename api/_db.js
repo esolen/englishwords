@@ -349,7 +349,7 @@ async function ydsDistribution(pool, userId = null) {
 async function incrementWrongWords(pool, userId, wrongWords, gameType = 'difficult_words') {
   const words = (wrongWords || [])
     .map(w => normalizeWordKey(typeof w === 'string' ? w : (w && (w.english || w.en))))
-    .filter(Boolean);
+    .filter(w => w && w.length <= 255).slice(0, 300);
 
   if (!userId || words.length === 0) return { added: 0 };
 

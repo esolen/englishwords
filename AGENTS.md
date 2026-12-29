@@ -356,6 +356,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   en az 8 karakter, en az bir harf + bir rakam (`passwordPolicyError`, istemci ve sunucuda aynı).
 - Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 30 kayıt (okul, yurt ve telefon hatları tek adresi paylaşır).
+  Sınır `auth.reserveAttempt` ile konur: deneme şifreye bakılmadan ÖNCE yazılır (aynı anda gelen istekler sınırı aşmasın), doğru girişte `releaseAttempt`. Önce sayıp sonra yazmaya dönmeyin. Şifre değiştirme ve hesap silme de sınırlıdır (15 dk'da 8).
 - **E-postayla giriş:** `@` varsa doğrulanmış, sonra bekleyen adreslerde aranır; en çok 3 hesapta şifre denenir, yalnızca tutan açılır. Hatalar hem yazılana hem bulunan kullanıcı adlarına işlenir;
   kilitli hesap SESSİZCE atlanır, hata metni her durumda aynıdır (adresin hesabı olduğu belli edilmez). Giriş ekranı `.gate*` stilleridir, Tailwind'e bağlı değildir.
 - Yanıtı yolda kaybolan kayıt aynı bilgilerle yinelenirse "alınmış" yerine o hesaba girilir (`_lostSignup`).
@@ -369,7 +370,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Hesap silme ve gizlilik (Play Store şartı)
 
 - Ben → "Hesabımı sil" (`openDeleteModal`): şifre sorulur, ana düğme "Vazgeç"tir. `POST /api/auth/login {action:'delete_account'}`: hesap yalnızca oturumdan bulunur, yanlış şifre 403, 15 dk'da 8 deneme; yönetici ve kütüphane sahibi silinemez.
-  `users` satırı silinince `user_id REFERENCES users ON DELETE CASCADE` tabloları boşalır; **kullanıcıya ait yeni tablo bu bağla kurulmalı** (test `user_id` sütunlu bütün tabloları sayar). `auth_attempts` ve `admin_log` ayrıca temizlenir.
+  `users` satırı silinince `user_id REFERENCES users ON DELETE CASCADE` tabloları boşalır; **kullanıcıya ait yeni tablo bu bağla kurulmalı** (test `user_id` sütunlu bütün tabloları sayar). `auth_attempts` ve `admin_log` ayrıca temizlenir (`auth.forgetUser`; yöneticinin sildiği hesapta da aynıdır, kayıtta ad ve e-posta kalmaz).
 - Cihazda `_<uid>` ile biten bütün anahtarlar ve internetsiz kopya silinir (`_deleted`); kişiye özel yeni anahtar bu biçimde adlandırılmalı.
 - `gizlilik.html` tek başına durur (girişsiz açılır, `#hesap-silme` bölümü Play Store'a verilen silme adresidir). Yeni bir bilgi saklanır ya da dış hizmet eklenirse bu sayfa da güncellenir. Test: `tests/oyunlar/hesap-silme.js`.
 
@@ -388,7 +389,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kelimeleri TÜM kullanıcılara **salt okunur** gösterilir (`fetchVisibleWords` in `api/_db.js`); tanımlı değilse
   herkes yalnızca kendi kelimelerini görür.
 - **Kullanıcı arayüzünde "Kelime ekle" YOKTUR** (kullanıcı kararı); kelimeleri yönetici panelden ekler. Eskiden eklenmiş kişisel kelimeler görünmeye devam eder;
-  `/api/words/add` bunun ve testlerin ucudur. Geri eklemeyin.
+  `/api/words/add` bunun ve testlerin ucudur (istekte en çok 200, hesapta 2.000 kelime). Geri eklemeyin.
 - Kelime okuyan her uç (`/api/words`, `/api/lessons`) `fetchVisibleWords(pool, userId)` kullanmalı; yanıt
   satırlarında `library: true` → istemcide `w.isLibrary` (silme butonu gizlenir, `deleteWord` reddeder).
 - **Yazma işlemleri yalnızca oturum sahibinin kendi satırlarına** (`user_id = authUser.id`) yapılır. Kütüphane

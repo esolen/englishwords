@@ -52,9 +52,12 @@ module.exports = async function handler(req, res) {
       const policyErr = auth.passwordPolicyError(next);
       if (policyErr) return res.status(400).json({ success: false, error: policyErr });
 
+      const slot = await auth.reserveAttempt(pool, 'change_password', String(user.id), 8, 15);
+      if (!slot) return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
       const row = (await pool.query('SELECT password_hash FROM users WHERE id = $1', [user.id])).rows[0];
       const check = row ? await auth.verifyPassword(current, row.password_hash) : { ok: false };
       if (!check.ok) return res.status(401).json({ success: false, error: 'Mevcut şifre hatalı.' });
+      await auth.clearAttempts(pool, 'change_password', String(user.id));
 
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await auth.hashPassword(next), user.id]);
       // Diğer cihazlardaki oturumları kapat, bu cihaz için yeni anahtar ver
@@ -70,24 +73,13 @@ module.exports = async function handler(req, res) {
       if (auth.isAdminUsername(user.username) || user.id === await getLibraryOwnerId(pool)) {
         return res.status(400).json({ success: false, error: 'Bu hesap uygulamanın yönetimine ait olduğu için buradan silinemez.' });
       }
-      if (await auth.isRateLimited(pool, 'delete_account', String(user.id), 8, 15)) {
+      if (!await auth.reserveAttempt(pool, 'delete_account', String(user.id), 8, 15)) {
         return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
       }
       const row = (await pool.query('SELECT password_hash, email, pending_email FROM users WHERE id = $1', [user.id])).rows[0];
       const check = row ? await auth.verifyPassword(String(body.password || ''), row.password_hash) : { ok: false };
-      if (!check.ok) {
-        await auth.recordAttempt(pool, 'delete_account', String(user.id));
-        return res.status(403).json({ success: false, error: 'Şifre hatalı.' });
-      }
-      const names = [user.username, row.email, row.pending_email].filter(Boolean).map(x => String(x).toLowerCase());
-      // Tek işlem: yarıda kalırsa hiçbiri silinmez. users silinince bağlı tablolar (ilerleme, seçimler, oturumlar…) CASCADE ile gider;
-      // giriş denemeleri ve yönetici kaydı hesaba bağlı olmadığı için ayrıca temizlenir.
-      await pool.query(
-        `WITH u AS (DELETE FROM users WHERE id = $1),
-              a AS (DELETE FROM auth_attempts WHERE (kind IN ('login_user', 'reset_id') AND key = ANY($2)) OR (kind IN ('verify_mail', 'delete_account') AND key = $1::text))
-         UPDATE admin_log SET target = '(silinen hesap)', detail = ''
-          WHERE target = $3 AND action IN ('view_user', 'set_password', 'send_reset', 'logout_user', 'disable_user', 'enable_user')`,
-        [user.id, names, user.username]);
+      if (!check.ok) return res.status(403).json({ success: false, error: 'Şifre hatalı.' });
+      await auth.forgetUser(pool, { ...user, email: row.email, pending_email: row.pending_email });
       return res.status(200).json({ success: true });
     }
 
@@ -117,10 +109,9 @@ module.exports = async function handler(req, res) {
       if (!mail.mailConfigured()) {
         return res.status(200).json({ success: true, pending: true, message: `${email} kaydedildi. E-posta gönderimi ayarlanınca buradan doğrulama bağlantısı isteyebilirsiniz.` });
       }
-      if (await auth.isRateLimited(pool, 'verify_mail', String(user.id), 5, 60)) {
+      if (!await auth.reserveAttempt(pool, 'verify_mail', String(user.id), 5, 60)) {
         return res.status(429).json({ success: false, error: 'Çok fazla deneme. Lütfen bir saat sonra tekrar deneyin.' });
       }
-      await auth.recordAttempt(pool, 'verify_mail', String(user.id));
       await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'verify' AND used_at IS NULL`, [user.id]);
       const token = await auth.createEmailToken(pool, user.id, 'verify', email, 24 * 60);
       try {
@@ -151,11 +142,9 @@ module.exports = async function handler(req, res) {
       if (!id || id.length > 254) return res.status(400).json({ success: false, error: 'E-posta adresinizi veya kullanıcı adınızı girin.' });
       if (!mail.mailConfigured()) return res.status(503).json({ success: false, error: 'E-posta ile şifre yenileme henüz ayarlanmadı (site yöneticisi SMTP ayarlarını eklemeli).' });
       const ip = auth.clientIp(req);
-      if (await auth.isRateLimited(pool, 'reset_ip', ip, 10, 60) || await auth.isRateLimited(pool, 'reset_id', id, 3, 60)) {
+      if (!await auth.reserveAttempt(pool, 'reset_ip', ip, 10, 60) || !await auth.reserveAttempt(pool, 'reset_id', id, 3, 60)) {
         return res.status(429).json({ success: false, error: 'Çok fazla istek. Lütfen bir saat sonra tekrar deneyin.' });
       }
-      await auth.recordAttempt(pool, 'reset_ip', ip);
-      await auth.recordAttempt(pool, 'reset_id', id);
       const users = (await pool.query(
         // Doğrulanmış adresi olan hesapta yalnızca o adres geçerlidir; hiç yoksa kayıtta yazılan (bekleyen) adrese gider.
         // Doğrulanmışlar önce: başkasının adresini yazıp açılan hesaplar gerçek sahibini 5'lik sınırın dışında bırakamasın.
@@ -213,8 +202,11 @@ module.exports = async function handler(req, res) {
     }
 
     const ip = auth.clientIp(req);
-    if (await auth.isRateLimited(pool, 'login_user', ident, 8, 15) ||
-        await auth.isRateLimited(pool, 'login_ip', ip, 30, 15)) {
+    // Deneme, şifreye bakılmadan önce yazılır; doğru girişte geri alınır
+    const ipSlot = await auth.reserveAttempt(pool, 'login_ip', ip, 30, 15);
+    const slot = ipSlot && await auth.reserveAttempt(pool, 'login_user', ident, 8, 15);
+    if (!slot) {
+      await auth.releaseAttempt(pool, ipSlot);
       return res.status(429).json({ success: false, error: 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.' });
     }
 
@@ -226,21 +218,22 @@ module.exports = async function handler(req, res) {
         ORDER BY (username = $1) DESC, (email_verified AND LOWER(COALESCE(email, '')) = $1) DESC, id LIMIT 3`,
       [ident, ident.includes('@')])).rows;
     let user = null, check = { ok: false };
-    const tried = new Set([ident]);
+    const tried = new Set([ident]), slots = [ipSlot, slot];
     for (const u of found) {
       // Kullanıcı adının kilidi e-postayla aşılamaz. Kilitli hesap sessizce atlanır: ayrı bir hata, adresin hesabı olduğunu belli ederdi.
-      if (u.username !== ident && await auth.isRateLimited(pool, 'login_user', u.username, 8, 15)) continue;
+      if (u.username !== ident) {
+        const own = await auth.reserveAttempt(pool, 'login_user', u.username, 8, 15);
+        if (!own) continue;
+        slots.push(own);
+      }
       tried.add(u.username);
       check = await auth.verifyPassword(password, u.password_hash);
       if (check.ok) { user = u; break; }
     }
     if (tried.size === 1 && !found.some(u => u.username === ident)) await auth.verifyPassword(password, NOBODY);   // yanıt süresi de belli etmesin
 
-    if (!user) {
-      for (const key of tried) await auth.recordAttempt(pool, 'login_user', key);
-      await auth.recordAttempt(pool, 'login_ip', ip);
-      return res.status(401).json({ success: false, error: 'Kullanıcı adı, e-posta ya da şifre hatalı.' });
-    }
+    if (!user) return res.status(401).json({ success: false, error: 'Kullanıcı adı, e-posta ya da şifre hatalı.' });
+    for (const s of slots) await auth.releaseAttempt(pool, s);   // aynı adresli öbür hesaba da hata yazılmaz
 
     if (user.disabled) {
       return res.status(403).json({ success: false, error: 'Bu hesap yönetici tarafından askıya alındı.' });

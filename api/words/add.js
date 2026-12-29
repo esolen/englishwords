@@ -2,6 +2,10 @@ const { getPool, ensureTables, parseBody } = require('../_db');
 const { requireUser } = require('../_auth');
 const yds = require('../_yds');
 
+// Sınırlar: tek istek sunucuyu meşgul etmesin, tek hesap depoyu dolduramasın
+const MAX_BATCH = 200, MAX_WORDS = 2000;
+const text = (v, max) => (typeof v === 'string' ? v : '').trim().slice(0, max);
+
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
 
@@ -30,19 +34,22 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'Eklenecek kelime listesi boş.' });
     }
 
+    if (words.length > MAX_BATCH) return res.status(400).json({ success: false, error: `Bir seferde en çok ${MAX_BATCH} kelime eklenebilir.` });
+    const have = (await pool.query('SELECT COUNT(*)::int AS c FROM user_words WHERE user_id = $1', [userId])).rows[0].c;
+    if (have + words.length > MAX_WORDS) return res.status(400).json({ success: false, error: 'Kelime ekleme sınırına ulaşıldı.' });
+
     // Filtreleme ve temizleme + YDS sınıflandırması
     const validWords = [];
     for (const w of words) {
-      const english = (w.english || '').trim();
-      const turkish = (w.turkish || '').trim();
-      const pronunciation = (w.pronunciation || '').trim();
-      const pos = (w.pos || '').trim();
+      if (!w || typeof w !== 'object') continue;
+      const english = text(w.english, 255), turkish = text(w.turkish, 2000), pronunciation = text(w.pronunciation, 255), pos = text(w.pos, 50);
+      const enText = text(w.example_en, 1000), trText = text(w.example_tr, 1000);
       if (!english || !turkish) continue;
 
       // YDS meta alanlarını otomatik üret (kullanıcı vermediyse)
-      const cls = yds.classifyWord({ english, turkish, pos, example_en: w.example_en, example_tr: w.example_tr }, words);
-      const example_en = (w.example_en || '').trim() || cls.example_en;
-      const example_tr = (w.example_tr || '').trim() || cls.example_tr;
+      const cls = yds.classifyWord({ english, turkish, pos, example_en: enText, example_tr: trText }, words);
+      const example_en = enText || cls.example_en;
+      const example_tr = trText || cls.example_tr;
       const part_of_speech = pos || cls.part_of_speech;
       const yds_level = Number.isInteger(w.yds_level) && w.yds_level >= 1 && w.yds_level <= 5
         ? w.yds_level

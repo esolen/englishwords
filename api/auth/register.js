@@ -36,7 +36,8 @@ module.exports = async function handler(req, res) {
 
     // Sınır ağ başınadır: okul, yurt ve telefon hatları tek adresi paylaşır
     const ip = auth.clientIp(req);
-    if (await auth.isRateLimited(pool, 'register_ip', ip, 30, 60)) {
+    const slot = await auth.reserveAttempt(pool, 'register_ip', ip, 30, 60);
+    if (!slot) {
       return res.status(429).json({ success: false, error: 'Bu ağdan çok fazla hesap oluşturuldu. Lütfen daha sonra tekrar deneyin.' });
     }
 
@@ -49,10 +50,10 @@ module.exports = async function handler(req, res) {
       [username, passwordHash, email]
     );
     if (result.rows.length === 0) {
+      await auth.releaseAttempt(pool, slot);
       return res.status(409).json({ success: false, error: 'Bu kullanıcı adı zaten alınmış.' });
     }
 
-    await auth.recordAttempt(pool, 'register_ip', ip);
     const user = result.rows[0];
     const token = await auth.createSession(pool, user.id);
     let emailSent = false;

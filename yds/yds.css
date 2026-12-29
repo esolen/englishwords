@@ -34,8 +34,8 @@
 .yds-bar { height: 9px; margin: 6px 0 8px; border-radius: 5px; background: #2f5f8c; overflow: hidden; }
 .yds-bar b { display: block; height: 100%; border-radius: 5px; background: #fff; }
 .yds-count { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
-.yds-sizes { display: flex; gap: 4px; margin-bottom: 14px; }
-.hs .yds-sizes button { flex: 1 1 0; min-width: 44px; min-height: 48px; border-radius: 24px; font-size: 1.125rem; font-weight: 700; text-align: center; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
+.yds-sizes { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 14px; }
+.hs .yds-sizes button { flex: 1 1 3rem; min-width: 44px; min-height: 48px; border-radius: 24px; font-size: 1.125rem; font-weight: 700; text-align: center; color: var(--hs-soluk); font-variant-numeric: tabular-nums; }
 .hs .yds-sizes button[aria-pressed="true"] { background: #fff; color: var(--hs-zemin); }
 .yds-met { margin-bottom: 14px; font-size: 1.0625rem; line-height: 1.4; }
 .yds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }

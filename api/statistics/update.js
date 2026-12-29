@@ -19,11 +19,11 @@ module.exports = async function handler(req, res) {
     const authUser = await requireUser(req, res, pool);
     if (!authUser) return;
     const userId = authUser.id;
-    const gameType = (body.game_type || '').trim();
+    const gameType = String(body.game_type || '').trim();
     const score = typeof body.score === 'number' ? body.score : 0;
     const wrongWords = Array.isArray(body.wrong_words) ? body.wrong_words : [];
 
-    if (!userId || !gameType) {
+    if (!userId || !gameType || gameType.length > 50) {
       return res.status(400).json({ success: false, error: 'user_id ve game_type zorunludur.' });
     }
 

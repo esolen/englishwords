@@ -173,13 +173,22 @@ async function isRateLimited(pool, kind, key, max, windowMin) {
   return r.rows[0].c >= max;
 }
 
-async function recordAttempt(pool, kind, key) {
-  await pool.query('INSERT INTO auth_attempts (kind, key) VALUES ($1, $2)', [kind, String(key)]);
-  // Eski kayıtları ara sıra temizle
-  if (Math.random() < 0.05) {
-    await pool.query(`DELETE FROM auth_attempts WHERE created_at < CURRENT_TIMESTAMP - interval '1 day'`);
-    await pool.query('DELETE FROM user_sessions WHERE expires_at < CURRENT_TIMESTAMP');
-  }
+async function cleanAttempts(pool) {
+  await pool.query(`DELETE FROM auth_attempts WHERE created_at < CURRENT_TIMESTAMP - interval '1 day'`);
+  await pool.query('DELETE FROM user_sessions WHERE expires_at < CURRENT_TIMESTAMP');
+}
+
+// Denemeyi önce yazar, sonra sayar: aynı anda gelen istekler sınırı aşamaz (önce sayıp sonra yazınca hepsi "sınır dolmadı" görüyordu).
+// Sınır dolduysa null döner ve kendi kaydını siler (kilit uzamaz). Şifre doğru çıkarsa kayıt releaseAttempt ile geri alınır.
+async function reserveAttempt(pool, kind, key, max, windowMin) {
+  const id = (await pool.query('INSERT INTO auth_attempts (kind, key) VALUES ($1, $2) RETURNING id', [kind, String(key)])).rows[0].id;
+  if (await isRateLimited(pool, kind, key, max + 1, windowMin)) { await releaseAttempt(pool, id); return null; }
+  if (Math.random() < 0.05) await cleanAttempts(pool);
+  return id;
+}
+
+async function releaseAttempt(pool, id) {
+  if (id) await pool.query('DELETE FROM auth_attempts WHERE id = $1', [id]);
 }
 
 async function clearAttempts(pool, kind, key) {
@@ -220,6 +229,18 @@ async function consumeEmailToken(pool, token, purpose) {
   return r.rows[0] || null;
 }
 
+// Hesap silinince: bağlı tablolar (ilerleme, seçimler, oturumlar…) CASCADE ile gider; giriş denemeleri ve yönetici kaydı hesaba
+// bağlı olmadığı için ayrıca temizlenir. Tek işlem: yarıda kalırsa hiçbiri silinmez.
+async function forgetUser(pool, user) {
+  const names = [user.username, user.email, user.pending_email].filter(Boolean).map(x => String(x).toLowerCase());
+  await pool.query(
+    `WITH u AS (DELETE FROM users WHERE id = $1),
+          a AS (DELETE FROM auth_attempts WHERE (kind IN ('login_user', 'reset_id') AND key = ANY($2)) OR (kind IN ('verify_mail', 'delete_account', 'change_password') AND key = $1::text))
+     UPDATE admin_log SET target = '(silinen hesap)', detail = ''
+      WHERE target = $3 AND action IN ('view_user', 'set_password', 'send_reset', 'logout_user', 'disable_user', 'enable_user')`,
+    [user.id, names, user.username]);
+}
+
 module.exports = {
   normEmail,
   emailPolicyError,
@@ -235,7 +256,8 @@ module.exports = {
   isAdminUsername,
   deleteSession,
   clientIp,
-  isRateLimited,
-  recordAttempt,
+  reserveAttempt,
+  releaseAttempt,
+  forgetUser,
   clearAttempts
 };
