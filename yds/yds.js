@@ -1580,7 +1580,7 @@ class YdsQuizGame extends MqScreen {
   ask() {
     const q = this.items[this.i], { kind, word } = q, tr = kind === 'anlam' || kind === 'ses';
     this.asking = true;
-    const body = kind === 'ses' ? `<button type="button" class="qz-dinle" id="qz-say" data-tap-free aria-label="Dinle">${this.icon('sound')}</button><p class="qz-ip">Yeniden dinlemek için dokunun</p><button type="button" class="qz-yok" id="qz-mute">Şu an dinleyemiyorum</button>`
+    const body = kind === 'ses' ? `<button type="button" class="qz-dinle" id="qz-say" data-tap-free aria-label="Dinle">${this.icon('sound')}</button><p class="qz-ip">Dinlemek için dokunun</p><button type="button" class="qz-yok" id="qz-mute">Şu an dinleyemiyorum</button>`
       : kind === 'cumle' ? `<p class="qz-cum" lang="en">${escapeHtml(q.s.text).replace('_', '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>`
         : `<p class="qz-soz"${kind === 'anlam' ? ' lang="en"' : ''}>${kind === 'anlam' ? escapeHtml(word.en) : trHtml(askTr(word))}</p>`;
     if (!this.frame(2, `${this.topHtml('Quiz')}${this.stripHtml()}
@@ -1590,8 +1590,7 @@ class YdsQuizGame extends MqScreen {
     this.fitCard();
     if (kind === 'ses') {
       this.on('qz-say', () => AudioService.speak(word.en));
-      this.on('qz-mute', () => this.mute());
-      AudioService.speak(word.en);
+      this.on('qz-mute', () => this.mute());   // ses kendiliğinden çalmaz (kullanıcı isteği)
     }
   }
   // Dinleme soruları bu quizde yazılı sorulur; şıklar aynı kalır

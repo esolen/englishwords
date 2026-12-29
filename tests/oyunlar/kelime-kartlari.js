@@ -42,7 +42,7 @@ async function masaustu(b){
   const bos=await page.evaluate(()=>{const o=WordStore.getWords; WordStore.getWords=function(){return o.apply(this,arguments).filter(w=>Number(w.ydsLevel)!==3)}; const g=currentGameInstance; g.settings.mode='tempo'; g.renderSetup(); const r={dis:document.querySelector('.fc-mode[data-value="tempo"]').disabled, act:document.querySelector('.fc-mode.active').dataset.value}; g.startDeck(); r.n=g.queue.length; WordStore.getWords=o; g.settings.mode='rastgele'; g.settings.save(); g.renderSetup(); return r;});
   ok(bos.dis&&bos.act==='rastgele'&&bos.n>0,'o seviyeden kelime yoksa mod kapalı, deste boş kalmaz',bos);
   await page.waitForTimeout(450); await page.click('.fc-opt[data-group="size"][data-value="10"]'); await page.click('#fc-auto-speak');
-  ok(await page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('flashcards_settings_v1')); return o.size===10&&o.autoSpeak===true&&o.dir==='en-tr';}),'ayarlar kaydediliyor');
+  ok(await page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('flashcards_settings_v1')); return o.size===10&&o.say===true&&o.dir==='en-tr';}),'ayarlar kaydediliyor');
   await IZLE(page);
   await page.click('#fc-start'); await page.waitForTimeout(600);
   let s=await W(page);

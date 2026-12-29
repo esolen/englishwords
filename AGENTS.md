@@ -69,7 +69,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   önce `.claude/agents/gelistirici.md` dosyasını okuyup ona uyması istenir.
 - `kelime-yazari` ajanı (Sonnet) yalnızca yeni kelime listesinin 50'lik paketlerini yazar; ana ajan her paketi denetler, bulduğu yeni hata türünü ajan dosyasındaki
   "dersler" bölümüne ekler. Plan: `.claude/planlar/kelime-yol-haritasi.md`. Kullanıcı liste bitene kadar turların sormadan sürmesini onayladı (kapsamı planda). Kelime verisi repoya KONMAZ (repo açık).
-- Aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
+- **İki ajanlı düzen (kullanıcı isteği):** (1) hata arayan: oyunları sürekli dener, kayma, kopma, takılma, yanlış sayım arar; (2) taslak hazırlayan: var olan ekranlarda iyileştirme taslağı çizer (İstatistik, Seviyemi Bul, cümleler). İkisi de kod YAZMAZ, tur tur çalışır ve her turun sonunda ana ajana sorar;
+  ana ajan doğrular, karar verir, kullanıcıya raporlar, sonraki turu yönlendirir. **Oyunların bugünkü yapısı ve görünümü değişmez**; kesin hatalar düzeltilir, görünüm taslağı kullanıcı onayı olmadan uygulanmaz.
+- Bu ikisi dışında aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
 
 ## Telefonun geri tuşu (`BackButton`)
 
@@ -117,6 +119,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Ses (`AudioService.speak`)
 
 - **Ses efekti YOKTUR, geri EKLENMEZ** (kullanıcı kararı): düğme, kart, doğru/yanlış, bitiş hiçbir yerde ses çıkarmaz; anahtarı da yoktur. Geri bildirim kısa hareket, işaret ve yazıyla verilir.
+- **Hiçbir okunuş kendiliğinden çalmaz** (kullanıcı isteği): kelimeye dokunmak, kart açmak, soru gelmesi ses çıkarmaz; yalnızca hoparlör düğmesi (ya da klavyede R/S) okur. Tek istisna, kullanıcının Kelime Kartları ayarında kendisinin açtığı seslendirmedir (`say`, kapalı gelir). Quiz'in dinleme sorusu da dokununca okunur.
 - Tek ses İngilizce kelime ve cümle okunuşudur: önce Amerikan, yoksa İngiliz. Test: `tests/oyunlar/sesler.js`.
 
 ## Bilinen tuzaklar
@@ -215,7 +218,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yazı sığana kadar küçülür (`_fitCard`; İngilizce en az 12, Türkçe en az 13 px), kesilmez, sözcük bölünmez. Telefonda sol sütun turun en uzun sözcüğüne göre açılır (`_columns`);
   çok uzun anlam yalnızca kendi satırını büyütür, gerekirse tahta kayar. Ölçüm `in` giriş hareketi eklenmeden yapılır.
 - Bitişte `.mt-end`: tamamlanan resim, süre, karıştırılanların listesi. Skor `_save()` ile bir kez.
-- İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-5 / QWERT / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
+- Kelimeye dokununca SES ÇIKMAZ; üstteki düğme (`#mt-sound`) son dokunulan İngilizce kelimeyi okur. Klavye: 1-5 / QWERT / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
 - Test: `tests/oyunlar/kelime-agaci.js`.
 
 ## Ana Menü ve Atölye (`yds/yds.js`, çizimler `yds/cizim.js`, `.yol-*`, `.yds-*`, `.raf`)

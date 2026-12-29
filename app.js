@@ -2288,13 +2288,13 @@ const FlashcardSettings = {
       const o = JSON.parse(localStorage.getItem(this.KEY) || '{}') || {};
       if (['en-tr', 'tr-en', 'mixed'].includes(o.dir)) this.dir = o.dir;
       if (this.SIZES.includes(o.size)) this.size = o.size;
-      if (typeof o.autoSpeak === 'boolean') this.autoSpeak = o.autoSpeak;
+      if (typeof o.say === 'boolean') this.autoSpeak = o.say;   // eski "autoSpeak" kaydı sayılmaz: ses herkeste kapalı başlar
       if (this.MODES.some(m => m.id === o.mode)) this.mode = o.mode;
     } catch (e) { /* yoksay */ }
     return this;
   },
   save() {
-    try { localStorage.setItem(this.KEY, JSON.stringify({ dir: this.dir, size: this.size, autoSpeak: this.autoSpeak, mode: this.mode })); } catch (e) { /* yoksay */ }
+    try { localStorage.setItem(this.KEY, JSON.stringify({ dir: this.dir, size: this.size, say: this.autoSpeak, mode: this.mode })); } catch (e) { /* yoksay */ }
   }
 };
 
@@ -3575,7 +3575,6 @@ class MqScreen {
   static ICONS = {
     ok: '<path d="M4 12.500l5.500 5.500L20 7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
-    mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',
     flag: '<path d="M6 21V4h12l-3 4.500 3 4.500H6"/>'
   };
 
@@ -4301,7 +4300,6 @@ class MatchingGame extends MqScreen {
     hard:   { key: 'hard',   label: 'Zor',   pairs: 14, rows: 5 }
   };
   static BEST_KEY = 'matching_best_times_v1';
-  static SOUND_KEY = 'matching_speak_v1';
   static LEVEL_KEY = 'matching_level_v1';
   static LEAVES = ['#a6d2ff', '#a9ecbc', '#ffc7a6', '#dccbff', '#ffd0de'];   // sıraya bağlı süs; ipucu değildir
   static PENALTY_MS = 3000;
@@ -4326,7 +4324,6 @@ class MatchingGame extends MqScreen {
     this.score = 0;
     this.built = [];           // ağaca eklenen çiftler (alttan üste, önce sol)
     this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    try { this.speakOn = localStorage.getItem(MatchingGame.SOUND_KEY) !== '0'; } catch (e) { this.speakOn = true; }
     this.keyHandler = (e) => this.onKey(e);
     this.visibilityHandler = () => {
       if (this.phase !== 'play') return;
@@ -4506,6 +4503,7 @@ class MatchingGame extends MqScreen {
     this.selected = null;
     this.matched = this.moves = this.wrong = this.streak = this.maxStreak = this.score = this.clean = 0;
     this.built = [];
+    this.touched = '';
     this.missed = new Map();     // kelime anahtarı → { pair, n: kaç kez karıştırıldı }
     this.saved = null;
     this.elapsed = 0;
@@ -4538,9 +4536,7 @@ class MatchingGame extends MqScreen {
     this._soundLabel();
     this._stats();
     this.on('mt-sound', () => {
-      this.speakOn = !this.speakOn;
-      try { localStorage.setItem(MatchingGame.SOUND_KEY, this.speakOn ? '1' : '0'); } catch (e) { /* yoksay */ }
-      this._soundLabel();
+      if (this.touched) AudioService.speak(this.touched);
     });
     document.getElementById('mt-board').addEventListener('click', (e) => {
       const slotEl = e.target.closest('.mt-card') && e.target.closest('.mt-slot');
@@ -4562,12 +4558,13 @@ class MatchingGame extends MqScreen {
     board.style.setProperty('--en', `${Math.round(Math.min(free * 0.55, Math.max(free * 0.42, need)))}px`);
   }
 
+  // Ses yalnızca bu düğmeyle çıkar (kullanıcı isteği): en son dokunulan İngilizce kelimeyi okur
   _soundLabel() {
     const b = document.getElementById('mt-sound');
     if (!b) return;
-    b.innerHTML = this.icon(this.speakOn ? 'sound' : 'mute');
-    b.setAttribute('aria-pressed', String(this.speakOn));
-    b.setAttribute('aria-label', 'Kelimeyi seslendir');
+    b.innerHTML = this.icon('sound');
+    b.disabled = !this.touched;
+    b.setAttribute('aria-label', this.touched ? `${this.touched}: dinle` : 'Dinlemek için önce bir kelimeye dokunun');
   }
 
   _slotEl(side, i) { return document.querySelector(`#mt-board .mt-slot[data-side="${side}"][data-i="${i}"]`); }
@@ -4630,7 +4627,7 @@ class MatchingGame extends MqScreen {
       this.selected = null;
       if (s.i === i) return;        // aynı karta ikinci dokunuş: seçimi bırak
     }
-    if (this.speakOn && isEnglish) AudioService.speak(side === 'en' ? pair.word.en : pair.right);
+    if (isEnglish) { this.touched = side === 'en' ? pair.word.en : pair.right; this._soundLabel(); }
     if (!this.selected) {
       this.selected = { side, i, pair, el };
       this._press(el, true);
