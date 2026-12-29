@@ -12,8 +12,9 @@
 2. Öğrenci ve denetçi aynı anda, birbirini görmeden çalışır.
 3. Denetçi öğrencinin bulgularını denetler. Yalnızca birinin gördüğü bulgu "şüpheli" sayılır, ana ajan bakar.
 4. Ana ajan her bulguya karar verir: **düzelt / kullanıcıya sor / reddet / sonraya**; nedenini yazar.
-5. Kesin hatalar düzeltilir ve test edilir. Görünüm, oyun düzeni ve öğrenme kuralları SORULUR.
-6. Kullanıcıya kısa rapor + PDF'ler. **Ajanlar kullanıcı cevap verene kadar bekler**; yeni tur sormadan başlamaz.
+5. `karsi-cikan` kararlara itiraz arar; ana ajan son kararı verir.
+6. Kesin hatalar düzeltilir ve test edilir. Görünüm, oyun düzeni ve öğrenme kuralları SORULUR.
+7. Kullanıcıya kısa rapor + PDF'ler. **Ajanlar kullanıcı cevap verene kadar bekler**; yeni tur sormadan başlamaz.
 
 ## Konu sırası
 1. Öğrenme (akılda kalma, tekrar zamanı, sınava yetişme) 2. Hatalar ve takılmalar 3. Yeni kullanıcının gözü. Sonra kullanıcı seçer.

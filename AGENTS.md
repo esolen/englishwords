@@ -75,7 +75,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Eski "hata arayan" ve "taslak hazırlayan" ajanların yerine geçti. **Oyunların bugünkü yapısı ve görünümü onaysız değişmez.**
 - **Doğruluk denetçisi (üçüncü ajan, kullanıcı isteği):** kelimelerin anlamını, cümlelerini, şıklarını ve Paragraf/Deneme metinlerini 5 günlük paketler hâlinde (500 kelime + metinleri) denetler: önce soruyu cevabı görmeden çözer, sonra karşılaştırır; şüpheliyi internette sözlükten doğrular. Aramaya yalnızca tek kelime ya da genel bilgi yazılır, liste topluca dışarı gönderilmez.
   Kelime ve anlam değişikliği yalnızca liste hâlinde kullanıcıya sunulur, onaysız UYGULANMAZ. Rapor repoya konmaz.
-- Döngünün ikilisi dışında aynı anda tek ajan (doğruluk denetçisi yalnızca kullanıcı isteyince). Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
+- **Ek ajanlar (kullanıcı isteği; tasarım ajanı istemedi):** `sinav-uzmani` (YDS yapısı ve eksikler), `arastirmaci` (kaynaklı cevap), `dogruluk-denetcisi`, `karsi-cikan` (kararlar kullanıcıya sunulmadan önce itiraz arar). Hepsi yalnızca rapor yazar, ana ajana sunar. Sürekli döndürülmezler: işi olan çağrılır.
+- Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
 
 ## Telefonun geri tuşu (`BackButton`)
 
