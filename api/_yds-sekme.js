@@ -73,6 +73,7 @@ async function replaceLibrary(pool, body, ok, fail, log, libraryId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(748201)');   // aynı anda ikinci bir değiştirme kütüphaneyi ikiye katlamasın
     const n = (await client.query('SELECT COUNT(*)::int AS n FROM yds_words WHERE ready')).rows[0].n;
     if (!n || n !== Number(body.total)) { await client.query('ROLLBACK'); return fail(400, 'Önce listeyi yükleyin.'); }
     const removed = (await client.query('DELETE FROM user_words WHERE user_id = $1', [libraryId])).rowCount;

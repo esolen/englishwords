@@ -1874,26 +1874,50 @@ WordProgress.record = function (word, correct, gameType, skillOverride, now = Da
 // Ortak kütüphaneyi yüklenen listeyle değiştirir. Önce eski liste yedek dosyası olarak iner ("Sözlükten içe aktar" ile geri yüklenebilir).
 async function replaceLibrary(panel) {
   const out = $('yds-file-status');
-  let total = 0;
-  try {
-    const d = await (await apiFetch('/api/words?yds=liste')).json();
-    total = (d.words || []).length;
-  } catch (e) { /* aşağıda söylenir */ }
+  let words = [];
+  try { words = (await (await apiFetch('/api/words?yds=liste')).json()).words || []; } catch (e) { /* aşağıda söylenir */ }
+  const total = words.length;
   if (!total) { out.textContent = 'Önce listeyi yükleyin.'; return; }
   try { await panel.libraryReady(); } catch (e) { out.textContent = e.message; return; }   // yedek dosyası tam listeden yazılır
-  const old = panel.library;
+  const old = panel.library, inList = new Set(words.map(w => w.en.toLowerCase())), extra = old.filter(w => !inList.has(String(w.english || '').trim().toLowerCase())).length;
   panel.dialog('Kelimeleri değiştir', `
     <p>Kütüphanedeki <b>${num(old.length)}</b> kelime silinecek, yerine listedeki <b>${num(total)}</b> kelime gelecek. Bütün kullanıcılar için geçerli.</p>
+    ${extra ? `<p>Listede olmayan <b>${num(extra)}</b> kelime (panelden ekledikleriniz de) tamamen gider.</p>` : ''}
+    <p class="admin-note">Panelde yazdığınız örnek cümle, okunuş ve seviyeler listedekilerle değişir.</p>
     <p class="admin-note">Silinmeden önce eski liste <b>eski-kelimeler.json</b> olarak iner; dosyayı saklayın. İlerleme kayıtları silinmez.</p>
     <p class="admin-note">Onaylamak için <b>DEĞİŞTİR</b> yazın:</p><input id="yds-confirm" class="admin-input" autocomplete="off">`, async (dlg) => {
     if (!/^de[ğg][iıİI]şt[iıİI]r$/i.test(dlg.querySelector('#yds-confirm').value.trim())) throw new Error('Onay için DEĞİŞTİR yazın.');
-    if (old.length) panel.saveJson('eski-kelimeler.json', { format: 1, entries: old.map(w => ({ en: w.english, tr: w.turkish, syn: w.synonyms || [], ant: w.antonyms || [], core: true })) });
+    if (old.length) panel.saveJson('eski-kelimeler.json', { format: 1, entries: old.map(w => ({ en: w.english, tr: w.turkish, syn: w.synonyms || [], ant: w.antonyms || [], core: true, okunus: w.pronunciation || '', ornek: [w.example_en || '', w.example_tr || ''], seviye: Number(w.yds_level) || 0 })) });
     const r = await panel.call('yds_list', { step: 'replace', total });
     showToast(`${num(r.total)} kelime yüklendi.`, 'success');
     await panel.renderLibrary(true);
     if ($('yds-file-status')) $('yds-file-status').textContent = `${num(r.removed)} eski kelime kaldırıldı, ${num(r.total)} kelime geldi.`;
     if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
   }, 'Değiştir', true);
+}
+
+// Dosya yayındaki listeden ne kadar farklı? moved = ikisinde de olup sırası (yani günü) değişebilecek kelimeler
+function listDiff(old, now) {
+  const key = (w) => String((w && w.en) || '').trim().toLowerCase(), at = new Map(now.map((w, i) => [key(w), i])), was = new Set(old.map(key));
+  let gone = 0, moved = 0;
+  old.forEach((w, i) => { const n = at.get(key(w)); if (n === undefined) gone++; else if (n !== i) moved++; });
+  return { gone, moved, added: now.filter(w => !was.has(key(w))).length };
+}
+// Yayınlamadan önce sorar: gün sınırları listenin sırasına bağlıdır, yanlış dosya herkesin günlerini kaydırırdı. true = yayınla
+function askList(panel, old, now) {
+  const { gone, moved, added } = listDiff(old, now), risky = gone > 0 || moved > 0, li = (n, t) => (n ? `<li><b>${num(n)}</b> ${t}</li>` : '');
+  return new Promise((done) => {
+    const dlg = panel.dialog('Çalışma listesini yayınla', `
+      <p>Yayındaki listede <b>${num(old.length)}</b>, dosyada <b>${num(now.length)}</b> kelime var. Bütün kullanıcılar için geçerli.</p>
+      <ul>${li(gone, 'kelime listeden çıkacak')}${li(added, 'yeni kelime gelecek')}${li(moved, 'kelimenin sırası değişecek: bitirilmiş günler yarım görünebilir')}</ul>
+      <p class="admin-note">Önce yayındaki liste <b>calisma-listesi-yedek.json</b> olarak iner; aynı yerden yüklerseniz her şey eski hâline döner. İlerleme silinmez.</p>
+      ${risky ? '<p class="admin-note">Onaylamak için <b>YAYINLA</b> yazın:</p><input id="yds-list-confirm" class="admin-input" autocomplete="off">' : ''}`, async (d) => {
+      if (risky && !/^yay[ıiIİ]nla$/i.test(d.querySelector('#yds-list-confirm').value.trim())) throw new Error('Onay için YAYINLA yazın.');
+      panel.saveJson('calisma-listesi-yedek.json', { format: 'yds-1', words: old });
+      done(true);
+    }, 'Yayınla', risky);
+    dlg.onClosed = () => done(false);
+  });
 }
 
 // Yönetim paneli → Kütüphane: YDS listesini yükleme.
@@ -1915,6 +1939,10 @@ AdminPanel.renderLibrary = async function () {
         let j = null;
         try { j = JSON.parse(await file.text()); } catch (err) { /* aşağıda söylenir */ }
         if (!j || j.format !== 'yds-1' || !Array.isArray(j.words) || !j.words.length) throw new Error('Bu dosya YDS listesi değil.');
+        const live = await (await apiFetch('/api/words?yds=liste')).json();
+        if (!live.success) throw new Error('Yayındaki liste okunamadı.');
+        if (live.words.length && !await askList(this, live.words, j.words)) { say('Vazgeçildi. Liste değişmedi.'); return; }
+        say('Yükleniyor…');
         await this.call('yds_list', { step: 'start' });
         // Aynı anda üç paket. Biri hata verirse ötekiler de bitmeden dönülmez (geç kalan paket sonraki denemeye karışmasın).
         let at = 0, sent = 0, fail = null;
@@ -1928,14 +1956,20 @@ AdminPanel.renderLibrary = async function () {
         };
         await Promise.all([lane(), lane(), lane()]);
         if (fail) throw fail;
-        await this.call('yds_list', { step: 'finish', total: j.words.length });
+        try { await this.call('yds_list', { step: 'finish', total: j.words.length }); } catch (err) {
+          // Yanıt yolda kaybolmuş olabilir: liste yayına girdi mi, sunucuya sorulur
+          let seen = null;
+          try { seen = await (await apiFetch('/api/words?yds=liste')).json(); } catch (e2) { /* aşağıda söylenir */ }
+          if (!seen || !seen.success) { const x = new Error('Bağlantı koptu. Listenin yayına girip girmediği bilinmiyor; panele yeniden girip bakın.'); x.unknown = true; throw x; }
+          if (seen.version === live.version) throw err;
+        }
         say(`${num(j.words.length)} kelime yüklendi. Atölye'ye alınıyor…`);
         // Bu oturumda ve bu cihazda hemen hazır olsun
         const copy = await YdsTab.download();
         if (copy) await YdsTab.load(copy.version);
         say(`${num(j.words.length)} kelime yüklendi. ${copy ? 'Atölye\'de hazır.' : 'Atölye bir sonraki açılışta bu listeyi kullanır.'}`);
-      } catch (err) { say(`Yüklenemedi: ${err.message} Eski liste kullanılmaya devam ediyor.`); }
-      e.target.disabled = false; e.target.value = '';
+      } catch (err) { say(err.unknown ? err.message : `Yüklenemedi: ${err.message} Eski liste kullanılmaya devam ediyor.`); }
+      finally { e.target.disabled = false; e.target.value = ''; }
     });
   }
   return r;

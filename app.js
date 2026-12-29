@@ -8936,7 +8936,7 @@ const AdminPanel = {
 
   // Küçük onay / giriş penceresi (panelin üstünde)
   dialog(title, html, onOk, okText = 'Tamam', danger = false) {
-    const old = document.getElementById('admin-dialog'); if (old) old.remove();
+    const old = document.getElementById('admin-dialog'); if (old) { old.remove(); if (old.onClosed) old.onClosed(); }
     const d = document.createElement('div');
     d.id = 'admin-dialog';
     d.className = 'modal-backdrop admin-dialog-backdrop';
@@ -8951,7 +8951,7 @@ const AdminPanel = {
         </div>
       </div>`;
     document.body.appendChild(d);
-    const close = () => d.remove();
+    const close = () => { d.remove(); if (d.onClosed) d.onClosed(); };
     d.querySelector('.ad-cancel').addEventListener('click', close);
     d.addEventListener('click', (e) => { if (e.target === d) close(); });
     const okBtn = d.querySelector('.ad-ok');

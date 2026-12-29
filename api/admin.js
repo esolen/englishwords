@@ -199,11 +199,12 @@ module.exports = async function handler(req, res) {
 
       if (action === 'library_list') {
         // after_import: kelime, ilk sözlük içe aktarmasından sonra mı eklendi? "Fazlalıkları sil" yalnızca bunları seçebilir.
-        // Tarih bilinmiyorsa FALSE (dokunma). to_jsonb: created_at sütunu olmayan eski tabloda sorgu hata vermesin.
+        // Tarih bilinmiyorsa FALSE (dokunma). "Listeyle değiştir" bütün satırları yeniden yazar: ondan önce gelenler (yani listenin kendisi) seçilemez. to_jsonb: created_at sütunu olmayan eski tabloda sorgu hata vermesin.
         const r = await pool.query(
           `SELECT id, english, turkish, pronunciation, example_en, example_tr, yds_level, part_of_speech, synonyms, antonyms,
                   COALESCE((to_jsonb(user_words)->>'created_at')::timestamptz >=
-                    (SELECT MIN(created_at) FROM admin_log WHERE action = 'library_import') - INTERVAL '1 minute', FALSE) AS after_import
+                    (SELECT MIN(created_at) FROM admin_log WHERE action = 'library_import') - INTERVAL '1 minute', FALSE)
+                      AND (to_jsonb(user_words)->>'created_at')::timestamptz > COALESCE((SELECT MAX(created_at) FROM admin_log WHERE action = 'library_replace'), '-infinity') AS after_import
              FROM user_words WHERE user_id = $1 ORDER BY english ASC, id ASC`, [libraryId]);
         return ok({ words: r.rows.map(w => ({ ...w, yds_level: levelOf(w) })) });
       }
@@ -361,7 +362,9 @@ module.exports = async function handler(req, res) {
            lvl >= 1 && lvl <= 5 ? MANUAL + lvl : 0, id, libraryId]
         );
         await logAction(pool, admin, 'library_update', english, `${before.english} = ${before.turkish}  →  ${english} = ${turkish}`);
+        // Adı değişen kelimenin yazılı cümlesi eski adı sorardı: kaldırılır (cümle bankasına ya da anlam sorusuna döner)
         const renamed = before.english.trim().toLowerCase() !== english.toLowerCase();
+        if (renamed) await pool.query('UPDATE user_words SET sentence = NULL WHERE id = $1 AND user_id = $2', [id, libraryId]);
         if (before.turkish !== turkish) await ydsSekme.fixMeaning(pool, before.english, before.turkish, turkish).catch(e => console.warn('Atölye listesi güncellenemedi:', e && e.message));
         return ok({ message: renamed ? 'Kelime güncellendi. İngilizcesi Atölye\'de eski yazımıyla kalır.' : 'Kelime güncellendi.' });
       }
