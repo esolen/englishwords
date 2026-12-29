@@ -71,7 +71,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   "dersler" bölümüne ekler. Plan: `.claude/planlar/kelime-yol-haritasi.md`. Kullanıcı liste bitene kadar turların sormadan sürmesini onayladı (kapsamı planda). Kelime verisi repoya KONMAZ (repo açık).
 - **İki ajanlı düzen (kullanıcı isteği):** (1) hata arayan: oyunları sürekli dener, kayma, kopma, takılma, yanlış sayım arar; (2) taslak hazırlayan: var olan ekranlarda iyileştirme taslağı çizer (İstatistik, Seviyemi Bul, cümleler). İkisi de kod YAZMAZ, tur tur çalışır ve her turun sonunda ana ajana sorar;
   ana ajan doğrular, karar verir, kullanıcıya raporlar, sonraki turu yönlendirir. **Oyunların bugünkü yapısı ve görünümü değişmez**; kesin hatalar düzeltilir, görünüm taslağı kullanıcı onayı olmadan uygulanmaz.
-- Bu ikisi dışında aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
+- **Doğruluk denetçisi (üçüncü ajan, kullanıcı isteği):** kelimelerin anlamını, cümlelerini, şıklarını ve Paragraf/Deneme metinlerini 5 günlük paketler hâlinde (500 kelime + metinleri) denetler: önce soruyu cevabı görmeden çözer, sonra karşılaştırır; şüpheliyi internette sözlükten doğrular. Aramaya yalnızca tek kelime ya da genel bilgi yazılır, liste topluca dışarı gönderilmez.
+  Kelime ve anlam değişikliği yalnızca liste hâlinde kullanıcıya sunulur, onaysız UYGULANMAZ. Rapor repoya konmaz.
+- Bu üçü dışında aynı anda tek ajan. Mod, birleştirme kuralını değiştirmez: ana dala yalnızca kullanıcı "Ana dala birleştir" deyince geçilir.
 
 ## Telefonun geri tuşu (`BackButton`)
 
