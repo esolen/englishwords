@@ -54,7 +54,7 @@ const Store = {
   write() {
     // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır)
     const o = this.uid ? LocalQueue.read(this.key) : {};
-    Object.keys(o.dirty || {}).forEach(n => { const x = (o.items || {})[n], mine = this.items[n]; if (x && (!mine || x.at > mine.at)) { this.items[n] = x; this.dirty[n] = 1; } });
+    Object.keys(o.dirty || {}).forEach(n => { const x = (o.items || {})[n], mine = this.items[n]; if (x && (!mine || (topOf(n, x.v) < 0 || topOf(n, mine.v) < 0 ? x.at > mine.at : topOf(n, x.v) > topOf(n, mine.v)))) { this.items[n] = x; this.dirty[n] = 1; } });
     try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
   get(item) { const x = this.items[item]; return x ? x.v : undefined; },
   set(item, v) {
@@ -1897,7 +1897,7 @@ AdminPanel.renderLibrary = async function () {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) Store.push(true);
-  else if (Store.uid && !lookAgain()) HomeScreen.render();
+  else if (Store.uid) { lookAgain(); HomeScreen.render(); }   // ekran beklemeden çizilir, gelenler sonradan eklenir
 });
 // Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir
 function lookAgain() {
@@ -1906,7 +1906,7 @@ function lookAgain() {
   return true;
 }
 window.addEventListener('focus', () => { if (!document.hidden) lookAgain(); });
-window.addEventListener('online', () => Store.push());
+window.addEventListener('online', () => { Store.push(); lookAgain(); });
 
 window.YdsTab = YdsTab;
 Object.assign(YdsTab, { Store, Exams, ListCopy });
