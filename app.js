@@ -3366,7 +3366,8 @@ function pickDistractorWords(pool, correctWord, count, side) {
   const usedMeanings = new Set(correctMeanings);
   const samePos = [];
   const otherPos = [];
-  const form = verbForm(correctWord.tr), fits = (w) => form < 0 || verbForm(w.tr) === form;
+  // Karışık anlamlı kayıt ("destek; desteklemek", -1) her soruda çeldirici olabilir: yalnızca kendi sorusunda görünseydi cevabı ele verirdi
+  const form = verbForm(correctWord.tr), fits = (w) => { const f = verbForm(w.tr); return form < 0 || f < 0 || f === form; };
   const consider = (list) => {
     (list || []).forEach(w => {
       if (!isSafeDistractor(w, correctWord, correctMeanings)) return;

@@ -71,18 +71,20 @@ const Store = {
     } catch (e) { /* bağlantı yok: cihazda bekler */ }
     this.busy = false;
     if (this.uid !== uid) return;
-    if (!ok) { if (!keepalive) this.timer = setTimeout(() => this.push(), 30000); return; }   // sunucu dönünce kendiliğinden gider
+    if (!ok) { this.again(); return; }   // sunucu dönünce kendiliğinden gider
     sent.forEach(([n, , at]) => { if (this.items[n] && this.items[n].at === at) delete this.dirty[n]; });
     this.write();
     if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 300);
   },
+  again() { clearTimeout(this.timer); if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 30000); },
   async pull() {
     const uid = this.uid;
     if (!uid) return null;
     this.pullAt = Date.now();
     let j = null;
     try { const r = await apiFetch(`/api/words?yds=1&since=${this.since}`); j = r.ok ? await r.json() : null; } catch (e) { /* bağlantı yok */ }
-    if (!j || !j.success || !Array.isArray(j.items) || this.uid !== uid) return null;
+    if (this.uid !== uid) return null;
+    if (!j || !j.success || !Array.isArray(j.items)) { this.again(); return null; }
     j.items.forEach(([n, v, at]) => { const mine = this.items[n]; if (!mine || at > mine.at) { this.items[n] = { v, at }; delete this.dirty[n]; } });
     this.since = j.since; this.pulled = true; YdsTab.cutBy = null;
     this.write();
@@ -380,7 +382,7 @@ const YdsTab = {
     if (!Store.get('s:bolum')) Store.set('s:bolum', this.runs);
     Store.set('s:duzen', mode);
     if (exam) Store.set('s:sinav', exam);
-    if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today() });
+    if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today(), n: auto ? 0 : size || this.packSize });   // n: kendi seçtiği sayı; durak boyu değişse de kalır
     if (!first && size) this.resize(size);
     this.view = 0; this.cutBy = null; this.build();
     Store.push();
@@ -762,7 +764,7 @@ const YdsTab = {
     // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
     const tight = soon && gun && rest * 7 / Math.max(1, 7 - (this.plan0.off || []).length) > days;   // az günde çalışanda bölüm sınavdan sonra biter: iki sayı çelişmesin
     const end = tight ? '' : `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
-    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() ? `<p class="yol-son">Planınız yenilendi: ${s.day.begun && this.packSize !== s.day.total ? 'sıradaki günden başlayarak ' : ''}günde ${num(fresh[1])} kelime.</p>` : end;
+    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() && fresh[1] === this.packSize ? `<p class="yol-son">Planınız yenilendi: ${s.day.begun && this.packSize !== s.day.total ? 'sıradaki günden başlayarak ' : ''}günde ${num(fresh[1])} kelime.</p>` : end;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
@@ -1139,8 +1141,8 @@ class YdsSetupPage extends YolPage {
     if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.pickLevel = Number(id); this.mark(id); }
     else if (a === 'soru') { if (this.fresh) this.welcome(); else if (this.mode === 'gun') {
         // Gün gün düzene dönen kişinin sınavı ve kendi seçtiği sayı durur; yeniden sorulmaz (sınav Ben'den değişir)
-        const x = YdsTab.mode !== 'gun' && Store.get('s:plan') ? Exams.target() : null;
-        if (x) { this.exam = x; this.size = YdsTab.plan0.auto ? 0 : YdsTab.packSize; }
+        const t = YdsTab.mode !== 'gun' && Store.get('s:plan') ? Exams.target() : null, x = t && t.id === Store.get('s:sinav') ? t : null;   // geçmiş sınavda yeniden sorulur
+        if (x) { this.exam = x; this.size = YdsTab.plan0.auto ? 0 : YdsTab.plan0.n || YdsTab.packSize; }
         this.go(x ? 'plan' : 'sinav');
       } else { YdsTab.choose('durak'); this.done(); } }
     else if (a === 'duzey') {
