@@ -345,8 +345,10 @@ const YdsTab = {
       }
     });
     const now = Math.min(this.packs.length, Math.max(1, Number(Store.get('s:gun')) || 1)) - 1;
-    [...homes.values()].flat().forEach(x => { if (this.packs[now]) this.packs[now].words.push(x); });
-    own.forEach(x => { const p = this.packs.find(q => q.id === this.extra(x[0])) || this.packs[now]; if (p) p.words.push(x); });
+    // Adı değişmiş (boyu değişince yeniden bölünmüş) bölümün kelimesi, listede aynı yere düşen bölüme gider; bitmiş bölüme eklenmesin
+    const put = (id, x) => { const n = String(id).includes('-') ? parseInt(id, 10) : (id - 1) * PACKET, p = this.packs.find(q => q.id === id) || this.packs.find(q => q.from <= n && n < q.to) || this.packs[now]; if (p) p.words.push(x); };
+    homes.forEach((l, id) => l.forEach(x => put(id, x)));
+    own.forEach(x => put(this.extra(x[0]), x));
     this.packs.forEach((p, i) => p.words.forEach(([w, k]) => { const key = WordProgress.key(w); this.dayOf.set(key, i + 1); this.posOf.set(key, k); }));
   },
   // Bu kural yalnızca düzeyini karşılamada seçenlere uygulanır (s:kolay varsa). Daha önce başlamış hesapta düzey ya da ölçüm değişse de hiçbir kelime ayrılmaz;
