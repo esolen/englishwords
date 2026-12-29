@@ -1855,4 +1855,4 @@ body.sozluk:not(.in-game), body.sozluk:not(.in-game) main { overflow: visible !i
 }
 @media (max-height: 480px) and (min-width: 560px) { .wk-scene:not(.kd-scene) .wk-next { display: none; } }   /* arkadaki deste düğmelere biniyordu */
 /* Yan tutulan telefon: dört bilet iki sütunda, hepsi kaydırmadan görünür */
-@media (max-height: 480px) and (min-width: 560px) { .tp { --sahne: 40px; --kart-boy: 78px; } .tp .mq-opts { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 480px) and (min-width: 560px) { .tp { --sahne: 40px; --kart-boy: 78px; } .tp .mq-opts { grid-template-columns: 1fr 1fr; width: min(94vw, 760px); margin-left: calc(50% - min(47vw, 380px)); } }
