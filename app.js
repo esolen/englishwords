@@ -4305,6 +4305,7 @@ class MatchingGame extends MqScreen {
   static LEVEL_KEY = 'matching_level_v1';
   static LEAVES = ['#a6d2ff', '#a9ecbc', '#ffc7a6', '#dccbff', '#ffd0de'];   // sıraya bağlı süs; ipucu değildir
   static PENALTY_MS = 3000;
+  static WRONG_MS = 900;       // ✗ işaretinin kalma süresi; beklemek gerekmez
   static KEYS = { en: ['1', '2', '3', '4', '5'], tr: ['q', 'w', 'e', 'r', 't'] };
 
   constructor() {
@@ -4344,7 +4345,7 @@ class MatchingGame extends MqScreen {
     this.renderDifficultySelect();
   }
 
-  _later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+  _later(fn, ms) { const id = setTimeout(fn, ms); this.timers.push(id); return id; }
   _clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; }
 
   // --- Süre ---
@@ -4480,7 +4481,7 @@ class MatchingGame extends MqScreen {
 
   _reset() {
     // Yarıda bırakılan turun puanı kaybolmasın
-    if ((this.phase === 'play' || this.phase === 'explain') && this.score > 0) this._save(false);
+    if (this.phase === 'play' && this.score > 0) this._save(false);
     this._clearTimers();
     clearInterval(this.timerId);
     this.timerId = null;
@@ -4505,8 +4506,7 @@ class MatchingGame extends MqScreen {
     this.selected = null;
     this.matched = this.moves = this.wrong = this.streak = this.maxStreak = this.score = this.clean = 0;
     this.built = [];
-    this.missed = new Map();
-    this.revealed = new Set();
+    this.missed = new Map();     // kelime anahtarı → { pair, n: kaç kez karıştırıldı }
     this.saved = null;
     this.elapsed = 0;
     this.phase = 'play';
@@ -4531,7 +4531,6 @@ class MatchingGame extends MqScreen {
       <div class="mt-area">
         <div class="mt-scene" id="mt-scene"></div>
         <div class="mt-board ${this.synMode ? '' : 'tr-wide'}" id="mt-board">${col('en')}${col('tr')}</div>
-        <div id="mt-explain" class="mt-explain hidden"></div>
       </div>`)) return;
     this.root.classList.add('mt-wide');
     this._scene();
@@ -4623,6 +4622,7 @@ class MatchingGame extends MqScreen {
     const pair = this.board[side][i];
     if (!pair || pair.gone) return;
     const el = this._slotEl(side, i).firstElementChild;
+    this._clearBad();
     const s = this.selected;
     const isEnglish = side === 'en' || this.synMode;
     if (s && s.side === side) {
@@ -4648,7 +4648,7 @@ class MatchingGame extends MqScreen {
   _match(pair, a, b) {
     const word = pair.word, key = pair.key, color = MatchingGame.leaf(this.built.length);
     const forced = this.total > 1 && this.matched === this.total - 1;     // son çift: başka seçenek yoktu
-    const known = !this.revealed.has(key);
+    const known = !this.missed.has(key);       // bu turda karıştırılan kelime eleyerek de bulunmuş olabilir
     WordStore.recordSuccess(word.id, 'matching', forced || !known ? 'practice' : '');
     if (known) this.clean++;
     this.matched++;
@@ -4691,56 +4691,32 @@ class MatchingGame extends MqScreen {
     if (el) el.innerHTML = this.treeHtml(this.total, this.built.map(p => p.word.en), { fresh });
   }
 
+  // Yanlışta oyun DURMAZ, açıklama ekranı açılmaz (kullanıcı isteği): iki kart kısa süre ✗ gösterir, beklemeden devam edilir.
+  // Karıştırılanlar anlamlarıyla bitişte, en çok karıştırılandan başlayarak listelenir.
   _miss(first, second) {
-    this._pause();
     this.elapsed += MatchingGame.PENALTY_MS;
-    this.phase = 'explain';
     this.wrong++;
     this.streak = 0;
     this._clock();
-    this._stats();
-    const asked = first.pair;
-    if (!this.missed.has(asked.key)) {
-      this.missed.set(asked.key, asked.word);
+    const asked = first.pair, old = this.missed.get(asked.key);
+    if (old) old.n++;
+    else {
+      this.missed.set(asked.key, { pair: asked, n: 1 });
       WordStore.recordMistake(asked.word.id, 'matching');
     }
-    this.revealed.add(asked.key);
-    this.revealed.add(second.pair.key);
     const delta = document.getElementById('mt-delta');
-    if (delta) { delta.textContent = '+3 sn'; this._later(() => { delta.textContent = ''; }, 2500); }
+    if (delta) { clearTimeout(this.deltaId); delta.textContent = '+3 sn'; this.deltaId = this._later(() => { delta.textContent = ''; }, 1500); }
     for (const t of [first, second]) { t.el.classList.add('wrong'); t.el.firstElementChild.innerHTML = this.icon('x'); }
-    this.bad = [first, second];
-    this._later(() => this._explain(first.pair, second.pair), this.reducedMotion ? 0 : 550);
+    this.bad = [first.el, second.el];
+    this.badId = this._later(() => this._clearBad(), MatchingGame.WRONG_MS);
+    this.say('Yanlış');
   }
 
-  // İki kelimenin de anlamlarının tamamı; "Devam" beklenir, süre durur
-  _explain(...pairs) {
-    const box = document.getElementById('mt-explain');
-    if (this.phase !== 'explain' || !box) return;
-    box.innerHTML = `
-      <div class="mq-page"><h2>Bu ikisi eş değil</h2>
-        ${pairs.map(p => `<div class="mq-miss"><div><b lang="en">${escapeHtml(p.word.en)}${this.synMode ? ` ≈ ${escapeHtml(p.right)}` : ''}</b>${Meanings.html(p.word.tr)}</div>
-          <button type="button" class="mq-round mt-say" data-word="${escapeHtml(p.word.en)}" aria-label="${escapeHtml(p.word.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}
-        <p class="mq-note">Süreye 3 saniye eklendi. Siz okurken süre durur.</p></div>
-      <button type="button" class="mq-main" id="mt-continue">Devam</button>`;
-    box.classList.remove('hidden');
-    TapGuard.arm(box);
-    document.getElementById('mt-board').inert = true;
-    this.say(`Yanlış. ${pairs.map(p => `${p.word.en}: ${p.word.tr}`).join('. ')}`);
-    box.querySelectorAll('.mt-say').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(b.dataset.word); }));
-    this.on('mt-continue', () => this._continue());
-    document.getElementById('mt-continue').focus({ preventScroll: true });
-  }
-
-  _continue() {
-    const box = document.getElementById('mt-explain');
-    if (this.phase !== 'explain' || !box || box.classList.contains('hidden')) return;
-    box.classList.add('hidden');
-    document.getElementById('mt-board').inert = false;
-    TapGuard.arm(document.getElementById('mt-board'));
-    (this.bad || []).forEach(t => { t.el.classList.remove('wrong'); t.el.firstElementChild.innerHTML = ''; });
-    this.phase = 'play';
-    if (!document.hidden) this._resume();
+  // Sıradaki dokunuş işareti hemen kaldırır
+  _clearBad() {
+    clearTimeout(this.badId);
+    (this.bad || []).forEach(el => { if (el.classList.contains('wrong')) { el.classList.remove('wrong'); el.firstElementChild.innerHTML = ''; } });
+    this.bad = null;
   }
 
   _stats() {
@@ -4752,12 +4728,6 @@ class MatchingGame extends MqScreen {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    if (this.phase === 'explain') {
-      const other = t && t.closest && t.closest('button');
-      if (other && other.id !== 'mt-continue') return;   // odaktaki düğme (dinle, geri) kendi işini yapsın
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._continue(); }
-      return;
-    }
     if (this.phase !== 'play') return;
     const k = String(e.key).toLowerCase();
     for (const side of ['en', 'tr']) {
@@ -4787,7 +4757,7 @@ class MatchingGame extends MqScreen {
     this.phase = 'result';
     clearInterval(this.timerId);
     const { time, prev, isRecord } = this.saved, T = MatchingGame.formatTime;
-    const missed = Array.from(this.missed.values()), n = this.built.length;
+    const missed = Array.from(this.missed.values()).sort((a, b) => b.n - a.n), n = this.built.length;
     const more = ScopeTour.part && WordStore.scope.left().length > 0;
     const record = isRecord && T(prev || 0) !== T(time) ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(isRecord ? time : prev)}` : '';
     if (!this.frame(1, `
@@ -4796,8 +4766,8 @@ class MatchingGame extends MqScreen {
         <div class="mt-scene">${this.treeHtml(n, this.built.map(p => p.word.en))}</div>
         <h1>Ağacınız tamamlandı</h1>
         <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more ? `<br>${WordStore.scope.left().length} kelime kaldı` : ''}</p>
-        ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
-          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>
+        ${missed.length ? `<h2>${missed.length > 1 ? 'En çok karıştırdıklarınız' : 'Karıştırdığınız kelime'}</h2>${missed.map(({ pair: { word: w, right }, n: k }) => `
+          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}${this.synMode ? ` ≈ ${escapeHtml(right)}` : ''}</b><span>${trHtml(w.tr)}</span>${k > 1 ? `<small>${k} kez karıştırdınız</small>` : ''}</div>
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
         <button type="button" class="ta-link" id="matching-diff-btn2">Yaprak sayısını değiştir</button>
       </div>
@@ -4809,7 +4779,7 @@ class MatchingGame extends MqScreen {
     this.on('matching-diff-btn2', () => this.renderDifficultySelect());
     this.on('matching-study-btn', () => {
       this.destroy();
-      currentGameInstance = new ReviewCenterGame(missed);
+      currentGameInstance = new ReviewCenterGame(missed.map(m => m.pair.word));
       currentGameInstance.init();
     });
   }

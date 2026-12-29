@@ -207,8 +207,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Tahtada en çok 5 çift durur (kolayda 4); 2 yer boşalınca 2 yeni çift gelir, tek çift asla gelmez (eşi belli olurdu), sonda üçü birden gelir (`_refill`). Tahta bir kez kurulur (`_frame`), her eşleşmede yeniden çizilmez;
   kartlar giderken oynanabilir (`gone`).
 - **Aynı sütundan ikinci kart yanlış SAYILMAZ**, seçim değişir. Yanlışta yalnızca ilk seçilen (sorulan) kelime, turda bir kez
-  `recordMistake` edilir; süre durur, +3 sn ceza, iki kelimenin tüm anlamları "Devam" denene kadar kalır (`#mt-explain`, tahta `inert`).
-- Cevabı açıklamada görülen kelimeler (`revealed`) ve mecburen doğru olan son çift `practice` ile kaydedilir.
+  `recordMistake` edilir; +3 sn ceza.
+  **Yanlışta ekran AÇILMAZ, "Devam" beklenmez** (kullanıcı isteği): iki kart 0,9 sn ✗ gösterir, sıradaki dokunuş işareti hemen kaldırır. Anlamlar yalnızca bitişte, en çok karıştırılandan başlayarak listelenir (`missed` = `{pair, n}`).
+- Bu turda karıştırılan kelimeler ve mecburen doğru olan son çift `practice` ile kaydedilir.
 - `_clash`: aynı kelime, ortak anlam ya da birbirinin eş anlamlısı olan iki kelime aynı turda olmaz (iki doğru cevap doğar).
 - Eş anlamlı modunda (`SYN_GAMES`) kelime ≈ eş anlamlısı eşleştirilir; havuzda en az 6 uygun kelime yoksa normal açılır.
 - Yazı sığana kadar küçülür (`_fitCard`; İngilizce en az 12, Türkçe en az 13 px), kesilmez, sözcük bölünmez. Telefonda sol sütun turun en uzun sözcüğüne göre açılır (`_columns`);
