@@ -3342,6 +3342,19 @@ function isSafeDistractor(w, correctWord, correctMeanings) {
   return !meaningsOverlap(meaningSet(w.tr), correctMeanings);
 }
 
+// Türkçesi fiil mi: 1 = bütün anlamlar -mak/-mek, 0 = hiçbiri, -1 = karışık ya da belirsiz ("yemek").
+// Kelime türü bilgisi değildir; yalnızca doğru şık ekinden belli olmasın diye şıkların biçimi buna göre eşlenir.
+const NOT_VERB = /(^|\s)(baş)?(basamak|damak|ekmek|emek|ilmek|mercimek|parmak|başparmak|ırmak|yumak|kaçamak)$/, MAYBE_VERB = /^(yemek|çakmak|kaymak)$/;
+const verbForms = new Map();   // liste her soruda yeniden taranmasın
+function verbForm(tr) {
+  const kept = verbForms.get(tr);
+  if (kept !== undefined) return kept;
+  const list = [...meaningSet(tr)], n = list.filter(m => /m[ae]k$/.test(m) && !NOT_VERB.test(m)).length;
+  const form = !list.length || list.some(m => MAYBE_VERB.test(m)) ? -1 : n === list.length ? 1 : n ? -1 : 0;
+  verbForms.set(tr, form);
+  return form;
+}
+
 // Aynı türden çeldirici tercih eden akıllı şık seçici.
 // Verilen havuz yetmezse tüm kelimelerden tamamlar; böylece şık sayısı eksik kalmaz.
 function pickDistractorWords(pool, correctWord, count, side) {
@@ -3352,6 +3365,7 @@ function pickDistractorWords(pool, correctWord, count, side) {
   const usedMeanings = new Set(correctMeanings);
   const samePos = [];
   const otherPos = [];
+  const form = verbForm(correctWord.tr), fits = (w) => form < 0 || verbForm(w.tr) === form;
   const consider = (list) => {
     (list || []).forEach(w => {
       if (!isSafeDistractor(w, correctWord, correctMeanings)) return;
@@ -3362,12 +3376,12 @@ function pickDistractorWords(pool, correctWord, count, side) {
     });
   };
   consider(pool);
-  if (samePos.length + otherPos.length < count) consider(WordStore.getAllWords());
+  if ([...samePos, ...otherPos].filter(fits).length < count) consider(WordStore.getAllWords());
   // Çeldiriciler birbirleriyle de anlam paylaşmasın (aynı anlamlı iki yanlış şık olmasın)
   const out = [];
   // Yakın seviyeden şık: kolay kelimenin yanında çok ileri kelime durursa cevap eleyerek bulunur
   const L = Number(correctWord.ydsLevel) || 0, near = (list) => { const s = shuffleArray(list); return L ? [...s.filter(w => Math.abs((w.ydsLevel || L) - L) < 2), ...s.filter(w => Math.abs((w.ydsLevel || L) - L) > 1)] : s; };
-  for (const w of [...near(samePos), ...near(otherPos)]) {
+  for (const w of [...near(samePos.filter(fits)), ...near(otherPos.filter(fits)), ...near(samePos.filter(w => !fits(w))), ...near(otherPos.filter(w => !fits(w)))]) {
     const ms = meaningSet(w.tr);
     if (meaningsOverlap(ms, usedMeanings)) continue;
     ms.forEach(m => usedMeanings.add(m));

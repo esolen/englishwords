@@ -490,6 +490,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kelime olamaz ve doğru kelimeyle **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
+- **Şıkların biçimi eşlenir** (`verbForm`): doğru anlamın hepsi -mak/-mek ise çeldiriciler de öyledir, hiçbiri değilse fiil olmaz, karışıksa serbesttir. Yoksa cevap ekinden bulunuyordu. Kelime türü bilgisi değildir, ekranda gösterilmez.
 - Çeldirici önce aynı ya da komşu seviyeden seçilir (kolay kelimenin yanında çok ileri kelime cevabı eleyerek buldurur).
 - Boşluk Doldurma ve Günlük Tekrar'da yanlış tekrarları turu en çok yarısı kadar uzatır (`q.again`).
 - Kelime Ağacı turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
