@@ -222,7 +222,10 @@
 .yp-word button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; color: inherit; }
 .yp-word.bos { background: none; padding: 10px 16px; color: var(--hs-soluk); font-size: 1rem; line-height: 1.4; }
 .yp-word + .mq-main { margin-top: 12px; }
-.yp-kap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+/* Telefonun büyük yazı ayarında metin okunur kalır, sığmayan sayfa kayar; Devam her zaman görünür. Olağan boyda hiçbir şey kaymaz */
+.yp .mq-in, .de-ic { overflow-y: auto; touch-action: pan-y; }
+.yp-kap { position: relative; flex: 1 0 5.5rem; min-height: 0; display: flex; flex-direction: column; }
+#yp-next { position: sticky; z-index: 1; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 24px 0 1px var(--hs-zemin); }
 .yp-kap .yp-text { font-size: 1.0625rem; padding: 14px 18px; }
 .yp-kap .yp-word { position: absolute; left: 0; right: 0; bottom: 0; min-height: 64px; margin: 0 16px; border-radius: 0 0 18px 18px; }
 .yp-kap .yp-word.bos { display: none; }
