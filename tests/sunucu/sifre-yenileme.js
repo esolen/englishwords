@@ -46,7 +46,7 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   ok(/Henüz e-posta eklenmedi/.test(await p.textContent('#cp-email-status')),'Hesabım: e-posta durumu gösteriliyor');
 
   await p.fill('#cp-email','Ornek.Test@Example.com'); await p.click('#cp-email-save'); await p.waitForTimeout(1200);
-  ok(/doğrulama bağlantısı gönderildi/.test(await p.textContent('#cp-email-msg')),'doğrulama e-postası gönderildi mesajı');
+  ok(await p.isVisible('#cp-email-msg')&&/doğrulama bağlantısı gönderildi/.test(await p.textContent('#cp-email-msg')),'doğrulama e-postası gönderildi mesajı');
   await p.screenshot({path:OUT+'acc_modal.png'});
   let ms=mails(); const vm=ms[ms.length-1];
   ok(vm&&vm.to.includes('ornek.test@example.com')&&/verify_email=/.test(vm.text),'doğrulama e-postası küçük harfli adrese, bağlantıyla geldi',vm);

@@ -186,6 +186,7 @@ const YdsTab = {
       if (!this.texts && !this.textBad) {   // textBad: sunucu dosyayı vermedi (beklemekle gelmez), metinsiz açılır
         clearTimeout(this.textTimer);
         this.textTimer = setTimeout(() => { if (Store.uid === uid && !this.ready) this.load(version); }, 10000);
+        if (!this.needNet) { this.needNet = true; setTimeout(() => HomeScreen.render(), 0); }
         return;
       }
       // Oyunun ortasında liste değişmez: kapanınca attach() uygular
@@ -388,8 +389,10 @@ const YdsTab = {
     const p = this.plan0, x = Exams.target(), today = this.today();
     if (this.mode !== 'gun' || !p.auto || p.at === today || !x || !this.words.length) return;
     const c = this.calc(x.sinav);
-    Store.set('s:plan', { ...p, at: today });
-    if (c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10)) { this.resize(c.per); Store.set('s:yenisayi', [today, c.per]); }   // o gün Ana Menü'de bir satırla söylenir
+    const late = c.days > 0 && c.short, moved = c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10);
+    Store.set('s:plan', { ...p, at: today, late });
+    if (moved) this.resize(c.per);
+    if (moved || (late && !p.late)) Store.set('s:yenisayi', [today, this.packSize, late && !p.late ? 1 : 0, moved ? 1 : 0]);   // o gün Ana Menü'de bir satırla söylenir
   },
   restDay() { return this.mode === 'gun' && (this.plan0.off || []).includes(new Date().getDay()); },
   choose(mode, { exam, size, auto = false, off = [] } = {}) {
@@ -398,7 +401,7 @@ const YdsTab = {
     if (!Store.get('s:bolum')) Store.set('s:bolum', this.runs);
     Store.set('s:duzen', mode);
     if (exam) Store.set('s:sinav', exam);
-    if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today(), n: auto ? 0 : size || this.packSize });   // n: kendi seçtiği sayı; durak boyu değişse de kalır
+    if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today(), n: auto ? 0 : size || this.packSize, late: true });   // n: kendi seçtiği sayı; durak boyu değişse de kalır · late: yetişmediği plan sayfasında söylendi
     if (!first && size) this.resize(size);
     this.view = 0; this.cutBy = null; this.build();
     Store.push();
@@ -569,7 +572,10 @@ const YdsTab = {
     } };
   },
   open(id, words, opts = {}, free = false) { if (words.length) launchGame(id, { ...opts, words, scope: this.scope(words, free) }); },
-  page(id, opts = {}) { launchGame(id, { ...opts, scope: this.scope(this.all.length ? this.all : WordStore.getAllWords()) }); },
+  page(id, opts = {}) {
+    if (!this.ready) return showToast('Kelimeler hazırlanıyor, biraz sonra yeniden deneyin.', 'info');   // sıra bilinmeden düzey ya da plan yazılmasın
+    launchGame(id, { ...opts, scope: this.scope(this.all.length ? this.all : WordStore.getAllWords()) });
+  },
 
   // Sırası gelen iş; Ana Menü, Atölye ve sarı düğme aynı yerden okur
   now(p = this.plan(), no = this.no) {
@@ -764,7 +770,7 @@ const YdsTab = {
     const box = $('yol');
     if (!box) return;
     if (AuthStore.wordState !== 'hazir') return this.paint(box, '', '');   // durum yazısı ekranın üstündedir (#words-state)
-    if (!this.ready) return this.paint(box, this.waitHtml(this.list ? 'Kelimeler hazırlanıyor…' : 'Kelimeler ilk açılışta bir kez indiriliyor…', true), 'bekle');
+    if (!this.ready) return this.paint(box, this.waitHtml(this.needNet ? 'Bağlantı bekleniyor. Gelince kelimeler kendiliğinden açılır.' : 'Kelimeler hazırlanıyor. İlk açılışta biraz sürebilir.', true), 'bekle');
     this.replan();
     const p = this.plan();
     if (!this.all.length || !WordStore.words.length) return this.paint(box, '', 'bos');
@@ -780,7 +786,7 @@ const YdsTab = {
     // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
     const tight = soon && gun && rest * 7 / Math.max(1, 7 - (this.plan0.off || []).length) > days;   // az günde çalışanda bölüm sınavdan sonra biter: iki sayı çelişmesin
     const end = tight ? '' : `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
-    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() && fresh[1] === this.packSize ? `<p class="yol-son">Planınız yenilendi: ${s.day.begun && this.packSize !== s.day.total ? 'sıradaki günden başlayarak ' : ''}günde ${num(fresh[1])} kelime.</p>` : end;
+    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() && fresh[1] === this.packSize ? `<p class="yol-son">${fresh[3] === 0 ? '' : `Planınız yenilendi: ${s.day.begun && this.packSize !== s.day.total ? 'sıradaki günden başlayarak ' : ''}günde ${num(fresh[1])} kelime. `}${fresh[2] ? 'Sınava kadar bütün kelimeler yetişmeyebilir; sınavda en çok çıkanlar önce gelir.' : ''}</p>` : end;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
@@ -829,7 +835,7 @@ const YdsTab = {
     const box = $('yds-page');
     if (!box || box.hidden) return;
     if (AuthStore.wordState !== 'hazir') return this.paint(box, '<h1 class="hs-big">Atölye</h1>', '');
-    if (!this.ready) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml(this.list ? 'Kelimeler hazırlanıyor…' : 'Kelimeler ilk açılışta bir kez indiriliyor…', true)}`, '');
+    if (!this.ready) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml(this.needNet ? 'Bağlantı bekleniyor. Gelince kelimeler kendiliğinden açılır.' : 'Kelimeler hazırlanıyor. İlk açılışta biraz sürebilir.', true)}`, '');
     this.replan();
     const p = this.plan();
     if (!this.all.length || !WordStore.words.length) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml('Kelimelere ulaşılamadı. Bağlantınız gelince burada görünecek.')}`, '');

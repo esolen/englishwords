@@ -8130,7 +8130,7 @@ const AuthStore = {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email })
           });
           const data = await resp.json().catch(() => null);
-          if (data && data.success) { show(data.message, true); box.querySelector('#cp-email').value = ''; this.loadEmailSection(modal); }
+          if (data && data.success) { await this.loadEmailSection(modal); box.querySelector('#cp-email').value = ''; show(data.message, true); }
           else show((data && data.error) || 'Doğrulama bağlantısı gönderilemedi.', false);
         } catch (e) {
           show('Sunucuya ulaşılamadı.', false);
