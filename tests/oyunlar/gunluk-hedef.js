@@ -29,8 +29,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await helpers();
 
   // 1) sayaç
-  let r=await G(()=>{clean(); const [a,b2,c]=U(); const o=[DailyGoal.goal,DailyGoal.count()]; WordProgress.record(a,true,'multiple-choice'); WordProgress.record(a,false,'multiple-choice'); WordProgress.record(a,true,'flashcards','practice'); o.push(DailyGoal.count()); WordStore.recordSuccess(b2.id,'lessons','recall'); WordProgress.record(c,false,'x','guess'); o.push(DailyGoal.count()); o.push(document.getElementById('review-daily-line').textContent); return o;});
-  ok(JSON.stringify(r)==='[30,0,1,3,"Bugün 3/30 yeni"]','varsayılan 30; kelime başına bir kez sayılır (Kolaydan Zora dahil); ana ekran satırı',r);
+  let r=await G(()=>{clean(); const [a,b2,c]=U(); const o=[DailyGoal.goal,DailyGoal.count()]; WordProgress.record(a,true,'multiple-choice'); WordProgress.record(a,false,'multiple-choice'); WordProgress.record(a,true,'flashcards','practice'); o.push(DailyGoal.count()); WordStore.recordSuccess(b2.id,'lessons','recall'); WordProgress.record(c,false,'x','guess'); o.push(DailyGoal.count()); return o;});
+  ok(JSON.stringify(r)==='[30,0,1,3]','varsayılan 30; kelime başına bir kez sayılır',r);
   r=await G(()=>{clean(30); const u=AuthStore.user.id,k='daily_new_v1_'+u,o=[]; localStorage.setItem(k,JSON.stringify({day:'2020-01-01',count:30})); o.push(DailyGoal.count(),DailyGoal.left()); WordProgress.record(U()[0],true,'x'); o.push(DailyGoal.count()); for(const bad of ['{bozuk','null','5','{"day":1}','{"day":"'+WordProgress.today()+'","count":"x"}']){localStorage.setItem(k,bad);o.push(DailyGoal.count());} const s=Storage.prototype.setItem; Storage.prototype.setItem=()=>{throw new Error('dolu')}; let ok2=true; try{ok2=!!WordProgress.record(U()[1],true,'x'); DailyGoal.set(10);}catch(e){ok2=false} Storage.prototype.setItem=s; o.push(ok2); const tom=new Date(); tom.setDate(tom.getDate()+1); localStorage.setItem(k,JSON.stringify({day:WordProgress.today(),count:7})); o.push(DailyGoal.count(),DailyGoal.count(tom.setHours(0,0,0,0))); return o;});
   ok(JSON.stringify(r)==='[0,30,1,0,0,0,0,0,true,7,0]','gün değişince (gece yarısı) sıfır; bozuk kayıt ve depolama hatası oyunu bozmaz',r);
 
@@ -53,11 +53,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{const o=[]; clean(10,10); const s=U().slice(0,10); let l=WordProgress.order(s,{limit:15}); o.push(l.length,news(l)); clean(10,10); seed(s.slice(0,5)); l=WordProgress.order(s,{limit:8}); o.push(l.length,news(l.slice(0,5)),news(l)); o.push(WordProgress.order([],{limit:5}).length); return o;});
   ok(JSON.stringify(r)==='[10,10,8,0,3,0]','küçük havuz: tur eksik ya da boş kalmaz; görülmüşler önce',r);
   // 6) filtreler
-  r=await G(()=>{const o=[]; for(const f of ['useOnlyStudyList','useOnlyDifficult']){clean(30,30); const u=U(); seed(u.slice(0,100),-1); seed(u.slice(100,160),5); WordStore[f]=true; o.push(DailyGoal.left()===Infinity,news(WordProgress.order(u,{limit:15}))); WordProgress.record(u[300],true,'x'); o.push(DailyGoal.count()); WordStore[f]=false;} return o;});
-  ok(JSON.stringify(r)==='[true,6,31,true,6,31]','Özel/Zorlu filtresinde sınır yok (eski paylar), sayaç işler',r);
+  r=await G(()=>{const o=[]; clean(30,30); const u=U(); seed(u.slice(0,100),-1); seed(u.slice(100,160),5); WordStore.setScope({words:u,all:u}); o.push(DailyGoal.left()===Infinity,news(WordProgress.order(u,{limit:15}))); WordProgress.record(u[300],true,'x'); o.push(DailyGoal.count()); WordStore.setScope(null); return o;});
+  ok(JSON.stringify(r)==='[true,6,31]','Atölye\'den açılan oyunda sınır yok, sayaç işler',r);
   // 7) sınırsız
-  r=await G(()=>{clean(0,100); seed(U().slice(0,200)); const a=news(WordProgress.order(U(),{limit:15})); clean(0,100); const b2=WordProgress.order(U(),{limit:15}); DailyGoal.render(); return [a,news(b2),b2.length,document.getElementById('review-daily-line').textContent];});
-  ok(r[0]===6&&r[1]===15&&r[2]===15&&r[3]==='Bugün 100 yeni','sınırsız: %40 payı geçerli, boşluk yeniyle dolar',r);
+  r=await G(()=>{clean(0,100); seed(U().slice(0,200)); const a=news(WordProgress.order(U(),{limit:15})); clean(0,100); const b2=WordProgress.order(U(),{limit:15}); return [a,news(b2),b2.length];});
+  ok(r[0]===6&&r[1]===15&&r[2]===15,'sınırsız: %40 payı geçerli, boşluk yeniyle dolar',r);
   // 8) uzun kuyruk
   for(const [limit,count] of [[300,25],[400,25],[400,30],[400,0]]){
     r=await G(([limit,count])=>{clean(30,count); seed(U().slice(0,150),5); const worst=[]; let res; for(let t=0;t<20;t++){const l=WordProgress.order(U(),{gameType:'time-attack',limit}); const idx=l.map((w,i)=>isNew(w)?i:-1).filter(i=>i>=0); const allow=Math.min(30-count,20);   // tur payı %40 (50 kelimede 20)
@@ -89,34 +89,28 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(JSON.stringify(r.counts)==='[3,3,0,1,0,0,2]','7 günlük sayım elle hesapla uyuşur (gece yarısı sınırı, gecikenler bugünde)',r);
   r=await G(()=>{HomeScreen.go('istatistik'); const a=document.querySelector('#hs-week .hs-week'); const o=[[...a.querySelectorAll('span')].map(x=>+x.textContent),a.getAttribute('aria-label')]; HomeScreen.go('bugun'); return o;});
   ok(JSON.stringify(r[0])==='[3,3,0,1,0,0,2]'&&/Bugün 3, \S+ 3/.test(r[1]),'7 çubuk İstatistik\'te',r);
-  r=await G(()=>{clean(30,30); launchGame('review-center'); return [document.getElementById('rv-daily').textContent,!!document.querySelector('#mq .hs-week, .dg-week, .rv3d-shelf'),document.querySelector('#mq select')];});
-  ok(r[0]==='Bugün 30/30 yeni kelime'&&!r[1]&&!r[2],'girişte yalnızca bugünkü sayı: grafik ve raf yok, ayar Ben bölümünde',r);
-  await G(()=>{closeGame(); HomeScreen.go('ben');}); await p.selectOption('#hs-goal','50'); r=await G(()=>{HomeScreen.go('bugun'); launchGame('review-center'); return [DailyGoal.goal,document.getElementById('rv-daily').textContent,news(currentGameInstance.words)];});
-  ok(r[0]===50&&r[1]==='Bugün 30/50 yeni kelime'&&r[2]>0,'hedef Ben\'den değişince tur ona göre kurulur',r);
-
   // 10b) Günlük Tekrar: hedef doluyken görülmüş en az 5 kelime varsa yeni eklenmez
-  r=await G(()=>{LevelFocus.level=3; const f=(n,count=30,filtre=false)=>{closeGame(); DailyGoal.set(30); clean(30,count); const u=U(); seed(u.slice(0,n),5); if(filtre){WordStore.useOnlyStudyList=true;} const box=document.getElementById('custom-study-filter-toggle'); const list=WordStore.studyList; if(filtre){WordStore.studyList=new Set(u.slice(0,40).map(w=>w.en.toLowerCase())); box.checked=true;}
-      launchGame('review-center'); const g=currentGameInstance; const o=[g.words.length,news(g.words),g.plan.fresh,document.getElementById('rv-count').textContent]; if(filtre){box.checked=false; WordStore.useOnlyStudyList=false; WordStore.studyList=list;} closeGame(); return o;};
+  r=await G(()=>{LevelFocus.level=3; const f=(n,count=30,filtre=false)=>{closeGame(); DailyGoal.set(30); clean(30,count); const u=U(); seed(u.slice(0,n),5);
+      launchGame('review-center',filtre?{scope:{words:u.slice(0,40),all:u}}:{}); const g=currentGameInstance; const o=[g.words.length,news(g.words),g.plan.fresh,document.getElementById('rv-count').textContent]; closeGame(); return o;};
     const o=[f(8),f(5),f(4),f(8,29),f(8,30,true)]; LevelFocus.level=0; return o;});
   ok(JSON.stringify(r[0])==='[8,0,0,"8 kelime"]'&&JSON.stringify(r[1])==='[5,0,0,"5 kelime"]','hedef dolu, 5 ve üstü görülmüş: yeni yok, tur kısa, girişte gerçek sayı',r);
   ok(r[2][0]===20&&r[2][1]===16,'hedef dolu ama görülmüş 5\'ten az: bugünkü gibi yeniyle dolar',r[2]);
-  ok(r[3][0]===20&&r[3][1]===12&&r[4][0]===20&&r[4][1]===12,'hedef dolmadıysa ya da filtre açıksa tur kısalmaz',r);
-  await G(()=>{closeGame(); clean(30,0); seed(U().slice(0,200),-1); launchGame('review-center');}); await p.waitForTimeout(450); await p.click('#review-start-btn'); await p.waitForFunction(()=>currentGameInstance.phase==='play'); await p.waitForTimeout(450);
-  await G(()=>{clean(30,0); currentGameInstance.render();}); await G(()=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>o.correct)}"]`).click()); await G(()=>closeGame()); ok(await G(()=>/^Bugün [1-9]\d*\/30 yeni$/.test(document.getElementById('review-daily-line').textContent)),'oyundan dönünce ana ekran satırı güncel',await G(()=>document.getElementById('review-daily-line').textContent));
+  ok(r[3][0]===20&&r[3][1]===12&&r[4][0]===20&&r[4][1]===12,'hedef dolmadıysa ya da kelimeler belliyse tur kısalmaz',r);
+  await G(()=>closeGame());
 
   // 11) iki hesap
   await G(()=>{DailyGoal.set(10);}); const mine=await G(()=>DailyGoal.count());
   p.on('dialog',d=>d.accept()); await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800);
   await login(p,'bora','Bora12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
-  r=await G(()=>[DailyGoal.goal,DailyGoal.count(),document.getElementById('review-daily-line').textContent]); ok(mine>0&&JSON.stringify(r)==='[30,0,"Bugün 0/30 yeni"]','başka hesabın sayısı ve hedefi okunmaz',[mine,r]);
+  r=await G(()=>[DailyGoal.goal,DailyGoal.count()]); ok(mine>0&&JSON.stringify(r)==='[30,0]','başka hesabın sayısı ve hedefi okunmaz',[mine,r]);
   await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForTimeout(800); await login(p,'ayse','Ayse12345'); await p.waitForFunction(()=>WordStore.words.length>3000);
   r=await G(()=>[DailyGoal.goal,DailyGoal.count()]); ok(r[0]===10&&r[1]===mine,'ilk hesabın hedefi ve sayısı duruyor',r);
 
   // 12) telefon
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForFunction(()=>WordStore.words.length>3000);
-  await m.evaluate(()=>{WordProgress.flush=async()=>{}; const P=WordProgress,u=uniqueWords(WordStore.getWords()); DailyGoal.set(30); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:P.today(),count:12})); [48,17,9,22,5,0,13].forEach((n,d)=>{for(let i=0;i<n;i++){const w=u.pop();P.map.set(P.key(w),Object.assign(P._blank(),{stage:1+d%3,seen:Date.now()-864e5,due:d?Date.now()+d*864e5:Date.now()-1000}));}}); updateHeaderBadges(); document.querySelector('.game-card[data-game="review-center"]').scrollIntoView({block:'center'});});
+  await m.evaluate(()=>{WordProgress.flush=async()=>{}; const P=WordProgress,u=uniqueWords(WordStore.getWords()); DailyGoal.set(30); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:P.today(),count:12})); [48,17,9,22,5,0,13].forEach((n,d)=>{for(let i=0;i<n;i++){const w=u.pop();P.map.set(P.key(w),Object.assign(P._blank(),{stage:1+d%3,seen:Date.now()-864e5,due:d?Date.now()+d*864e5:Date.now()-1000}));}}); updateHeaderBadges(); HomeScreen.go('bugun');});
   await m.waitForTimeout(1500); await m.screenshot({path:OUT+'hedef_ana.png'});
-  ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&document.getElementById('review-daily-line').textContent==='Bugün 12/30 yeni'&&document.getElementById('review-daily-line').offsetHeight<24),'telefon ana ekran: tek satır, taşma yok');
+  ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'telefon ana ekran: taşma yok');
   await m.evaluate(()=>launchGame('review-center')); await m.waitForTimeout(1500); await m.evaluate(()=>window.scrollTo(0,0)); await m.waitForTimeout(300); await m.screenshot({path:OUT+'hedef_giris.png',fullPage:true,clip:{x:0,y:0,width:390,height:await m.evaluate(()=>document.documentElement.scrollHeight)}});
   r=await m.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,out:[...document.querySelectorAll('#mq .rv-count,#mq .mq-seg,#mq .rv-daily,#mq .mq-main')].filter(e=>{const b=e.getBoundingClientRect();return b.left<0||b.right>innerWidth}).length}));
   ok(r.sw<=r.iw+1&&r.out===0,'telefon giriş ekranı: yatay taşma yok',r);

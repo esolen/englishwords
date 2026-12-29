@@ -33,7 +33,7 @@ const post=async(u,b,t)=>(await fetch(URL0+u,{method:'POST',headers:Object.assig
 
   // ---- Bugün'deki ana düğme → oyun: ikinci dokunuş seçim / soru ekranına geçmez
   await bolum('ana düğme',async()=>{
-  await G(()=>{HomeScreen.go('bugun'); const h=HomeScreen; h.startGame='time-attack'; h.startOpts=undefined;});
+  await G(()=>{HomeScreen.go('bugun');}); await p.waitForSelector('#hs-start'); await wait(450);
   await wait(100);
   let xy=await mid('#hs-start');
   await tap(xy); await wait(100);

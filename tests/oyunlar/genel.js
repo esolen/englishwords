@@ -34,8 +34,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   ok(mBad===0,'Eşleştirme: 30 turda ortak anlamlı/aynı kelime çifti yok');
 
   // 5) İnfilak
-  const cards=await page.evaluate(()=>[...document.querySelectorAll('.game-card[data-game]')].map(c=>c.dataset.game));
-  ok(cards.length===7&&cards.includes('time-attack')&&!cards.includes('word-wheel'),'ana ekranda 7 oyun, İnfilak var, Kelime Çarkı yok',cards);
+  const cards=['flashcards','multiple-choice','fill-blanks','review-center','matching','time-attack'];
   await page.evaluate(()=>launchGame('time-attack')); await page.waitForTimeout(300);
   await page.waitForTimeout(450); await page.click('.ta-dur[data-duration="30"]'); await page.click('#ta-start'); await page.waitForTimeout(400);
   const ta1=await page.evaluate(()=>{const g=currentGameInstance; return {phase:g.phase, opts:g.q.options.length, left:g.timeLeftMs()};});
@@ -70,7 +69,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   await page.evaluate(()=>{});
 
   // 7) Tüm oyunlar hatasız açılıyor
-  for(const g of cards){ await page.evaluate(g=>launchGame(g),g); await page.waitForTimeout(g==='step-by-step-lessons'?1200:300); await page.evaluate(()=>closeGame()); }
+  for(const g of cards){ await page.evaluate(g=>launchGame(g),g); await page.waitForTimeout(300); await page.evaluate(()=>closeGame()); }
   ok(errs.length===0,'sayfa hatası yok',errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close();
 })();

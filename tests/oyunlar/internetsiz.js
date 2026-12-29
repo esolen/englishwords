@@ -216,7 +216,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   ok(v.n>20&&/İnternet yok/.test(v.strip)&&await G(q,()=>!!window.lucide&&getComputedStyle(document.body).display==='flex'&&getComputedStyle(document.getElementById('auth-gate-view')).display==='none'),'internetsiz yenileme: sayfa, stiller ve kelimeler',v);
   ok(await G(q,()=>fetch('/manifest.json?yok=1').then(()=>false,()=>true)),'deneme gerçekten internetsiz');
   await css(q); await q.waitForTimeout(3500); await G(q,()=>window.scrollTo(0,0)); await q.screenshot({path:OUT+'internetsiz_tel.png'});
-  const o=await s.newPage(); await o.goto(ROOT+'/?reset=gizli789'); ok(await G(o,()=>!!document.getElementById('game-modules-grid')),'internetsiz sorgulu adres index.html açar'); await o.close();
+  const o=await s.newPage(); await o.goto(ROOT+'/?reset=gizli789'); ok(await G(o,()=>!!document.getElementById('app-nav')),'internetsiz sorgulu adres index.html açar'); await o.close();
   cs=await list(); ok(!Object.values(cs).flat().some(u=>new URL(u).pathname.startsWith('/api/')),'/api yanıtı SW önbelleğinde yok');
   const wide=await G(q,()=>({w:document.documentElement.scrollWidth,v:innerWidth,strip:document.getElementById('offline-strip').getBoundingClientRect().right}));
   ok(wide.w<=wide.v&&wide.strip<=wide.v,'telefonda yatay taşma yok',wide);
@@ -257,7 +257,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   // yerel dosyada 500 / 404: saklı kopya
   await stored(h.pg);
   for(const f of ['/','/app.js','/style.css']){ await fetch(ROOT+'/__boz?f='+f); await h.pg.goto(ROOT+'/');
-    ok(await G(h.pg,()=>typeof WordStore==='object'&&!!document.getElementById('game-modules-grid')&&[...document.styleSheets].some(x=>/style\.css/.test(x.href||'')&&x.cssRules.length>10)),f+' sunucu hatası verirken sayfa açılır'); }
+    ok(await G(h.pg,()=>typeof WordStore==='object'&&!!document.getElementById('app-nav')&&[...document.styleSheets].some(x=>/style\.css/.test(x.href||'')&&x.cssRules.length>10)),f+' sunucu hatası verirken sayfa açılır'); }
   await fetch(ROOT+'/__boz'); await h.x.close();
 
   // 17. Asılı ağ: bağlantı var görünür ama sayfa dosyaları ve CDN yanıt vermez

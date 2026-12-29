@@ -5,19 +5,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Mimari haritası
 
-- `index.html` — tüm görünümler ve modallar (ana ekranın beş bölümü `#dashboard-view` + `#app-nav` + `#pool-sheet`, `#game-play-view`, `#game-stage`,
-  Asset cache-busting: `style.css?v=`, `app.js?v=`.
+- `index.html` — tüm görünümler ve pencereler (`#dashboard-view` beş bölüm + `#app-nav`, `#game-play-view`, `#game-stage`, `#yds-sheet`). Asset cache-busting: `style.css?v=`, `app.js?v=`, `yds/…?v=`.
 - `app.js` — tek dosya. Bölümler:
-  - `WordStore` — kelime havuzu, `studyList` (yıldızlı), `useOnlyStudyList` filtresi,
-    `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
+  - `WordStore` — kelimeler, `studyList` (yıldızlı), `scope` (oyunun belirli kelimelerle açılması), `getWords()` / `getAllWords()` / `recordMistake()` / `recordSuccess()`.
   - `AuthStore` — oturum (`wordplay_user_session_v1`), `recordStatToBackend()`.
-  - `HomeScreen` — ana ekran ve menü (aşağıya bakın). `Dictionary` — Sözlük bölümü (aşağıya bakın).
+  - `HomeScreen` — bölümler ve menü; Ana Menü ile Atölye'nin içini `yds/yds.js` çizer (aşağıya bakın). `Dictionary` — Sözlük bölümü (aşağıya bakın).
   - `GAMES{}` — modül kayıt tablosu. `launchGame(id)` / `closeGame()` yönlendirici.
-  - `StepByStepLessonsGame` — "Kolaydan Zora" (seviye listesi → kartlar → 4 şıklı test, 2D).
   - `ReviewCenterGame` (`review-center`, "Günlük Tekrar") — hafıza motorunun tekrar oturumu.
   - `TimeAttackGame` (`time-attack`, İnfilak) — aşağıya bakın.
   - `WordProgress` — hafıza motoru (aşağıya bakın).
-- `api/lessons/index.js` — GET `?overview=1` (seviye haritası) / `?level=N` (10 kelime); POST `complete` / `reset`.
+- `api/lessons/index.js` — (ekranı kaldırıldı; `set_level` ve eski kayıtlar için durur) GET `?overview=1` (seviye haritası) / `?level=N` (10 kelime); POST `complete` / `reset`.
 - `api/_levels.js` + `api/_levels.json` — kelime zorluk seviyesinin TEK KAYNAĞI (aşağıda "Zorluk seviyeleri").
 - `api/lessons/_engine.js` — SAF motor: `buildFiveLevels`, `nearestLevel`, tekrarsız seçim. **Hardcoded kelime dizisi
   içermez**; soru/şık/cümle üretmez (istemcinin işi), dış servis çağırmaz.
@@ -40,18 +37,15 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni ekranda `.claude/skills/` içindeki `frontend-design` (özgün görünüm), `motion-design` (hareket) ve `accessibility` (okunaklılık) becerilerine uyun; çelişkide bu dosyanın kuralları geçerlidir.
 - **"İncele / araştır / eksiği var mı" (kullanıcı isteği):** yalnızca kod okunmaz, uygulama açılıp GÖRÜLEREK incelenir: `node tests/araclar/gez-sunucusu.js`, sonra `ui-ux-audit` (ölçme), `adversarial-ux-test` (kullanıcı gibi gezme),
   `improve-retention` (ilk gün, geri dönüş), `game-changing-features` (15-20 fikir, en iyi 5'i ayrıntılı). Ajan modu kapalıyken bunları ana ajan yapar. Skill seçimlerinin nedeni: `.claude/planlar/skill-kararlari.md`.
-- **Menü (kullanıcı onayı):** Android kuralına uyulur: telefonda altta 3-5 eşit önemde bölüm, geniş ekranda solda dikey. Yeni ekran uygulamanın geri kalanıyla uyumlu olmalı; taslak ana ekranla birlikte gösterilir.
-- Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (filtre aktifse yalnızca study-list).
-  Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
+- **Menü (kullanıcı onayı; beş bölüm: Ana Menü, Atölye, Sözlük, İstatistik, Ben):** Android kuralına uyulur: telefonda altta 3-5 eşit önemde bölüm, geniş ekranda solda dikey. Yeni ekran uygulamanın geri kalanıyla uyumlu olmalı; taslak ana ekranla birlikte gösterilir.
+- Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (kapsam açıksa onun kelimeleri). Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
 - "Zorlu Kelimeler" istatistiği **tek kaynak**: yanlış cevap anında `WordStore.recordMistake(id, game)`
   → `/api/words/wrong` + `AuthStore.recordStatToBackend()` → `/api/statistics/update`.
   Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
 - **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
-  (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (ders, İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
-- Kaldırılan oyunlar geri EKLENMEZ: Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası, Kelime Çarkı** (`word-wheel`)
+  (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
+- Kaldırılan oyunlar geri EKLENMEZ: **Kolaydan Zora** (`step-by-step-lessons`; yerini Atölye aldı), Oyunlar bölümü, Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası, Kelime Çarkı** (`word-wheel`)
   (bomba, kullanıcının isteğiyle İnfilak'ta elden ele olarak yaşar; ayrı oyun olarak dönmez). Eski kayıtlar (`word_arena_best_v1`, `night_courier_best_v1`, sunucudaki skorlar, kelime ilerlemesi) SİLİNMEZ.
-- Seviye ilerlemesi yalnızca sunucu `leveled_up` döndüğünde (ilgili seviyenin TÜM kelimeleri
-  tamamlanınca) yükselir; başarılı ama eksik testte aynı seviyede sonraki 10 kelime gelir.
 - Test/quiz sırası Fisher-Yates ile karıştırılır; şık sırası da her soruda karışır.
 
 ## Dil ve üslup
@@ -87,7 +81,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Oyun sonu düğmeleri ve sayaç
 
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
-  Kolaydan Zora, Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
+  Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
 - Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar; çubuk yalnızca asıl soruları sayar ve geri gitmez.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
@@ -97,7 +91,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Pencereler ve bildirimler
 
-- Pencereler `<dialog class="hs-sheet">`'tir ve `Sheet.open(d)` ile açılır (havuz, kelime kartı, Hesabım, şifre ve e-posta pencereleri). Açıkken geçmişte tek kayıt durur:
+- Pencereler `<dialog class="hs-sheet">`'tir ve `Sheet.open(d)` ile açılır (Atölye penceresi `#yds-sheet`, kelime kartı, Hesabım, şifre ve e-posta pencereleri). Açıkken geçmişte tek kayıt durur:
   geri tuşu yalnızca pencereyi kapatır. `modal-backdrop` yalnızca yönetim panelindedir.
 - `showToast`: aynı anda TEK bildirim, hep üstte (oyunda üst çubuğun altında), dokunmayı geçirir; süre yazıya göre 2,5-6 sn. Üçüncü değer (`undo`) "Geri al" düğmesi koyar (6 sn, yalnızca o düğme dokunulur): yalnızca Zorlu listesinden çıkarmada kullanılır (`WordStore.relistHardWord`); cevaplarda KULLANMAYIN. Test: `tests/oyunlar/metin-bildirim.js`.
 
@@ -107,7 +101,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Testler `tests/` içindedir**, kurulum: `cd tests && npm ci`. Hepsi: `bash tests/calistir.sh`; seçerek: `bash tests/calistir.sh kelime-agaci kayip-korumasi`.
   Yerel PostgreSQL ister (`PGHOST`/`PGPORT`, varsayılan `/tmp`, 5433); her test kendi geçici veritabanını açar. **Canlı veritabanına bağlanmaz**, e-posta göndermez.
   `PARALEL` (varsayılan 3) aynı anda çalışan test sayısıdır. Ekran görüntüleri `tests/.cikti/` içine düşer (repoya girmez).
-- **Ekranları görmek için:** `node tests/araclar/gez-sunucusu.js` → `http://localhost:12300/?ekran=bugun` (`oyunlar`, `kelimeler`, `istatistik`, `ben`, `giris`, `oyun:<GAMES kimliği>`). Hesaba kendisi girer, kapanınca geçici veritabanını siler.
+- **Ekranları görmek için:** `node tests/araclar/gez-sunucusu.js` → `http://localhost:12300/?ekran=bugun` (`yds`, `kelimeler`, `istatistik`, `ben`, `giris`, `oyun:<GAMES kimliği>`). Hesaba kendisi girer, kapanınca geçici veritabanını siler.
 - Kelime verisi `tests/ornek-sozluk.js`'te uydurulur (Türkçesi anlamsız heceler). Gerçek sözlük, kelime listesi ya da kullanıcı bilgisi teste KONMAZ (repo açık).
 - **Tailwind ve simgeler dışarıdan inmez:** `vendor/tailwind.css` ve `vendor/ikonlar.js` (yalnızca kullanılan Lucide simgeleri) `cd tests && node araclar/stil-uret.js` ile üretilir.
   `index.html`/`app.js`'e yeni Tailwind sınıfı ya da `data-lucide` simgesi eklenince ÇALIŞTIRIN (`stil-dosyasi` testi denetler) ve `?v=` artırın. Sınıf adını parçadan kurmayın (`text-${renk}-300` üretilmez).
@@ -146,7 +140,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Global "Kelime Türü" filtresi (`WordStore.posFilter`, `#global-pos-filter`, `global_pos_filter_v1`)
   **tamamen kaldırıldı** — istek üzerine. `getWords()` artık kelime türüne göre filtreleme yapmaz;
-  yalnızca bozuk kayıtları ayıklar ve "Sadece Seçtiğim Kelimelerle Çalış" filtresini uygular.
+  yalnızca bozuk kayıtları ayıklar.
 - Geri eklemeyin. **Kelime türü (fiil/isim/sıfat…) hiçbir ekranda GÖSTERİLMEZ** — veritabanındaki tür bilgisi önceki
   bir yapay zekâ ile üretildi ve güvenilir değil (kullanıcı isteği). `resolveWordPos()` yalnızca çeldirici seçiminde
   iç sıralama için kullanılır (doğruluğu etkilemez); `posLabelTr()` ile etiket basan kod EKLEMEYİN.
@@ -223,37 +217,25 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - İngilizce kart seçilince seslendirilir (`matching_speak_v1`). Klavye: 1-5 / QWERT / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
 - Test: `tests/oyunlar/kelime-agaci.js`.
 
-## Dashboard kart düzeni
+## Ana Menü ve Atölye (`yds/yds.js`, çizimler `yds/cizim.js`, `.yol-*`, `.yds-*`, `.raf`)
 
-- `DashboardLayout` (`dashboard_card_order`, `dashboard_locked_cards`) + `DashboardLayoutUI` (DnD + touch). Kartlar Oyunlar bölümündeki satırlardır
-  (`#game-modules-grid .game-card[data-game]`).
-- Düzenleme modu (Sırala / Bitti) kapalıyken satıra dokunmak oyunu açar; açıkken `editing` guard açmayı engeller, tutamaç ve kilit görünür.
-  Oyun yalnızca kendi bölümü içinde taşınır. "İlk sıraya dön" `DEFAULT_CARD_ORDER`'a göre dizer.
-- `DEFAULT_CARD_ORDER` **index.html DOM sırasıyla birebir** olmalı (7 kart, üç grup):
-  Öğren: step-by-step-lessons, flashcards · Pekiştir: review-center, multiple-choice, fill-blanks ·
-  Oyna: matching, time-attack.
-  Kayıtlı eski düzende kaldırılmış id'ler olabilir; yok sayılır.
-
-## Ana ekran ve menü (`HomeScreen`, `.hs-*`)
-
-- Beş bölüm, aynı anda biri görünür: **Bugün / Oyunlar / Sözlük / İstatistik / Ben** (`data-page`: `bugun`, `oyunlar`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ). `#app-nav` telefonda altta,
-  900px'ten genişte solda; oyun açıkken gizli (`body.in-game`).
-- **Bugün'de tek ana düğme** (`#hs-start`): uygulama sıradaki işi seçer, kullanıcı karar vermek zorunda kalmaz (kullanıcı "daha sade" istedi). Sıra (`renderToday`):
-  seçimde kelime yok → paneli aç; yarım ders → devam; hiç çalışılmamış → ilk ders; bekleyen tekrar → Günlük Tekrar; yeni kelime hakkı ve yeni kelime varsa → sıradaki ders;
-  yoksa "Yine de çalış" (tekrar). Ders eş anlamlı sormaz ve sunucu ister: eş anlamlı modunda ve `degraded` `'ag'`/`'sunucu'` iken önerilmez (yerine kartlar).
-  "Seviyemi bul" (`#hs-find-level`) seviyesi ölçülmemiş kullanıcıda ikinci iş olarak ilk ders bitene kadar kalır (`lesson_done_v1_<uid>`; en çok 100 kelimeye dek). Test: `ilk-gun`.
-  50'den çok birikmiş tekrar sayıyla yazılmaz (`WordProgress.dueText`: "50+", "Tekrar zamanı geldi"): borç gibi görünmesin.
-  Ölçülmemiş süre ya da uydurma sayı yazılmaz ("10 kelime" yalnızca filtresiz ve en az 10 kelime varken).
-- Ana iş `.hs-hero` panelindedir (kullanıcı eski hâli "çok sade" buldu): üstte o işin GERÇEK kelimelerinden üç küçük kart (`renderFan`, kısa ve kolay olanlar), altta günün yeni kelime çubuğu (`#hs-day`; `#hs-goal` Ben'deki ayardır). 20 kelimeden önce İnfilak önerilmez.
-- Kelime havuzu düğmesi (`#hs-pool-note`, Oyunlar'da `#hs-pool`) açık olan seçimi yazar; dört anahtarın tamamı `#pool-sheet` panelindedir.
-- Oyunlar açıklamalı satırlardır (yeni oyun eklerken bir satırlık açıklama ve lucide simgesi verin). Sözlük'ün kuralları kendi bölümündedir. Ben yalnızca ayardır: seviye, günlük hedef,
-  ses, yönetim paneli (yalnız yönetici), şifre/e-posta, çıkış.
-- Günlük hedef yalnızca Ben'de ayarlanır; Günlük Tekrar girişi yalnızca sayıyı yazar.
-- Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı 24 renk arasından seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Vurgu rengi (`--hs-vurgu`) **yalnızca** ana düğme, günün sayısı ve seçili menüde (yükleme hatasındaki ve boş kütüphanedeki
-  "Tekrar dene" o ekranın ana düğmesidir); bağlantılar vurguyla yarışmaz. Geçiş, parlama, desen yok. Dokunma alanı en az 44px; yazı `rem` (büyük yazı ayarı).
+- Beş bölüm: **Ana Menü / Atölye / Sözlük / İstatistik / Ben** (`data-page`: `bugun`, `yds`, `kelimeler`, `istatistik`, `ben`; altıncı bölüm EKLENMEZ, iç kimlikler değişmez). Eski Oyunlar bölümü, Kolaydan Zora, havuz filtreleri ve "Hangi kelimelerle?" paneli kaldırıldı.
+- **Çalışma düzeni** (`s:duzen`; Ben → Çalışma düzenim): `gun` = sınava göre gün gün, `durak` = tarihsiz, durak durak. Kelimeler, öğrenilenler ve bulunulan yer düzen değişince KAYBOLMAZ. İkisi aynı koddur; adlar `MODES`'tadır.
+- **Bölümler** `s:bolum` = `[[ilk kelimenin yeri, boy], …]` (30-100). `id(no)` kilit ve sonuç kayıtlarının adıdır: yüzlük gün eski numarasıyla, ötekiler `başlangıç-bitiş` ile. Boy değişince yalnızca başlanmamış bölümler yeniden bölünür (`resize`).
+- **Plan** (`calc`, `choose`, `replan`): kalan çıkmış sınav kelimeleri / sınavdan 7 gün öncesine kadarki çalışma günleri, 5'in katına yukarı, 30-100 arası. Önerileni kullananda günde bir kez kalan güne göre yeniden hesaplanır; kendi sayısını seçende (`auto:false`) dokunulmaz.
+  Sınav `yds/takvim.json`'dan ya da elle tarih. O dosyadaki `rol` ve `not` hesap sahibinin kişisel notudur, EKRANDA GÖSTERİLMEZ. Son 7 gün yalnızca tekrar (`finalWeek`). Kaçan gün suçlanmaz, borç yazılmaz.
+- **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye "Kendi hızımda" derse "Nereden başlayalım?" (En baştan / Seviyeme göre → `Welcome.begin`). Eski kullanıcıya "Şu anki düzenim kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
+- **Ana Menü** (`home`): büyük çizim (gün: günbatımı + deniz feneri; durak: gündüz + adalar), tek sarı düğme (`#hs-start`), en çok iki satır iş. **Atölye** (`render`): ‹ N ›, çubuk, parça sayısı, tek sarı düğme; "Pekiştirin" rafı (beş oyun), "Sınava hazırlanın" rafı (Quiz, Deneme, Paragraf). İkisi de sırayı `now()`'dan okur.
+  Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
+- **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`).
+- Oyuna ilk dokunuşta kısa anlatım (`introHtml`, `s:bilgi:<oyun>`), sonra doğrudan açılır. "Nasıl çalışır?" sayfası `YdsHowPage`.
+- **Bildiklerimi kısaca sor** (`fits`, `likely`, `YdsAskGame`): seviyesi 1'den büyük olana, seviyesindeki ve altındaki yeni kelimeler kart yerine tek soruyla gelir (bilinen `k`: 7 gün sonra bir kez daha sorulur; bilinmeyenin kartı gelir). Durakta açık, gün düzeninde kapalı gelir; Ben'den değişir (`s:uyum`).
+- Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). Beş durakta / yedi günde bir **liman** (`YdsHarbourPage`): en zorlanılan 30 kelime + 20 soruluk deneme, isteğe bağlı.
+- Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
+- Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Sarı **yalnızca** ana düğme ve seçili menüde. Dokunma alanı en az 44px; yazı `rem`.
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
-- **Geri tuşu:** Bugün dışındaki bir bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Bugün'e döner. Oyundan geri, açıldığı bölüme döner.
-- Test: `tests/oyunlar/ana-ekran.js`.
+- **Geri tuşu:** Ana Menü dışındaki bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Ana Menü'ye döner. Oyundan geri, açıldığı bölüme döner.
+- Test: `ana-ekran`, `calisma-duzeni`, `yds-sekmesi`. Deneme sunucusu düzeni kendisi seçer (durak; `/__gun?v=1` → gün); giriş sorusu için `/__karsilama?v=1`.
 
 ## Sözlük (`Dictionary`, `data-page="kelimeler"`, `.sz-*`, 2D)
 
@@ -265,18 +247,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kelime sayfası (`#word-sheet`): eş/zıt anlamlının Türkçesi kartlardaki sırayla gelir (`ExtraMeanings.pair` → liste → `ExtraMeanings.get`), listede olan dokunulur. Geri: önceki kelime → listede kaldığı yer; geçmişte en çok `DEEP` (12) adım (`BackButton.sheetDeeper`).
 - **İlerleme YAZMAZ.** Yer ve son bakılanlar yalnızca cihazda: `sozluk_v1_<uid>`. Liste arkadan tazelenince kullanıcı yerinden atılmaz (`render` aynı listeyi yeniden çizmez). Test: `tests/oyunlar/sozluk.js`.
 
-## Çalışma Havuzu Filtreleri (Özel + Zorlu)
+## Çalışma havuzu (filtreler KALDIRILDI)
 
-- `WordStore` iki bağımsız filtre tutar: `useOnlyStudyList` ("Sadece Seçtiğim Kelimelerle Çalış")
-  ve `useOnlyDifficult` ("Sadece Zorlu Kelimelerle Çalış"). İkisi **birlikte** açıkken havuz
-  **birleşim (union)** olur (ikisi de değilse tüm kelimeler).
-- **Seçimler hesaba özeldir** (`wordplay_filters_v1_<uid>`, `synonym_mode_v1_<uid>`): liste gelince `applyUserFilters()` yükler, çıkışta kapanır. Cihaz geneli anahtar yazmayın.
-- `getWords()` → aktif filtreli havuz (soru/oyun kelimeleri buradan gelir).
-- `getDistractorPool()` → filtrelerden bağımsız tüm geçerli kelimeler (durum güncelleme, kelime arama).
-- `getQuizDistractorPool()` → önce filtreli havuz, yetmezse genel havuzla tamamlanır (çeldirici üretimi).
-- `prioritizedShuffle(list)` → zorlu kelimeleri (wrongCount>0) havuzun önüne alır; filtre kapalıyken
-  bile zorlu kelimeler oyunlarda öne çıksın. Tüm oyun constructor'larında `shuffleArray` yerine kullanılır.
-- Çeldirici/soru üretiminde asla `getWords()` (filtreli) yerine sabit havuz kullanmayın.
+- "Sadece Seçtiğim / Zorlu Kelimelerle Çalış" filtreleri kaldırıldı (kullanıcı kararı; Favoriler ve Zorlu listeleri Sözlük'tedir). Oyunun belirli kelimelerle açılması yalnızca `launchGame(id, { scope })` ile olur (`WordStore.setScope`; `closeGame` kaldırır).
+- `getWords()` → kapsam varsa onun kelimeleri, yoksa bütün geçerli kelimeler. `getDistractorPool()` → bütün geçerli kelimeler. `getQuizDistractorPool()` → önce kapsamınki, yetmezse genel havuz.
 
 ## "Zorlu listesinden çıkar" butonu
 
@@ -284,7 +258,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `hardWordLearnButtonHtml(word)` yalnızca kelime zorlu ise buton HTML'i döner; `isWordInHardList()` kontrol eder.
 - Tıklama → `learnHardWordHandler` → `WordStore.learnHardWord(word)`: yerel `wrongCount=0` +
   `ListSync` kuyruğu → `/api/statistics/remove-wrong`.
-- Tüm oyunlara ve `StepByStepLessonsGame` (kart + test aşaması) enjekte edilmiştir. DifficultWordsGame'in
+- Tüm oyunlara enjekte edilmiştir. DifficultWordsGame'in
   kendi butonu (`#diff-mastered-btn`) da `learnHardWord` kullanır.
 
 ## Zorlu Kelimeler (`difficult-words`, `DifficultWordsGame`, `.dg`, 2D)
@@ -304,56 +278,35 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `levelOf` kullanmalı (`/api/words`, `/api/lessons`, admin `library_list`). `_yds.js classifyLevel` yalnızca listede olmayan tek sözcükler için yedektir.
 - Yönetici bir kelimenin seviyesini panelden değiştirirse `yds_level = 10 + seviye` yazılır ve listenin önüne geçer.
 
-## Kolaydan Zora (`step-by-step-lessons`, `.ls`, 2D)
+## Kolaydan Zora (KALDIRILDI)
 
-- **Tam ekran, `MqScreen` çerçevesi** (`.mq.ls`; kullanıcı 3D dağ yerine ana ekranla aynı sade görünümü istedi). Seviye listesi (`.ls-level`, seçili beyaz; yarım ders o seviyedeyse düğme "Derse devam et"), kart Kelime Kartları'nın `WkCard`'ıdır
-  ("Anlamını gör" → "Sıradaki" / "Tekrar göster"; anlam görülmeden karar verilmez, kaydırma ve ← → yalnızca arka yüzde; eş/zıt anlamlı GÖSTERİLMEZ), sorular `.mq-opt`, açıklama `.mq-why` ("Devam"), sonuçta dersin kelimeleri listelenir ve "Bitir" vardır.
-  "Geçmek için 8 doğru" yalnızca ilk soruda yazar. Sarı yalnızca o ekranın ana düğmesinde. Yıldız bildirimi testte kelimeyi yazmaz (cevabı verirdi).
-- Akış: seviye listesi (5 seviye) → 10 öğrenme kartı → 10 soru → sonuç. Kartlar öğretir, ilerleme YAZMAZ; test `recordMistake/recordSuccess` ile yazar.
-- Test: bankada cümlesi olan kelime cümle içinde (`recall`; cümle az önce kartta görüldüğü için `context` GÖNDERMEYİN), diğerleri yarı yarıya
-  EN→TR (`recognition`) / TR→EN (`recall`). 4 şık. Yanlışta ve cümle sorusunda "Devam"; yanlış kelime sonda bir kez daha (`practice`, puansız).
-- Geçme: ilk seferde ≥%80. Yalnızca ilk seferde bilinen kelimeler `completed_words` olur; kaçırılanlar yeni derste gelir. Kalınca AYNI 10
-  kelime tekrar edilir (önce kaçırılanların kartları); ikinci denemenin doğruları `practice`.
-- Ders seçimi seviye içinde de kolaydan zora: bitmemişlerin en kolay 25'inden 10'u (yanlış yapılmışlar öncelikli). Seviyenin son dersi, bitmiş
-  kelimelerden tekrarlarla 10'a tamamlanır (`new_words`). Hafızada "Biliyor"+ olan (ve zorlu olmayan) kelimeye kart gösterilmez, testte sorulur.
-- **Basamak** (`step`, 100 kelime): 2.000 kelimelik seviye göz korkutmasın diye listede "Basamak 1 / 21", ders sonunda "1. basamak: 10 / 100" yazar. Seçili seviye beyaz açılır, on çubuk o basamağın derslerini gösterir (`_stairs`); öbür seviyelerde kelime sayısı YAZILMAZ (kullanıcı isteği), kısa açıklama yazar (`ABOUT`). Yalnızca gösterimdir; seviye yine TÜM kelimeler bitince yükselir.
-- Seviye listesi en son çalışılan seviyeyle açılır (`lesson_last_level_v1_<uid>`); seviyeler kilitli değildir.
-- **Bir kelimenin seviyesi `levelOf(word)`'dür, filtreye göre değişmez.** Seviye atlama TÜM kelimelere göre hesaplanır (filtreli küçük havuz
-  bitince seviye atlanmaz). Kelime hangi seviye altında kayıtlı olursa olsun tamamlanmış sayılır (`completedSetOf`, eski kayıtlar için).
-- GET hiçbir ilerlemeyi silmez: bitmiş seviye `review` (tekrar) dersi verir. Silme yalnızca kullanıcının onayladığı `reset` ile olur.
-- Bugün'deki düğme `launchGame('step-by-step-lessons', {lesson:true})` ile haritayı atlar. **Yarım ders** `lesson_open_v1_<uid>`'de durur (24 saat, aynı filtre): kartta kalındıysa o karttan,
-  testte kalındıysa testin başından sürer; `asked`/`missed` geri geldiği için cevap iki kez yazılmaz. `finish()` siler.
-- Filtreli havuz < 10 kelime ise mini ders; istenen seviye boşsa en yakın dolu seviye (eşitlikte yukarı).
-- Sonuç gönderilemezse `lesson_pending_v1_<uid>`'de bekler, haritada/"Şimdi dene"de gönderilir; kaydedilmeden "seviye açıldı" denmez.
-- Bekleyen sonuçlar yalnızca `LessonQueue` üzerinden gider (tek gönderim, sırayla; açılışta ve bağlantı dönünce de). Sırada bekleyen `set_level`, sunucudaki seviyenin önüne geçer. Test: `tests/oyunlar/hesaba-ozel.js`.
-- `run` sayacı geç gelen yanıtların başka oyunun üstüne yazmasını önler. Ana ekran rozeti `/api/words` → `lesson_level`.
-- Eş anlamlı moduna uygun değildir (öğretme modülü), `SYN_GAMES`'e eklenmez. Testler: `tests/oyunlar/kolaydan-zora*.js`.
+- Ekranı ve oyunu silindi (yerini Atölye aldı), geri EKLENMEZ. `api/lessons`, `lesson_progress` tablosu ve kayıtlar durur: seviye (`set_level`, `lesson_level`, `level_ready`) oradan okunur. **Bir kelimenin seviyesi `levelOf(word)`'dür.**
+- Bekleyen seviye sonucu yalnızca `LessonQueue` üzerinden gider (`lesson_pending_v1_<uid>`; tek gönderim, sırayla; açılışta ve bağlantı dönünce de). Sırada bekleyen `set_level`, sunucudaki seviyenin önüne geçer. Test: `hesaba-ozel`, `dersler`, `seviye-kaydi`.
 
 ## Seviyemi Bul (`level-test`, `LevelTestGame` + `LevelEstimator`)
 
-- Kolaydan Zora'nın başlangıç seviyesini ölçer. Ana ekranda ayrı oyun satırı YOK: Ben bölümündeki `#level-test-btn`,
-  yeni kullanıcıya Bugün'deki `#hs-find-level` ve haritadaki `#lesson-test-btn` açar. `StepByStepLessonsGame`'den türer (aynı 2D `.mq` çerçevesi, `.ls.lt`; `heading` başlığı değiştirir); sonuçtan sonra `_lessons()` yeni bir ders nesnesi açar.
+- Kullanıcının seviyesini ölçer; yalnızca Ben → "Seviyem" (`#level-test-btn`) açar.
 - Ekranlar: giriş (üç kısa satır, "Başla") → soru (soru sayısı değişken: çubuk + "12. soru", toplam yazılmaz; "Bilmiyorum" şıklardan ayrı `.lt-idk`; cevapta doğrusu dolar, 0,7 / 1,4 sn sonra ilerler) →
   sonuç (seviye, tek cümle, seviye oranları `.ls-level`, bilinmeyenler; hiç doğru yoksa oran satırları GÖSTERİLMEZ). Kaydedilemezse `.ls-warn` + "Şimdi dene". Test: `tests/oyunlar/seviyemi-bul.js`, `seviyemi-bul-gorunum.js`.
 - 18-30 soru, EN→TR, 4 şık + "Bilmiyorum" (5 tuşu). Zorluk cevaba göre değişir: `nextLevel` kararı en çok netleştirecek seviyeyi seçer.
   Seviye = bilinen oranı %80'in altına düşen İLK seviye; ekrandaki yüzdelerle aynı orandan seçilir. Simülasyon: ~24 soru, tam isabet ~%82,
   ±1 ~%99. Sabitleri (`MIN/MAX/SURE/GRID`) değiştirirseniz yeniden ölçün.
-- **Yalnızca ölçer:** `recordMistake/recordSuccess` ÇAĞIRMAZ (zorlu listesi dolmasın). Çalışma filtrelerinden bağımsız bütün kelimeleri kullanır.
+- **Yalnızca ölçer:** `recordMistake/recordSuccess` ÇAĞIRMAZ (zorlu listesi dolmasın). Bütün kelimeleri kullanır.
   Türkçesine benzeyen (`looksLikeTurkish`: doctor/doktor) ve uzun anlamlı kelimeler sorulmaz; çeldiriciler aynı seviyedendir.
 - Sonuç `POST /api/lessons {action:'set_level'}` ile `level_number`'a yazılır; tamamlanan kelimelere dokunulmaz, seviyeler kilitlenmez. Bağlantı
-  yoksa `lesson_pending_v1_<uid>` sırasında bekler. Son sonuç cihazda: `level_test_v1_<uid>`. Eş anlamlı moduna uygun değildir.
+  yoksa `lesson_pending_v1_<uid>` sırasında bekler (sonuç ekranında "Şimdi dene"). Son sonuç cihazda: `level_test_v1_<uid>`. Eş anlamlı moduna uygun değildir.
 
 ## Karşılama (`Welcome`, `#welcome-view`, `.wl-*`)
 
-- Yeni üyeye bir kez: selam → "rahatça anladığınız en zor cümle" (5 cümle) → 7 kısa metin → tempo (`DailyGoal`) → "Başlangıç noktanız: Seviye N" → ilk ders. Yüzde, kelime sayısı, doğru/yanlış YAZILMAZ.
+- Giriş sorusunda "Kendi hızımda" → "Seviyeme göre" seçilince açılır (`Welcome.begin`): "rahatça anladığınız en zor cümle" (5 cümle) → 7 kısa metin → "Başlangıç noktanız: Seviye N" → Ana Menü. Yüzde, kelime sayısı, doğru/yanlış YAZILMAZ. Yarıda kapanırsa sonraki açılışta `Welcome.offer` sürdürür.
 - **Üslup: kibar "siz"** (kullanıcı kararı: misafir karşılar gibi; "Günde ne kadar vaktin var?" sorgu gibi bulundu). Kişiye seviyesini ya da nasıl hissettiğini SORMAYIN: seviye ölçmez, kullanıcı reddetti.
 - `Placement`: 30 özgün İngilizce metin (5 düzey x anlam/kelime/boşluk), 3 şık + "Emin değilim" (hata sayılmaz, aşağı indirir). Beyan yalnızca başlangıçtır; arada kalınca alttaki seviye. Simülasyon: gereğinden yükseğe koyma ~%7
   (yalnız beyanla %36); `sim.js` `.claude/planlar/yerlestirme/` içinde, olasılıkları ya da `N`'yi değiştirirseniz yeniden ölçün. Kesin ölçüm isteyen Ben → Seviyemi Bul'u kullanır (`LevelTestGame`, ayrıdır).
 - Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz (çift dokunuş). Yarıda kapanınca kaldığı metinden sürer; "Geri" cevabı siler, aynı metni gösterir.
-- Yalnızca `GET /api/words` → `fresh_account` true iken (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) ve cihazda iz yokken, en az 40 kelimeyle açılır. Yönetici görmez.
+- `fresh_account` (hiç ilerleme, istatistik, yıldız, kendi kelimesi, belirlenmiş seviye yok) yalnızca yarım kalan ölçümü sürdürmek içindir. En az 40 kelime ister; yönetici görmez.
 - Kelime ilerlemesi yazmaz; seviye `LessonQueue` ile gider. Durum: `welcome_v1_<uid>` = `{done, step, pick, time, level, answers, lessons, asked}`. `history`'ye dokunmaz.
 - Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
-  **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada kendini tanıtır, seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Ders, oyun, ana ekran, bildirim ya da boş ekrana EKLEMEYİN.
+  **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada seviye bulunana kadar eşlik eder, sonuçta vedalaşır. Oyun, Ana Menü, Atölye, bildirim ya da boş ekrana EKLEMEYİN.
   Test sorularında duruşu hep aynıdır (`sakin`), cevaba tepki vermez. SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
 - Testlerde `sunucu.js` `fresh_account`'u yanıttan çıkarır; açmak için `/__karsilama?v=1`. Test: `tests/oyunlar/karsilama.js`.
 
@@ -365,22 +318,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Sunucu: `study_days (user_id, day, device)`; `POST /api/words {action:'progress', days}` satırı en büyük değerle günceller (tekrar gönderim iki kez saymaz), `GET /api/words` ve `?progress=1` `days` döner
   (`null` = okunamadı). Cihazlar istemcide toplanır. Gün kaydı yazılamazsa ilerleme yine kaydedilir (`days_saved:false`, sonra yeniden gönderilir). Test: `tests/oyunlar/istatistik.js`.
 
-## Yeni Kelimeler Seviyemden (`LevelFocus`)
+## Yeni kelimelerin seviyesi (`LevelFocus`)
 
-- Oyunlarda **yeni** (hiç görülmemiş) kelimelerin ~%70'i kullanıcının Kolaydan Zora seviyesinden, %20'si bir üst, %10'u bir alt seviyeden gelir;
-  bunlar bitince en yakın seviyeler. Tek nokta: `WordProgress.order` → `LevelFocus.arrange(fresh)`. Yalnızca SIRA değişir, hiçbir kelime havuzdan
-  çıkmaz; tekrar zamanı gelenler ve öğrenilmekte olanlar etkilenmez. Yeni oyun `WordProgress.order` kullanırsa kendiliğinden uyar.
-- Seviye bilinmiyorsa (`level_ready` false: test çözülmemiş ve 1. seviyede) çalışmaz, anahtar (`#level-focus-box`) gizlidir. `level_ready` =
-  `lesson_progress.level_set` (testle belirlendi; `reset` siler) ya da seviye > 1; `/api/words` ve `/api/lessons` döner.
-- Seviyesi ölçülmemiş kullanıcıda ilk 100 kelimede seviye 1 sayılır, sonra görülen kelimelerin orta seviyesi (`reached`); `current()` 0 kalır.
-- **Kademeli öğrenme (kullanıcı isteği: düşük seviyede adım adım).** Dört kural, hepsi `LevelFocus`'ta:
-  1. *Sıra:* seviye içinde de kolaydan zora (`w.ease`, `api/_ease.json`), 25'lik oynama payıyla (`WINDOW`). İlk kelimeler elle seçildi (water, house, go…).
-  2. *Üst seviye:* 1. seviyedeyken üst seviyenin payı `0,3 × (görülen seviye-1 kelimesi / hepsi)`; başta sıfır (`mix`).
-  3. *Önce öğret, sonra sor:* seviye 1-2'de (`beginner`) soru soran oyunlar yeni kelimeyle başlamaz; yeniyi yalnızca `WordProgress.TEACHES` (kart, ders, İkizler) verir. İnfilak en az 20 görülmüş
-     kelime varsa yalnızca onları sorar; Günlük Tekrar az önce çalışılanla şişirilmez, kısa kalır. Görülmüş yetmezse yeni gelir (tur eksik kalmaz). Filtre / kapsam açıkken bu kurallar yoktur.
-  4. *Destek (`rung`):* 1 = ilk 100 kelime (derste cümle sorulmaz, üç sorunun ikisi EN→TR), 2 = seviye 1-2 (cümle, Türkçesi yanında), 3 = desteksiz. Boşluk Doldurma'da kendiliğinden açılan Türkçe,
-     kelime "Biliyor" olunca kalkar (yoksa `context` hiç kazanılmaz). Kart cümlesinin Türkçesi 1-2'de açık gelir.
-- Özel / Zorlu filtresi açıkken devre dışıdır (kullanıcı kelimesini kendi seçmiştir). Anahtar cihazda: `level_focus_v1_<uid>` (varsayılan açık).
+- Kapsamsız açılan oyunlarda yeni kelimelerin ~%70'i kullanıcının seviyesinden, %20'si bir üst, %10'u bir alt seviyeden gelir (`WordProgress.order` → `LevelFocus.arrange`). Yalnızca SIRA değişir. Atölye'den açılan oyunda (`scope`) uygulanmaz: kelimeler bellidir. Açma-kapama anahtarı kaldırıldı.
+- Seviye bilinmiyorsa (`level_ready` false) ilk 100 kelimede seviye 1 sayılır, sonra görülen kelimelerin orta seviyesi (`reached`); `current()` 0 kalır.
+- Seviye 1-2'de (`beginner`) soru soran oyun yeni kelimeyle başlamaz; yeniyi `WordProgress.TEACHES` verir. İnfilak en az 20 görülmüş kelime varsa yalnızca onları sorar.
+- Destek (`rung`): 1 = ilk 100 kelime, 2 = seviye 1-2 (cümlenin Türkçesi yanında), 3 = desteksiz. Boşluk Doldurma'da kendiliğinden açılan Türkçe, kelime "Biliyor" olunca kalkar. Kart cümlesinin Türkçesi 1-2'de açık gelir.
 
 ## Kimlik doğrulama ve güvenlik (ZORUNLU KURALLAR)
 
@@ -474,24 +417,21 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `Confused` yazılmaz; eş anlamlı modunda yok; cümle dosyası en çok 3 sn beklenir). Yanlış kelime 4 kart sonra aynı turda tekrar gelir (en çok 2;
   aynı tür, `practice`, ikinci yanlış sayılmaz). Yanlışta açıklama (örnek cümle dahil) ve "Devam". Cevaptan önce DOM'da doğru şık işareti ve aşama adı olmaz.
   Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca giriş ekranı atlanır. Ortak parçalar `MqScreen`'dedir (`_mark`, `_showSentence`,
-  `_chosenHtml`, `_missHtml`; Kolaydan Zora da kullanır). Test: `tests/oyunlar/gunluk-tekrar.js`.
+  `_chosenHtml`, `_missHtml`). Test: `tests/oyunlar/gunluk-tekrar.js`.
 
-## "Zaten biliyorum" (`WordProgress.canClaim`, beceri `known`)
+## Zaten bilinen kelime (beceri `known`)
 
-- Düğme yalnızca Kolaydan Zora kartında: **hiç görülmemiş** ve zorlu olmayan kelimede, anlam açılmadan önce. Kelime gizlenmez: **bir kez sorulur**. Kelime Kartları'nda yoktur.
-- Doğruysa "Biliyor" + 30 gün (`KNOWN_DAYS`), sonra 60, 120; günlük yeni kelime hedefinden düşmez. `known` daha önce görülmüş kelimeyi zıplatmaz (sıradan doğru sayılır).
-- Ders: kart geçilir, kelime `claimed`'e girer (yarım ders kaydında da durur), karar dersin testinde verilir. Yanlışsa ilk tanışma sayılır (Zorlu'ya girmez).
-- Test: `tests/oyunlar/zaten-biliyorum.js`.
+- Atölye'de tek soruyla yoklanan (`k`) kelime 7 gün sonra bir kez daha sorulur; doğruysa beceri `known`: "Biliyor" + 30 gün (`KNOWN_DAYS`), sonra 60, 120. Daha önce görülmüş kelimeyi zıplatmaz (sıradan doğru sayılır). Kelime gizlenmez.
 
 ## Günlük yeni kelime hedefi (`DailyGoal`)
 
-- Hedef 10/20/30/50/sınırsız (`daily_goal_v1_<uid>`, varsayılan 30, Günlük Tekrar girişinde). Bugün ilk kez görülen kelime sayısı
+- Ayarı ekranda yoktur (kaldırıldı; günlük sayı Atölye planındadır); kapsamsız oyunlar için sınır 30'dur (`daily_goal_v1_<uid>`; Atölye'den açılan oyunda sınır yok). Bugün ilk kez görülen kelime sayısı
   `daily_new_v1_<uid>` = `{day, count}`; yalnızca `WordProgress.record` artırır (`seen` 0 iken). Cihaz başınadır (iki cihaz ayrı sayar).
 - Sınır tek yerde: `WordProgress.order`. Hedef dolunca boşluk bekleyen → öğrenilmekte olan → eski → az önce görülen ile dolar;
-  hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Özel / Zorlu filtresinde sınır ve %10 yoktur.
+  hiçbiri yoksa yeni verilir (tur eksik kalmaz). Geciken tekrar 50'yi aşınca yeni payı %10. Kapsam açıkken sınır ve %10 yoktur.
 - `size` = turda gerçekten sorulacak kelime sayısı (vars. `min(limit, 50)`); `limit`'i fazladan isteyen çağıranlar (çoktan seçmeli,
   Kelime Ağacı) `size` VERMELİ. Sıra: ilk `size` (karışık) → kalan görülmüş → hedefi aşan yeniler; bölümler arası karıştırmayın.
-- Yalnızca Günlük Tekrar'da: hedef dolu ve filtre kapalıyken turda en az 5 görülmüş kelime varsa yeni kelime eklenmez (tur kısa kalır; `_pickSession`).
+- Yalnızca Günlük Tekrar'da: hedef dolu ve kapsam yokken turda en az 5 görülmüş kelime varsa yeni kelime eklenmez (tur kısa kalır; `_pickSession`).
 - 7 günlük tekrar çubukları İstatistik'tedir (`WordProgress.week`).
 - Test: `tests/oyunlar/gunluk-hedef.js`.
 
@@ -578,7 +518,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   aynı dosyada, özet "başlık|ilişkili" metninindir. Başka kart, liste, soru ve şık DEĞİŞMEZ; dosya inmezse listedeki anlam yazar.
   Liste ya da eş/zıt anlamlılar değişince `node tests/araclar/ek-anlam-uret.js karsiliklar.json liste.json duzeltme.json` çalıştırılır (karşılığı olmayanı bildirir; girdiler repoya KONMAZ), `ExtraMeanings.URL`'deki `?v=` artar.
 - Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
-- `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu, Kolaydan Zora ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
+- `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
 - Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte yalnızca anlamına bakılan kartlar sayılır ve listelenir ("Baktığınız kelimeler"), bilgi yargısı yazılmaz. Hiç kart çevrilmediyse "0" yazılmaz: nedeni yazar, sarı düğme desteyi yeniden açar. "Karta dokunun" ilk çevirmeye kadar her kartta durur.
 - `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar. Test: `tests/oyunlar/kelime-kartlari.js`.
@@ -650,21 +590,12 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   eş anlamlıları artık EZMEZ, mevcut listeyle birleştirir.
 - Kelime Kartları'nda eş (en çok 5) ve zıt (en çok 3) anlamlılar Türkçeleriyle iki dalda görünür (bkz. Kelime Kartları). YDS listesi dosyasında `syn` ve `ant` alanlarıdır.
 
-## Eş Anlamlılarla Çalış modu (`SynonymMode`, `synonym_mode_v1`)
+## Eş anlamlısını sor (`SynonymMode`, `synonym_mode_v1_<uid>`)
 
-- "Hangi kelimelerle?" panelinde "Eş anlamlısını sor" anahtarı (`#synonym-mode-toggle`, sayaç `#synonym-count-badge`).
-- **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür; veritabanında saklanır, başka hiçbir yerde gösterilmez.
-- **Açıkken** Oyunlar bölümünde yalnızca `SYN_GAMES` listesindeki oyunlar görünür (`applySynonymModeToDashboard`, `.syn-hidden`
-  sınıfı; kategori sekmelerinin `hidden` sınıfından bağımsız) + bilgi şeridi `#synonym-mode-banner` ("Kapat" butonu).
-  Uygun oyunu olmayan kategori sekmeleri (Kolaydan Zora) de gizlenir. Filtreli havuzda eş anlamlısı olan kelime
-  yoksa `launchGame` uyarı gösterir ve oyun normal sorularla açılır (sessizce değişmez).
-  Şu an: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching.
-  Bu oyunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır ve `buildSynonymQuestion()` ile
-  "kelime ≈ ?" sorar (doğru şık = eş anlamlılardan biri; çeldirici eş/zıt anlamlı veya ortak Türkçe anlamlı olamaz, şıklar
-  aynı biçimde). Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma.
-- **Kural:** Yeni bir oyun eklendiğinde veya mevcut biri güncellendiğinde eş anlamlı moda uygun mu diye değerlendirin;
-  uygunsa soru üretimine `buildSynonymQuestion` ekleyip id'sini `SYN_GAMES`'e yazın (kullanıcı isteği). Uygun değilse
-  listeye eklemeyin; mod açıkken o oyun görünmez.
+- Ben → "Eş anlamlısını sor". **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür.
+- **Açıkken** Atölye'nin Pekiştirin oyunları, bölümün eş anlamlısı olan kelimelerini eş anlamlısıyla sorar (`dayGame` → `scope.syn`); yeterli kelime yoksa bunu söyler ve Türkçesini sorar. Sarı düğme, Quiz ve Deneme etkilenmez. Oyun kapanınca hesabın ayarı geri gelir.
+- `SYN_GAMES`: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching. Bunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır, `buildSynonymQuestion()` ile "kelime ≈ ?" sorar (çeldirici eş/zıt ya da ortak anlamlı olamaz).
+  Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma. Yeni oyun uygunsa listeye eklenir.
 
 ## İnternetsiz açılış (`sw.js` + `OfflineCopy`)
 
@@ -695,42 +626,38 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   kapalıyken ve ya öne gelişten sonraki `QUIET` (10 sn) içinde ekrana dokunulmamışken ya da uygulama arkadayken. Açık sayfa zaten yeniyse yenilenmez. Testte yeni sürüm: `/__yeni?v=99.1`.
 - SW sorgulu sayfa açılışlarını (`?reset=`, `?verify_email=`) SAKLAMAZ (tek kullanımlık anahtar).
 - `online` / öne gelme → `reconnect()`. Oyun açıkken liste değiştirilmez (`deferred`, `closeGame` sonrası çekilir).
-- İnternetsiz çalışmayanlar: Kolaydan Zora dersleri (`/api/lessons`), kelime ekleme, giriş. Cümle bankası yalnızca daha önce açıldıysa.
+- İnternetsiz çalışmayanlar: kelime ekleme, giriş; seviye sonucu bağlantıyı bekler. Cümle bankası yalnızca daha önce açıldıysa.
 - Test: `tests/oyunlar/internetsiz.js`.
 
-## YDS sekmesi (`yds/`, kişisel sınav hazırlığı, ayrı ve kaldırılabilir)
+## Atölye'nin çalışma kuralları (`yds/`; düzen ve ekranlar: "Ana Menü ve Atölye")
 
-- Kodun tamamı `yds/` + `api/_yds-sekme.js`; uygulamaya dışarıdan sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Kaldırma adımları `yds/OKU.md`. `app.js`'te YDS'ye özel kod YAZMAYIN.
-- Ayarlar → "YDS sekmesini göster" (herkeste kapalı gelir). Açıkken menüde altıncı bölüm (beş bölüm kuralının tek istisnası) ve Bugün'de Sınav Takvimi kartı. Kapatmak kayıt silmez.
-  Altı bölümde menü yazısı 12-13 pikseldir ve sütunlar yazıya göre genişler (`yds.css`); 320 pikselde de sığmalıdır.
-- **Ekran (kullanıcı onayladı; sade kalsın, kaydırmadan sığsın):** üstte "Sınava N gün" ve dişli; gün paneli (`panelHtml`: ‹ gün ›, çubuk, "N öğrenildi / Kalan M", parça seçimi, TEK sarı düğme); "Pekiştirin" (Kartlar, Şıklar, Boşluk, Ağaç, İnfilak);
-  "Sınava hazırlanın" (Paragraf, Deneme, Quiz). Geri kalan her şey dişlinin penceresindedir (`#yds-sheet`, `sheet(view)`: info / days / day / grid / play / pick / exam / how). Üstte sekme, beyaz kart, adım listesi ve yeni sayı kutusu EKLEMEYİN (hepsi reddedildi). Ekranda "eleme" değil "ayırma" yazar.
-- **Gün:** N. gün = yüklenen listenin N. yüzlüğü (`dayWords`); sıra karıştırılmaz, seviye atlatılmaz. Gün takvimden bağımsızdır: çalışılan gün `s:gun` (`cur`), yalnızca bakılan gün `view`. Bakmak planı değiştirmez, o günden parça başlatmak ya da sürdürmek değiştirir. Atlanan gün kaybolmaz (`nextDay` sonda ona döner).
-  Uygulama günlük sayıyı dayatmaz: hedef dolunca durma ve "100 bekleyen varsa yeni gün açılmaz" kuralı kaldırıldı; hedef ve öneri dişlidedir. Yanlış "Biliyorum" plandaki günde düzeltilir (`fix`). Bölüm başlıkları (`PARTS`) yalnızca 11.287 kelimelik listede yazar; liste değişirse güncellenir.
-- **Parça (kullanıcı isteği):** günün kalan kelimelerinden 20/30/40/50/Hepsi (`s:boy`, kelimeleri `s:parca:<gün>`; önce yarım kalan `l` kelimeler). Sıra kelimelerden hesaplanır (`portion`): kart → oyun. **Sarı düğme doğrudan kartları açar;** "Biliyorum / Bilmiyorum" ayırma ekranı kendiliğinden ÇIKMAZ (kullanıcı reddetti), yalnızca "Bildiklerimi ayır" bağlantısıyla açılır (`sort`). Bakılan yeni kelime `l` olur (`scope.looks`). Kart tek başına tamamlamaz; dört oyundan biri tamamlar (Pekiştirin'deki Kartlar yalnızca bakmak içindir, o anda beyaz çerçeve almaz). "Biliyorum" tamamlanmış sayılır.
-  Yarıda çıkınca bilinenler sayılır, kalan parçada durur. Oyuna `scope.part` ve `scope.left()` gider: kaçan kelime aynı oyunun sonunda en çok 3 kez daha sorulur, tek kalırsa araya başka kelimeler girer (`ScopeTour.REPEATS`, `between`; Şıklar `again`, Boşluk `q.again`), Ağaç "Sıradaki ağaç" ile sürer, Süre'de bilinmeyen parçada kalır.
+- Kod `yds/yds.js`, `yds/cizim.js`, `yds/yds.css` + `api/_yds-sekme.js`; uygulamaya sarılarak bağlanır (`HomeScreen.render`, `WordProgress.record`, `AdminPanel.renderLibrary`). Aşağıda "gün", durak düzeninde "durak" demektir.
+- **Bölümün kelimeleri** listenin sırasıyla gelir (`dayWords`); çalışılan bölüm `s:gun` (`cur`), yalnızca bakılan `view`. Bakmak ve kartları açıp çıkmak yeri değiştirmez; ilk kelimesine bakmak ya da cevaplamak değiştirir (`scope.move`). Atlanan bölüm kaybolmaz (`nextDay` sonda ona döner).
+  Her yüzlüğün içinde metinde geçen kelimeler kendi ellisinin başına alınır (`arrange`, `textEnd`); yüzlüğün kelimeleri değişmez. Durakta seviye 1-2'de kolaylar önce gelir (`dayLeft`). Yanlış "Biliyorsunuz" listede düzeltilir (`fix`). Bölüm başlıkları (`PARTS`) yalnızca 11.287 kelimelik listede yazar.
+- **Parça (kullanıcı isteği):** günün kalan kelimelerinden 20/30/40/50/Hepsi (`s:boy`, kelimeleri `s:parca:<id>`; önce yarım kalan `l` kelimeler). Sıra kelimelerden hesaplanır (`portion`): kart → oyun. **Sarı düğme doğrudan kartları açar;** "Biliyorum / Bilmiyorum" ayırma ekranı KALDIRILDI (kullanıcı reddetti), geri getirmeyin. Bakılan yeni kelime `l` olur (`scope.looks`). Kart tek başına tamamlamaz; dört oyundan biri tamamlar (Pekiştirin'deki Kartlar yalnızca bakmak içindir, o anda beyaz çerçeve almaz). "Biliyorum" tamamlanmış sayılır.
+  Yarıda çıkınca bilinenler sayılır, kalan parçada durur. Oyuna `scope.part` ve `scope.left()` gider: kaçan kelime aynı oyunun sonunda en çok 3 kez daha sorulur, tek kalırsa araya başka kelimeler girer (`ScopeTour.REPEATS`, `between`; Şıklar `again`, Boşluk `q.again`), Ağaç "Sıradaki ağaç" ile sürer, İnfilak'ta bilinmeyen parçada kalır.
   Sonda bilinen kelime `practice` olsa da `o` olur (`recorded`), hafıza aşaması ilerlemez. Yeni oyun eklenirse aynı kurala uymalı.
-- **Kilit:** günün bütün kelimeleri tamamlanınca üç kutu o gün için KALICI açılır (`s:kilit:<gün>`, hesapta); kelime sonradan unutulsa da kapanmaz. Kilitli kutu dokununca nedenini söyler. Metni yazılmamış günün Paragraf'ı ile Deneme'si "Hazırlanıyor" der (`examNote`, `exam`).
-- **Paragraf** (`YdsTextGame`, `.yp-*`, `yds/paragraf.json`): metin → kelimeye dokununca anlamı → 4 soru (ana fikir, ayrıntı, çıkarım, kelime) → cevabın geçtiği cümle boyanır → metnin Türkçesi. Kelime ilerlemesi YAZMAZ; en iyi sonuç `s:par:<gün>`.
+- **Metinler bölümlere kelimelerine göre düşer** (`textsOf`): elli kelimeye bir metin; bölümün ilk metni Paragraf'ın, ikincisi Deneme'nindir. Metni olmayan bölümde Paragraf sıradaki metnin yerini söyler, Deneme yalnızca kelime sorar.
+- **Paragraf** (`YdsTextGame`, `.yp-*`, `yds/paragraf.json`): metin → kelimeye dokununca anlamı → 4 soru (ana fikir, ayrıntı, çıkarım, kelime) → cevabın geçtiği cümle boyanır → metnin Türkçesi. Kelime ilerlemesi YAZMAZ; en iyi sonuç `s:par:<id>`.
   Metinler özgündür (Claude yazar; telifli içerik yok), 85-105 kelime (11. günden sonra en çok 120), o günün kelimelerinden en az 12'si geçer, bilgiler gerçek olmalıdır. **Yeni günlerin metinleri döngüyle gelir (kullanıcı isteği, her pakette sorulmaz):** `metin-yazari` ajanı 5 günü yazıp rapor verir, ana ajan her cümleyi, soruyu ve bilgiyi denetleyip düzeltir, dala ekler, ajanı sıradaki 5 gün için yeniden çağırır. Metinler ve karar PDF'i kullanıcıya gönderilir; canlıya yalnızca "Ana dala birleştir" ile geçer.
   **Metin zor olmasın, kelime havuzuna göre yazılsın (kullanıcı isteği):** o güne kadarki kelimeler ağırlıktadır; sonraki günlerden yalnızca konu için şart olan birkaç kolay kelime girer, soru ve şıklarda da öyle. Zor konu adı ya kullanılmaz ya da cümle içinde kolay kelimelerle açıklanır.
-  Dosya: `gun[N] = {t, tt, p: [[[İngilizce, Türkçe]]], q: [[tür, soru, [doğru, 3 yanlış], dayanak cümlesi, açıklama]]}`; `d` = denemenin metni (aynı biçim ve kurallar, anlam tablosuna girmez); `w` / `f` = metindeki biçim → listedeki kelime ("saw" → see) ya da `[kelime, anlam]` (listede olmayanlar). Metindeki her kelimenin anlamı çıkmalıdır. Dosya değişince `yds.js`'teki `?v=` artar.
-- **Deneme** (`YdsExamGame`, `MiniExamGame`'den türer; `.de-*`): günün kelimelerinden 16 cümle sorusu (listenin kendi çeldiricileri) + denemeye özel metinden 4 soru (`gun[N].d`; Paragraf'ın metni kullanılmaz, cevapları önceden bilinirdi), 20 dakika. Soru → optik form (boşlar görünür, dokununca o soruya gider) → sonuç (bölümlere göre) → cevaplar.
-  Bitene kadar doğru/yanlış, anlam, çeviri gösterilmez. Boş varsa bitirmeden sorar. Yalnızca kelime soruları, bir kez, sonda yazılır; metin soruları ilerleme YAZMAZ. En iyi sonuç `s:den:<gün>` (yarıda çıkılırsa yazılmaz). Yeni denemede önce o oturumda sorulmamış kelimeler gelir (`asked`).
-- **Quiz** (`YdsQuizGame`, `.qz-*`): her günde vardır, metin istemez. Günün kelimelerinden 10 karışık soru: 3 anlam, 2 İngilizce, 3 cümle (`context`), 2 dinleme; tür dolmazsa yerini anlam alır. Üstte numaralı kutular (✓ / kesik çizgili ✗).
+  Dosya: `gun[N] = {t, tt, p: [[[İngilizce, Türkçe]]], q: [[tür, soru, [doğru, 3 yanlış], dayanak cümlesi, açıklama]]}`; `d` = yüzlüğün ikinci metni (aynı biçim ve kurallar; Paragraf olarak da okunur, anlam tablosuna GİRER); `w` / `f` = metindeki biçim → listedeki kelime ("saw" → see) ya da `[kelime, anlam]` (listede olmayanlar). Metindeki her kelimenin anlamı çıkmalıdır. Dosya değişince `yds.js`'teki `?v=` artar.
+- **Deneme** (`YdsExamGame`, `MiniExamGame`'den türer; `.de-*`): bölümün öğrenilmiş kelimelerinden 16 cümle sorusu (listenin kendi çeldiricileri) + bölümün ikinci metninden 4 soru (Paragraf'ın metni kullanılmaz, cevapları önceden bilinirdi; metin yoksa 20 soru da kelimedir), 20 dakika. Soru → optik form (boşlar görünür, dokununca o soruya gider) → sonuç (bölümlere göre) → cevaplar.
+  Bitene kadar doğru/yanlış, anlam, çeviri gösterilmez. Boş varsa bitirmeden sorar. Yalnızca kelime soruları, bir kez, sonda yazılır; metin soruları ilerleme YAZMAZ. En iyi sonuç `s:den:<id>` (yarıda çıkılırsa yazılmaz). Yeni denemede önce o oturumda sorulmamış kelimeler gelir (`asked`).
+- **Quiz** (`YdsQuizGame`, `.qz-*`): metin istemez. Bölümün öğrenilmiş kelimelerinden 10 karışık soru: 3 anlam, 2 İngilizce, 3 cümle (`context`), 2 dinleme; tür dolmazsa yerini anlam alır. Üstte numaralı kutular (✓ / kesik çizgili ✗).
   Doğru anlam ve İngilizce sorusu 1 sn sonra ilerler; yanlışta, cümlede ve dinlemede cevap kartta açılır, "Devam" beklenir. "Şu an dinleyemiyorum" o quizin dinleme sorularını aynı şıklarla yazılı yapar. Okunuşu başka kelimeyle aynı olanlar (`SAME`: see / sea) dinleyerek sorulmaz.
-  Her cevap o anda, bir kez yazılır; en iyi sonuç `s:quiz:<gün>` (yarıda çıkılırsa yazılmaz). Sonda türlere göre sonuç ve kaçan kelimeler.
-- **Eski kelimeler:** günün başında sarı düğme önce hatırlamadır; "Şimdilik geç" o gün için atlar (`s:atla`), dişliden yine açılır.
+  Her cevap o anda, bir kez yazılır; en iyi sonuç `s:quiz:<id>` (yarıda çıkılırsa yazılmaz). Sonda türlere göre sonuç ve kaçan kelimeler.
+- **Eski kelimeler:** günün başında sarı düğme önce hatırlamadır; "Şimdilik geç" o gün için atlar (`s:atla`), Ana Menü'de satır olarak durur. Düğmede yazan sayı gerçekten sorulandır (en çok `TURN`, 30).
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
 - Kaçan gün birikmez, tekrar günde en çok 300 (`REVIEW_MAX`; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok, borç ya da suçlama yazılmaz.
-- Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf, part?, left? } })` (`WordStore.scope`; `closeGame` kaldırır; filtre, günlük hedef ve eş anlamlı modu uygulanmaz). Pekiştirin'deki dört oyun HER durumda günün "Biliyorum" dışındaki BÜTÜN kelimelerini sorar (`dayGame`, `scope.day`, `scope.rank`: bakılıp tamamlanmayan → bakılmayan → öğrenilen).
+- Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf, part?, left? } })` (`WordStore.scope`; `closeGame` kaldırır; günlük hedef uygulanmaz; eş anlamlı yalnızca `scope.syn` ile). Pekiştirin'deki dört oyun HER durumda günün "Biliyorum" dışındaki BÜTÜN kelimelerini sorar (`dayGame`, `scope.day`, `scope.rank`: bakılıp tamamlanmayan → bakılmayan → öğrenilen).
   Kullanıcı: "Şıklar'da sürekli 5 kelime var, kalan kelimeleri göremiyorum"; "oyun yalnızca kartına bakılanı sorar" kuralına DÖNMEYİN. Oyunda ilk kez tanışılan kelime bilinirse `o`, bilinmezse `l` olur. Sarı düğme (`play(id, true)`) parçayı tamamlar; `MIN_DAY` (10) kelimeden azsa günün öteki kelimeleri araya girer. Bu oyunda az önce sorulan kelime sıranın sonuna geçer (`scope.asked`). Bakılmamış kelime kalmayınca günün çalışılmış kelimeleri sorulur.
   **Kartlar kutusu ayrıdır (`dayCards`):** hangi durumda olunursa olsun (parça, oyun bekleyen parça, hatırlama) ayar ekranı ÇIKMADAN günün BÜTÜN kartlarını açar: önce bakılmayanlar (parçanınkiler başta), sonra bakılanlar, en sonda bilinenler
   (kullanıcı iki kez bildirdi: "sürekli 5 kartta döndürüyor", "kartlar gözükmüyor"). Anlamına bakılan yeni kelime `l` olur ve öteki oyunlara da girer. Yön ve ses deste sonundaki "Ayarlar"dadır. Sınav haftasında yeni kelime göstermez.
-  **Kendi seçtiğim kelimeler** (dişli; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler ya da istenen günler, beş oyunla. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
+  **Kendi seçtiğim kelimeler** (Ben; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler ya da istenen günler, beş oyunla. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
   **YDS'den açılan oyunda mod ve soru/kart sayısı SORULMAZ (kullanıcı isteği), yön kalır.** Çoksa `ScopeTour` (`app.js`) en çok 60'lık eşit turlara böler; sorulanlar `scope.asked`'de durur.
-  Kullanıcı istemedi, yapmayın: Bugün ekranının YDS'ye yönlendirmesi, YDS'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
+  Kullanıcı istemedi, yapmayın: Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
 - Kayıt: `yds_v1_<uid>` + `yds_state` (`GET /api/words?yds=1&since=`, `POST {action:'yds'}`; son yazan kazanır). Liste: `yds_words`, yönetici panelden `yds_list` ile yükler; yüklemek kütüphaneye dokunmaz, `step: 'replace'` (onaylı düğme) kütüphane sahibinin kelimelerini listeyle değiştirir ve cümleleri `user_words.sentence`'a yazar (istemci `GET /api/words?sentences=1`, `sentences.json`'un önüne geçer); kararlar kelime adıyla durur, liste değişince kaybolmaz. Liste dosyası depoya KONMAZ.
 - Cihazdaki liste sunucu beklenmeden açılır (`load(null, true)`); yenisi arkadan gelir, oyun açıksa kapanınca uygulanır (`next`). Panelden yükleme biter bitmez liste bu cihaza alınır (`download`).
 - `yds/sira.json` yalnızca özet + sıra (CC BY-SA 4.0, kaynaklar `yds/OKU.md`). Sınav tarihleri yalnızca `yds/takvim.json`; gün Türkiye saatine göre.
-- `yds/` dosyası değişince `index.html`'deki `?v=` ve `sw.js` `CACHE_VERSION` artar (`yds/…?v=` SW'de depodan verilir). Test: `tests/oyunlar/yds-sekmesi.js`.
+- `yds/` dosyası değişince `index.html`'deki `?v=` ve `sw.js` `CACHE_VERSION` artar (`yds/…?v=` SW'de depodan verilir). Test: `yds-sekmesi`, `calisma-duzeni`.

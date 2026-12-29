@@ -16,7 +16,7 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   const geri=async()=>{await p.evaluate(()=>history.back()); await p.waitForTimeout(250);};
   const n0=(await st()).n;
   await p.evaluate(()=>{window.__ayni=1;});
-  for(const id of ['flashcards','multiple-choice','time-attack','review-center','step-by-step-lessons','matching']){
+  for(const id of ['flashcards','multiple-choice','time-attack','review-center','level-test','matching']){
     await p.evaluate(id=>launchGame(id),id); await p.waitForTimeout(250); const a=await st(); await geri(); const s=await st();
     ok(a.oyun&&a.kayit&&!s.oyun&&s.ana&&!s.kayit&&await p.evaluate(()=>window.__ayni===1),id+': geri tuşu ana ekrana döner',{a,s});
   }

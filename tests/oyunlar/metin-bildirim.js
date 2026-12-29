@@ -53,7 +53,7 @@ function tara(){
   await p.click('.change-password-btn'); await bekle(200); await p.keyboard.press('Escape'); await bekle(300);
   d=await durum(); ok(!d.pencere&&d.sayfa==='ben'&&!d.kayit,'Esc (Android geri isteğiyle aynı olay) de öyle',d);
   await geri(); ok((await durum()).sayfa==='bugun','ardından tek geri yeter');
-  for(const [ad,ac] of [['pool-sheet',()=>HomeScreen.openPool()],['word-sheet',()=>HomeScreen.openWord(WordStore.words[0].en)]]){
+  for(const [ad,ac] of [['yds-sheet',()=>YdsTab.sheet('play')],['word-sheet',()=>HomeScreen.openWord(WordStore.words[0].en)]]){
     await p.click('#app-nav [data-page="kelimeler"]'); await G(ac); await bekle(300); let x=await durum(); await geri(); const y=await durum();
     ok(x.pencere===ad&&!y.pencere&&y.sayfa==='kelimeler'&&!y.kayit,ad+': geri tuşu yalnızca paneli kapatır',{x,y});
   }
@@ -71,7 +71,7 @@ function tara(){
   await bekle(1600); ok((await t()).n===0,'kısa yazı 2,5 sn sonra kalkar');
   await G(()=>showToast('Oturum kapatıldı. Gönderilemeyen çalışmalarınız bu cihazda saklandı; tekrar giriş yapınca gönderilecek.','warning')); await bekle(4000);
   ok((await t()).n===1,'uzun yazı daha uzun kalır'); await bekle(2600); ok((await t()).n===0,'en çok 6 sn');
-  await G(()=>{HomeScreen.openPool(); showToast('Pencere açıkken de görünür.');}); await bekle(200);
+  await G(()=>{YdsTab.sheet('play'); showToast('Pencere açıkken de görünür.');}); await bekle(200);
   ok(await G(()=>document.querySelector('.toast').closest('dialog')!==null),'pencere açıkken bildirim pencerenin katmanındadır'); await geri();
   ok(await G(()=>document.getElementById('toast-container').parentNode===document.body),'pencere kapanınca yerine döner');
 
@@ -81,11 +81,6 @@ function tara(){
   const UZUN='Bu derste 6 kelimeyi zaten biliyorsunuz; onlar yalnızca testte sorulacak.';
   const iyi=(r,ad)=>ok(r.n>0&&!r.cakisan.length,ad+': bildirim düğmelerin üstüne gelmez',r);
   iyi(await kesisen('#hs-start',UZUN),'Bugün');
-  await G(()=>launchGame('step-by-step-lessons',{lesson:true})); await p.waitForFunction(()=>currentGameInstance&&currentGameInstance.phase==='cards'); await bekle(500);
-  iyi(await kesisen('.wk-foot button, .mq-top button, #lesson-skip-btn',UZUN),'Kolaydan Zora kartı 320x568');
-  await G(()=>{window.scrollTo(0,0); currentGameInstance.startQuiz();}); await bekle(500);
-  iyi(await kesisen('.mq-opt, .mq-top button',UZUN),'Kolaydan Zora testi 320x568');
-  await G(()=>closeGame()); await bekle(300);
   await G(()=>{launchGame('flashcards'); currentGameInstance.startDeck(); currentGameInstance.turn(); currentGameInstance.pendingTurn&&currentGameInstance.pendingTurn();}); await bekle(500);
   iyi(await kesisen('.wk-foot button, .wk-top button',UZUN),'Kelime Kartları');
   await G(()=>closeGame()); await bekle(300);

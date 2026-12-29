@@ -7,10 +7,7 @@
 const WordStore = {
   words: [],
   studyList: new Set(), // Kullanıcının seçtiği özel kelimeler (english lowercase)
-  useOnlyStudyList: false, // "Sadece Seçtiğim Kelimelerle Çalış" Filtresi
-  useOnlyDifficult: false, // "Sadece Zorlu Kelimelerle Çalış" Filtresi
   DIFFICULT_THRESHOLD: 1,
-  FILTER_STORAGE_KEY: 'wordplay_filters_v1',
 
   // Bir kelime "zorlu" mu? (yanlış sayısı eşiğin üstünde)
   isDifficultWord(word) {
@@ -18,118 +15,20 @@ const WordStore = {
   },
 
   // Oyunu belirli kelimelerle çalıştırma: launchGame(id, { scope: { words, all?, skillOf? } }). Oyun kapanınca kalkar.
-  //  words: oyunun soracağı kelimeler (filtreler ve günlük hedef uygulanmaz) · all: şık ve kayıt için geniş havuz
-  //  skillOf(word, skill): doğru cevabın becerisini değiştirir. Kapsam açıkken eş anlamlı modu geçici olarak kapalıdır.
+  //  words: oyunun soracağı kelimeler (günlük hedef uygulanmaz) · all: şık ve kayıt için geniş havuz
+  //  skillOf(word, skill): doğru cevabın becerisini değiştirir. Kapsam açıkken eş anlamlı modu yalnızca scope.syn ile açıktır.
   scope: null,
   setScope(scope) {
     const had = !!this.scope;
     this.scope = scope || null;
-    if (this.scope) SynonymMode.on = false; else if (had) SynonymMode.load();
+    if (this.scope) SynonymMode.on = !!this.scope.syn; else if (had) SynonymMode.load();
   },
 
-  // Aktif filtreleri (özel liste ve/veya zorlu liste) uygulanmış kelime havuzu.
-  // Hiçbir filtre yoksa tüm geçerli kelimeler döner.
+  // Çalışılacak kelimeler: kapsam açıksa onunkiler, değilse bütün geçerli kelimeler
   getWords() {
     if (this.scope) return this.scope.words;
     // Bozuk/eksik alanlı kayıtları ayıkla (arayüz çökmesin)
-    const list = (this.words || []).filter(w => w && w.en != null && String(w.en).trim() !== '' && w.tr != null);
-
-    if (!this.useOnlyStudyList && !this.useOnlyDifficult) return list;
-
-    return list.filter(w => {
-      const inStudy = this.useOnlyStudyList && this.studyList.has(String(w.en).toLowerCase());
-      const isDifficult = this.useOnlyDifficult && this.isDifficultWord(w);
-      // İkisi birlikte aktifse birleşim (union); tek aktifse o filtre.
-      if (this.useOnlyStudyList && this.useOnlyDifficult) return inStudy || isDifficult;
-      if (this.useOnlyStudyList) return inStudy;
-      return isDifficult;
-    });
-  },
-
-  // Ana kelime listesi ASLA filtrelenmiş listeyle ezilmez; aktif havuz her
-  // çağrıda kutucukların O ANKİ durumuna göre dinamik hesaplanır.
-  // Kesin kural:
-  //   A) İkisi de kapalı -> tüm kelimeler (5230)
-  //   B) Yalnız zorlu    -> zorlu kelimeler
-  //   C) Yalnız özel     -> özel liste
-  //   D) İkisi açık      -> birleşim (union)
-  getActiveWordPool() {
-    this.syncFiltersFromDOM();
-    return this.getWords();
-  },
-
-  // Kutucukların gerçek (checked) durumunu okuyup state bayraklarını senkronlar.
-  // Böylece state ile DOM hiçbir zaman ayrışmaz (ID uyuşmazlığı/dış değişiklik
-  // olsa bile havuz daima kutucuğun o anki durumuna göre hesaplanır).
-  syncFiltersFromDOM() {
-    if (typeof document === 'undefined' || !document.getElementById) return;
-    const studyEl = document.getElementById('custom-study-filter-toggle');
-    const hardEl = document.getElementById('custom-difficult-filter-toggle');
-    if (studyEl) this.useOnlyStudyList = studyEl.checked === true;
-    if (hardEl) this.useOnlyDifficult = hardEl.checked === true;
-  },
-
-  // Filtreler HESABA özeldir: aynı telefonda açılan başka hesap öncekinin seçimini almaz.
-  get filterKey() { return `${this.FILTER_STORAGE_KEY}_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },
-
-  // Filtre durumunu localStorage'a yazar (çevrimdışı/yeniden yükleme tutarlılığı).
-  persistFilters() {
-    try {
-      localStorage.setItem(this.filterKey, JSON.stringify({
-        studyList: this.useOnlyStudyList === true,
-        difficult: this.useOnlyDifficult === true
-      }));
-    } catch (e) { /* yoksay */ }
-  },
-
-  // localStorage'daki filtre durumunu okur (yoksa null döner).
-  loadPersistedFilters() {
-    try {
-      const raw = localStorage.getItem(this.filterKey);
-      if (!raw) return null;
-      const o = JSON.parse(raw);
-      return { studyList: o.studyList === true, difficult: o.difficult === true };
-    } catch (e) { return null; }
-  },
-
-  // Hesap değişince (keep=false: çıkışta hepsi kapanır, kayıt silinmez) state ve anahtarlar birlikte yenilenir.
-  // Kutular da eşitlenir: syncFiltersFromDOM kutuyu esas alır.
-  applyUserFilters(keep = true) {
-    const f = (keep && this.loadPersistedFilters()) || {};
-    this.useOnlyStudyList = f.studyList === true;
-    this.useOnlyDifficult = f.difficult === true;
-    if (keep) SynonymMode.load(); else SynonymMode.on = false;
-    const set = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
-    set('custom-study-filter-toggle', this.useOnlyStudyList);
-    set('custom-difficult-filter-toggle', this.useOnlyDifficult);
-    set('synonym-mode-toggle', SynonymMode.on);
-    applySynonymModeToDashboard();
-  },
-
-  // Eski sürüm bu ayarları cihaz geneline yazıyordu: açık oturum varsa bir kez ona taşınır, eskisi silinir
-  migrateFilters() {
-    try {
-      const uid = AuthStore.user && AuthStore.user.id;
-      [this.FILTER_STORAGE_KEY, SynonymMode.KEY].forEach(k => {
-        const old = localStorage.getItem(k);
-        if (old === null) return;
-        if (uid && localStorage.getItem(`${k}_${uid}`) === null) localStorage.setItem(`${k}_${uid}`, old);
-        localStorage.removeItem(k);
-      });
-    } catch (e) { /* yoksay */ }
-  },
-
-  // Tek bir filtreyi ayarlar: state + localStorage senkron güncellenir.
-  // Filtre değiştiğinde modül içi (oyun) önbelleği geçersiz kılınır ki bir
-  // sonraki soru doğrudan yeni havuzdan çekilsin.
-  setFilter(name, on) {
-    const next = on === true;
-    if (name === 'study') this.useOnlyStudyList = next;
-    else if (name === 'difficult') this.useOnlyDifficult = next;
-    else return;
-    this.persistFilters();
-    if (typeof resetModuleCaches === 'function') resetModuleCaches();
-    this.notifyUpdate();
+    return (this.words || []).filter(w => w && w.en != null && String(w.en).trim() !== '' && w.tr != null);
   },
 
   // Çeldirici/soru üretimi için filtrelerden bağımsız tam geçerli kelime havuzu.
@@ -313,43 +212,32 @@ const WordStore = {
 // Hesaplama istemcide yapılır; kayıtlar toplu olarak POST /api/words {action:'progress'} ile
 // kullanıcının kendi word_progress satırlarına yazılır. Kütüphane kelimeleri değişmez.
 // ============================================================================
-// "Yeni kelimeler seviyemden": oyunlarda YENİ kelimelerin çoğu kullanıcının Kolaydan Zora seviyesinden gelir.
-//  * Yalnızca seviyesi bilinen kullanıcıda çalışır (Seviyemi Bul testini çözmüş ya da 2. seviyeye ulaşmış); yoksa anahtar gizlidir.
+// "Yeni kelimeler seviyemden": oyunlarda YENİ kelimelerin çoğu kullanıcının seviyesinden gelir.
+//  * Yalnızca seviyesi bilinen kullanıcıda çalışır (Seviyemi Bul testini çözmüş ya da 2. seviyeye ulaşmış).
 //  * Yalnızca SIRAYI etkiler: hiçbir kelime havuzdan çıkmaz; tekrar zamanı gelenler ve zorlular eskisi gibi gelir.
-//  * Özel / Zorlu filtresi açıkken devre dışıdır: kullanıcı kelimelerini zaten kendi seçmiştir.
+//  * Kapsam (Atölye) açıkken devre dışıdır: kelimeler zaten bellidir.
 const LevelFocus = {
   MIX: { 0: 0.7, 1: 0.2, '-1': 0.1 },     // kendi seviyesi, bir üstü, bir altı
   level: 0,                               // 0 = bilinmiyor
-  on: true,
-
-  get _key() { return `level_focus_v1_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },
 
   update(level, ready) {
     const n = Math.min(5, Math.max(1, Number(level) || 1));
     this.level = ready || n > 1 ? n : 0;
     if (AuthStore.user && AuthStore.wordState === 'hazir') OfflineCopy.note(AuthStore.user.id, [['level', { level: n, ready: !!ready }]]);
-    try { this.on = localStorage.getItem(this._key) !== '0'; } catch (e) { this.on = true; }
-    this.render();
   },
 
-  set(on) {
-    this.on = !!on;
-    try { localStorage.setItem(this._key, this.on ? '1' : '0'); } catch (e) { /* yoksay */ }
-    this.render();
-  },
-
-  reset() { this.level = 0; this.render(); },
+  reset() { this.level = 0; },
 
   // Oyunların kullanacağı seviye; 0 ise eski düzen (bütün seviyelerden karışık)
-  current() { return this.on && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult ? this.level : 0; },
+  current() { return this.level; },
 
   // Seviyesi ölçülmemiş ve henüz az kelime görmüş kullanıcı: ilk kelimeler en kolaylardan gelsin.
   // Bu bir seviye bilgisi değildir (current() 0 kalır); 100 kelimeden sonra eski düzen sürer.
   NEWCOMER: 100,
   WINDOW: 25,
-  // Oyunun kelime seçerken kullanacağı seviye; anahtar kapalıysa ya da kelimeyi kullanıcı seçtiyse 0
+  // Oyunun kelime seçerken kullanacağı seviye; kelimeler belliyse (kapsam) 0
   working() {
-    if (WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope || (this.level && !this.on)) return 0;
+    if (WordStore.scope) return 0;
     return this.reached();
   },
 
@@ -383,14 +271,7 @@ const LevelFocus = {
     const up = all ? 0.3 * seen / all : 0;
     return { 0: 1 - up, 1: up };
   },
-  newcomer() { return !this.level && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult && WordProgress.map.size < this.NEWCOMER; },
-
-  render() {
-    const box = document.getElementById('level-focus-box'), t = document.getElementById('level-focus-toggle'), b = document.getElementById('level-focus-badge');
-    if (box) box.classList.toggle('hidden', !this.level);
-    if (t) t.checked = this.on;
-    if (b) b.textContent = `Seviye ${this.level || 1}`;
-  },
+  newcomer() { return !this.level && WordProgress.map.size < this.NEWCOMER; },
 
   // Karışık listeyi seviyeye göre yeniden dizer. Yakın üç seviye MIX oranında çekilir; onlar bitince diğerleri en yakından başlar.
   arrange(list) {
@@ -433,7 +314,6 @@ const DailyGoal = {
   set(n) {
     if (!this._uid() || !this.OPTIONS.includes(n)) return;
     try { localStorage.setItem('daily_goal_v1_' + this._uid(), String(n)); } catch (e) { /* yoksay */ }
-    this.render();
   },
 
   // Bugün ilk kez görülen kelime sayısı; kayıt yoksa, bozuksa ya da başka güne aitse 0
@@ -448,17 +328,10 @@ const DailyGoal = {
   add(now = Date.now()) {
     if (!this._uid()) return;
     try { localStorage.setItem('daily_new_v1_' + this._uid(), JSON.stringify({ day: WordProgress.today(now), count: this.count(now) + 1 })); } catch (e) { /* yoksay */ }
-    this.render();
   },
 
-  limited() { return this.goal > 0 && !WordStore.scope && !WordStore.useOnlyStudyList && !WordStore.useOnlyDifficult; },
+  limited() { return this.goal > 0 && !WordStore.scope; },
   left() { return this.limited() ? Math.max(0, this.goal - this.count()) : Infinity; },
-  text() { return `Bugün ${this.count()}${this.goal ? '/' + this.goal : ''} yeni`; },
-
-  render() {
-    const el = document.getElementById('review-daily-line');
-    if (el) el.textContent = this._uid() ? this.text() : '';
-  }
 };
 
 // Gün gün çalışma (İstatistik bölümü): cevap, ilk kez görülen ve aşama atlayan kelime sayısı. Cihazda study_days_v1_<uid> =
@@ -700,7 +573,6 @@ const WordProgress = {
   },
 
   // "Zaten biliyorum" yalnızca hiç görülmemiş kelimede sunulur (az önce öğretilen kelime "zaten biliniyor" sayılmasın)
-  canClaim(word) { const p = this.get(word); return !(p && p.seen) && !isWordInHardList(word); },
 
   // Bir cevabı kelimenin yolculuğuna işler. Dönen değer: { stage, advanced, dropped }
   record(word, correct, gameType, skillOverride, now = Date.now()) {
@@ -849,7 +721,7 @@ const WordProgress = {
     const taught = !!gameType && !this.TEACHES.includes(gameType) && LevelFocus.beginner();
     const n = Math.min(limit, arr.length);
     const head = Math.min(size > 0 ? size : Math.min(limit, 50), n);
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || WordStore.scope;
+    const filtered = !!WordStore.scope;
     const ratio = !filtered && due.length > this.BACKLOG_LIMIT ? this.BACKLOG_NEW_RATIO : this.NEW_PER_SESSION_RATIO;
     let allowed = taught ? 0 : DailyGoal.left();   // bu turda verilebilecek yeni (sınır yoksa Infinity)
     const out = [];
@@ -873,9 +745,6 @@ const WordProgress = {
     mixed.push(...shuffleArray([...due, ...fit, ...rest].slice(0, room())));
     mixed.push(...shuffleArray(recent.slice(0, room())));
     mixed.push(...fresh.slice(0, room()));
-    if (WordStore.useOnlyDifficult) {
-      return [...mixed.filter(w => (w.wrongCount || 0) > 0), ...mixed.filter(w => !((w.wrongCount || 0) > 0))];
-    }
     return mixed;
   },
 
@@ -1167,7 +1036,7 @@ const ListSync = {
   }
 };
 
-// Kolaydan Zora'nın gönderilmeyi bekleyen ders ve seviye sonuçları (cihazda, kullanıcıya özel, sırayla).
+// Gönderilmeyi bekleyen seviye (ve eski sürümden kalmış ders) sonuçları (cihazda, kullanıcıya özel, sırayla).
 // Açılışta, bağlantı dönünce ve ders ekranlarında gönderilir; aynı anda tek gönderim çalışır (çift çağrı kayıt düşürmesin).
 const LessonQueue = {
   _job: null, _jobUid: null, _last: null,
@@ -1218,7 +1087,7 @@ const LessonQueue = {
 if (typeof document !== 'undefined') {
   window.addEventListener('pagehide', () => { clearTimeout(AuthStore._retryTimer); AuthStore._retryTimer = null; });
   window.addEventListener('pageshow', () => AuthStore._watch());
-  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); if (AuthStore.user) LessonQueue.send(AuthStore.user.id); WordProgress.refresh(); AuthStore.reconnect(); DailyGoal.render(); };
+  const resumeSync = () => { WordProgress.flush(); ListSync.flush(); if (AuthStore.user) LessonQueue.send(AuthStore.user.id); WordProgress.refresh(); AuthStore.reconnect(); };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') WordProgress.flush(true);
     else resumeSync();
@@ -1330,9 +1199,9 @@ const trHtml = (s) => escapeHtml(keepSuffix(s));
 
 
 // 5. ANA EKRAN (HomeScreen): beş bölüm, ana menü, sıradaki iş, kelime listesi
-// Bölümler: bugun / oyunlar / kelimeler / istatistik / ben. Bugün'de tek ana düğme durur; neyi açacağını durum belirler.
+// Bölümler: bugun (Ana Menü) / yds (Atölye) / kelimeler (Sözlük) / istatistik / ben. İlk ikisinin içini yds/yds.js çizer.
 const HomeScreen = {
-  PAGES: ['bugun', 'oyunlar', 'kelimeler', 'istatistik', 'ben'],
+  PAGES: ['bugun', 'yds', 'kelimeler', 'istatistik', 'ben'],
   page: 'bugun',
   list: 'hepsi',
   query: '',
@@ -1343,19 +1212,8 @@ const HomeScreen = {
   init() {
     document.querySelectorAll('#app-nav button').forEach(b => b.addEventListener('click', () => this.go(b.dataset.page)));
     const on = (id, fn, type = 'click') => { const e = this.el(id); if (e) e.addEventListener(type, fn); };
-    on('hs-start', () => { if (this.startGame) launchGame(this.startGame, this.startOpts); else this.openPool(); });
-    on('hs-cards', () => launchGame('flashcards'));
-    on('hs-quick', () => launchGame('time-attack'));
-    on('hs-lesson', () => launchGame('step-by-step-lessons', { lesson: true }));
-    on('hs-review', () => launchGame('review-center'));
-    on('hs-find-level', () => launchGame('level-test'));
     on('level-test-btn', () => launchGame('level-test'));
     on('nav-difficult-btn', () => launchGame('difficult-words'));
-    on('hs-pool', () => this.openPool());
-    on('hs-pool-note', () => this.openPool());
-    on('pool-sheet-close', () => this.closePool());
-    on('pool-sheet', (e) => { if (e.target.id === 'pool-sheet') this.closePool(); });   // perdeye dokunma
-    on('hs-goal', (e) => { DailyGoal.set(Number(e.target.value)); this.render(); }, 'change');
     Dictionary.init();
     if (window.lucide) window.lucide.createIcons();
     const st = history.state;
@@ -1363,7 +1221,7 @@ const HomeScreen = {
     if (st && st.pencere) BackButton.sheetClosed();   // sayfa pencere açıkken yenilendiyse kaydı geri al
   },
 
-  // Menüden geçiş. Bugün dışındaki bölümler için geçmişte tek kayıt durur: telefonun geri tuşu önce Bugün'e döner.
+  // Menüden geçiş. Ana Menü dışındaki bölümler için geçmişte tek kayıt durur: telefonun geri tuşu önce oraya döner.
   go(page) {
     if (!this.PAGES.includes(page)) return;
     const there = !!(history.state && history.state.sayfa);
@@ -1375,11 +1233,10 @@ const HomeScreen = {
   },
 
   show(page) {
-    if (!this.PAGES.includes(page)) page = 'bugun';   // kapatılmış ek bölüm (ör. YDS) geçmişte kalmış olabilir
+    if (!this.PAGES.includes(page)) page = 'bugun';   // kaldırılmış bölüm (Oyunlar) geçmişte kalmış olabilir
     if (page !== 'kelimeler') Dictionary.leave();
     this.page = page;
-    this.closePool();
-    if (page !== 'oyunlar' && DashboardLayoutUI.editing) DashboardLayoutUI.toggleEditing();
+    this.closeSheets();
     document.querySelectorAll('.hs-page').forEach(p => { p.hidden = p.dataset.page !== page; });
     document.querySelectorAll('#app-nav button').forEach(b => {
       if (b.dataset.page === page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1394,12 +1251,8 @@ const HomeScreen = {
     this.render();
   },
 
-  openPool() {
-    const d = this.el('pool-sheet');
-    if (d) Sheet.open(d);
-  },
-  closePool() {
-    ['pool-sheet', 'word-sheet'].forEach(id => { const d = this.el(id); if (d && d.open) d.close(); });
+  closeSheets() {
+    ['yds-sheet', 'word-sheet'].forEach(id => { const d = this.el(id); if (d && d.open) d.close(); });
   },
 
   openWord(en) { Dictionary.open(en); },
@@ -1432,130 +1285,18 @@ const HomeScreen = {
     note.textContent = error || 'Teşekkür ederiz, bildiriminiz ulaştı.';
   },
 
-  poolText() {
-    const s = WordStore.useOnlyStudyList, h = WordStore.useOnlyDifficult;
-    const base = s && h ? 'Favorilerim ve zorlu kelimeler' : s ? 'Favorilerim' : h ? 'Zorlu kelimeler' : 'Bütün kelimelerim';
-    return SynonymMode.on ? `${base}, eş anlamlısıyla` : base;
-  },
-
   // Sayılar ve görünen bölüm. Oyun açıkken çalışmaz; oyun kapanınca closeGame yeniden çağırır.
   render() {
     if (document.body.classList.contains('in-game')) return;
     const words = WordStore.getWords(), all = WordStore.getAllWords();
     const set = (id, v) => { const e = this.el(id); if (e) e.textContent = v; };
-    const hard = WordStore.getDifficultWords().length, study = WordStore.studyList ? WordStore.studyList.size : 0;
-    const syn = words.filter(w => synonymsOf(w).length > 0).length;
     set('total-words-badge', this.num(all.length));
-    ['study-list-count-badge', 'study-list-count-badge-inline'].forEach(id => set(id, study));
-    ['difficult-count-badge', 'difficult-filter-count-badge'].forEach(id => set(id, hard));
-    set('synonym-count-badge', syn);
-    set('hs-pool-text', this.poolText());
-    const n = SynonymMode.on ? syn : words.length;
-    set('pool-now', n ? `Şu an ${this.num(n)} kelimeyle çalışıyorsunuz.`
-      : WordStore.useOnlyStudyList || WordStore.useOnlyDifficult ? 'Bu seçimde hiç kelime yok. Sözlük bölümünde yıldıza basarak favori ekleyebilirsiniz.'
-      : all.length ? 'Eş anlamlısı kayıtlı kelime yok; oyunlar Türkçe anlamı sorar.' : '');
-    DailyGoal.render();
-    const due = WordProgress.summary(words).due;
-    set('review-due-count', `${WordProgress.dueText(due)} tekrar`);
-    const dueEl = this.el('review-due-count');
-    if (dueEl) dueEl.hidden = !due;
-    if (this.page === 'bugun') this.renderToday(words, all, due);
+    set('study-list-count-badge', WordStore.studyList ? WordStore.studyList.size : 0);
+    set('difficult-count-badge', WordStore.getDifficultWords().length);
+    if (this.page === 'bugun') this.el('hs-h1-empty').hidden = all.length > 0;   // yükleniyor / ulaşılamadı / boş kütüphane kutuları konuşur
     else if (this.page === 'kelimeler') this.renderWords();
-    else if (this.page === 'istatistik') this.renderStats(all, due);
+    else if (this.page === 'istatistik') this.renderStats(all, WordProgress.summary(words).due);
     else if (this.page === 'ben') this.renderMe();
-  },
-
-  renderToday(words, all, due) {
-    const box = this.el('hs-today');
-    if (!box) return;
-    box.hidden = all.length === 0;         // yükleniyor / ulaşılamadı / boş kütüphane kutuları konuşur
-    this.el('hs-h1-empty').hidden = !box.hidden;
-    if (box.hidden) return;
-
-    const user = AuthStore.user;
-    this.el('hs-hello').textContent = user ? `Merhaba ${user.username}` : '';
-    const seen = (s => s.total - s.fresh)(WordProgress.summary(all));
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || SynonymMode.on;
-    // Ders eş anlamlı sormaz ve sunucu ister: bu durumlarda Bugün onu önermez
-    const lesson = !SynonymMode.on && !['ag', 'sunucu'].includes(AuthStore.degraded);
-    const pool = WordProgress.summary(words);
-    const goalDone = DailyGoal.left() === 0;
-    const whole = !filtered && pool.total >= 10;      // "10 kelime" yalnızca gerçekten 10 kelime varsa yazılır
-
-    // title yalnızca sabit metin ve sayı içerir (kullanıcı verisi HTML'e girmez)
-    const half = lesson && words.length ? StepByStepLessonsGame.openLesson() : null;
-    // Görülenlerin hepsi bugün öğrenildiyse "tekrar bitti" demek yanlış olur
-    const doneTitle = seen < 10 ? 'İlk kelimelerinizle tanıştınız' : seen === DailyGoal.count() ? `İlk ${this.num(seen)} kelimeniz tamam` : 'Bekleyen tekrarınız yok';
-    // Seviyesi ölçülmemiş yeni kullanıcıya "Seviyemi bul", ilk ders bitene kadar ikinci iş olarak durur
-    const findLevel = lesson && !LevelFocus.level && seen < LevelFocus.NEWCOMER && !!user && !StepByStepLessonsGame.anyFinished(user.id);
-    let title, sub, go, start, nextTitle = '', next = [];
-    if (!words.length) {
-      title = 'Bu seçimde kelime yok'; sub = 'Kelime seçiminizi değiştirince devam edebilirsiniz.';
-      go = 'Seçimi değiştir'; start = '';
-    } else if (half) {
-      title = 'Dersiniz yarım kaldı'; sub = half.phase === 'quiz' ? 'Kartlar bitti, sıra sorularda.' : 'Kelime kartlarında kalmıştınız.';
-      go = 'Kaldığım yerden devam et'; start = 'step-by-step-lessons';
-      if (due) { nextTitle = 'Dersten sonra'; next = ['hs-review']; }
-    } else if (!seen) {
-      title = whole && lesson ? 'İlk 10 kelimenizi öğrenelim' : 'İlk kelimelerinizi öğrenelim';
-      if (lesson) {
-        sub = 'Kartlarla tanışın, sonra sorularla deneyin.'; go = 'İlk dersi başlat'; start = 'step-by-step-lessons';
-        if (whole) sub = 'Kartlarla tanışın, sonra 10 soruyla deneyin.';
-        if (findLevel) { nextTitle = 'İsterseniz önce'; next = ['hs-find-level']; }
-      } else { sub = 'Kartı çevirin, anlamına bakın.'; go = 'Kartlarla başla'; start = 'flashcards'; }
-    } else if (due) {
-      const many = due > WordProgress.BACKLOG_LIMIT;
-      title = many ? 'Tekrar zamanı geldi' : `<span class="hs-num">${this.num(due)} kelime</span> tekrar bekliyor`;
-      sub = many ? 'Kısa turlarla ilerleyebilirsiniz, hepsini bugün bitirmeniz gerekmiyor.' : due > 20 ? 'Kısa bir turla başlamanız yeterli, gerisi sizi bekler.' : 'Şimdi tekrar ederseniz unutmazsınız.';
-      go = 'Tekrara başla'; start = 'review-center';
-      nextTitle = 'Tekrardan sonra'; next = ['hs-lesson', 'hs-cards'];
-    } else if (!goalDone && pool.fresh) {
-      title = doneTitle; sub = seen === DailyGoal.count() ? 'Zamanı gelince tekrar karşınıza çıkacaklar.' : 'Sırada yeni kelimeler var.';
-      go = lesson ? 'Sıradaki derse başla' : 'Yeni kelime öğren'; start = lesson ? 'step-by-step-lessons' : 'flashcards';
-      nextTitle = 'Ya da'; next = lesson ? ['hs-cards', 'hs-quick'] : ['hs-quick'];
-    } else {
-      title = doneTitle; sub = goalDone ? 'Bugünkü yeni kelime hedefiniz de tamam.' : 'Dilerseniz yine de çalışabilirsiniz.';
-      go = 'Yine de çalış'; start = 'review-center';
-      nextTitle = 'Ya da'; next = ['hs-lesson', 'hs-quick'];
-    }
-    if (!lesson) next = next.filter(id => id !== 'hs-lesson');
-    if (seen < 20) next = next.filter(id => id !== 'hs-quick');      // ilk günde süre baskısı önerilmez
-    if (findLevel && words.length && !next.includes('hs-find-level')) {      // liste uzamasın: en çok iki satır
-      next = [...next.slice(0, 1), 'hs-find-level'];
-      nextTitle = half || !nextTitle ? 'Ya da' : nextTitle;
-    }
-    this.startGame = start;
-    this.startOpts = start !== 'step-by-step-lessons' ? undefined : half ? { resume: true } : { lesson: true };
-    const at = LevelFocus.reached();   // bir kez: bütün listeyi dolaşır, kelime başına sorulursa ekran donar
-    this.renderFan(half ? half.words.map(id => half.byId.get(id)) : start === 'review-center' ? words.filter(w => WordProgress.isDue(WordProgress.get(w))) : start === 'step-by-step-lessons' ? words.filter(w => !WordProgress.get(w) && (!at || w.ydsLevel === at)) : words);
-    this.el('hs-review-sub').textContent = `${WordProgress.dueText(due)} kelime bekliyor`;
-    this.el('hs-title').innerHTML = title;
-    this.el('hs-sub').textContent = sub;
-    this.el('hs-start').textContent = go;
-    this.el('hs-next').hidden = !next.length;
-    this.el('hs-next-title').textContent = nextTitle;
-    ['hs-review', 'hs-lesson', 'hs-cards', 'hs-quick', 'hs-find-level'].forEach(id => { this.el(id).hidden = !next.includes(id); });
-    this.el('hs-lesson-tail').textContent = whole ? ', sıradaki 10 kelime' : ', sıradaki ders';
-    const n = DailyGoal.count();
-    this.el('hs-cards-sub').textContent = !DailyGoal.limited() ? (filtered ? 'Çevirin, anlamına bakın' : `Bugün ${n} yeni kelime`)
-      : n >= DailyGoal.goal ? 'Bugünkü yeni kelime hedefi tamam' : n ? `Bugün ${n} / ${DailyGoal.goal} yeni kelime` : `Bugünkü hedef ${DailyGoal.goal} yeni kelime`;
-    const showGoal = DailyGoal.limited() && !filtered && !!words.length;
-    this.el('hs-day').hidden = !showGoal;
-    if (showGoal) {
-      this.el('hs-day-n').textContent = `${n} / ${DailyGoal.goal}`;
-      this.el('hs-day-bar').style.width = `${Math.min(100, Math.round(n / DailyGoal.goal * 100))}%`;
-    }
-    // Kelime havuzu düğmesi: ilk kez girende yalnızca bir seçim açıksa görünür
-    this.el('hs-pool-note').hidden = !seen && !filtered;
-    this.el('hs-pool-note-text').textContent = this.poolText();
-  },
-
-  // Ana işin kelimelerinden üç küçük kart (süs değil, gerçek kelimeler; kısa olanlar seçilir, kart rengi seviyedendir)
-  renderFan(list) {
-    const at = (w) => (w.ease == null ? 1e6 : w.ease), three = uniqueWords(list.filter(w => String(w.en || '').length <= 8)).sort((a, b) => at(a) - at(b)).slice(0, 3);
-    const box = this.el('hs-fan');
-    box.hidden = three.length < 3;
-    box.innerHTML = box.hidden ? '' : three.map(w => `<span class="kr" data-level="${Number(w.ydsLevel) || 2}" lang="en">${escapeHtml(w.en)}</span>`).join('');
   },
 
   // today: bugünün sırası (0 = gelecek 7 gün, 6 = geçen 7 gün)
@@ -1597,7 +1338,6 @@ const HomeScreen = {
   renderMe() {
     this.el('hs-level').textContent = LevelFocus.level ? `Seviyem: ${LevelFocus.level}` : 'Seviyem: henüz ölçülmedi';
     this.el('hs-level-sub').textContent = LevelFocus.level ? 'Seviyemi yeniden ölç' : 'Seviyemi bul';
-    this.el('hs-goal').innerHTML = DailyGoal.OPTIONS.map(n => `<option value="${n}" ${n === DailyGoal.goal ? 'selected' : ''}>${n || 'Sınırsız'}</option>`).join('');
   },
 
   renderWords() { Dictionary.render(); }
@@ -2319,332 +2059,16 @@ function learnHardWordHandler(btnEl) {
 
 // 7. Modalları Yönetme
 function setupModals() {
-  WordStore.migrateFilters();
   // Kelimeleri yalnızca yönetici ekler; kütüphane boşsa kullanıcı yeniden deneyebilir
   const emptyRetry = document.getElementById('empty-retry-btn');
   if (emptyRetry) emptyRetry.addEventListener('click', () => AuthStore.fetchUserWords());
 
-  // Özel Çalışma Havuzu Toggle Switch Dinleyicisi
-  const studyToggle = document.getElementById('custom-study-filter-toggle');
-  if (studyToggle) {
-    studyToggle.addEventListener('change', (e) => {
-      // State + localStorage senkron güncellenir; modül önbelleği sıfırlanır.
-      WordStore.setFilter('study', e.target.checked);
-      const filteredCount = WordStore.getWords().length;
-      if (WordStore.useOnlyStudyList) {
-        showToast(`Özel Çalışma Havuzu Aktif! (${filteredCount} kelime)`, 'success');
-      } else {
-        showToast(`Tüm kelime havuzuna dönüldü. (${filteredCount} kelime)`, 'info');
-      }
-      updateHeaderBadges();
-    });
-  }
-
-  // Zorlu Kelimeler Çalışma Havuzu Toggle Switch Dinleyicisi
-  const difficultToggle = document.getElementById('custom-difficult-filter-toggle');
-  if (difficultToggle) {
-    difficultToggle.addEventListener('change', (e) => {
-      // State + localStorage senkron güncellenir; modül önbelleği sıfırlanır.
-      WordStore.setFilter('difficult', e.target.checked);
-      const filteredCount = WordStore.getWords().length;
-      if (WordStore.useOnlyDifficult) {
-        showToast(`Zorlu Kelimeler Havuzu Aktif! (${filteredCount} kelime)`, 'success');
-      } else {
-        showToast(`Tüm kelime havuzuna dönüldü. (${filteredCount} kelime)`, 'info');
-      }
-      updateHeaderBadges();
-    });
-  }
-
-  // "Eş Anlamlılarla Çalış" anahtarı: açıkken yalnızca uygun oyunlar görünür ve eş anlamlı sorulur;
-  // kapalıyken eş anlamlılar yalnızca Kelime Kartları'nda görünür.
-  const synToggle = document.getElementById('synonym-mode-toggle');
-  if (synToggle) {
-    synToggle.addEventListener('change', (e) => {
-      SynonymMode.set(e.target.checked);
-      applySynonymModeToDashboard();
-      const n = WordStore.getWords().filter(w => synonymsOf(w).length > 0).length;
-      if (SynonymMode.on) {
-        showToast(n ? `Eş anlamlı modu açık: ${n} kelime. Yalnızca uygun oyunlar gösteriliyor.`
-                    : 'Eş anlamlı modu açık, ama aktif havuzda eş anlamlısı kayıtlı kelime yok; oyunlar normal sorar.', n ? 'success' : 'warning');
-      } else {
-        showToast('Eş anlamlı modu kapandı; tüm oyunlar geri geldi. Eş anlamlılar yalnızca Kelime Kartları\'nda görünür.', 'info');
-      }
-      updateHeaderBadges();
-    });
-  }
-
-  const focusToggle = document.getElementById('level-focus-toggle');
-  if (focusToggle) focusToggle.addEventListener('change', (e) => {
-    LevelFocus.set(e.target.checked);
-    showToast(LevelFocus.on ? `Oyunlarda yeni kelimelerin çoğu Seviye ${LevelFocus.level} kelimelerinden gelecek.` : 'Oyunlarda yeni kelimeler bütün seviyelerden karışık gelecek.', 'info');
-  });
 }
-
-// ============================================================================
-// DASHBOARD KART DÜZENİ (SIRALAMA + KİLİT) — Düzenleme modu, drag & drop, kalıcı hafıza
-// ============================================================================
-const DashboardLayoutUI = {
-  editing: false,
-  dragEl: null,
-  touchEl: null,
-
-  grid() { return document.getElementById('game-modules-grid'); },
-
-  cards() {
-    const g = this.grid();
-    return g ? Array.from(g.querySelectorAll('.game-card[data-game]')) : [];
-  },
-
-  gameIdOf(card) { return card ? (card.getAttribute('data-game') || '') : ''; },
-
-  // Kaydedilmiş sırayı uygula; bilinmeyen kartlar sona eklenir
-  applyOrder() {
-    const cards = this.cards();
-    const byId = new Map(cards.map(c => [this.gameIdOf(c), c]));
-    const ordered = [];
-    (DashboardLayout.order || []).forEach(id => {
-      if (byId.has(id)) {
-        ordered.push(byId.get(id));
-        byId.delete(id);
-      }
-    });
-    byId.forEach(c => ordered.push(c)); // yeni/kaydedilmemiş kartlar sona
-    ordered.forEach(c => c.parentNode.appendChild(c));   // her oyun kendi bölümünde kalır
-  },
-
-  captureOrder() {
-    DashboardLayout.order = this.cards().map(c => this.gameIdOf(c));
-    DashboardLayout.save();
-  },
-
-  // Her karta kilit düğmesi ekle (yoksa)
-  ensureLockButtons() {
-    this.cards().forEach(card => {
-      if (card.querySelector(':scope > .card-lock-btn')) return;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'card-lock-btn';
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        if (!this.editing) return;
-        const id = this.gameIdOf(card);
-        const locked = DashboardLayout.toggleLock(id);
-        this.refreshCardState(card);
-        showToast(locked ? `${this.cardTitle(card)} yerine kilitlendi.` : `${this.cardTitle(card)} kilidi açıldı.`, 'info');
-      });
-      card.appendChild(btn);
-    });
-  },
-
-  cardTitle(card) {
-    const h = card.querySelector('.game-name');
-    return h ? h.textContent.trim() : (this.gameIdOf(card));
-  },
-
-  refreshCardState(card) {
-    const id = this.gameIdOf(card);
-    const locked = DashboardLayout.isLocked(id);
-    card.classList.toggle('card-locked', locked);
-    card.classList.toggle('card-draggable', this.editing && !locked);
-    card.setAttribute('draggable', this.editing && !locked ? 'true' : 'false');
-    const btn = card.querySelector(':scope > .card-lock-btn');
-    if (btn) {
-      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="${locked ? 'M8 11V8a4 4 0 018 0v3' : 'M8 11V8a4 4 0 017.500-2'}"/></svg>`;
-      btn.setAttribute('aria-label', `${this.cardTitle(card)}: yerine kilitle`);
-      btn.setAttribute('aria-pressed', String(locked));
-      btn.classList.toggle('locked', locked);
-    }
-  },
-
-  refreshAll() {
-    this.cards().forEach(c => this.refreshCardState(c));
-  },
-
-  setEditing(on) {
-    this.editing = on;
-    document.body.classList.toggle('dashboard-editing', on);
-    const toggle = document.getElementById('dashboard-edit-toggle');
-    if (toggle) { toggle.textContent = on ? 'Bitti' : 'Sırala'; toggle.setAttribute('aria-pressed', String(on)); }
-    const resetBtn = document.getElementById('dashboard-reset-layout');
-    if (resetBtn) resetBtn.classList.toggle('hidden', !on);
-    const hint = document.getElementById('dashboard-edit-hint');
-    if (hint) hint.classList.toggle('hidden', !on);
-    this.refreshAll();
-  },
-
-  toggleEditing() {
-    this.setEditing(!this.editing);
-    if (!this.editing) { this.captureOrder(); showToast('Sıra kaydedildi.', 'success'); }
-  },
-
-  resetLayout() {
-    DashboardLayout.reset();
-    // DOM sırasını varsayılana döndür: data-game sırasına göre yeniden diz
-    const g = this.grid();
-    if (g) {
-      const cards = this.cards();
-      cards.sort((a, b) => {
-        const ai = DEFAULT_CARD_ORDER.indexOf(this.gameIdOf(a));
-        const bi = DEFAULT_CARD_ORDER.indexOf(this.gameIdOf(b));
-        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
-      });
-      cards.forEach(c => c.parentNode.appendChild(c));
-    }
-    this.refreshAll();
-    showToast('İlk sıraya dönüldü.', 'info');
-  },
-
-  // --- Sürükleme (HTML5 DnD) ---
-  onDragStart(e) {
-    if (!this.editing) return;
-    const card = e.target.closest('.game-card[data-game]');
-    if (!card || DashboardLayout.isLocked(this.gameIdOf(card))) {
-      e.preventDefault();
-      return;
-    }
-    this.dragEl = card;
-    card.classList.add('dragging');
-    try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', this.gameIdOf(card)); } catch (err) {}
-  },
-
-  onDragOver(e) {
-    if (!this.editing || !this.dragEl) return;
-    e.preventDefault();
-    try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
-    const target = e.target.closest('.game-card[data-game]');
-    this.cards().forEach(c => c.classList.remove('drag-over'));
-    if (target && target !== this.dragEl && target.parentNode === this.dragEl.parentNode && !DashboardLayout.isLocked(this.gameIdOf(target))) {
-      target.classList.add('drag-over');
-    }
-  },
-
-  onDrop(e) {
-    if (!this.editing || !this.dragEl) return;
-    e.preventDefault();
-    const target = e.target.closest('.game-card[data-game]');
-    if (target && target !== this.dragEl && target.parentNode === this.dragEl.parentNode && !DashboardLayout.isLocked(this.gameIdOf(target))) {
-      this.moveCard(this.dragEl, target);
-      this.captureOrder();
-    }
-    this.cleanupDrag();
-  },
-
-  onDragEnd() { this.cleanupDrag(); },
-
-  cleanupDrag() {
-    this.cards().forEach(c => c.classList.remove('drag-over', 'dragging'));
-    this.dragEl = null;
-  },
-
-  // dragging kartını target konumuna taşı (grid sırası içinde)
-  moveCard(dragging, target) {
-    if (!dragging || !target || dragging === target || dragging.parentNode !== target.parentNode) return;   // bölümler arası taşınmaz
-    const cards = this.cards();
-    const fromIdx = cards.indexOf(dragging);
-    const toIdx = cards.indexOf(target);
-    if (fromIdx === -1 || toIdx === -1) return;
-    if (fromIdx < toIdx) {
-      target.parentNode.insertBefore(dragging, target.nextSibling);
-    } else {
-      target.parentNode.insertBefore(dragging, target);
-    }
-    dragging.classList.add('drag-settled');
-    setTimeout(() => dragging.classList.remove('drag-settled'), 300);
-  },
-
-  // --- Dokunmatik (touch) sürükleme ---
-  onTouchStart(e) {
-    if (!this.editing) return;
-    const card = e.target.closest('.game-card[data-game]');
-    if (!card || DashboardLayout.isLocked(this.gameIdOf(card))) return;
-    if (e.target.closest('.card-lock-btn')) return;
-    this.touchEl = card;
-    card.classList.add('dragging');
-  },
-
-  onTouchMove(e) {
-    if (!this.editing || !this.touchEl) return;
-    const t = e.touches[0];
-    if (!t) return;
-    e.preventDefault();
-    const el = document.elementFromPoint(t.clientX, t.clientY);
-    const target = el ? el.closest('.game-card[data-game]') : null;
-    this.cards().forEach(c => c.classList.remove('drag-over'));
-    if (target && target !== this.touchEl && target.parentNode === this.touchEl.parentNode && !DashboardLayout.isLocked(this.gameIdOf(target))) {
-      target.classList.add('drag-over');
-    }
-  },
-
-  onTouchEnd(e) {
-    if (!this.editing || !this.touchEl) return;
-    const t = (e.changedTouches && e.changedTouches[0]) || null;
-    let target = null;
-    if (t) {
-      const el = document.elementFromPoint(t.clientX, t.clientY);
-      target = el ? el.closest('.game-card[data-game]') : null;
-    }
-    if (target && target !== this.touchEl && target.parentNode === this.touchEl.parentNode && !DashboardLayout.isLocked(this.gameIdOf(target))) {
-      this.moveCard(this.touchEl, target);
-      this.captureOrder();
-    }
-    this.touchEl.classList.remove('dragging');
-    this.cards().forEach(c => c.classList.remove('drag-over'));
-    this.touchEl = null;
-  },
-
-  // --- Kurulum ---
-  init() {
-    const g = this.grid();
-    if (!g) return;
-    DashboardLayout.load();
-    this.applyOrder();
-    this.ensureLockButtons();
-    this.setEditing(false);
-
-    document.getElementById('dashboard-edit-toggle').addEventListener('click', () => this.toggleEditing());
-    document.getElementById('dashboard-reset-layout').addEventListener('click', () => this.resetLayout());
-
-    g.addEventListener('dragstart', (e) => this.onDragStart(e));
-    g.addEventListener('dragover', (e) => this.onDragOver(e));
-    g.addEventListener('drop', (e) => this.onDrop(e));
-    g.addEventListener('dragend', () => this.onDragEnd());
-    g.addEventListener('touchstart', (e) => this.onTouchStart(e), { passive: true });
-    g.addEventListener('touchmove', (e) => this.onTouchMove(e), { passive: false });
-    g.addEventListener('touchend', (e) => this.onTouchEnd(e));
-    g.addEventListener('touchcancel', () => { if (this.touchEl) { this.touchEl.classList.remove('dragging'); this.touchEl = null; } });
-  },
-};
-
-// Varsayılan kart sırası (data-game kimlikleri, index.html'deki DOM sırasıyla birebir uyumlu)
-const DEFAULT_CARD_ORDER = [
-  'step-by-step-lessons', 'flashcards',
-  'review-center', 'multiple-choice', 'fill-blanks',
-  'matching', 'time-attack'
-];
 
 // 8. Oyun Yöneticisi (Game Manager)
 const GAMES = {};
 
 let currentGameInstance = null;
-
-// Aktif filtre anahtarı değiştiğinde çağrılır: modül içi soru kuyruklarını ve
-// önbelleğe alınmış kelime listelerini temizler ki bir sonraki soru doğrudan
-// güncel havuzdan çekilsin. Açık bir oyun varsa havuz anlık görüntüsü tazelenir.
-function resetModuleCaches() {
-  if (!currentGameInstance) return;
-  try {
-    // Havuz anlık görüntüsünü tutan alanları güncel havuzla tazele (boş havuzla ezme)
-    const fresh = WordStore.getWords();
-    if (fresh.length === 0) return;
-    ['words', 'allWords', 'pool'].forEach(key => {
-      if (Array.isArray(currentGameInstance[key])) currentGameInstance[key] = fresh;
-    });
-  } catch (err) {
-    console.warn('Modül önbelleği sıfırlama uyarısı:', err);
-  }
-}
 
 function setGameHeader(title, subtitle) {
   const titleEl = document.getElementById('active-game-title');
@@ -2667,16 +2091,9 @@ function launchGame(gameId, opts) {
     return;
   }
 
-  // Her kategori açılışında kutucukların gerçek durumunu oku (state/DOM senkron).
-  WordStore.syncFiltersFromDOM();
   const scope = (opts && opts.scope) || null;
 
-  // Seviye testi çalışma filtrelerinden bağımsızdır: bütün kelimelerden sorar
-  const words = scope ? scope.words : gameId === 'level-test' ? WordStore.getAllWords() : WordStore.getWords();
-  // Eş anlamlı modu açık ama seçili havuzda eş anlamlısı olan kelime yoksa sessizce normal sorma: söyle
-  if (!scope && SynonymMode.on && SYN_GAMES.includes(gameId) && gameId !== 'flashcards' && words.length && !synonymModeWords(words)) {
-    showToast('Seçili kelimelerde eş anlamlısı kayıtlı kelime yok; bu oyun normal (Türkçe anlam) sorularıyla açılıyor.', 'warning');
-  }
+  const words = scope ? scope.words : WordStore.getWords();
   if (!scope && WordStore.getAllWords().length === 0 && ['yukleniyor', 'ulasilamadi'].includes(AuthStore.wordState)) {
     showToast(AuthStore.wordState === 'yukleniyor' ? 'Kelimeler yükleniyor, birkaç saniye sonra tekrar deneyin.'
       : 'Kelimelere ulaşılamadı. Bağlantınızı kontrol edip "Tekrar dene"ye basın.', 'warning');
@@ -2684,28 +2101,18 @@ function launchGame(gameId, opts) {
   }
   if (words.length === 0) {
     if (scope) return;
-    if (WordStore.useOnlyStudyList) {
-      showToast('Henüz favoriniz yok. Çalışmak istediğiniz kelimelerin yıldızına basın.', 'warning');
-      HomeScreen.showList('hepsi');
-      HomeScreen.go('kelimeler');
-      return;
-    }
-    if (WordStore.useOnlyDifficult) {
-      showToast('Zorlu kelimeniz yok. Oyunlar bölümünden "Zorlu kelimeler" seçimini kapatabilirsiniz.', 'warning');
-      return;
-    }
     showToast('Kelimeler henüz hazır değil. Biraz sonra yeniden deneyin.', 'warning');
     return;
   }
 
   // Oyun gereksinim kontrolleri
   if (gameId === 'matching' && words.length < 6) {
-    showToast('Bu oyun için en az 6 kelime gerekiyor. Kelime seçiminizi değiştirin.', 'warning');
+    showToast('Bu oyun için en az 6 kelime gerekiyor. ', 'warning');
     return;
   }
 
   if (['multiple-choice', 'fill-blanks'].includes(gameId) && words.length < 4 && !(scope && scope.part)) {   // parçada az kelime kalabilir, şıklar bütün listeden tamamlanır
-    showToast('Bu oyun için en az 4 kelime gerekiyor. Kelime seçiminizi değiştirin.', 'warning');
+    showToast('Bu oyun için en az 4 kelime gerekiyor. ', 'warning');
     return;
   }
 
@@ -2715,7 +2122,7 @@ function launchGame(gameId, opts) {
   dashboard.classList.add('hidden');
   playView.classList.remove('hidden');
   document.body.classList.add('in-game');
-  HomeScreen.closePool();
+  HomeScreen.closeSheets();
 
   updateGameScore(0);
 
@@ -2818,30 +2225,6 @@ function shuffleArray(array) {
   return arr;
 }
 
-// Zorlu kelimeleri havuzun önüne alacak şekilde karıştırır — YALNIZCA
-// "Sadece Zorlu Kelimelerle Çalış" filtresi AÇIKKEN. Filtre kapalıyken hiçbir
-// yapay ağırlıklandırma/öncelik uygulanmaz; tam havuz eşit ihtimalle karışır.
-function prioritizedShuffle(array) {
-  const arr = Array.isArray(array) ? array : [];
-  if (arr.length === 0) return [];
-  if (!WordStore.useOnlyDifficult) return shuffleArray(arr);
-  const difficult = arr.filter(w => w && (w.wrongCount || 0) > 0);
-  const rest = arr.filter(w => !w || (w.wrongCount || 0) <= 0);
-  if (difficult.length === 0 || rest.length === 0) return shuffleArray(arr);
-  return [...shuffleArray(difficult), ...shuffleArray(rest)];
-}
-
-// Oturum için N kelime seçer. Filtre kapalıyken tam havuzdan EŞİT ihtimalle
-// rastgele örnekler (zorlu kelimeler öne alınmaz); "Sadece Zorlu" filtresi
-// açıkken zorlu kelimelere öncelik verir. Böylece filtre kapalıyken oyunlar
-// yalnızca zorlu kelimeleri sormaz.
-function pickSessionWords(pool, count) {
-  const arr = Array.isArray(pool) ? pool : [];
-  if (arr.length === 0) return [];
-  if (WordStore.useOnlyDifficult) return prioritizedShuffle(arr).slice(0, count);
-  return getRandomSample(arr, count);
-}
-
 // Yardımcı fonksiyon: 5000+ kelimelik büyük havuzdan O(1) maliyetle N adet rastgele örnekleme (Random Sampling)
 function getRandomSample(array, count) {
   if (!Array.isArray(array) || array.length <= count) {
@@ -2915,7 +2298,7 @@ const FlashcardSettings = {
   }
 };
 
-// Kelime kartının (.wk-card) ortak parçaları: Kelime Kartları ve Kolaydan Zora'nın öğrenme kartı kullanır.
+// Kelime kartının (.wk-card) ortak parçaları: Kelime Kartları, Zorlu Kelimeler ve İnatçı kelimeler kullanır.
 // Anlamların görünümü (kullanıcı seçti: beyaz kart, her anlamın başında renkli çizgi). HİÇBİR anlam çıkarılmaz: ";" yeni satır,
 // parantez küçük etiket, "..." boş kutu olur; işaretler yalnızca gözden gizlenir, metin (ekran okuyucu, kopyalama) aynen kalır.
 const Meanings = {
@@ -4031,30 +3414,6 @@ function synonymModeWords(words) {
   return list.length ? list : null;
 }
 
-// Ana ekran: mod açıkken uygun olmayan oyun kartlarını gizle (kategori sekmelerinden bağımsız sınıf).
-function applySynonymModeToDashboard() {
-  const on = SynonymMode.on;
-  document.querySelectorAll('#game-modules-grid .game-card').forEach(card => {
-    card.classList.toggle('syn-hidden', on && !SYN_GAMES.includes(card.getAttribute('data-game') || ''));
-  });
-  const grid = document.getElementById('game-modules-grid');
-  let banner = document.getElementById('synonym-mode-banner');
-  if (on && grid && !banner) {
-    banner = document.createElement('div');
-    banner.id = 'synonym-mode-banner';
-    banner.className = 'syn-banner';
-    banner.innerHTML = `<span>Oyunlar kelimenin eş anlamlısını soruyor. Buna uygun olmayan oyunlar gizli.</span>
-      <button type="button" id="synonym-mode-off">Kapat</button>`;
-    grid.parentNode.insertBefore(banner, grid);
-    banner.querySelector('#synonym-mode-off').addEventListener('click', () => {
-      const t = document.getElementById('synonym-mode-toggle');
-      if (t) { t.checked = false; t.dispatchEvent(new Event('change')); }
-    });
-  } else if (!on && banner) {
-    banner.remove();
-  }
-}
-
 // "hamper ≈ ?" sorusu: doğru şık kelimenin eş anlamlılarından biri; çeldiriciler İngilizce kelimeler.
 // Çeldirici; kelimenin/doğru cevabın eş veya zıt anlamlısı olamaz, onlarla ortak Türkçe anlam taşıyamaz
 // (iki doğru şık olmasın) ve çeldiriciler birbirleriyle de anlam paylaşmaz.
@@ -4199,41 +3558,6 @@ const QuizSettings = {
   }
 };
 
-// --- Dashboard Kart Düzeni (sıralama + kilit) (localStorage'da kalıcı) ---
-const DashboardLayout = {
-  ORDER_KEY: 'dashboard_card_order',
-  LOCK_KEY: 'dashboard_locked_cards',
-  order: [],
-  locked: new Set(),
-  load() {
-    try {
-      const o = JSON.parse(localStorage.getItem(this.ORDER_KEY) || '[]');
-      if (Array.isArray(o)) this.order = o.filter(x => typeof x === 'string');
-    } catch (e) { this.order = []; }
-    try {
-      const l = JSON.parse(localStorage.getItem(this.LOCK_KEY) || '[]');
-      if (Array.isArray(l)) this.locked = new Set(l.filter(x => typeof x === 'string'));
-    } catch (e) { this.locked = new Set(); }
-    return this;
-  },
-  save() {
-    try { localStorage.setItem(this.ORDER_KEY, JSON.stringify(this.order)); } catch (e) { /* yoksay */ }
-    try { localStorage.setItem(this.LOCK_KEY, JSON.stringify([...this.locked])); } catch (e) { /* yoksay */ }
-  },
-  isLocked(gameId) { return this.locked.has(gameId); },
-  toggleLock(gameId) {
-    if (this.locked.has(gameId)) this.locked.delete(gameId);
-    else this.locked.add(gameId);
-    this.save();
-    return this.locked.has(gameId);
-  },
-  reset() {
-    this.order = [];
-    this.locked = new Set();
-    this.save();
-  }
-};
-
 // ============================================================================
 // MODÜL 2: ÇOKTAN SEÇMELİ (MULTIPLE CHOICE)
 // ============================================================================
@@ -4288,7 +3612,7 @@ class MqScreen {
 
   say(text) { const el = document.getElementById('mq-live'); if (el) el.textContent = text; }
 
-  // ---------------------------------------------------------------- Ortak parçalar (Kolaydan Zora, Günlük Tekrar)
+  // ---------------------------------------------------------------- Ortak parçalar
   _listenHtml(id) { return `<button type="button" class="mq-round" id="${id}" aria-label="Dinle" title="Dinle (R)">${this.icon('sound')}</button>`; }
 
   // Boşluklu cümle soru başlığı
@@ -4872,7 +4196,7 @@ class DifficultWordsGame extends MqScreen {
   constructor() {
     super();
     this.cls = 'rv dg';
-    this.deck = WordStore.getDifficultWords().slice();   // "words" değil: resetModuleCaches havuzla ezmesin
+    this.deck = WordStore.getDifficultWords().slice();
     this.currentIndex = 0;
     this.isFlipped = false;
     this.onResize = () => { if (this.root && document.getElementById('wk-card')) WkCard.size(this.isFlipped); };
@@ -6384,7 +5708,7 @@ GAMES['fill-blanks'] = FillBlanksGame;
 
 // ============================================================================
 // MODÜL: İKİZLER KÖPRÜSÜ (twin-bridge) — yazımı birbirine benzeyen kelimeleri ayırma
-// Oyunlar bölümünde satırı YOK: Günlük Tekrar'ın giriş ekranından açılır.
+// Günlük Tekrar'ın giriş ekranından ve Ben → Kendi seçtiğim kelimeler'den açılır.
 // ============================================================================
 const TwinPairs = {
   SUFFIX: new Set(('e es s ed d er or ing ion ions ive al ally ly y ity able ible ance ence ant ent ancy ency ic ical ism ist ize ise ous ful '
@@ -6485,7 +5809,7 @@ const TwinPairs = {
       }
     }));
     found.sort((x, y) => x.tier - y.tier || y.rank - x.rank);
-    let room = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult || !DailyGoal.goal ? Infinity : DailyGoal.left();
+    let room = !DailyGoal.goal ? Infinity : DailyGoal.left();
     const used = new Set(), out = [];
     for (const f of found) {
       if (out.length >= n) break;
@@ -6556,12 +5880,10 @@ class TwinBridgeGame extends MqScreen {
   _renderEmpty() {
     this.phase = 'empty';
     if (!this.frame(2, `${this._headHtml('İkizler Köprüsü')}
-      <div class="ls-state"><h2>Henüz yeterli ikiz kelime yok</h2><p>Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Birkaç ders yaptıktan sonra buraya gelebilirsiniz.</p></div>
+      <div class="ls-state"><h2>Henüz yeterli ikiz kelime yok</h2><p>Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Biraz daha çalıştıktan sonra buraya gelebilirsiniz.</p></div>
       <div class="ls-foot">
-        <button type="button" class="wk-main" id="tb-review">Derse başla</button>
-        <button type="button" class="wk-dark" id="tb-home">Geri dön</button>
+        <button type="button" class="wk-main" id="tb-home">Geri dön</button>
       </div>`)) return;
-    this.on('tb-review', () => launchGame('step-by-step-lessons', { lesson: true }));
     this.on('tb-home', () => closeGame());
   }
 
@@ -6896,7 +6218,6 @@ class ReviewCenterGame extends MqScreen {
         <div class="mq-seg" role="group" aria-label="Tur uzunluğu">
           ${ReviewCenterGame.SIZES.map(n => `<button type="button" class="rv-size" data-size="${n}">${n} kelime</button>`).join('')}
         </div>
-        <p class="rv-daily" id="rv-daily">${DailyGoal.text()} kelime</p>
       </div>
       <button type="button" class="mq-main" id="review-start-btn">Başla</button>
       <div class="rv-more">
@@ -7934,701 +7255,27 @@ class TimeAttackGame extends MqScreen {
 GAMES['time-attack'] = TimeAttackGame;
 
 
-// Kolaydan Zora (Zirve Tırmanışı): seviye haritası → 10 öğrenme kartı → 10 soruluk test → sonuç.
-//  * Kartlar ÖĞRETİR, puan/ilerleme yazmaz; ilerlemeyi test yazar (WordStore.recordMistake/recordSuccess).
-//  * Test: elle yazılmış cümlesi olan kelime cümle içinde, diğerleri yarı yarıya EN→TR / TR→EN. Yanlışta "Devam" beklenir,
-//    kelime testin sonunda bir kez daha sorulur ('practice', puana girmez).
-//  * %80 ilk seferde doğru = geçti; yalnızca ilk seferde bilinen kelimeler tamamlanmış sayılır, kaçırılanlar yeni derste gelir.
-//  * Seviye yalnızca sunucu leveled_up döndürünce yükselir. Sonuç kaydedilemezse cihazda bekletilir ve sonra gönderilir.
-// Kolaydan Zora: seviyeler → öğrenme kartları → test → sonuç. Tam ekran 2D, Kelime Kartları / Çoktan Seçmeli ile aynı çerçeve (.ls).
-class StepByStepLessonsGame extends MqScreen {
-  static LEVELS = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Zirve'];
-  static ABOUT = ['Günlük hayatın ilk kelimeleri', 'Sık kullanılan temel kelimeler', 'Okuduğunuzu anlamak için', 'Sınav metinlerinin kelimeleri', 'Nadir ve ileri kelimeler'];
-  static PASS = 0.8;
-  static CORRECT_DELAY = 1300;   // anlam sorusunda doğru bu kadar görünür
-  static WRONG_DELAY = 650;      // yanlışta önce şıklar işaretlenir, sonra açıklama gelir
-
-  constructor() {
-    super();
-    this.cls = 'ls';
-    this.phase = 'loading';       // loading | map | cards | quiz | result | destroyed
-    this.run = 0;                 // geç dönen isteklerin eski ekranı çizmesini önler
-    this.levels = [];
-    this.userLevel = 1;
-    this.level = 1;
-    this.lessonWords = [];
-    this.claimed = new Set();
-    this.timers = new Set();
-    this.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    this.keyHandler = (e) => this._onKey(e);
-    window.addEventListener('keydown', this.keyHandler);
-  }
-
-  get stage() { return document.getElementById('game-stage'); }
-  get _uid() { return AuthStore.user ? AuthStore.user.id : 'guest'; }
-  _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); return id; }
-  _clearTimers() { this.timers.forEach(clearTimeout); this.timers.clear(); }
-
-  // --- Ana ekrandaki "Seviye N" rozeti ---
-  static badge(level) {
-    const el = document.getElementById('user-current-level-badge');
-    if (el) el.textContent = `Seviye ${Math.min(5, Math.max(1, Number(level) || 1))}`;
-  }
-
-  // --- Kaydedilmeyi bekleyen sonuçlar (bağlantı koparsa) ---
-  _push(item) { LessonQueue.push(this._uid, item); }
-  _sync() { return LessonQueue.send(this._uid); }
-
-  async _get(query) {
-    const f = `study_only=${WordStore.useOnlyStudyList === true}&difficult_only=${WordStore.useOnlyDifficult === true}`;
-    const resp = await apiFetch(`/api/lessons?${query}&${f}`);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const data = await resp.json();
-    if (!data || data.success !== true) throw new Error((data && data.error) || 'Geçersiz yanıt');
-    return data;
-  }
-
-  async init(opts = {}) {
-    setGameHeader('Kolaydan Zora', 'Kelimeleri öğrenin, testi geçin');
-    FlashcardSettings.load();
-    updateGameScore(0);
-    if (opts.level) { this.level = opts.level; await this.startLesson(opts.level); return; }   // Seviyemi Bul sonucundan
-    if (opts.resume && await this._resume()) return;
-    await (opts.lesson || opts.resume ? this._direct() : this.openMap(true));
-  }
-
-  // --- Yarım kalan ders (cihazda, 24 saat; aynı kelime seçimiyle) ---
-  static _openKey(uid) { return `lesson_open_v1_${uid}`; }
-  static _filters() { return `${Number(WordStore.useOnlyStudyList)}${Number(WordStore.useOnlyDifficult)}`; }
-  static openLesson(now = Date.now()) {
-    if (!AuthStore.user) return null;
-    try {
-      const o = JSON.parse(localStorage.getItem(this._openKey(AuthStore.user.id)) || 'null');
-      if (!o || !(now - o.at < 864e5) || o.filters !== this._filters() || !Array.isArray(o.words) || !o.words.length || !Array.isArray(o.deck)) return null;
-      const byId = new Map(WordStore.getAllWords().map(w => [String(w.id), w]));
-      return o.words.every(id => byId.has(id)) ? { ...o, byId } : null;       // kelimelerden biri artık yoksa ders sürdürülmez
-    } catch (e) { return null; }
-  }
-
-  _saveOpen() {
-    const id = (w) => String(w.id);
-    try {
-      localStorage.setItem(StepByStepLessonsGame._openKey(this._uid), JSON.stringify({
-        at: Date.now(), level: this.level, filters: StepByStepLessonsGame._filters(), phase: this.phase, review: this.review,
-        words: this.lessonWords.map(id), deck: (this.deck || []).map(d => [id(d.word), d.repeat]), card: this.cardIndex || 0,
-        asked: [...this.asked], missed: [...this.missed.values()].map(id), claimed: [...this.claimed], before: [...this.stageBefore]
-      }));
-    } catch (e) { /* yoksay */ }
-  }
-  // Bu cihazda en az bir ders sonuna kadar götürüldü mü (Bugün'deki "Seviyemi bul" önerisi o zaman kalkar)
-  static anyFinished(uid) { try { return localStorage.getItem(`lesson_done_v1_${uid}`) === '1'; } catch (e) { return true; } }
-  _clearOpen() { try { localStorage.removeItem(StepByStepLessonsGame._openKey(this._uid)); } catch (e) { /* yoksay */ } }
-
-  // Kartta kalındıysa o karttan, testte kalındıysa testin başından sürer. asked/missed geri geldiği için hiçbir cevap iki kez yazılmaz.
-  async _resume() {
-    const o = StepByStepLessonsGame.openLesson();
-    if (!o) return false;
-    const run = ++this.run;
-    this._loading('Dersiniz açılıyor...');
-    await SentenceBank.load();
-    if (run !== this.run || this.phase === 'destroyed') return true;
-    const w = (id) => o.byId.get(String(id));
-    this.level = o.level;
-    this.lessonWords = o.words.map(w);
-    this.review = !!o.review;
-    this.stageBefore = new Map(o.before);
-    this.asked = new Set(o.asked);
-    this.missed = new Map(o.missed.map(w).filter(Boolean).map(x => [WordProgress.key(x), x]));
-    this.claimed = new Set(o.claimed || []);
-    this.deck = o.deck.map(([id, repeat]) => ({ word: w(id), repeat })).filter(d => d.word);
-    if (o.phase === 'quiz' || !this.deck.length) { this.startQuiz(); return true; }
-    this.phase = 'cards';
-    this.cardIndex = Math.min(this.deck.length - 1, Math.max(0, o.card));
-    this._renderCard();
-    return true;
-  }
-
-  // Bugün'deki ana düğme: haritada ikinci kez "başla" dedirtmeden sıradaki ders
-  async _direct() {
-    const run = ++this.run;
-    this._loading('Dersiniz hazırlanıyor...');
-    let data;
-    try {
-      await this._sync();
-      data = await this._get('overview=1');
-    } catch (e) {
-      if (run === this.run && this.phase !== 'destroyed') this._error('Bağlantı Hatası', 'Ders yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.', () => this._direct());
-      return;
+// İngilizcesi Türkçesine çok benzeyen kelime mi ("doctor = doktor")? Bilgiyi ölçmez; yalnızca seviye testinde elenir.
+function looksLikeTurkish(w) {
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[çğışöüûâî]/g, c => 'cgisouuai'['çğışöüûâî'.indexOf(c)])
+    .replace(/ph/g, 'f').replace(/th/g, 't').replace(/x/g, 'ks').replace(/[cq]/g, 'k').replace(/y/g, 'i').replace(/w/g, 'v').replace(/z/g, 's')
+    .replace(/(.)\1/g, '$1').replace(/[^a-z]/g, '');
+  const a = norm(String((w && w.en) || '').toLowerCase());
+  if (a.length < 3) return false;
+  return String((w && w.tr) || '').replace(/\([^)]*\)/g, ' ').split(/[\s,;/]+/).some(x => {
+    const b = norm(x);
+    if (b.length < 3) return false;
+    let p = 0;
+    while (p < a.length && a[p] === b[p]) p++;
+    if (p >= 5 || (p >= 4 && p >= Math.min(a.length, b.length) - 1)) return true;
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
     }
-    if (run !== this.run || this.phase === 'destroyed') return;
-    if (!Array.isArray(data.levels)) { this._error('Kelime Yok', data.error || 'Seçili havuzda kelime yok.'); return; }
-    this._setLevels(data.levels, data.user_level, data.level_ready);
-    this.level = this._last() || this._suggest();
-    if (this.levels.every(l => l.done >= l.total)) { this._renderMap(); return; }     // hepsi bitti: ne yapacağını kullanıcı seçer
-    await this.startLesson(this.level);
-  }
-
-  _on(id, fn) { this.on(id, fn); }
-  get heading() { return 'Kolaydan Zora'; }
-
-  _exitTitle(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
-
-  _loading(text) {
-    this.phase = 'loading';
-    this._clearTimers();
-    this.frame(2, `${this._exitTitle(this.heading)}<div class="ls-state"><p role="status">${text}</p></div>`);
-  }
-
-  _error(title, message, retry) {
-    this.phase = 'error';
-    this.frame(2, `${this._exitTitle(this.heading)}
-      <div class="ls-state"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p></div>
-      <div class="ls-foot">
-        ${retry ? '<button type="button" id="lesson-error-retry" class="wk-main">Tekrar dene</button>' : ''}
-        <button type="button" id="lesson-exit" class="wk-link">Geri dön</button>
-      </div>`);
-    this._on('lesson-error-retry', retry);
-    this._on('lesson-exit', () => closeGame());
-  }
-
-  // ---------------------------------------------------------------- HARİTA
-  async openMap(first = false) {
-    const run = ++this.run;
-    this._loading('Seviyeler hazırlanıyor...');
-    let data;
-    try {
-      await this._sync();
-      data = await this._get('overview=1');
-    } catch (e) {
-      if (run !== this.run || this.phase === 'destroyed') return;
-      this._error('Bağlantı Hatası', 'Seviyeler yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.', () => this.openMap(first));
-      return;
-    }
-    if (run !== this.run || this.phase === 'destroyed') return;
-    if (!Array.isArray(data.levels)) { this._error('Kelime Yok', data.error || 'Seçili havuzda kelime yok.'); return; }
-    this._setLevels(data.levels, data.user_level, data.level_ready);
-    if (first || !this._open(this.level)) this.level = this._last() || this._suggest();
-    this._renderMap();
-  }
-
-  _setLevels(levels, userLevel, ready) {
-    if (Array.isArray(levels)) this.levels = levels;
-    if (userLevel) { this.userLevel = userLevel; StepByStepLessonsGame.badge(userLevel); LevelFocus.update(userLevel, ready); }
-  }
-
-  _open(n) { const l = this.levels[n - 1]; return !!l && l.total > 0; }
-
-  // Basamak: seviyenin 100 kelimelik dilimi. 2.000 kelimelik seviye göz korkutmasın, hedef hep yakın olsun.
-  static STEP = 100;
-  static step(l) {
-    const S = this.STEP, of = Math.max(1, Math.ceil(l.total / S)), n = Math.min(of, Math.floor(l.done / S) + 1), from = (n - 1) * S;
-    return { n, of, done: l.done - from, size: Math.min(S, l.total - from) };
-  }
-
-  // En son çalışılan seviye (bitmediyse harita onunla açılır; kullanıcı her seferinde yeniden seçmesin)
-  get _lastKey() { return `lesson_last_level_v1_${this._uid}`; }
-  _last() {
-    let n = 0;
-    try { n = Number(localStorage.getItem(this._lastKey)) || 0; } catch (e) { /* yoksay */ }
-    return this._open(n) && this.levels[n - 1].done < this.levels[n - 1].total ? n : 0;
-  }
-
-  // Önerilen seviye: kullanıcının seviyesi; o bitmiş ya da boşsa bitmemiş en yakın seviye
-  _suggest() {
-    const order = [1, 2, 3, 4, 5].sort((a, b) => Math.abs(a - this.userLevel) - Math.abs(b - this.userLevel) || b - a);
-    return order.find(n => this._open(n) && this.levels[n - 1].done < this.levels[n - 1].total) || order.find(n => this._open(n)) || 1;
-  }
-
-  _renderMap() {
-    this.phase = 'map';
-    this._clearTimers();
-    const allDone = this.levels.every(l => l.done >= l.total);
-    const fresh = !LevelTestGame.last(this._uid) && this.levels.every(l => !l.done);     // hiç başlamamış: test öne çıkar
-    const filtered = WordStore.useOnlyStudyList || WordStore.useOnlyDifficult;
-    this.frame(2, `${this._exitTitle('Kolaydan Zora')}
-      <div class="mq-page">
-        ${filtered ? '<p class="mq-note ls-note">Yalnızca seçtiğiniz (özel / zorlu) kelimelerle çalışıyorsunuz.</p>' : ''}
-        <div class="ls-levels" role="radiogroup" aria-label="Seviye">
-          ${this.levels.map((l, i) => `<button type="button" class="ls-level" data-level="${l.level}" role="radio" ${l.total ? '' : 'disabled'}>
-              <span class="ls-no kr" data-level="${l.level}" aria-hidden="true">${l.level}</span>
-              <span class="ls-name">Seviye ${l.level} · ${StepByStepLessonsGame.LEVELS[i]}<small>${StepByStepLessonsGame.ABOUT[i]}</small></span>
-              <span class="ls-count">${l.total ? (s => l.done >= l.total ? 'Tamam' : s.of > 1 ? `Basamak ${s.n} / ${s.of}` : `${l.done} / ${l.total}`)(StepByStepLessonsGame.step(l)) : 'kelime yok'}</span>
-              ${l.total ? this._stairs(l) : ''}
-            </button>`).join('')}
-        </div>
-      </div>
-      <div class="ls-foot">
-        <button type="button" id="lesson-start-btn" class="wk-main"></button>
-        <p class="ls-hint" id="lesson-hint"></p>
-        <button type="button" id="lesson-test-btn" class="wk-link ${fresh ? 'new' : ''}">${fresh ? 'Nereden başlayacağınızı bilmiyor musunuz? Seviyemi bul' : 'Seviyemi bul'}</button>
-        ${allDone ? '<button type="button" id="lesson-reset-btn" class="wk-link">Bütün seviyeler bitti. Baştan başla</button>' : ''}
-      </div>`);
-    this.root.querySelectorAll('.ls-level').forEach(b => b.addEventListener('click', () => this._select(Number(b.dataset.level))));
-    this._on('lesson-start-btn', () => this._startFromMap());
-    this._on('lesson-reset-btn', () => this.reset());
-    this._on('lesson-test-btn', () => launchGame('level-test'));
-    this._select(this.level);
-  }
-
-  // Seçili seviyede yarım ders varsa ondan sürer
-  _openHere() { const o = StepByStepLessonsGame.openLesson(); return !!o && o.level === this.level; }
-  async _startFromMap() { if (!(this._openHere() && await this._resume())) await this.startLesson(this.level); }
-
-  _select(n) {
-    if (this.phase !== 'map' || !this._open(n)) return;
-    this.level = n;
-    this.root.querySelectorAll('.ls-level').forEach(b => { const on = Number(b.dataset.level) === n; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-    const l = this.levels[n - 1], go = document.getElementById('lesson-start-btn'), s = StepByStepLessonsGame.step(l), left = s.size - s.done;
-    if (go) go.textContent = this._openHere() ? 'Derse devam et' : left > 0 ? 'Derse başla' : 'Tekrar dersine başla';
-    const hint = document.getElementById('lesson-hint');
-    if (hint) hint.textContent = left > 0 ? `${s.of > 1 ? 'Bu basamakta' : 'Bu seviyede'} ${left} kelime kaldı, yaklaşık ${Math.ceil(left / 10)} ders` : 'Bu seviye bitti; istediğiniz kadar tekrar edebilirsiniz';
-  }
-
-  async reset() {
-    if (!window.confirm('Kolaydan Zora ilerlemeniz sıfırlanıp Seviye 1\'den başlanacak. Kelimeleriniz ve hafıza aşamalarınız değişmez. Emin misiniz?')) return;
-    const run = ++this.run;
-    this._loading('Sıfırlanıyor...');
-    let ok = false;
-    try {
-      const resp = await apiFetch('/api/lessons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reset' }) });
-      ok = resp.ok && (await resp.json()).success === true;
-    } catch (e) { /* aşağıda bildirilir */ }
-    if (run !== this.run || this.phase === 'destroyed') return;
-    showToast(ok ? 'Yeni tur başladı.' : 'Sıfırlanamadı, bağlantınızı kontrol edip tekrar deneyin.', ok ? 'success' : 'warning');
-    this.openMap(true);
-  }
-
-  // ---------------------------------------------------------------- DERS
-  async startLesson(level) {
-    const run = ++this.run;
-    this._loading(`Seviye ${level} hazırlanıyor...`);
-    let data;
-    try {
-      [data] = await Promise.all([this._get(`level=${level}`), SentenceBank.load()]);
-    } catch (e) {
-      if (run !== this.run || this.phase === 'destroyed') return;
-      this._error('Bağlantı Hatası', 'Ders yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.', () => this.startLesson(level));
-      return;
-    }
-    if (run !== this.run || this.phase === 'destroyed') return;
-    if (!data.lesson || !data.lesson.words_data || !data.lesson.words_data.length) { this._error('Kelime Yok', data.error || 'Bu seviyede kelime bulunamadı.', () => this.openMap()); return; }
-    this._setLevels(data.levels, data.user_level, data.level_ready);
-    this.level = data.lesson.level_number || level;
-    try { localStorage.setItem(this._lastKey, String(this.level)); } catch (e) { /* yoksay */ }
-    // Ders kelimeleri istemcideki kayıtlarla eşleşir (ilerleme, yıldız, tüm anlamlar oradan)
-    const byId = new Map(), byKey = new Map();
-    WordStore.getAllWords().forEach(w => { byId.set(String(w.id), w); if (!byKey.has(normEn(w.en))) byKey.set(normEn(w.en), w); });
-    this.lessonWords = data.lesson.words_data.map(d => byId.get(String(d.id)) || byKey.get(normEn(d.english))
-      || { id: d.id, en: d.english, tr: d.turkish, ipa: d.pronunciation || '', ydsLevel: d.yds_level, wrongCount: 0 });
-    this.review = !!data.lesson.review;
-    this.stageBefore = new Map(this.lessonWords.map(w => [WordProgress.key(w), WordProgress.stageOf(w)]));
-    this.asked = new Set();       // bu derste ilerlemesi yazılmış kelimeler
-    this.missed = new Map();      // bu derste yanlış yapılmış kelimeler
-    this.claimed = new Set();     // "Zaten biliyorum" denenler: kartı geçilir, testte bir kez sorulur
-    if (this.review) showToast('Bu seviyenin bütün kelimelerini bitirdiniz; tekrar dersi açıldı.', 'success');
-    else if (data.lesson.is_mini) showToast(`Bu derste ${this.lessonWords.length} kelime var (mini ders).`, 'info');
-    // Hafıza motorunda zaten "Biliyor" ve üstü olan (zorlu listesinde olmayan) kelimelere kart gösterilmez; yalnızca testte sorulur
-    const learn = this.lessonWords.filter(w => WordProgress.stageOf(w) < 2 || isWordInHardList(w));
-    if (learn.length < this.lessonWords.length && !this.review) showToast(learn.length ? `${this.lessonWords.length - learn.length} kelimeyi zaten biliyorsunuz; onlar yalnızca testte sorulacak.` : 'Bu dersteki kelimelerin hepsini biliyorsunuz; doğrudan teste geçildi.', 'info');
-    if (learn.length) this.startCards(learn); else this.startQuiz();
-  }
-
-  // ---------------------------------------------------------------- KARTLAR
-  startCards(words) {
-    this.phase = 'cards';
-    this.deck = words.map(word => ({ word, repeat: 0 }));
-    this.cardIndex = 0;
-    this._renderCard();
-  }
-
-  _renderCard() {
-    this._clearTimers();
-    this.busy = false;
-    this.flipped = false;
-    this._saveOpen();
-    const h0 = WkCard.before();
-    const d = this.deck[this.cardIndex], w = d.word, total = this.deck.length;
-    const listen = `<button type="button" class="wk-sound" data-say aria-label="Dinle" title="Dinle (S)">${this.icon('sound')}</button>`;
-    const front = `${WkCard.info(w, this.levelOf(w), d.repeat)}
-              ${WkCard.wordFront(w, listen)}`;
-    const next = [1, 2].map(k => this.deck[this.cardIndex + k] && this.deck[this.cardIndex + k].word);
-    this.frame(this.levelOf(w), `
-      <div class="mq-up mq-head">
-        <div class="mq-top">${this.exitHtml()}
-          <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.cardIndex / total})"></i></div>
-          <span class="mq-no" aria-label="Kart ${this.cardIndex + 1} / ${total}">${this.cardIndex + 1}/${total}</span>
-          <button type="button" class="mq-round" id="lesson-star-btn" aria-label="Favorilere ekle ya da çıkar">${this.icon('star')}</button></div>
-      </div>
-      ${WkCard.html({ word: w, next, front, back: WkCard.back(w, listen, '', hardWordLearnButtonHtml(w)), know: 'Sıradaki', hard: 'Tekrar göster' })}
-      <div class="wk-foot" id="wk-foot"></div>
-      <div class="ls-skip">${!d.repeat && WordProgress.canClaim(w) ? '<button type="button" id="lesson-claim-btn" class="wk-link">Zaten biliyorum</button>' : ''}<button type="button" id="lesson-skip-btn" class="wk-link">Teste geç</button></div>`);
-    if (window.lucide) window.lucide.createIcons();
-    d.sentence = d.sentence || SentenceBank.get(w);
-    WkCard.sentence(d.sentence);
-    WkCard.size(false);
-    this._renderStar(w);
-    this._renderFoot();
-    this._bindCard(w);
-    WkCard.enter(h0);
-    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'cards') WkCard.size(this.flipped); });
-    if (FlashcardSettings.autoSpeak) this._later(() => AudioService.speak(w.en), 350);
-  }
-
-  _renderStar(w) {
-    const b = document.getElementById('lesson-star-btn') || document.getElementById('quiz-star');
-    if (!b) return;
-    const on = WordStore.isInStudyList(w.en);
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-pressed', on);
-  }
-
-  // Anlam görülmeden kart geçilmez
-  _renderFoot() {
-    const foot = document.getElementById('wk-foot');
-    if (!foot) return;
-    foot.innerHTML = this.flipped ? `
-      <button type="button" id="lesson-again-btn" class="wk-dark wk-again" title="Tekrar göster (←)">Tekrar göster</button>
-      <button type="button" id="lesson-prev-btn" class="wk-dark wk-undo" aria-label="Önceki kart" title="Önceki kart (B)" ${this.cardIndex ? '' : 'disabled'}>${this.icon('undo')}</button>
-      <button type="button" id="lesson-known-btn" class="wk-main" title="Sıradaki (→)">Sıradaki</button>`
-      : '<button type="button" id="lesson-flip-btn" class="wk-main" title="Anlamını gör (Boşluk)">Anlamını gör</button>';
-    this._on('lesson-flip-btn', () => this._flip());
-    this._on('lesson-again-btn', () => this._card(false));
-    this._on('lesson-known-btn', () => this._card(true));
-    this._on('lesson-prev-btn', () => this._prevCard());
-  }
-
-  _bindCard(w) {
-    const card = document.getElementById('wk-card');
-    this._on('lesson-skip-btn', () => this.startQuiz());
-    this._on('lesson-claim-btn', () => this._claim());
-    this._on('lesson-star-btn', () => { toggleStudyListHandler(w.en); this._renderStar(w); });
-    card.querySelectorAll('[data-say]').forEach(b => b.addEventListener('click', (e) => { if (e.detail) b.blur(); AudioService.speak(w.en); }));
-    WkCard.bind(card, { busy: () => this.busy, flipped: () => this.flipped, swipe: (right) => this._card(right), tap: () => this._flip() });
-  }
-
-  _flip() {
-    if (this.busy || this.phase !== 'cards') return;
-    this.flipped = !this.flipped;
-    // Anlamı gören artık "zaten biliyorum" diyemez (geri dönüp bakan da)
-    const claim = document.getElementById('lesson-claim-btn');
-    if (claim) claim.remove();
-    if (this.claimed.delete(WordProgress.key(this.deck[this.cardIndex].word))) this._saveOpen();
-    WkCard.turn(this.flipped);
-    WkCard.size(this.flipped);
-    this._renderFoot();
-    TapGuard.arm(document.getElementById('wk-card'));     // arka yüzdeki düğmeler
-    TapGuard.arm(document.getElementById('wk-foot'));     // karar düğmeleri
-  }
-
-  _prevCard() { if (this.busy || !this.cardIndex) return; this.cardIndex--; this._renderCard(); }
-
-  // "Zaten biliyorum": kart açılmadan geçilir. Karar testte verilir: doğruysa 30 gün sorulmaz, yanlışsa her kelime gibi öğretilir.
-  _claim() {
-    const w = this.deck[this.cardIndex] && this.deck[this.cardIndex].word;
-    if (this.busy || this.flipped || this.phase !== 'cards' || !w || !WordProgress.canClaim(w)) return;
-    this.busy = true;
-    if (!this.claimed.size) showToast('Kart geçildi. Bu kelime testte bir kez sorulacak.', 'info');
-    this.claimed.add(WordProgress.key(w));
-    this._leaveCard(true);
-  }
-
-  // known=false: kart destenin sonunda bir kez daha gösterilir (kelime başına en çok 2 tekrar)
-  _card(known) {
-    if (this.busy || !this.flipped) return;
-    this.busy = true;
-    const cur = this.deck[this.cardIndex];
-    if (!known && cur.repeat < 2 && !this.deck.slice(this.cardIndex + 1).some(d => d.word === cur.word)) this.deck.push({ word: cur.word, repeat: cur.repeat + 1 });
-    this._leaveCard(known);
-  }
-
-  _leaveCard(known) {
-    const go = () => { if (this.cardIndex >= this.deck.length - 1) this.startQuiz(); else { this.cardIndex++; this._renderCard(); } };
-    if (this.reducedMotion) { this._later(go, 80); return; }
-    // Kart uçarken yeterince süre geçti: yeni karta basan bilerek basmıştır
-    WkCard.fly(known, (fn, ms) => this._later(fn, ms), () => { go(); if (this.phase === 'cards') TapGuard.release(this.root); });
-  }
-
-  // ---------------------------------------------------------------- TEST
-  startQuiz() {
-    this._clearTimers();
-    this.phase = 'quiz';
-    this.score = 0;                 // ilk seferde doğru sayısı = çıkılan basamak
-    this.answers = [];
-    this.known = [];
-    this.slip = new Set();          // yalnızca bu testte kaçanlar (yarım kalan ya da kalınan testin kaçanları missed'dedir)
-    // Kademe: ilk 100 kelimede cümle sorulmaz, üç sorunun ikisi anlamı tanımadır; sonra cümle Türkçesiyle, en son tek başına
-    this.rung = this.level > 2 ? 3 : LevelFocus.rung();
-    let n = Math.floor(Math.random() * 6);
-    this.queue = shuffleArray(this.lessonWords.slice()).map(word => {
-      const s = this.rung > 1 && SentenceBank.get(word);
-      return { word, repeat: false, kind: s ? 'sentence' : (++n % (this.rung > 1 ? 2 : 3)) ? 'en-tr' : 'tr-en' };
-    });
-    this.total = this.queue.length;
-    this.index = 0;
-    this._saveOpen();
-    this._ask();
-  }
-
-  _makeQuestion(item) {
-    const w = item.word, pool = WordStore.getQuizDistractorPool();
-    if (item.kind === 'sentence') {
-      const s = SentenceBank.get(w);
-      const find = (t) => WordStore.getAllWords().find(x => normEn(x.en) === normEn(t)) || null;
-      return Object.assign(item, { s, options: shuffleArray([{ text: s.answer, ok: true, word: w }, ...s.distractors.map(d => ({ text: d, ok: false, word: find(d) }))]) });
-    }
-    const tr = item.kind === 'en-tr';
-    const text = (x) => (tr ? askTr(x) : x.en);
-    return Object.assign(item, { options: shuffleArray([{ text: text(w), ok: true, word: w }, ...pickDistractorWords(pool, w, 3, tr ? 'tr' : 'en').map(d => ({ text: text(d), ok: false, word: d }))]) });
-  }
-
-  _quizTop(q) {
-    return `<div class="mq-top">${this.exitHtml()}${this._countHtml('Soru')}
-      <button type="button" class="mq-round" id="quiz-star" aria-label="Favorilere ekle ya da çıkar">${this.icon('star')}</button></div>`;
-  }
-
-  _bindStar(q) {
-    this._renderStar(q.word);
-    this._on('quiz-star', () => {
-      const added = WordStore.toggleStudyList(q.word.en);
-      // Kelimenin adı yazılmaz: Türkçeden sorulan ve cümleli soruda cevabı verirdi
-      showToast(added ? 'Kelime favorilerinize eklendi.' : 'Kelime favorilerinizden çıkarıldı.', 'info');
-      this._renderStar(q.word);
-    });
-  }
-
-  _ask() {
-    const q = this.q = this._makeQuestion(this.queue[this.index]);
-    const w = q.word;
-    this.locked = false;
-    this.waiting = false;
-    this.explained = false;
-    const asked = q.kind === 'en-tr' ? w.en : q.kind === 'tr-en' ? askTr(w) : '';
-    const label = q.kind === 'sentence' ? 'Boşluğa hangisi gelir?' : q.kind === 'en-tr' ? 'Türkçesi hangisi?' : 'İngilizcesi hangisi?';
-    const h1 = q.kind === 'sentence'
-      ? this._blankHtml(q.s)
-      : `<h1 ${q.kind === 'en-tr' ? 'lang="en"' : ''}>${trHtml(asked)}</h1>`;
-    const optLang = q.kind === 'en-tr' ? '' : 'lang="en"';
-    this.frame(this.levelOf(w), `
-      <div class="mq-up">${this._quizTop(q)}
-        <div class="mq-word">
-          ${this.index === 0 ? `<p class="ls-need">Geçmek için ${Math.ceil(this.total * StepByStepLessonsGame.PASS)} doğru</p>` : ''}
-          ${h1}
-          ${q.kind === 'sentence' && this.rung < 3 ? `<div class="ls-need fb-help" id="ls-help"><p class="fb-tr">${escapeHtml(q.s.tr)}</p></div>` : ''}
-          <div class="mq-ask" id="ls-ask"><span>Seviye ${this.levelOf(w)} · ${q.repeat ? 'Tekrar · ' : ''}${label}</span>${q.kind === 'en-tr' ? this._listenHtml('lesson-listen-btn') : ''}</div>
-        </div>
-      </div>
-      <div class="mq-opts" id="ls-opts">
-        ${q.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${optLang}>${trHtml(o.text)}</span></button>`).join('')}
-      </div>
-      <div id="ls-hard" class="ls-hard"></div>`);
-    this._bindStar(q);
-    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
-    this._on('lesson-listen-btn', () => AudioService.speak(w.en));
-    // Çok küçük ekranda uzun cümle Türkçesiyle sığmazsa Türkçesi kalkar (cevaptan sonra zaten yazar)
-    const fit = () => {
-      this.fit();
-      const help = document.getElementById('ls-help'), box = this.root.querySelector('.mq-word'), list = document.getElementById('ls-opts');
-      if (help && (box.scrollHeight > box.clientHeight + 1 || list.scrollHeight > list.clientHeight + 1)) { help.remove(); this.fit(); }
-    };
-    fit();
-    document.getElementById('ls-opts').classList.add('mq-enter');
-    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'quiz' && this.q === q && !this.explained) fit(); });
-  }
-
-  answer(i) {
-    const q = this.q, o = q && q.options[i];
-    if (this.phase !== 'quiz' || this.locked || !o) return;
-    this.locked = true;
-    const w = q.word, key = WordProgress.key(w), ok = o.ok;
-    this.answers.push(ok);
-    // Kayıt: kelime başına derste bir kez gerçek beceriyle; sonraki doğrular 'practice'
-    const fresh = !this.asked.has(key);
-    this.asked.add(key);
-    if (ok) {
-      WordStore.recordSuccess(w.id, 'lessons', !fresh || q.repeat ? 'practice' : this.claimed.has(key) ? 'known' : q.kind === 'en-tr' ? 'recognition' : 'recall');
-      if (!q.repeat) { this.score++; this.known.push(w.en); }
-    } else {
-      this.slip.add(key);
-      if (!this.missed.has(key)) {
-        this.missed.set(key, w);
-        const taught = !this.claimed.has(key);      // kartı açılmadan geçilen kelime öğretilmedi: ilk tanışma sayılır
-        WordStore.recordMistake(w.id, 'lessons', q.kind === 'en-tr' ? 'recognition' : 'recall', { taught });
-        if (taught && q.kind !== 'sentence' && !q.repeat) Confused.add(w, o.word);
-      }
-      if (!q.repeat) this.queue.push({ word: w, repeat: true, kind: q.kind });
-    }
-    this._saveOpen();
-    this._mark('ls-opts', q.options, i);
-    const live = document.getElementById('mq-live');
-    if (live) live.textContent = ok ? 'Doğru' : 'Yanlış';
-    this.waiting = !ok || q.kind === 'sentence';       // cümlede çeviri okunabilsin diye doğruda da beklenir
-    const hard = document.getElementById('ls-hard');
-    if (hard && ok) { hard.innerHTML = hardWordLearnButtonHtml(w); if (window.lucide) window.lucide.createIcons(); }
-    if (!ok) this._later(() => this._explain(i), StepByStepLessonsGame.WRONG_DELAY);
-    else if (q.kind === 'sentence') this._sentenceDone();
-    else { this.fit(); this._later(() => this.next(true), StepByStepLessonsGame.CORRECT_DELAY); }
-  }
-
-  // Doğru cümle sorusu: cümle tamamlanır, çevirisi yazar, "Devam" beklenir
-  _sentenceDone() {
-    this.explained = true;
-    this._showSentence({ sentence: this.q.s, word: this.q.word, listId: 'ls-opts', askId: 'ls-ask', note: 'Doğru',
-      listenId: 'lesson-back-listen', mainId: 'lesson-continue', bind: () => this._bindExplain(this.q.word) });
-  }
-
-  // Yanlıştan sonra: doğrusu (anlamların TAMAMI), varsa cümle, seçilenin anlamı. "Devam" beklenir.
-  _explain(i) {
-    if (this.phase !== 'quiz' || !this.locked || this.explained) return;
-    const q = this.q, w = q.word, o = q.options[i], tr = q.kind !== 'en-tr';
-    this.explained = true;
-    this.frame(this.levelOf(w), `
-      <div class="ls-back" id="mc3d-back">
-        <div class="mq-up">${this._quizTop(q)}
-          <div class="mq-word">
-            ${tr ? '<p class="mq-over">Doğrusu</p>' : ''}
-            <div class="mn-card kr" data-level="${WkCard.color(w)}"><div class="mq-line"><h1 lang="en">${escapeHtml(w.en)}</h1>${this._listenHtml('lesson-back-listen')}</div>
-            <div class="mq-right">${tr ? '' : '<small>Doğrusu</small>'}${Meanings.html(w.tr)}</div></div>
-          </div>
-        </div>
-        <div class="mq-why kr" data-level="${WkCard.color(w)}">
-          <div>${q.kind === 'sentence' ? this._sentencePair(q.s) : ''}</div>
-          ${this._chosenHtml(o)}
-        </div>
-      </div>
-      <button type="button" class="mq-main" id="lesson-continue">Devam</button>`);
-    this._bindStar(q);
-    this._bindExplain(w);
-    this.fit();
-    this.root.querySelector('.mq-why').classList.add('mq-enter');
-  }
-
-  _bindExplain(w) {
-    this._on('lesson-continue', () => this.next());
-    this._on('lesson-back-listen', () => AudioService.speak(w.en));
-    this.fit();
-    const c = document.getElementById('lesson-continue');
-    if (!c) return;
-    TapGuard.arm(c);      // şıkka çift dokunuş açıklamayı atlatmasın
-    c.focus({ preventScroll: true });
-  }
-
-  next(auto) {
-    if (this.phase !== 'quiz' || !this.locked || (!auto && !this.waiting)) return;
-    this.waiting = false;
-    this._clearTimers();          // bekleyen açıklama sonraki sorunun üstüne yazmasın
-    if (this.index >= this.queue.length - 1) { this.finish(); return; }
-    this.index++;
-    this._ask();
-  }
-
-  // ---------------------------------------------------------------- SONUÇ
-  async finish() {
-    const run = ++this.run;
-    const passed = this.score / this.total >= StepByStepLessonsGame.PASS;
-    this._clearTimers();
-    this._loading('Sonuç kaydediliyor...');
-    this._clearOpen();
-    try { localStorage.setItem(`lesson_done_v1_${this._uid}`, '1'); } catch (e) { /* yoksay */ }
-    this._push({
-      action: 'complete', level_number: this.level, correct_count: this.score, total_questions: this.total,
-      completed_words: passed ? this.known : [],     // yalnızca ilk seferde bilinenler tamamlanır
-      study_only: WordStore.useOnlyStudyList === true, difficult_only: WordStore.useOnlyDifficult === true
-    });
-    AuthStore.recordStatToBackend('lessons', this.score * 10, []);
-    const res = await this._sync();
-    if (run !== this.run || this.phase === 'destroyed') return;
-    const was = this.levels[this.level - 1];
-    this.stepWas = was ? StepByStepLessonsGame.step(was).n : 0;
-    if (res) this._setLevels(res.levels, res.new_level, res.level_ready);
-    this._renderResult(passed, res);
-  }
-
-  // Seçili seviyenin basamağı: her çubuk bir ders (10 kelime), soldan sağa yükselir; dolu = bitti, çerçeveli = sıradaki
-  _stairs(l) {
-    const s = StepByStepLessonsGame.step(l), n = Math.max(1, Math.ceil(s.size / 10)), done = Math.floor(s.done / 10);
-    return `<span class="ls-stairs" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done || s.done >= s.size ? 'done' : i === done ? 'now' : ''}" style="height:${Math.round(30 + 70 * (i + 1) / n)}%"></i>`).join('')}</span>`;
-  }
-
-  _stepText(lv) {
-    const s = StepByStepLessonsGame.step(lv), left = s.size - s.done;
-    if (lv.done >= lv.total) return `Seviye ${this.level} tamam: ${lv.total} kelime.`;
-    if (s.of < 2) return `Seviye ${this.level}: ${lv.done} / ${lv.total} kelime tamam.`;
-    return s.n > this.stepWas && this.stepWas ? `Seviye ${this.level}, ${this.stepWas}. basamak tamam. Sırada ${s.n}. basamak var.` : `Seviye ${this.level}, ${s.n}. basamak: ${s.done} / ${s.size} kelime tamam.`;
-  }
-
-  _renderResult(passed, res) {
-    this.phase = 'result';
-    this._clearTimers();
-    const missed = Array.from(this.missed.values()), up = !!(res && res.leveled_up);
-    const lv = this.levels[this.level - 1] || { done: 0, total: 0 };
-    const need = Math.ceil(this.total * StepByStepLessonsGame.PASS);
-    const isMissed = (w) => this.missed.has(WordProgress.key(w));
-    const words = [...this.lessonWords.filter(isMissed), ...this.lessonWords.filter(w => !isMissed(w))];
-    const end = new Date(); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 2);
-    const soon = this.lessonWords.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < end.getTime(); }).length;
-    const row = (w) => this._missHtml(w, !isMissed(w) ? '' : this.slip.has(WordProgress.key(w)) ? 'Tekrar edilecek' : 'Bu kez bildiniz');
-    this.frame(2, `${this._exitTitle(passed ? 'Ders tamam' : 'Bir tur daha iyi gelir')}
-      <div class="mq-page">
-        <p class="mq-big" id="ls-score">${this.score}/${this.total}</p>
-        <p class="mq-sum">${passed
-          ? `${res ? this._stepText(lv) : ''}${up ? ` Seviye ${res.new_level} açıldı.` : ''}`
-          : `Geçmek için ${need} doğru gerekiyor. Aynı kelimeler bir kez daha sorulacak.`}</p>
-        ${passed && soon ? `<p class="mq-sum" id="ls-soon">Unutmamanız için ${soon} kelime yarın akşama kadar Günlük Tekrar'da sorulacak.</p>` : ''}
-        ${res ? '' : '<div class="ls-warn" id="lesson-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lesson-resend">Şimdi dene</button></div>'}
-        <h2>Bu dersin kelimeleri</h2>
-        ${words.map(row).join('')}
-      </div>
-      <div class="ls-foot">
-        ${passed ? '<button type="button" id="lesson-next-btn" class="wk-main">Sonraki ders</button>' : '<button type="button" id="lesson-retry-btn" class="wk-main">Dersi tekrar et</button>'}
-        <button type="button" id="lesson-home-btn" class="wk-dark">Bitir</button>
-        <div class="ls-links">
-          <button type="button" id="lesson-map-btn" class="wk-link">Seviyeler</button>
-          ${passed && missed.length ? '<button type="button" id="lesson-study-btn" class="wk-link">Kaçırdıklarımı çalış</button>' : ''}
-        </div>
-      </div>`);
-    this._on('lesson-next-btn', () => { if (up || (lv.total && lv.done >= lv.total)) this.level = this._suggest(); this.startLesson(this.level); });
-    // Aynı dersin kelimeleri: önce kaçırılanların kartları, sonra 10 kelimenin testi
-    this._on('lesson-retry-btn', () => this.startCards(missed.length ? missed : this.lessonWords));
-    this._on('lesson-study-btn', () => { this.destroy(); currentGameInstance = new ReviewCenterGame(missed); currentGameInstance.init(); });
-    this._on('lesson-home-btn', () => closeGame());
-    this._on('lesson-map-btn', () => this.openMap());
-    this._on('lesson-resend', async (e) => {
-      const b = e.currentTarget;
-      b.disabled = true;
-      const run = this.run, r = await this._sync() || LessonQueue.sentAlready(this._uid);   // arka planda gitmiş olabilir
-      if (run !== this.run || this.phase !== 'result') return;
-      b.disabled = false;
-      if (r) { this._setLevels(r.levels, r.new_level, r.level_ready); this._renderResult(passed, r); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
-    });
-  }
-
-  // ---------------------------------------------------------------- KLAVYE
-  _onKey(e) {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
-    const k = e.key.toLowerCase(), onButton = !!(e.target && e.target.closest && e.target.closest('button')), hit = (fn) => { e.preventDefault(); fn(); };
-    if (this.phase === 'map') {
-      if (/^[1-5]$/.test(k)) hit(() => this._select(Number(k)));
-      else if (k === 'enter' && !onButton) hit(() => this._startFromMap());
-    } else if (this.phase === 'cards') {
-      if (k === ' ' || (k === 'enter' && !onButton)) hit(() => this._flip());
-      else if (k === 'arrowright') hit(() => this._card(true));
-      else if (k === 'arrowleft') hit(() => this._card(false));
-      else if (k === 'b') hit(() => this._prevCard());
-      else if (k === 's') hit(() => AudioService.speak(this.deck[this.cardIndex].word.en));
-    } else if (this.phase === 'quiz') {
-      const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
-      if (this.waiting && this.explained && (k === 'enter' || k === ' ')) hit(() => this.next());
-      else if (!this.locked && k.length === 1 && i >= 0) hit(() => this.answer(i));
-      else if (k === 'r' && (this.locked || this.q.kind === 'en-tr')) hit(() => AudioService.speak(this.q.word.en));
-    }
-  }
-
-  destroy() {
-    this.phase = 'destroyed';
-    this.run++;
-    this._clearTimers();
-    window.removeEventListener('keydown', this.keyHandler);
-  }
+    return row[b.length] / Math.max(a.length, b.length) <= 0.34;
+  });
 }
 
 // Seviye ölçümü (saf hesap; ekran, ağ, kayıt yok). Öğrencinin bir kelimeyi bilme olasılığı seviye yükseldikçe düşer:
@@ -8693,34 +7340,12 @@ const LevelEstimator = {
   }
 };
 
-// İngilizcesi Türkçesine çok benzeyen kelime mi ("doctor = doktor")? Bilgiyi ölçmez; yalnızca seviye testinde elenir.
-function looksLikeTurkish(w) {
-  const norm = (s) => String(s || '').toLocaleLowerCase('tr').replace(/[çğışöüûâî]/g, c => 'cgisouuai'['çğışöüûâî'.indexOf(c)])
-    .replace(/ph/g, 'f').replace(/th/g, 't').replace(/x/g, 'ks').replace(/[cq]/g, 'k').replace(/y/g, 'i').replace(/w/g, 'v').replace(/z/g, 's')
-    .replace(/(.)\1/g, '$1').replace(/[^a-z]/g, '');
-  const a = norm(String((w && w.en) || '').toLowerCase());
-  if (a.length < 3) return false;
-  return String((w && w.tr) || '').replace(/\([^)]*\)/g, ' ').split(/[\s,;/]+/).some(x => {
-    const b = norm(x);
-    if (b.length < 3) return false;
-    let p = 0;
-    while (p < a.length && a[p] === b[p]) p++;
-    if (p >= 5 || (p >= 4 && p >= Math.min(a.length, b.length) - 1)) return true;
-    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) {
-      const next = [i];
-      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row = next;
-    }
-    return row[b.length] / Math.max(a.length, b.length) <= 0.34;
-  });
-}
-
-// "Seviyemi Bul": 18-30 soruluk, cevaba göre zorlaşan/kolaylaşan test. Kolaydan Zora'nın başlangıç seviyesini belirler.
+// "Seviyemi Bul": 18-30 soruluk, cevaba göre zorlaşan/kolaylaşan test. Yeni kelimelerin hangi seviyeden geleceğini belirler.
 //  * Yalnızca ÖLÇER: recordMistake/recordSuccess ÇAĞIRMAZ (bilinmeyenler zorlu listesine dolmaz, hafıza aşaması değişmez).
-//  * "Bilmiyorum" şıkkı tahmini azaltır. Çalışma filtrelerinden bağımsızdır: bütün kelimelerden sorar.
+//  * "Bilmiyorum" şıkkı tahmini azaltır. Bütün kelimelerden sorar.
 //  * Sonuç aynı bekleyen kayıt sırasıyla gönderilir ({action:'set_level'}); bağlantı yoksa cihazda bekler.
-class LevelTestGame extends StepByStepLessonsGame {
+class LevelTestGame extends MqScreen {
+  static LEVELS = ['Başlangıç', 'Temel', 'Orta', 'İleri', 'Zirve'];
   static SMALL = 40;            // bundan az kelimeyle seviye ölçülmez
 
   static last(uid) {
@@ -8756,9 +7381,27 @@ class LevelTestGame extends StepByStepLessonsGame {
   constructor() {
     super();
     this.cls = 'ls lt';
+    this.phase = 'intro';         // intro | test | loading | verdict | error | destroyed
+    this.run = 0;                 // geç dönen isteklerin eski ekranı çizmesini önler
+    this.timers = new Set();
+    this.keyHandler = (e) => this._onKey(e);
+    window.addEventListener('keydown', this.keyHandler);
   }
 
   get heading() { return 'Seviyemi bul'; }
+  get _uid() { return AuthStore.user ? AuthStore.user.id : 'guest'; }
+  _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); return id; }
+  _clearTimers() { this.timers.forEach(clearTimeout); this.timers.clear(); }
+  _on(id, fn) { this.on(id, fn); }
+  _exitTitle(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
+  _done(res) { if (res && res.new_level) LevelFocus.update(res.new_level, true); }
+
+  destroy() {
+    this.phase = 'destroyed';
+    this.run++;
+    this._clearTimers();
+    window.removeEventListener('keydown', this.keyHandler);
+  }
 
   async init() {
     setGameHeader('Seviyemi Bul', 'Size uygun başlangıç seviyesi');
@@ -8771,7 +7414,13 @@ class LevelTestGame extends StepByStepLessonsGame {
     this._clearTimers();
     const all = uniqueWords(WordStore.getAllWords().filter(w => w && w.en && w.tr));
     this.sizes = [1, 2, 3, 4, 5].map(L => all.filter(w => (Number(w.ydsLevel) || 1) === L).length);
-    if (all.length < LevelTestGame.SMALL) { this._error('Kelime Az', `Seviyenizi ölçebilmek için listenizde en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).`); return; }
+    if (all.length < LevelTestGame.SMALL) {
+      this.phase = 'error';
+      this.frame(2, `${this._exitTitle(this.heading)}<div class="ls-state"><h2>Kelime az</h2><p>Seviyenizi ölçebilmek için listenizde en az ${LevelTestGame.SMALL} kelime olmalı (şu an ${all.length}).</p></div>
+        <div class="ls-foot"><button type="button" id="lt-home" class="wk-main">Geri dön</button></div>`);
+      this._on('lt-home', () => closeGame());
+      return;
+    }
     this.bank = LevelTestGame.bank(all);
     const last = LevelTestGame.last(this._uid);
     this.frame(2, `${this._exitTitle(this.heading)}
@@ -8779,21 +7428,12 @@ class LevelTestGame extends StepByStepLessonsGame {
         <p>En fazla ${LevelEstimator.MAX} soru.</p>
         <p>Bilmiyorsanız “Bilmiyorum” deyin, tahmin etmeyin.</p>
         <p>Sonuç kelime ilerlemenizi değiştirmez.</p>
-        ${last ? `<p class="lt-last">Son sonucunuz: Seviye ${last.level} · ${StepByStepLessonsGame.LEVELS[last.level - 1]} (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
+        ${last ? `<p class="lt-last">Son sonucunuz: Seviye ${last.level} · ${LevelTestGame.LEVELS[last.level - 1]} (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
       </div>
       <div class="ls-foot">
         <button type="button" id="lt-start" class="wk-main">Başla</button>
-        <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
       </div>`);
     this._on('lt-start', () => this.startTest());
-    this._on('lt-map', () => this._lessons());
-  }
-
-  // Bu ekrandan sonrası Kolaydan Zora (kendi ekranlarıyla): harita (level verilmezse) ya da doğrudan o seviyenin dersi
-  _lessons(level) {
-    this.destroy();
-    currentGameInstance = new StepByStepLessonsGame();
-    currentGameInstance.init(level ? { level } : {});
   }
 
   startTest() {
@@ -8832,7 +7472,7 @@ class LevelTestGame extends StepByStepLessonsGame {
 
   // i = şık, -1 = Bilmiyorum
   answer(i) {
-    if (this.phase !== 'test') { super.answer(i); return; }
+    if (this.phase !== 'test') return;
     const o = i < 0 ? null : this.q.options[i];
     if (this.locked || (i >= 0 && !o)) return;
     this.locked = true;
@@ -8853,13 +7493,13 @@ class LevelTestGame extends StepByStepLessonsGame {
     this.found = { level: est.level, known: est.known.map(p => Math.round(p * 20) * 5), count: Math.round(est.known.reduce((a, p, i) => a + p * this.sizes[i], 0) / 50) * 50, n: this.log.length, at: Date.now() };
     try {
       localStorage.setItem(`level_test_v1_${this._uid}`, JSON.stringify(this.found));
-      localStorage.setItem(this._lastKey, String(est.level));          // harita bu seviyeyle açılsın
     } catch (e) { /* yoksay */ }
-    this._loading('Seviyeniz hesaplanıyor...');
-    this._push({ action: 'set_level', level_number: est.level });
-    const res = await this._sync();
+    this.phase = 'loading';
+    this.frame(2, `${this._exitTitle(this.heading)}<div class="ls-state"><p role="status">Seviyeniz hesaplanıyor...</p></div>`);
+    LessonQueue.push(this._uid, { action: 'set_level', level_number: est.level });
+    const res = await LessonQueue.send(this._uid);
     if (run !== this.run || this.phase === 'destroyed') return;
-    if (res) this._setLevels(res.levels, res.new_level, true); else LevelFocus.update(est.level, true);
+    if (res) this._done(res); else LevelFocus.update(est.level, true);
     this._renderVerdict(!!res);
   }
 
@@ -8874,43 +7514,37 @@ class LevelTestGame extends StepByStepLessonsGame {
       <div class="mq-page">
         <p class="lt-over">Başlangıç noktanız</p>
         <p class="mq-big">Seviye ${L}</p>
-        <p class="lt-name">${StepByStepLessonsGame.LEVELS[L - 1]}</p>
+        <p class="lt-name">${LevelTestGame.LEVELS[L - 1]}</p>
         <p class="mq-sum">${why}</p>
         ${saved ? '' : '<div class="ls-warn" id="lt-unsaved"><span>Sonuç sunucuya kaydedilemedi; bu cihazda bekliyor, sonra yeniden gönderilecek.</span><button type="button" id="lt-resend">Şimdi dene</button></div>'}
         ${none ? '' : `<h2>Tahminen bildiğiniz oran</h2>
         <div class="ls-levels">
           ${r.known.map((p, i) => (this.sizes[i] ? `<div class="ls-level ${i === L - 1 ? 'on' : ''}">
-              <span class="ls-name">Seviye ${i + 1} · ${StepByStepLessonsGame.LEVELS[i]}</span><span class="ls-count">%${p}</span>
+              <span class="ls-name">Seviye ${i + 1} · ${LevelTestGame.LEVELS[i]}</span><span class="ls-count">%${p}</span>
               <span class="ls-line" aria-hidden="true"><i style="width:${p}%"></i></span>
             </div>` : '')).join('')}
         </div>`}
-        <p class="lt-note">${r.count >= total * 0.05 ? `Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). ` : ''}Oyunlarda yeni kelimelerin çoğu artık bu seviyeden gelecek; ana ekrandan kapatabilirsiniz.</p>
+        <p class="lt-note">${r.count >= total * 0.05 ? `Listedeki ${total.toLocaleString('tr-TR')} kelimenin yaklaşık ${Math.min(total, r.count).toLocaleString('tr-TR')} tanesini tanıyorsunuz (${r.n} sorudan tahmin). ` : ''}Kelime ilerlemeniz değişmedi.</p>
         ${missed.length ? `<h2>Tanışacağınız kelimeler</h2><div class="lt-missed">${missed.map(x => `<div class="mq-miss"><div><b lang="en">${escapeHtml(x.word.en)}</b><span>${trHtml(x.word.tr)}</span></div></div>`).join('')}</div>` : ''}
       </div>
       <div class="ls-foot">
-        <button type="button" id="lt-go" class="wk-main">Seviye ${L} dersine başla</button>
-        <button type="button" id="lt-home" class="wk-dark">Bitir</button>
-        <div class="ls-links">
-          <button type="button" id="lt-map" class="wk-link">Seviyeler</button>
-          ${missed.length ? '<button type="button" id="lt-cards" class="wk-link">Bilmediklerimi çalış</button>' : ''}
-        </div>
+        <button type="button" id="lt-home" class="wk-main">Bitir</button>
+        ${missed.length ? '<div class="ls-links"><button type="button" id="lt-cards" class="wk-link">Bilmediklerimi çalış</button></div>' : ''}
       </div>`);
-    this._on('lt-go', () => this._lessons(L));
     this._on('lt-home', () => closeGame());
-    this._on('lt-map', () => this._lessons());
     this._on('lt-cards', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed.map(x => x.word)); currentGameInstance.init(); });
     this._on('lt-resend', async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
-      const run = this.run, res = await this._sync() || LessonQueue.sentAlready(this._uid);   // arka planda gitmiş olabilir
+      const run = this.run, res = await LessonQueue.send(this._uid) || LessonQueue.sentAlready(this._uid);   // arka planda gitmiş olabilir
       if (run !== this.run || this.phase !== 'verdict') return;
       b.disabled = false;
-      if (res) { this._setLevels(res.levels, res.new_level, true); this._renderVerdict(true); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
+      if (res) { this._done(res); this._renderVerdict(true); } else showToast('Hâlâ bağlanılamıyor.', 'warning');
     });
   }
 
   _onKey(e) {
-    if (this.phase !== 'test') { super._onKey(e); return; }
+    if (this.phase !== 'test') return;
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const i = '12345'.indexOf(e.key);
     if (e.key.length !== 1 || i < 0) return;
@@ -9001,18 +7635,17 @@ const Placement = {
   }
 };
 
-// Karşılama: yeni üyeye bir kez (selam → cümle merdiveni → 7 kısa metin → tempo → sonuç). Ölçer ve ayarlar; kelime ilerlemesi YAZMAZ.
-// Susamuru (karakter/*.svg) yalnızca burada görünür; doğru/yanlış söylemez, cevaba tepki vermez. Üslup: kibar "siz".
-// Durum cihazda: welcome_v1_<uid> = {done, step, pick, time, level, answers:[{level,result,i}], lessons, asked}
+// Seviyeye göre başlangıç (yds/yds.js'teki giriş sorusundan "Seviyeme göre" seçilince): cümle merdiveni → 7 kısa metin → sonuç. Ölçer; kelime ilerlemesi YAZMAZ.
+// Susamuru (karakter/*.svg) burada ve İstatistik'te görünür; doğru/yanlış söylemez, cevaba tepki vermez. Üslup: kibar "siz".
+// Durum cihazda: welcome_v1_<uid> = {done, step, pick, level, answers:[{level,result,i}]}
 const Welcome = {
   MIN_WORDS: 40,
-  TIMES: [[10, 'Sakin', 'Günde 10 yeni kelime'], [20, 'Dengeli', 'Günde 20 yeni kelime'], [30, 'Yoğun', 'Günde 30 yeni kelime']],
   uid: null, q: null, shown: [], drawn: 0,
 
   key: (uid) => `welcome_v1_${uid}`,
   read(uid) { try { const o = JSON.parse(localStorage.getItem(this.key(uid)) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } },
   save(patch, uid = this.uid) {
-    const o = { done: false, step: 'selam', pick: null, level: 0, answers: [], lessons: 0, asked: false, ...this.read(uid), ...patch };
+    const o = { done: false, step: 'cumle', pick: null, level: 0, answers: [], ...this.read(uid), ...patch };
     try { localStorage.setItem(this.key(uid), JSON.stringify(o)); } catch (e) { /* yoksay */ }
     return o;
   },
@@ -9020,19 +7653,23 @@ const Welcome = {
   get el() { return document.getElementById('welcome-view'); },
   get open() { return this.uid !== null; },
 
-  // Kelimeler gelince çağrılır. Hesapta ya da bu cihazda en ufak bir iz varsa açılmaz.
+  // Kelimeler gelince çağrılır: yarıda bırakılmış ölçüm kaldığı yerden sürer
   offer(uid, fresh) {
-    if (!fresh || this.open || currentGameInstance || AuthStore.degraded || !AuthStore.user || AuthStore.user.is_admin) return;
     const o = this.read(uid);
-    if ((o && o.done) || WordProgress.map.size || WordProgress.dirty.size || LessonQueue.list(uid).length || Object.keys(ListSync.pending()).length) return;
-    if (WordStore.getAllWords().length < this.MIN_WORDS) return;
+    if (!fresh || !o || o.done || this.open || currentGameInstance || AuthStore.degraded || !AuthStore.user || AuthStore.user.is_admin || WordStore.getAllWords().length < this.MIN_WORDS) return;
+    this.begin(uid, Number.isInteger(o.pick) && ['metin', 'tempo'].includes(o.step) ? 'metin' : 'cumle');
+  },
+
+  begin(uid, step = 'cumle') {
+    if (this.open) return;
     this.uid = uid;
     this.keyHandler = (e) => this._onKey(e);
     window.addEventListener('keydown', this.keyHandler);
     document.body.classList.add('in-welcome');
     this.el.hidden = false;
     this.shown = [];
-    this.go(o && Number.isInteger(o.pick) && ['metin', 'tempo'].includes(o.step) ? o.step : o && o.step === 'cumle' ? 'cumle' : 'selam');
+    if (step === 'cumle') this.save({ done: false, pick: null, answers: [] });
+    this.go(step);
   },
 
   close() {
@@ -9045,12 +7682,11 @@ const Welcome = {
     this.el.innerHTML = '';
   },
 
-  finish(lesson) {
+  finish() {
     this.save({ done: true });
     this.close();
     HomeScreen.go('bugun');
-    if (lesson) launchGame('step-by-step-lessons', { lesson: true });
-    else document.getElementById('hs-start').focus({ preventScroll: true });
+    document.getElementById('hs-start')?.focus({ preventScroll: true });
   },
 
   go(step) {
@@ -9070,7 +7706,7 @@ const Welcome = {
       </div>`;
     this._on('wl-back', back);
     this.drawn = Date.now();
-    this._on('wl-skip', () => this.finish(false));
+    this._on('wl-skip', () => this.finish());
     this.el.scrollTop = 0;
     if (!document.querySelector('.modal-backdrop:not(.hidden), dialog[open]')) this.el.querySelector('h1').focus({ preventScroll: true });
   },
@@ -9085,17 +7721,9 @@ const Welcome = {
     if (none) this._on('wl-idk', this._tap(none));
   },
 
-  selam() {
-    this._html({ poz: 'selam', big: true, skip: true, title: 'Hoş geldiniz!', body: `
-      <p class="wl-text">Ben susamuru, ilk adımlarınızda size eşlik edeceğim. Birkaç kısa metne birlikte bakalım, size en uygun başlangıcı bulayım.</p>
-      ${this.mailed ? '<p class="wl-note wl-mail">E-postanıza doğrulama bağlantısı gönderdik. Uygun olduğunuzda onaylayın.</p>' : ''}
-      <button type="button" class="wl-go" id="wl-next">Başlayalım</button>` });
-    this._on('wl-next', () => this.go('cumle'));
-  },
-
   cumle() {
     const now = this.read(this.uid).pick, start = (n) => { this.shown = []; this.save({ pick: n, answers: [] }); this.go('metin'); };
-    this._html({ poz: 'merak', bar: 10, back: () => this.go('selam'), skip: true, title: 'Rahatça anladığınız en zor cümle hangisi?', body: `
+    this._html({ poz: 'merak', bar: 10, skip: true, title: 'Rahatça anladığınız en zor cümle hangisi?', body: `
       ${this._options(Placement.LADDER.map(t => [t]), now === null ? -1 : now - 1, true)}
       <button type="button" class="wl-idk" id="wl-idk">Şimdilik hiçbiri</button>` });
     this._pick(i => start(i + 1), () => start(0));
@@ -9103,7 +7731,7 @@ const Welcome = {
 
   metin() {
     const { pick, answers } = this.read(this.uid), n = answers.length;
-    if (n >= Placement.N) { this.go('tempo'); return; }
+    if (n >= Placement.N) { this.result(Placement.level(pick, answers)); return; }
     const q = this.q = this.shown[n] || (this.shown[n] = Placement.question(pick, answers));      // "Geri" aynı metni gösterir
     this._html({ poz: q.type === 'anlam' ? 'kitap' : 'sakin', bar: 20 + 65 * n / Placement.N, skip: true,
       back: () => { this.shown.length = n; if (n) { this.save({ answers: answers.slice(0, -1) }); this.go('metin'); } else this.go('cumle'); },
@@ -9115,37 +7743,24 @@ const Welcome = {
     this._pick(i => answer(q.options[i] === q.right ? 'ok' : 'bad'), () => answer('idk'));
   },
 
-  tempo() {
-    const { time, answers } = this.read(this.uid);
-    this._html({ poz: 'merak', bar: 90, skip: true, back: () => { this.save({ answers: answers.slice(0, -1) }); this.go('metin'); }, title: 'Son olarak, size nasıl bir tempo uygun olur?', body: `
-      ${this._options(this.TIMES.map(t => t.slice(1)), this.TIMES.findIndex(t => t[0] === time))}<p class="wl-note">Dilerseniz sonra Ben bölümünden değiştirebilirsiniz.</p>` });
-    this._pick(i => {
-      const n = this.TIMES[i][0], o = this.save({ time: n });
-      DailyGoal.set(n);
-      this.result(Placement.level(o.pick, o.answers));
-    });
-  },
-
-  // Seviye sıraya girer ve gönderilir; bağlantı yoksa ders yerine ana ekran önerilir
+  // Seviye sıraya girer ve gönderilir; bağlantı yoksa cihazda bekler
   result(level) {
     const uid = this.uid;
     this.step = 'sonuc';
     this.save({ level, done: true });     // seviye belli: yarıda kapansa da baştan başlamaz
-    try { localStorage.setItem(`lesson_last_level_v1_${uid}`, String(level)); } catch (e) { /* yoksay */ }
     LessonQueue.push(uid, { action: 'set_level', level_number: level });
     LevelFocus.update(level, true);
-    StepByStepLessonsGame.badge(level);
     this._result(level, true);
     LessonQueue.send(uid).then(res => { if (!res && this.uid === uid && this.step === 'sonuc' && this.read(uid).level === level && LessonQueue.list(uid).length) this._result(level, false); });
   },
 
   _result(level, online) {
     this._html({ poz: 'kutla', big: true, bar: 100, title: `Başlangıç noktanız: <span class="wl-level">Seviye ${level}</span>`, body: `
-      <p class="wl-text">${online ? Placement.RESULT[level] : 'Seviyeniz kaydedildi. Bağlantı gelince dersiniz açılacak.'}</p>
-      ${online ? '<button type="button" class="wl-go" id="wl-lesson">İlk derse geçelim</button>' : '<button type="button" class="wl-go" id="wl-home">Ana ekrana geçelim</button>'}
-      <div class="wl-two">${level > 1 ? '<button type="button" class="wl-link" id="wl-easier">Daha kolayından başlayayım</button>' : ''}${online ? '<button type="button" class="wl-link" id="wl-home">Ana ekrana geçeyim</button>' : ''}</div>` });
-    this._on('wl-lesson', () => this.finish(true));
-    this._on('wl-home', () => this.finish(false));
+      <p class="wl-text">${online ? Placement.RESULT[level] : 'Seviyeniz kaydedildi. Bağlantı gelince hesabınıza işlenecek.'}</p>
+      ${level > 1 ? '<p class="wl-note">Bu seviyedeki kelimeler önce kısa bir soruyla gelir; bildiklerinizle vakit kaybetmezsiniz.</p>' : ''}
+      <button type="button" class="wl-go" id="wl-home">Başlayalım</button>
+      <div class="wl-two">${level > 1 ? '<button type="button" class="wl-link" id="wl-easier">Daha kolayından başlayayım</button>' : ''}</div>` });
+    this._on('wl-home', () => this.finish());
     this._on('wl-easier', this._tap(() => this.result(level - 1)));
   },
 
@@ -9159,7 +7774,6 @@ const Welcome = {
 };
 
 GAMES['level-test'] = LevelTestGame;
-GAMES['step-by-step-lessons'] = StepByStepLessonsGame;
 GAMES['flashcards'] = FlashcardsGame;
 GAMES['multiple-choice'] = MultipleChoiceGame;
 GAMES['difficult-words'] = DifficultWordsGame;
@@ -9724,9 +8338,6 @@ const AuthStore = {
             } else if (data.needs_email) {
               this.openEmailPromptModal();
             }
-            if (isRegisterMode && data.email_sent && !Welcome.open) {
-              showToast('E-postanıza doğrulama bağlantısı gönderildi.', 'info');
-            }
           } else {
             // ÖNEMLİ: Hata durumunda ASLA başka bir hesaba (ör. id=1) düşülmez.
             this.showGateError((data && data.error) ||
@@ -9820,7 +8431,7 @@ const AuthStore = {
       strip.textContent = `${why}, kayıtlı kelimelerle çalışıyorsunuz`;
     }
     this._watch();
-    if (this.user) HomeScreen.render();   // Bugün'ün önerisi bağlantı durumuna bağlı
+    if (this.user) HomeScreen.render();
   },
 
   // Çıkış / oturum düşmesi: cihaz kopyası silinir (bekleyen kuyruklar durur), bellekte iz kalmaz
@@ -9831,7 +8442,7 @@ const AuthStore = {
     this._watch();
     WordStore.owner = null;
     WordStore.studyList = new Set();
-    WordStore.applyUserFilters(false);
+    SynonymMode.on = false;
   },
 
   // Bağlantı döndü / uygulama öne geldi: yalnızca eksik ya da eski veriyle çalışılıyorsa yeniden çek
@@ -9998,13 +8609,12 @@ const AuthStore = {
     words.forEach(w => { if (w.en && wrongSet.has(w.en.toLowerCase())) w.wrongCount = 1; });
 
     this.wordState = 'hazir';
-    if (WordStore.owner !== uid) WordStore.applyUserFilters();
+    if (WordStore.owner !== uid) SynonymMode.load();
     WordStore.owner = uid;
     WordStore.studyList = list;
     // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları (+ bekleyen kuyruk)
     WordProgress.load(progress, { offline });
     const waiting = LessonQueue.level(uid);      // cihazda ölçülmüş, sunucuya henüz ulaşmamış seviye öne geçer
-    StepByStepLessonsGame.badge(waiting || meta.level);
     LevelFocus.update(waiting || meta.level, waiting ? true : meta.ready);
     WordStore.setWords(words);
   },
@@ -10297,7 +8907,7 @@ const AdminPanel = {
             ${meta.is_admin || meta.is_library_owner ? '' : '<button class="admin-btn danger" data-act="delete">🗑️ Sil</button>'}
           </div>
         </div>
-        <div class="admin-section"><h5>Hafıza motoru (${d.progress.length} kelime)${d.lesson_level ? ` · Kolaydan Zora seviyesi: <b>${d.lesson_level}</b>` : ''}</h5><div class="admin-chips">${stageBar}</div></div>
+        <div class="admin-section"><h5>Hafıza motoru (${d.progress.length} kelime)${d.lesson_level ? ` · Seviyesi: <b>${d.lesson_level}</b>` : ''}</h5><div class="admin-chips">${stageBar}</div></div>
         ${d.games.length ? `<div class="admin-section"><h5>Oyun skorları</h5><div class="admin-chips">${d.games.map(g => `<span class="admin-chip">${escapeHtml(g.game_type)} <b>${g.score}</b></span>`).join('')}</div></div>` : ''}
         <div class="admin-section"><h5>Favori kelimeleri (${d.study_list.length})</h5><div class="admin-chips">${chips(d.study_list, 'star')}</div></div>
         <div class="admin-section"><h5>Zorlu kelimeleri (${d.hard_words.length})</h5><div class="admin-chips">${chips(d.hard_words, 'hard')}</div></div>
@@ -10929,20 +9539,10 @@ document.addEventListener('DOMContentLoaded', () => {
     console.warn('UI setup uyarısı:', err);
   }
 
-  document.querySelectorAll('.game-card[data-game]').forEach(card => {
-    card.addEventListener('click', () => {
-      // Düzenleme modunda kart tıklaması oyunu başlatmaz
-      if (typeof DashboardLayoutUI !== 'undefined' && DashboardLayoutUI.editing) return;
-      const gameId = card.getAttribute('data-game');
-      launchGame(gameId);
-    });
-  });
-
   try {
-    DashboardLayoutUI.init();
     HomeScreen.init();
   } catch (err) {
-    console.warn('Dashboard düzen modu kurulum uyarısı:', err);
+    console.warn('Ana ekran kurulum uyarısı:', err);
   }
 
   const exitGameBtn = document.getElementById('exit-game-btn');

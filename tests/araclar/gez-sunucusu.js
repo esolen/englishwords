@@ -1,9 +1,9 @@
 // Uygulamayı GÖREREK incelemek için deneme sunucusu: kendi geçici veritabanı, uydurma kelimeler, girişi yapılmış hesap.
 // Kullanım: node tests/araclar/gez-sunucusu.js   (tests/ içinde npm ci ve yerel PostgreSQL gerekir; bkz. AGENTS.md "Test / doğrulama")
-//   http://localhost:12300/?ekran=bugun        bugun | oyunlar | kelimeler | istatistik | ben
+//   http://localhost:12300/?ekran=bugun        bugun (Ana Menü) | yds (Atölye) | kelimeler | istatistik | ben
 //   http://localhost:12300/?ekran=oyun:flashcards   bir oyunu açar (kimlikler: app.js GAMES)
 //   http://localhost:12300/?ekran=giris        giriş ekranı (oturumsuz)
-// OGRENCI=1: oturum açılmaz, yeni üyeye karşılama ekranı gelir (üyelikten başlayarak denemek için; bkz. ogrenci.js).
+// OGRENCI=1: oturum açılmaz, yeni üyeye çalışma düzeni sorulur (üyelikten başlayarak denemek için; bkz. ogrenci.js).
 // KELIME_LISTESI=/yol/liste.json: uydurma kelimeler yerine bu yds-1 listesi kütüphane olur. Dosya repoya KONMAZ.
 // Canlı siteye ve canlı veritabanına ASLA bağlanmaz. Kapatınca (Ctrl+C) geçici veritabanı silinir.
 const http = require('http'), path = require('path'), { spawn, execFileSync } = require('child_process');

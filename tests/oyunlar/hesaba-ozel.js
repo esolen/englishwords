@@ -20,20 +20,20 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   const p=await page(b); p.setDefaultTimeout(8000); const G=(f,a)=>p.evaluate(f,a), ready=()=>p.waitForFunction(()=>WordStore.words.length>100&&AuthStore.wordState==='hazir');
   const gir=async u=>{await p.fill('#gate-username',u); await p.fill('#gate-password','Kayip2026x'); await p.click('#gate-auth-submit-btn'); await ready();};
   const cik=async()=>{await G(()=>document.getElementById('app-logout-btn').click()); await p.waitForFunction(()=>!AuthStore.user);};
-  const f=()=>G(()=>[WordStore.useOnlyStudyList,WordStore.useOnlyDifficult,SynonymMode.on,...['custom-study-filter-toggle','custom-difficult-filter-toggle','synonym-mode-toggle'].map(i=>document.getElementById(i).checked)].map(Number).join(''));
+  const f=()=>G(()=>String(+SynonymMode.on));
   // --- kelime seçimi hesaba özel
-  await login(p,'ayse','Kayip2026x'); await ready(); ok(await f()==='000000','yeni hesapta seçimler kapalı',await f());
-  await G(()=>{for(const i of ['custom-study-filter-toggle','synonym-mode-toggle']){const t=document.getElementById(i);t.checked=true;t.dispatchEvent(new Event('change'))}}); ok(await f()==='101101','seçim açıldı',await f());
-  await cik(); ok(await f()==='000000','çıkınca kapanır',await f()); await gir('zeki'); ok(await f()==='000000'&&await G(()=>WordStore.getActiveWordPool().length===WordStore.words.length&&!document.getElementById('synonym-mode-banner')),'aynı telefondaki başka hesap etkilenmez',await f());
-  await cik(); await gir('ayse'); ok(await f()==='101101','sahibi dönünce seçimi durur',await f());
-  await p.reload(); await css(p); await ready(); ok(await f()==='101101','yenileyince de durur',await f());
-  await G(()=>{const i=AuthStore.user.id;for(const k of ['wordplay_filters_v1_','synonym_mode_v1_'])localStorage.removeItem(k+i);localStorage.setItem('wordplay_filters_v1',JSON.stringify({studyList:false,difficult:true}));localStorage.setItem('synonym_mode_v1','0')});
-  await p.reload(); await css(p); await ready(); ok(await f()==='010010'&&await G(()=>localStorage.getItem('wordplay_filters_v1')===null&&localStorage.getItem('synonym_mode_v1')===null),'eski sürümün ayarı açık hesaba bir kez taşınır',await f());
-  await G(()=>{const t=document.getElementById('custom-difficult-filter-toggle');t.checked=false;t.dispatchEvent(new Event('change'))});
+  await login(p,'ayse','Kayip2026x'); await ready(); ok(await f()==='0','yeni hesapta mod kapalı',await f());
+  await G(()=>SynonymMode.set(true)); ok(await f()==='1','seçim açıldı',await f());
+  await cik(); ok(await f()==='0','çıkınca kapanır',await f()); await gir('zeki'); ok(await f()==='0','aynı telefondaki başka hesap etkilenmez',await f());
+  await cik(); await gir('ayse'); ok(await f()==='1','sahibi dönünce seçimi durur',await f());
+  await p.reload(); await css(p); await ready(); ok(await f()==='1','yenileyince de durur',await f());
+  // kaldırılan kelime seçimi (Favorilerim / Zorlu) açık kalmış eski cihaz: bütün kelimeler gelir
+  await G(()=>{const i=AuthStore.user.id;localStorage.setItem('wordplay_filters_v1_'+i,JSON.stringify({studyList:true,difficult:true}))});
+  await p.reload(); await css(p); await ready(); ok(await f()==='1'&&await G(()=>WordStore.getWords().length===WordStore.words.length),'eski sürümde açık kalmış kelime seçimi yok sayılır',await f());
   // --- internetsiz ölçülen seviye
   await p.route(/api\/lessons/,r=>r.abort());
   await G(()=>{LessonQueue.push(AuthStore.user.id,{action:'set_level',level_number:4})}); await p.reload(); await css(p); await ready();
-  ok(await G(()=>LevelFocus.level===4&&document.getElementById('user-current-level-badge').textContent==='Seviye 4'&&LessonQueue.list(AuthStore.user.id).length===1)&&(await level()).lesson_level===1,'gönderilmemiş seviye yeniden açınca eskisiyle ezilmez',await G(()=>LevelFocus.level));
+  ok(await G(()=>LevelFocus.level===4&&LessonQueue.list(AuthStore.user.id).length===1)&&(await level()).lesson_level===1,'gönderilmemiş seviye yeniden açınca eskisiyle ezilmez',await G(()=>LevelFocus.level));
   await p.unroute(/api\/lessons/); await G(()=>window.dispatchEvent(new Event('online'))); await p.waitForFunction(()=>!LessonQueue.list(AuthStore.user.id).length); ok((await level()).lesson_level===4&&(await level()).level_ready===true,'bağlantı dönünce ders ekranı açılmadan gider');
   ok(await G(()=>{const r=LessonQueue.sentAlready(AuthStore.user.id);return !!r&&r.new_level===4}),'"Şimdi dene" arka planda giden sonucu bilir');
   // --- eşzamanlı gönderim

@@ -6,8 +6,8 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   const errs=[]; page.on('pageerror',e=>{if(!/tailwind is not defined/.test(e.message))errs.push(e.message)});
   await page.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:''}));
   const H='http://localhost:'+process.env.PORT+'/';
-  // eski kart düzeni kaldırılan oyunları içeriyor
-  await page.addInitScript(()=>{ if(!localStorage.getItem('dashboard_card_order')) localStorage.setItem('dashboard_card_order',JSON.stringify(['hangman','true-false','word-arena','flashcards','time-attack'])); });
+  // eski kart düzeni kaldırılan oyunları içeriyor: yok sayılır
+  await page.addInitScript(()=>{ localStorage.setItem('dashboard_card_order',JSON.stringify(['hangman','word-arena','flashcards'])); localStorage.setItem('dashboard_locked_cards','["hangman"]'); });
   await page.goto(H); await page.waitForTimeout(600); await page.addStyleTag({content:'.hidden{display:none !important}'});
   await page.fill('#gate-username','owner'); await page.fill('#gate-password','1234'); await page.click('#gate-auth-submit-btn'); await page.waitForTimeout(1500);
   await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
@@ -36,14 +36,14 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
      const o=P.order(ws,{gameType:'multiple-choice',limit:5}); return o.some(x=>x.en==='scarce');});
   ok(ord,'zamanı gelen tekrar oturuma ilk sırada alınıyor');
   // --- ana ekran ---
-  const cards=await page.evaluate(()=>Array.from(document.querySelectorAll('.game-card[data-game]')).map(c=>c.getAttribute('data-game')));
-  ok(cards.length===7 && cards.includes('time-attack') && !cards.some(c=>['hangman','true-false','handwriting','pronunciation','word-wheel','difficult-words'].includes(c)),'7 oyun; kaldırılan oyunlar yok (eski kayıtlı düzen bozmadı)',cards);
-  await page.evaluate(()=>updateHeaderBadges());
-  const due=await page.evaluate(()=>document.getElementById('review-due-count').textContent);
-  ok(/^\d+ tekrar$/.test(due),'Günlük Tekrar kartında sayaç: '+due,due);
+  const cards=['flashcards','multiple-choice','fill-blanks','review-center','matching','time-attack'];
+  ok(await page.evaluate(()=>['hangman','true-false','handwriting','pronunciation','word-wheel','step-by-step-lessons'].every(k=>{launchGame(k);return !currentGameInstance;})),'kaldırılan oyunlar açılmaz');
+  await page.evaluate(()=>{HomeScreen.go('bugun');updateHeaderBadges();}); await page.waitForSelector('#yol .yol-panel');
+  const due=await page.evaluate(()=>document.querySelector('#yol .yol-panel').innerText.replace(/\s+/g,' '));
+  ok(/\d+ kelimeyi hatırlayın/.test(due),'Ana Menü bekleyen tekrarı önerir',due);
   await page.screenshot({path:OUT+'mem1_dashboard.png'});
-  // --- kalan 8 oyun hatasız açılıyor ---
-  for(const g of cards){ await page.evaluate((g)=>launchGame(g),g); if(g==='twin-bridge'&&!await page.evaluate(()=>!!currentGameInstance)) continue; await page.waitForTimeout(g==='step-by-step-lessons'?1200:400);
+  // --- oyunlar hatasız açılıyor ---
+  for(const g of cards){ await page.evaluate((g)=>launchGame(g),g); await page.waitForTimeout(400);
     const stageTxt=await page.evaluate(()=>document.getElementById('game-stage').innerText.length); ok(stageTxt>10,'oyun açılıyor: '+g); await page.evaluate(()=>closeGame()); }
   // --- Tekrar Merkezi turu ---
   await page.evaluate(()=>launchGame('review-center')); await page.waitForTimeout(400);

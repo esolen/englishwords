@@ -16,22 +16,16 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   for(let i=0;i<dict.length;i+=400){ await fetch('http://localhost:'+process.env.PORT+'/api/admin',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+L.token},body:JSON.stringify({action:'library_import',entries:dict.slice(i,i+400)})}); }
   await post('register',{username:'ayse',password:'Ayse12345',email:'a@x.com'});
   let p=await page(b,{viewport:{width:1200,height:900}}); await login(p,'ayse','Ayse12345'); await p.waitForTimeout(1500);
-  const vis=()=>p.evaluate(()=>[...document.querySelectorAll('#game-modules-grid .game-card')].filter(c=>c.offsetParent!==null).map(c=>c.dataset.game));
-  ok((await p.evaluate(()=>HomeScreen.go('oyunlar')),await vis()).length===7,'mod kapalı: 7 oyun',await vis());
-  await p.click('#hs-pool'); await p.click('#synonym-mode-toggle'); await p.click('#pool-sheet-close'); await p.waitForTimeout(500);
-  const v1=await vis(); ok(v1.length===6&&['matching','fill-blanks','review-center','flashcards','multiple-choice','time-attack'].every(g=>v1.includes(g)),'mod açık: yalnızca uygun 6 oyun',v1);
-  ok(!!(await p.$('#synonym-mode-banner')),'bilgi şeridi görünür');
-  ok(Number(await p.textContent('#synonym-count-badge'))>2000,'eş anlamlı kelime sayacı',await p.textContent('#synonym-count-badge'));
+  const mod=async x=>{await p.evaluate(()=>HomeScreen.go('ben')); await p.waitForSelector('#yds-syn'); if(await p.isChecked('#yds-syn')!==x) await p.click('#yds-syn'); await p.waitForTimeout(300);};
+  await mod(true); ok(await p.evaluate(()=>SynonymMode.on&&localStorage.getItem('synonym_mode_v1_'+AuthStore.user.id)==='1'),'Ben\'deki anahtar modu açar, hesaba özel hatırlanır');
   await p.screenshot({path:OUT+'syn_dash.png'});
   // seçili havuzda eş anlamlısı olan kelime yok → uyarı + normal soru
   await p.evaluate(()=>{window.__toasts=[]; const o=window.showToast; window.showToast=(m,t)=>{window.__toasts.push(m); return o(m,t);};
-    const w=WordStore.getAllWords().find(x=>!synonymsOf(x).length); WordStore.toggleStudyList(w.en);
-    const t=document.getElementById('custom-study-filter-toggle'); t.checked=true; t.dispatchEvent(new Event('change'));});
-  await p.waitForTimeout(300);
-  await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
+    HomeScreen.go('yds');}); await p.waitForSelector('#yds-page [data-game="multiple-choice"]');
+  await p.evaluate(()=>{const T=YdsTab, f=T.dayWords; T.dayWords=no=>f.call(T,no).filter(x=>!synonymsOf(x).length); T.dayGame('multiple-choice',1,T.dayWords(1).slice(0,15),T.GAMES.find(g=>g[0]==='multiple-choice')); T.dayWords=f; currentGameInstance.start();}); await p.waitForTimeout(500);
   const nf=await p.evaluate(()=>({t:window.__toasts.join('|'), syn:!!(currentGameInstance&&currentGameInstance.currentQuestion&&currentGameInstance.currentQuestion.syn)}));
-  ok(/eş anlamlısı kayıtlı kelime yok/.test(nf.t)&&!nf.syn,'filtrede eş anlamlı yoksa uyarı verir, normal sorar',nf);
-  await p.evaluate(()=>{closeGame(); const t=document.getElementById('custom-study-filter-toggle'); t.checked=false; t.dispatchEvent(new Event('change'));});
+  ok(/eş anlamlısı olan kelime az/i.test(nf.t)&&!nf.syn,'eş anlamlısı olmayan bölümde uyarı verir, normal sorar',nf);
+  ok(await p.evaluate(()=>{closeGame(); const all=WordStore.getAllWords(); launchGame('multiple-choice',{scope:{words:all.slice(0,40),all}}); currentGameInstance.start(); const a=!currentGameInstance.currentQuestion.syn; closeGame(); return a&&SynonymMode.on;}),'Atölye dışındaki kapsamlı oyun modu almaz, kapanınca mod geri gelir');
   await p.waitForTimeout(400);
   // soru üretim kalitesi: 300 soru
   const qa=await p.evaluate(()=>{const ws=WordStore.getWords().filter(w=>synonymsOf(w).length); let bad=[],nul=0;
@@ -70,17 +64,13 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return document.querySelector('.fb-row .fb-note').textContent===q.answer&&document.querySelector('.fb-syn').textContent.includes('≈')&&document.querySelector('.fb-word b').textContent===q.word.en&&document.querySelector('.fb-card .mn').textContent===q.word.tr;}),'eş anlamlı notu ≈ yanındaki boşluğa yapışır, açıklaması altta');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
   // Kapat
-  await p.click('#synonym-mode-off'); await p.waitForTimeout(400);
-  ok((await vis()).length===7&&!(await p.$('#synonym-mode-banner')),'Kapat: tüm oyunlar geri geldi',await vis());
+  await mod(false);
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>!currentGameInstance.currentQuestion.syn&&!/≈|Eş anlamlı/.test(document.getElementById('game-stage').innerText)),'mod kapalı: Çoktan Seçmeli normal, eş anlamlı yok');
   await p.evaluate(()=>closeGame());
   // telefonda
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1200);
-  await m.evaluate(()=>{const t=document.getElementById('synonym-mode-toggle'); t.checked=true; t.dispatchEvent(new Event('change'));}); await m.waitForTimeout(400);
-  await m.screenshot({path:OUT+'syn_phone_dash.png', fullPage:false});
-  await m.evaluate(()=>document.getElementById('synonym-mode-toggle').scrollIntoView({block:'center'})); await m.waitForTimeout(200);
-  await m.screenshot({path:OUT+'syn_phone_toggle.png'});
+  await m.evaluate(()=>SynonymMode.set(true)); await m.waitForTimeout(400);
   await m.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await m.waitForTimeout(600);
   await m.evaluate(()=>{window.scrollTo(0, document.getElementById('game-stage').getBoundingClientRect().top+window.scrollY-60); document.body.scrollLeft=0;});
   await m.screenshot({path:OUT+'syn_phone.png'});

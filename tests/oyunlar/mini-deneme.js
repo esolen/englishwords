@@ -37,8 +37,8 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
 
   // 1) seçim ekranı
   await G(()=>{fresh(); bank(60); launchGame('fill-blanks');}); await p.waitForSelector('#fb-exam-btn:not([disabled])');
-  let r=await G(()=>({cls:currentGameInstance.constructor.name,phase:currentGameInstance.phase,a:document.getElementById('fb-practice-btn').textContent,why:document.getElementById('fb-exam-why').textContent,cards:document.querySelectorAll('.game-card[data-game]').length,mini:[...document.querySelectorAll('.game-card')].filter(c=>/mini|exam/i.test(c.dataset.game)).length,q:!!document.querySelector('#blank-options-container')}));
-  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırmaya başla'&&r.why==='20 soru · 20 dakika'&&r.cards===7&&r.mini===0&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme, ayrı kart yok',r);
+  let r=await G(()=>({cls:currentGameInstance.constructor.name,phase:currentGameInstance.phase,a:document.getElementById('fb-practice-btn').textContent,why:document.getElementById('fb-exam-why').textContent,q:!!document.querySelector('#blank-options-container')}));
+  ok(r.cls==='FillBlanksGame'&&r.phase==='menu'&&r.a==='Alıştırmaya başla'&&r.why==='20 soru · 20 dakika'&&!r.q,'seçim ekranı: Alıştırma / Mini Deneme',r);
   await p.waitForTimeout(450); await p.click('.mq-seg [data-timed="0"]'); ok(await G(()=>document.getElementById('fb-exam-why').textContent==='20 soru · süre sınırı yok'),'Süresiz seçimi açıklamada');
   await G(()=>key('1')); ok(await G(()=>currentGameInstance.phase==='menu'),'seçim ekranında tuş etkisiz');
   await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .mq-opt'); ok(await G(()=>currentGameInstance.queue.length===15&&currentGameInstance.phase==='play'),'Alıştırma: bugünkü 15 soruluk oyun');
@@ -144,9 +144,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.waitForFunction(([w,o])=>{const x=WordProgress.get({en:w}); return x&&x.correct===o.c&&x.seen>o.seen;},[kept,once]); ok(true,'sekme yenilenince cevap kaybolmaz, bir kez sayılır'); await G(helpers);
 
   // 6) filtre ve havuz büyüklüğü
-  r=await G(()=>{fresh(); bank(60); const list=WordStore.studyList; window.LIST=list; WordStore.studyList=new Set(PICK.slice(30,38).map(w=>w.en.toLowerCase())); document.getElementById('custom-study-filter-toggle').checked=true; return 1;});
-  await exam(); ok(await G(()=>currentGameInstance.questions.length===8&&currentGameInstance.questions.every(q=>WordStore.studyList.has(q.word.en.toLowerCase()))),'çalışma filtresi geçerli (8 kelime → 8 soru)');
-  await G(()=>{closeGame(); document.getElementById('custom-study-filter-toggle').checked=false; WordStore.useOnlyStudyList=false; WordStore.studyList=LIST; bank(12);});
+  await G(()=>{fresh(); bank(60); window.L0=window.launchGame; const all=WordStore.getAllWords(), words=PICK.slice(30,38); window.SEC=new Set(words.map(w=>w.id)); launchGame=(id,o)=>L0(id,{...o,scope:{words,all}});});
+  await exam(); ok(await G(()=>currentGameInstance.questions.length===8&&currentGameInstance.questions.every(q=>SEC.has(q.word.id))),'belirli kelimelerle açılınca yalnızca onlar (8 kelime → 8 soru)');
+  await G(()=>{closeGame(); launchGame=L0; bank(12);});
   await G(()=>launchGame('fill-blanks')); await p.waitForSelector('#fb-exam-btn:not([disabled])'); ok(await G(()=>document.getElementById('fb-exam-why').textContent==='12 soru · 12 dakika'),'12 cümleli havuz: 12 soru, 12 dk'); await G(()=>closeGame());
   await exam(); ok(await G(()=>currentGameInstance.questions.length===12&&currentGameInstance.endTime-currentGameInstance.startTime===12*60000),'12 soruluk deneme'); await G(()=>closeGame());
   for(const [n,open] of [[3,false],[4,false],[5,true]]){ await G(n=>{closeGame(); bank(n); launchGame('fill-blanks');},n); await p.waitForFunction(()=>!/hazırlanıyor/.test(document.getElementById('fb-exam-why').textContent));
