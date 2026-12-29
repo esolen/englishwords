@@ -7626,6 +7626,7 @@ class LevelTestGame extends MqScreen {
     this.phase = 'loading';
     this.frame(2, `${this._exitTitle(this.heading)}<div class="ls-state"><p role="status">Seviyeniz hesaplanıyor...</p></div>`);
     LessonQueue.push(this._uid, { action: 'set_level', level_number: est.level });
+    if (window.YdsTab && YdsTab.on && YdsTab.easy.length) YdsTab.setEasy(est.level);   // çok kolay olanlar sorulmaz (Ben → Kolay kelimeler)
     const res = await LessonQueue.send(this._uid);
     if (run !== this.run || this.phase === 'destroyed') return;
     if (res) this._done(res); else LevelFocus.update(est.level, true);
@@ -7653,7 +7654,7 @@ class LevelTestGame extends MqScreen {
               <span class="ls-line" aria-hidden="true"><i style="width:${p}%"></i></span>
             </div>` : '')).join('')}
         </div>`}
-        <p class="lt-note">Bu bir tahmindir (${r.n} soru). Kelime ilerlemeniz değişmedi.</p>
+        <p class="lt-note">Bu bir tahmindir (${r.n} soru). Kelime ilerlemeniz değişmedi.${r.level > 2 && window.YdsTab && YdsTab.on && YdsTab.easy.length ? ' Çok kolay kelimeler size sorulmaz; Ben bölümünde durur.' : ''}</p>
         ${missed.length ? `<h2>Tanışacağınız kelimeler</h2><div class="lt-missed">${missed.map(x => `<div class="mq-miss"><div><b lang="en">${escapeHtml(x.word.en)}</b><span>${trHtml(x.word.tr)}</span></div></div>`).join('')}</div>` : ''}
       </div>
       <div class="ls-foot">
@@ -7683,7 +7684,7 @@ class LevelTestGame extends MqScreen {
 }
 
 // "Kendi hızımda" seçen yeni üyenin karşılaması: soru sorulmaz, kişi düzeyini kendisi seçer (yds/yds.js'teki giriş sorusundan açılır).
-// Yanlış seçim pahalı değildir: o düzeydeki kelimeler tek soruyla yoklanır, bilinmeyenin kartı gelir, durak sonunda düzey bir basamak kayar (YdsTab.shift).
+// Çok kolay kelimeler (iki basamak alt) sorulmaz, Ben → Kolay kelimeler sayfasında durur (YdsTab.setEasy); zor gelirse bölüm sonunda ya da Ben'den düşürülür.
 // Susamuru (karakter/*.svg) burada ve İstatistik'te görünür. Üslup: kibar "siz".
 const Welcome = {
   MIN_WORDS: 40,
@@ -7707,12 +7708,13 @@ const Welcome = {
     LessonQueue.send(uid);
   },
 
-  // onPick(seviye): seçim yapıldı · onBack: "Geri"
-  begin(uid, { onPick, onBack }) {
+  // onPick(seviye): seçim yapıldı · onBack: "Geri" · onDone: sırada başka sayfa (sınav seçimi) varsa o açılır, yoksa Ana Menü
+  begin(uid, { onPick, onBack, onDone = null }) {
     if (this.open) return;
     this.uid = uid;
     this.onPick = onPick;
     this.onBack = onBack;
+    this.onDone = onDone;
     this.keyHandler = (e) => this._onKey(e);
     window.addEventListener('keydown', this.keyHandler);
     document.body.classList.add('in-welcome');
@@ -7723,15 +7725,17 @@ const Welcome = {
   close() {
     if (!this.open) return;
     window.removeEventListener('keydown', this.keyHandler);
-    this.uid = this.onPick = this.onBack = null;
+    this.uid = this.onPick = this.onBack = this.onDone = null;
     document.body.classList.remove('in-welcome');
     this.el.hidden = true;
     this.el.innerHTML = '';
   },
 
   finish() {
+    const next = this.onDone;
     this.close();
     HomeScreen.go('bugun');
+    if (next) { next(); return; }
     document.getElementById('hs-start')?.focus({ preventScroll: true });
   },
 
@@ -7754,7 +7758,7 @@ const Welcome = {
   choose() {
     this.step = 'sec';
     this._html({ poz: 'selam', title: 'Merhaba! Nereden başlayalım?', back: () => { const f = this.onBack; this.close(); f(); }, body: `
-      <p class="wl-text">Size en yakın olanı seçin. Sonradan değiştirebilirsiniz.</p>
+      <p class="wl-text">Size en yakın olanı seçin. Çok kolay kelimeler size sorulmaz.</p>
       <div class="wl-opts">${this.LEVELS.map(([a, b]) => `<button type="button" class="wl-opt"><b>${a}</b><small>${b}</small></button>`).join('')}</div>` });
     this.el.querySelectorAll('.wl-opt').forEach((b, i) => b.addEventListener('click', this._tap(() => this.result(i + 1))));
   },
@@ -7764,9 +7768,9 @@ const Welcome = {
     this.setLevel(this.uid, level);
     this.onPick(level);
     this._html({ poz: 'kutla', big: true, title: this.LEVELS[level - 1][2], back: () => this.choose(), body: `
-      <p class="wl-text">${level > 1 ? 'Bildiğiniz kelimeleri kısaca sorup geçeceğiz, yenilere kartla bakacaksınız.' : 'Kelimelerle önce kartlarda tanışacak, sonra kısa oyunlarla pekiştireceksiniz.'}</p>
-      <p class="wl-text">${level > 1 ? 'Kolay ya da zor gelirse düzey kendiliğinden ayarlanır.' : 'Kolay gelirse düzeyinizi Ben bölümünden değiştirebilirsiniz.'}</p>
-      <button type="button" class="wl-go" id="wl-home">Başlayalım</button>` });
+      <p class="wl-text">${level > 2 ? 'Çok kolay kelimeler size sorulmayacak. Merak ederseniz Ben bölümündeki Kolay kelimeler sayfasında durur.' : 'Kelimelerle önce kartlarda tanışacak, sonra kısa oyunlarla pekiştireceksiniz.'}</p>
+      <p class="wl-text">${level > 1 ? 'Kolay ya da zor gelirse' : 'Kolay gelirse'} düzeyinizi Ben bölümünden değiştirebilirsiniz.</p>
+      <button type="button" class="wl-go" id="wl-home">${this.onDone ? 'Sınavımı seçeyim' : 'Başlayalım'}</button>` });
     this._on('wl-home', () => this.finish());
   },
 

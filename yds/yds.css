@@ -147,6 +147,8 @@
 .ys-iki + .ys-iki { border-top: 1px solid var(--hs-cizgi); }
 .ys-ic > p.ys-iki + p.ys-iki { margin-top: 0; }
 .ys-iki b { flex: 0 0 2.1em; font-size: 2rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ys-genis .ys-iki b { flex-basis: 2.7em; }
+.ys-ic > div + .soluk { margin-top: 10px; }
 .ys-iki span { font-size: 1.125rem; }
 .ys-madde { margin: 6px 0 0; padding: 0; list-style: none; }
 .ys-madde li { display: flex; gap: 14px; padding: 8px 0; font-size: 1.125rem; }
@@ -312,3 +314,16 @@
 .qz-kucuk { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; color: var(--hs-yazi); }
 @media (max-height: 700px) { .qz-serit { padding: 4px 16px 8px; } .qz-serit li { height: 30px; } .qz-kart { margin-bottom: 8px; padding: 10px 14px; } .qz-dinle { width: calc(76px * var(--k)); height: calc(76px * var(--k)); min-width: 48px; min-height: 48px; } .qz-dinle svg { width: 50%; height: 50%; } .qz .qz-ip { margin-top: 6px; } .qz-yok { margin-top: 0; } }
 @media (max-width: 340px) { .qz-serit { gap: 3px; } .qz-serit li { font-size: .8125rem; } }
+
+/* Ana Menü: bölümün sonuna kalan */
+.yol-son { margin-top: 12px; text-align: center; color: var(--hs-soluk); }
+
+/* Kolay kelimeler */
+.ys-ara { width: 100%; min-height: 54px; margin: 14px 0 6px; padding: 0 16px; border: 0; border-radius: 14px; background: #fff; color: var(--hs-zemin); font: inherit; font-size: 1.125rem; }
+.ys-ara::placeholder { color: #48617a; opacity: 1; }
+.ys-kolay { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 66px; padding: 8px 0; border-bottom: 1px solid var(--hs-cizgi); }
+.ys-kolay > div { min-width: 0; overflow-wrap: break-word; }
+.ys-kolay b { display: block; font-weight: 700; }
+.ys-kolay span { color: var(--hs-soluk); }
+.ys-kolay button { flex: none; min-width: 5.6em; min-height: 46px; padding: 0 14px; border-radius: 23px; box-shadow: inset 0 0 0 2px #456f97; font-weight: 700; }
+.ys-kolay button[aria-pressed="true"] { background: #fff; box-shadow: none; color: var(--hs-zemin); }

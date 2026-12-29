@@ -34,7 +34,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   // yeni kullanıcı
   let v=await gor(); ok(yer(v,'bugun')&&v.nav,'Ana Menü ile açılır, menü görünür',v);
   ok(await G(()=>[...document.querySelectorAll('#app-nav button')].map(b=>b.textContent.trim()).join())==='Ana Menü,Atölye,Sözlük,İstatistik,Ben','menüde beş bölüm');
-  await p.waitForSelector('#hs-start'); ok(await ust()==='0 kelime öğrendiniz'&&/^1\. durak 0 \/ 50 20 kelimeye başla Sınav planı kurun/.test(await panel()),'yeni kullanıcı: 1. durak, tek ana düğme',[await ust(),await panel()]); await p.screenshot({path:OUT+'ana-yeni.png'});
+  await p.waitForSelector('#hs-start'); ok(await ust()==='1. bölüm Kıyıdan açılış'&&/^1\. durak 0 \/ 50 20 kelimeye başla Bölümün sonuna 9 durak kaldı\. Sınav planı kurun/.test(await panel()),'yeni kullanıcı: 1. durak, tek ana düğme',[await ust(),await panel()]); await p.screenshot({path:OUT+'ana-yeni.png'});
   await p.click('#hs-start'); ok(await G(()=>currentGameInstance instanceof FlashcardsGame&&currentGameInstance.sourceWords.length===20),'ana düğme 20 kartı doğrudan açar'); await kapat();
   await nav('istatistik'); ok(await G(()=>document.getElementById('hs-progress').hidden&&document.getElementById('hs-past').hidden&&/Hoş geldiniz/.test(document.getElementById('hs-week-text').textContent)),'yeni kullanıcı: İstatistik\'te sayı yerine açıklama'); await nav('bugun');
 
@@ -109,7 +109,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
 
   // çıkış: sonraki kullanıcı temiz ekranla başlar
   await nav('kelimeler'); await p.fill('#filter-words-input','aban'); await bekle(650); await nav('ben'); await p.click('#app-logout-btn'); await p.waitForFunction(()=>!AuthStore.user); await bekle(300);
-  await login('zeki'); v=await gor(); ok(yer(v,'bugun')&&await ust()==='0 kelime öğrendiniz'&&await G(()=>HomeScreen.query===''&&document.getElementById('filter-words-input').value===''&&!/ayse/.test(document.getElementById('dashboard-view').textContent)),'başka kullanıcı: Ana Menü, sıfırdan, önceki kullanıcıdan iz yok',v);
+  await login('zeki'); v=await gor(); ok(yer(v,'bugun')&&await ust()==='1. bölüm Kıyıdan açılış'&&await G(()=>HomeScreen.query===''&&document.getElementById('filter-words-input').value===''&&!/ayse/.test(document.getElementById('dashboard-view').textContent)),'başka kullanıcı: Ana Menü, sıfırdan, önceki kullanıcıdan iz yok',v);
   ok(!errs.length,'sayfa hatası yok',errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

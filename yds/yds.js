@@ -83,7 +83,7 @@ const Store = {
     try { const r = await apiFetch(`/api/words?yds=1&since=${this.since}`); j = r.ok ? await r.json() : null; } catch (e) { /* bağlantı yok */ }
     if (!j || !j.success || !Array.isArray(j.items) || this.uid !== uid) return null;
     j.items.forEach(([n, v, at]) => { const mine = this.items[n]; if (!mine || at > mine.at) { this.items[n] = { v, at }; delete this.dirty[n]; } });
-    this.since = j.since; this.pulled = true;
+    this.since = j.since; this.pulled = true; YdsTab.cutBy = null;
     this.write();
     if (Object.keys(this.dirty).length) this.push();
     return Number(j.list) || 0;
@@ -109,7 +109,10 @@ const MODES = { gun: { ad: 'gün', e: 'güne', in: 'günün', In: 'Günün', de:
 const STOPS = [[30, 'Sakin', 'Kısa vakti olanlara'], [50, 'Orta', 'Çoğu kişiye uygun'], [75, 'Hızlı', 'Düzenli çalışanlara'], [100, 'Yoğun', 'Sınavı yaklaşanlara']];
 const PACE = [30, 40, 50, 75, 100];          // durak sonundaki öneri bu basamaklarda iner ya da çıkar
 const LOCKS = [['Quiz', 10], ['Deneme', 20], ['Paragraf', 30]];   // o günde / durakta bu kadar kelime öğrenilince açılır
-const HARBOUR = { durak: 5, gun: 7 };        // bu kadar durakta / günde bir liman
+// On günlük (ya da on duraklık) bölümler: Ana Menü yalnızca içinde bulunulan bölümü gösterir. Adlar süstür; liste bitince yalnızca numara yazar.
+const CHAPTER = 10, NAMES = ['Kıyıdan açılış', 'Koylar', 'Kumsal', 'Adalar', 'Mercanlar', 'Martılar', 'Derin sular', 'Yunuslar', 'Kayalıklar', 'Akıntılar', 'Balıkçı köyü', 'Sakin sular', 'Uzak kıyılar', 'Dalgalar', 'Deniz kabukları', 'Rüzgârlı geçit', 'Kuzey yıldızı', 'Açık deniz', 'Ay ışığı', 'Son koy'];
+const COUNTDOWN = 30;                        // sınava bu kadar gün kalınca Ana Menü'nün büyük yazısı kalan gündür
+const EXTRA = 20;                            // elle eklenen kolay kelimelerin bir güne en çok sığan kadarı
 const WEEK = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
 const YdsTab = {
@@ -271,16 +274,71 @@ const YdsTab = {
     const r = Store.get('s:bolum');
     return Array.isArray(r) && r.length && r[0][0] === 0 && r.every((x, i) => x[1] >= 30 && x[1] <= 100 && (!i || x[0] > r[i - 1][0])) ? r : [[0, this.mode === 'gun' ? PACKET : 50]];
   },
+  // Çok kolay kelimeler (düzeyin en az iki basamak altı) sorulmaz: hemen alttaki düzeyde sınavda çıkan kelimeler vardır, o sorulur. Sorulmayanlar bölümün boyuna da sayılmaz (kelimelerin yeri değişmez, sınırlar onları atlayarak çizilir).
+  // s:kolay = [[ilk kelimenin yeri, düzey], …]: her düzey yalnızca o yerden sonrasına uygulanır; başlanmış ve biten bölümler oynamaz.
+  // Düzey düşürülünce önceden atlananlar, sonraki bölümlerin en çok yarısını doldurarak geri gelir. s:ek:<kelime> = elle eklendiği bölüm.
+  get easy() { const k = Store.get('s:kolay'); return Array.isArray(k) && k.every(x => Array.isArray(x) && x[0] >= 0 && x[1] >= 1 && x[1] <= 5) ? k : []; },
+  extra(w) { return Store.get('s:ek:' + WordProgress.key(w)); },
   cut() {
-    const runs = this.runs, by = JSON.stringify(runs) + this.words.length;
+    const runs = this.runs, segs = this.easy, by = JSON.stringify([runs, segs]) + this.words.length;
     if (this.cutBy === by) return;
-    this.cutBy = by; this.packs = []; this.dayOf = new Map();
+    this.cutBy = by; this.packs = []; this.dayOf = new Map(); this.posOf = new Map();
+    const words = this.words, own = [], lv = (w) => Number(w.ydsLevel) || 5;
+    let level = 0, seg = 0, skipped = [], back = [];
     runs.forEach(([from, size], i) => {
-      const end = Math.min(this.words.length, i + 1 < runs.length ? runs[i + 1][0] : Infinity);
-      // id: kilit ve sonuç kayıtlarının adı. Yüzlük günler eski adıyla (gün numarası) durur
-      for (let a = from; a < end; a += size) this.packs.push({ from: a, to: Math.min(end, a + size), size, id: size === PACKET && a % PACKET === 0 ? String(a / PACKET + 1) : `${a}-${a + size}` });
+      const last = i + 1 === runs.length, end = last ? words.length : Math.min(words.length, runs[i + 1][0]);
+      for (let at = from; at < end || (last && (back.length || seg < segs.length));) {
+        for (; seg < segs.length && segs[seg][0] <= at; seg++) {
+          level = segs[seg][1] - 1;   // bundan kolay olanlar atlanır
+          const all = [...back, ...skipped].sort((x, y) => x[1] - y[1]);
+          back = all.filter(([w]) => lv(w) >= level); skipped = all.filter(([w]) => lv(w) < level);
+        }
+        const stop = seg < segs.length ? Math.min(end, segs[seg][0]) : end, list = back.splice(0, at < end ? Math.floor(size / 2) : size);
+        let k = at;
+        for (; k < stop && list.length < size; k++) {
+          const w = words[k];
+          if (this.extra(w)) own.push([w, k]); else if (lv(w) < level && !this.state(w)) skipped.push([w, k]); else list.push([w, k]);
+        }
+        // id: kilit ve sonuç kayıtlarının adı. Yüzlük günler eski adıyla (gün numarası) durur
+        const twin = this.packs.filter(p => p.from === at).length;
+        if (list.length) this.packs.push({ from: at, to: k, size, words: list, id: (size === PACKET && at % PACKET === 0 ? String(at / PACKET + 1) : `${at}-${at + size}`) + (twin ? `-${twin}` : '') });
+        else if (k === at) break;
+        at = k;
+      }
     });
-    this.packs.forEach((p, i) => { for (let k = p.from; k < p.to; k++) this.dayOf.set(WordProgress.key(this.words[k]), i + 1); });
+    const now = Math.min(this.packs.length, Math.max(1, Number(Store.get('s:gun')) || 1)) - 1;
+    own.forEach(x => { const p = this.packs.find(q => q.id === this.extra(x[0])) || this.packs[now]; if (p) p.words.push(x); });
+    this.packs.forEach((p, i) => p.words.forEach(([w, k]) => { const key = WordProgress.key(w); this.dayOf.set(key, i + 1); this.posOf.set(key, k); }));
+  },
+  // Bu kural yalnızca düzeyini karşılamada seçenlere uygulanır (s:kolay varsa). Daha önce başlamış hesapta düzey ya da ölçüm değişse de hiçbir kelime ayrılmaz;
+  // isteyen Ben → Seviyem'deki anahtarla açar (kullanıcı kararı: kendi çalışması değişmesin).
+  // Düzey seçimi: başlanmamış ilk bölümden sonrasına uygulanır. Kelime silinmez; ilerleme ve geçmiş günler değişmez.
+  setEasy(level) {
+    this.build();
+    const c = this.packs[this.cur - 1], o = c && this.dayStats(this.cur), from = !c ? 0 : o.wait || o.known || o.learned ? c.to : c.from;
+    if (!Store.get('s:bolum') && c) Store.set('s:bolum', this.runs);
+    Store.set('s:kolay', [...this.easy.filter(x => x[0] < from), [from, level]]);
+    this.build();
+    Store.push();
+  },
+  // Sorulmayan kolay kelimeler + eklenip daha bakılmamış olanlar (geri alınabilsin)
+  easyWords() { this.build(); return this.words.filter(w => (!this.dayOf.has(WordProgress.key(w)) || this.extra(w)) && this.isFree(w)).sort((a, b) => (a.en.toLowerCase() < b.en.toLowerCase() ? -1 : 1)); },
+  // Kolay kelimeyi çalışmaya ekler ya da geri alır. Çalışılan bölüme girer; orada çok birikirse sonrakine.
+  addEasy(w, on) {
+    let no = 0;
+    if (on) {
+      const n = {};
+      for (const k in Store.items) if (k.startsWith('s:ek:') && Store.items[k].v) n[Store.items[k].v] = (n[Store.items[k].v] || 0) + 1;
+      for (let i = this.cur; i <= this.lastDay && !no; i++) { const o = this.dayStats(i); if ((o.free || o.wait) && !((n[this.id(i)] || 0) >= EXTRA)) no = i; }
+      no = no || this.cur;
+    }
+    Store.set('s:ek:' + WordProgress.key(w), on ? this.id(no) : 0);
+    this.cutBy = null; this.build();
+  },
+  // On günlük bölüm: { k, from, to, name, whole }
+  chapter(no) {
+    const k = Math.ceil(no / CHAPTER), from = (k - 1) * CHAPTER + 1, to = Math.min(this.lastDay, k * CHAPTER);
+    return { k, from, to, name: NAMES[k - 1] || '' };
   },
   id(no) { return (this.packs[no - 1] || {}).id || String(no); },
   get packSize() { return this.runs[this.runs.length - 1][1]; },
@@ -302,7 +360,7 @@ const YdsTab = {
     const day = Exams.day(), left = between(day, exam), known = this.list && this.words.length === PARTS.total, until = known ? (PARTS.list[1].from - 1) * PACKET : this.words.length;
     let days = 0;
     for (let i = 0; i < left - FINAL_DAYS; i++) if (!off.includes(new Date(Date.parse(addDays(day, i))).getUTCDay())) days++;
-    const rest = this.words.slice(0, until).filter(w => this.state(w) === 'l' || this.isFree(w)).length;
+    const rest = this.words.slice(0, until).filter(w => this.dayOf.has(WordProgress.key(w)) && (this.state(w) === 'l' || this.isFree(w))).length;
     const per = size || Math.min(100, Math.max(30, Math.ceil(rest / Math.max(1, days) / 5) * 5)), total = Math.min(rest, per * days);
     return { left, days, rest, per, total, short: total < rest, used: Math.min(days, Math.ceil(rest / per)), past: known };
   },
@@ -315,31 +373,20 @@ const YdsTab = {
     if (c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10)) this.resize(c.per);
   },
   restDay() { return this.mode === 'gun' && (this.plan0.off || []).includes(new Date().getDay()); },
-  choose(mode, { exam, size, auto = false, off = [], fit } = {}) {
+  choose(mode, { exam, size, auto = false, off = [] } = {}) {
     const first = !Store.get('s:duzen') && !Store.get('s:gun') && !this.all.some(w => this.state(w));
     if (first) Store.set('s:bolum', [[0, size || 50]]);
     if (!Store.get('s:bolum')) Store.set('s:bolum', this.runs);
     Store.set('s:duzen', mode);
     if (exam) Store.set('s:sinav', exam);
     if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today() });
-    if (fit !== undefined) Store.set('s:uyum', fit ? 1 : 0);
     if (!first && size) this.resize(size);
     this.view = 0; this.cutBy = null; this.build();
     Store.push();
   },
 
-  // --- Seviyeye uyum: seviyenizdeki ve altındaki yeni kelimeler kart yerine tek soruyla gelir. Durak sonunda sonuca göre bir basamak kayar.
-  // Seçilmediyse yalnızca "Kendi hızımda" açıktır. Seviye 1 yoklanmaz: orada kelimelerin çoğu yenidir.
-  get wantsFit() { const u = Store.get('s:uyum'); return u === undefined ? this.mode === 'durak' : u === 1; },
-  get fits() { return this.wantsFit && this.level > 1; },
-  get level() { const s = Store.get('s:seviye'); return s && s.of === LevelFocus.level && s.lv ? s.lv : LevelFocus.level; },
-  likely(w) { return this.fits && this.isFree(w) && (Number(w.ydsLevel) || 5) <= this.level; },
-  shift(no) {
-    const [n, r] = Store.get('s:yok:' + this.id(no)) || [0, 0];
-    if (!this.fits || n < 10) return;
-    const lv = Math.min(5, Math.max(1, this.level + (r / n >= .9 ? 1 : r / n < .6 ? -1 : 0)));
-    if (lv !== this.level) Store.set('s:seviye', { lv, of: LevelFocus.level });
-  },
+  // Seçilen düzey; hiç seçilmediyse Seviyemi Bul'un ölçtüğü
+  get level() { const k = this.easy; return k.length ? k[k.length - 1][1] : LevelFocus.level; },
 
   state(w) { return Store.get('w:' + WordProgress.key(w)) || ''; },
   decide(w, v) { const k = WordProgress.key(w); Store.set('w:' + k, v); if (v && v !== 'l') this.touched(k); },
@@ -351,7 +398,6 @@ const YdsTab = {
     this.opened(no, o);
     if (o.free || o.wait || Store.get('s:bitti:' + id)) return;
     Store.set('s:bitti:' + id, 1);
-    this.shift(no);
     // Yeri hiç yazılmamış kullanıcıda çalışılan bölüm "ilk bitmemiş"tir: biten bölümde kalsın, kutlama ve "sıradakine geç" gelsin
     if (!Store.get('s:gun') && Store.get('s:duzen')) Store.set('s:gun', no);
     if (no === this.cur) this.justDone = id;
@@ -370,7 +416,7 @@ const YdsTab = {
   },
 
   get lastDay() { return this.packs.length; },
-  dayWords(no) { const p = this.packs[no - 1]; return p ? this.words.slice(p.from, p.to) : []; },
+  dayWords(no) { const p = this.packs[no - 1]; return p ? p.words.map(x => x[0]) : []; },
   // Henüz bakılmamış ve karar verilmemiş kelime
   isFree(w) { if (this.state(w)) return false; const p = WordProgress.get(w); return !(p && p.stage >= 1); },
   // Bitmemiş ilk bölüm; from'dan sonrakiler önce gelir, geride bırakılan sona kalır
@@ -417,17 +463,17 @@ const YdsTab = {
   get size() { const n = Store.get('s:boy'); return n === 0 || SIZES.includes(n) ? n : SIZES[0]; },   // 0 = Hepsi
   // Önce yarım kalanlar, sonra yeniler: metinde geçenler önde; başlangıç seviyesinde kolaylar önde
   dayLeft(no) {
-    const wait = [], free = [], P = this.packs[no - 1];
-    this.dayWords(no).forEach((w, i) => { if (this.state(w) === 'l') wait.push(w); else if (this.isFree(w)) free.push([w, P.from + i]); });
+    const wait = [], free = [];
+    this.dayWords(no).forEach(w => { if (this.state(w) === 'l') wait.push(w); else if (this.isFree(w)) free.push([w, this.posOf.get(WordProgress.key(w))]); });
     const easy = this.mode === 'durak' && this.level <= 2, inText = (at) => at < (this.textEnd[Math.floor(at / 50)] || 0);
     const rank = ([w, at]) => (inText(at) ? 0 : 10) + (easy ? Number(w.ydsLevel) || 5 : 0);
     return [...wait, ...free.sort((a, b) => rank(a) - rank(b) || a[1] - b[1]).map(x => x[0])];
   },
   portion(no) {
     const keys = new Set(Store.get('s:parca:' + this.id(no)) || []), words = this.dayWords(no).filter(w => keys.has(WordProgress.key(w)));
-    const free = words.filter(w => this.isFree(w)), ask = this.finalWeek() ? [] : free.filter(w => this.likely(w)), wait = words.filter(w => this.state(w) === 'l');
-    const fresh = words.filter(w => (this.isFree(w) && !ask.includes(w)) || (this.state(w) === 'l' && WordProgress.stageOf(w) < 1)), ready = wait.filter(w => WordProgress.stageOf(w) >= 1);
-    return { words, free, ask, fresh, ready, learned: words.filter(w => this.state(w) === 'o').length, step: ask.length ? 'sor' : fresh.length ? 'kart' : ready.length ? 'oyun' : '' };
+    const free = words.filter(w => this.isFree(w)), wait = words.filter(w => this.state(w) === 'l');
+    const fresh = words.filter(w => this.isFree(w) || (this.state(w) === 'l' && WordProgress.stageOf(w) < 1)), ready = wait.filter(w => WordProgress.stageOf(w) >= 1);
+    return { words, free, fresh, ready, learned: words.filter(w => this.state(w) === 'o').length, step: fresh.length ? 'kart' : ready.length ? 'oyun' : '' };
   },
   start(no = this.no, n = this.size) {
     const left = this.dayLeft(no);
@@ -515,7 +561,6 @@ const YdsTab = {
   go(no = this.no) {
     const s = this.now(this.plan(), no);
     if (s.kind === 'tekrar') this.review(s.p);
-    else if (s.kind === 'sor') { const scope = this.scope(s.q.ask); scope.move = no; launchGame('yds-sor', { words: s.q.ask, no, scope }); }
     else if (s.kind === 'kart') { const scope = this.scope(s.q.fresh); scope.looks = true; scope.move = no; launchGame('yds-kart', { words: s.q.fresh, game: no, scope }); }
     else if (s.kind === 'oyun') this.play('multiple-choice', true, no);
     else if (s.kind === 'son') this.lastWeek();
@@ -621,14 +666,20 @@ const YdsTab = {
 
   // ------------------------------------------------------------------------------------------ Paragraf, Deneme, Quiz
   // Bölüme düşen metinler: elli kelimeye bir metin; metnin kelimeleri hangi bölümde bitiyorsa oradadır. İlki Paragraf'ın, ikincisi Deneme'nin
+  // Çok kolay kelimeler atlanınca bir güne ikiden çok metin düşer: sığmayan metin sıradaki günlere kayar, hiçbiri kaybolmaz
   textsOf(no) {
-    const p = this.packs[no - 1], out = [];
-    if (!p || !this.texts || !this.list) return out;
-    for (let h = Math.floor(p.from / 50); h * 50 < p.to; h++) {
-      const end = this.textEnd[h], g = this.texts.gun[Math.floor(h / 2) + 1], t = g && (h % 2 ? g.d : g);
-      if (t && end && end - 1 >= p.from && end <= p.to) out.push(t);
+    if (!this.texts || !this.list) return [];
+    if (this.shared?.packs !== this.packs || this.shared.texts !== this.texts) {
+      const wait = [], days = this.packs.map(p => {
+        for (let h = Math.floor(p.from / 50); h * 50 < p.to; h++) {
+          const end = this.textEnd[h], g = this.texts.gun[Math.floor(h / 2) + 1], t = g && (h % 2 ? g.d : g);
+          if (t && end && end - 1 >= p.from && end <= p.to) wait.push(t);
+        }
+        return wait.splice(0, 2);
+      });
+      this.shared = { packs: this.packs, texts: this.texts, days };
     }
-    return out;
+    return this.shared.days[no - 1] || [];
   },
   textOf(no) { return this.textsOf(no)[0] || null; },
   examText(no) { return this.textsOf(no)[1] || null; },
@@ -658,13 +709,13 @@ const YdsTab = {
   // ------------------------------------------------------------------------------------------ Limanlar
   // En son biten ve uğranmamış liman: { k, from, to, id } ya da null
   harbour() {
-    const every = HARBOUR[this.mode], k = Math.floor((this.cur - (this.dayStats(this.cur).free + this.dayStats(this.cur).wait ? 1 : 0)) / every);
+    const o = this.dayStats(this.cur), k = Math.floor((this.cur - (o.free + o.wait ? 1 : 0)) / CHAPTER);
     if (k < 1) return null;
     const h = this.harbourAt(k);
     return Store.get('s:liman:' + h.id) === undefined && this.learnedIn(h).length >= 20 && h.whole ? h : null;
   },
   harbourAt(k) {
-    const every = HARBOUR[this.mode], from = (k - 1) * every + 1, to = k * every;
+    const every = CHAPTER, from = (k - 1) * every + 1, to = k * every;
     return { k, from, to, id: this.id(to), whole: Array.from({ length: every }, (_, i) => Store.get('s:bitti:' + this.id(from + i))).every(Boolean) };
   },
   learnedIn(h) { const out = []; for (let no = h.from; no <= h.to; no++) out.push(...this.learnedOf(no)); return out; },
@@ -694,18 +745,21 @@ const YdsTab = {
     const no = this.cur, s = this.now(p, no), W = this.W, gun = this.mode === 'gun', x = gun ? Exams.target() : null, days = x ? between(Exams.day(), x.sinav) : 0;
     const done = s.day.known + s.day.learned, f = s.day.total ? done / s.day.total : 0, port = this.harbour();
     let art;
-    if (gun) { const c = x ? this.calc(x.sinav, undefined, this.packSize) : null, last = Math.max(4, Math.min(this.lastDay, no + Math.max(0, (c ? c.used : 0) - (s.left ? 1 : 0)))); art = Art.route((no - 1 + f) / last, `${no}. gün`, [.25, .5, .75].map(m => [m, Math.round(last * m)])); }
+    const c = this.chapter(no), len = c.to - c.from + 1, rest = c.to - no, soon = x && days <= COUNTDOWN;
+    if (gun) art = Art.route((no - c.from + f) / len, `${no}. gün`, [5, 8].filter(d => d < len).map(d => [(d - 1) / len, c.from + d - 1]));
     else art = Art.stops(no, f, this.lastDay);
-    const top = x ? `<p>${escapeHtml(Exams.name(x))}, ${Exams.weekday(x.sinav)}</p><h1>${days ? `${num(days)} gün kaldı` : 'Sınav bugün'}</h1>` : `<h1 class="sayi">${num(p.done)}</h1><p>kelime öğrendiniz</p>`;
+    const top = soon ? `<p>${escapeHtml(Exams.name(x))}, ${Exams.weekday(x.sinav)}</p><h1>${days ? `${num(days)} gün kaldı` : 'Sınav bugün'}</h1>` : c.name ? `<p>${c.k}. bölüm</p><h1>${c.name}</h1>` : `<h1>${c.k}. bölüm</h1>`;
+    // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
+    const end = `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
-    const bar = `<p class="yol-sira"><b>${x ? `${num(p.done)} kelime öğrendiniz` : `${no}. ${W.ad}`}</b><span>${x ? `${no}. gün ` : ''}${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
+    const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     let body;
     if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : `Ardından ${no}. ${W.in} yeni kelimeleri gelir`}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
-    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla'); }
+    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? end : ''); }
     else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '')
-      + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et');
+      + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + end;
     const rows = [
       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
       s.kind !== 'tekrar' && p.reviews.length ? this.row('review', 'repeat', 'Eski kelimeleri hatırlayın', word(Math.min(p.reviews.length, TURN))) : '',
@@ -723,7 +777,7 @@ const YdsTab = {
     if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` Ardından yeni kelimeler gelir.`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `Önce kısa bir hatırlama. Ardından ${no}. ${W.in} yeni kelimeleri gelir.`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
     else if (kind === 'tamam') { const next = this.nextDay(no); body = here ? go(next ? `${next}. ${W.e} geç` : 'Öğrendiklerimi hatırla') : go('Yeniden çalış'); }
     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi tazeleyin.') + go('Öğrendiklerimi hatırla');
-    else if (kind === 'sor' || kind === 'kart') body = text(kind === 'sor' ? `Sırada ${word(q.ask.length + q.fresh.length)} var.` : `Bakacağınız ${num(q.fresh.length)} kart kaldı.`) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
+    else if (kind === 'kart') body = text(`Bakacağınız ${num(q.fresh.length)} kart kaldı.`) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
     else if (kind === 'oyun') body = text(q.learned ? `Bu parçada ${word(q.ready.length)} kaldı. Bir oyunla daha tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`) + go('Şıklarla tamamla') + change;
     else {
       const sizes = SIZES.filter(n => n < left), n = this.partSize(left), size = sizes.includes(n) ? n : 0, cards = this.dayLeft(no).slice(0, n).some(w => WordProgress.stageOf(w) < 1);
@@ -772,7 +826,7 @@ const YdsTab = {
       ${gun ? row('pace', 'Günde', `${this.packSize} kelime`) + row('pace', 'Çalışma günlerim', off.length ? `Haftada ${7 - off.length} gün` : 'Her gün') : row('pace', 'Bir durakta', `${this.packSize} kelime`)}
       ${row('play-mine', 'Kendi seçtiğim kelimeler')}
       <h2 class="hs-h">Kelimeler nasıl gelsin?</h2>
-      ${this.level > 1 ? sw('fit', 'Bildiklerimi kısaca sor', `Seviye ${this.level} ve altındaki kelimeler kart yerine tek soruyla gelir`, this.wantsFit) : ''}
+      ${this.easyWords().length ? row('easy', 'Kolay kelimeler') : ''}
       ${sw('syn', 'Eş anlamlısını sor', 'Pekiştirin\'deki oyunlar Türkçesi yerine eş anlamlısını sorar', SynonymMode.on)}`, m);
   },
 
@@ -890,6 +944,7 @@ const YdsTab = {
       if (b.dataset.mode === 'gun') this.page('yds-giris', { step: 'sinav' });
       else { this.choose('durak'); again(); showToast(`${this.cur}. duraktan devam ediyorsunuz.`, 'success'); }
     }
+    else if (act === 'easy') this.page('yds-kolay');
     else if (act === 'play-mine') this.sheet('play');
     else if (act === 'stubborn') this.leave(() => { this.page('yds-inatci'); });
     else if (act === 'twins') this.leave(() => launchGame('twin-bridge'));
@@ -934,7 +989,6 @@ const YdsTab = {
     [$('yds-page'), $('yol'), $('yds-ben')].forEach(el => el.addEventListener('click', (e) => this.click(e)));
     $('yds-ben').addEventListener('change', (e) => {
       const k = e.target.dataset.switch;
-      if (k === 'fit') Store.set('s:uyum', e.target.checked ? 1 : 0);
       if (k === 'syn') SynonymMode.set(e.target.checked);
       $('yds-ben').lastHtml = null;
     });
@@ -955,6 +1009,7 @@ const Exams = {
   short(d) { return this.parts(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' }); },
   weekday(d) { return this.parts(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'UTC' }); },
   suffix(d) { return ['09', '10', '12'].includes(d.slice(5, 7)) ? (d.slice(5, 7) === '12' ? 'a' : 'e') : 'a'; },   // 28 Mart'a, 21 Eylül'e
+  on(d) { return ['ta', 'ta', 'ta', 'da', 'ta', 'da', 'da', 'ta', 'de', 'de', 'da', 'ta'][Number(d.slice(5, 7)) - 1]; },          // 28 Mart'ta, 21 Eylül'de
   name(x) { return String(x.ad).replace(/\/\d+$/, ''); },
   past(x, day = this.day()) { return x.sinav < day; },
   range([a, b]) { return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}-${this.short(b)}` : `${this.short(a)} - ${this.short(b)}`; },
@@ -1013,6 +1068,8 @@ class YdsSetupPage extends YolPage {
   duzey() {
     this.pickLevel = this.pickLevel || YdsTab.level;
     this.show({ art: Art.shore(), title: 'Hangi düzeydesiniz?', body: `${this.choices(Welcome.LEVELS.map(([t, s], i) => [String(i + 1), t, s]), String(this.pickLevel))}
+      ${YdsTab.easy.length ? `<p class="soluk">Çok kolay kelimeler size sorulmaz; Kolay kelimeler sayfasında durur.${YdsTab.dayStats(YdsTab.cur).begun ? ` Değişiklik sıradaki ${YdsTab.mode === 'gun' ? 'günden' : 'duraktan'} başlar.` : ''}</p>`
+        : `<div class="hs-row"><label for="ys-kolaysiz">Çok kolay kelimeler sorulmasın<small>Kapalıyken çalışma sıranız olduğu gibi kalır</small></label><input type="checkbox" role="switch" class="hs-switch" id="ys-kolaysiz"></div>`}
       <button type="button" class="hs-item" data-do="olc"><span class="hs-t"><b>Sorularla ölçmek istiyorum</b></span>${CHEV}</button>`, foot: this.main('duzey', 'Kaydet') });
   }
   sinav() {
@@ -1051,19 +1108,28 @@ class YdsSetupPage extends YolPage {
       <p class="soluk">${STOPS.some(x => x[0] === now) ? '' : `Şu an ${now} kelime. `}Bir durağı bir günde bitirmek zorunda değilsiniz.${YdsTab.dayStats(YdsTab.cur).begun ? ' Yeni sayı sıradaki duraktan başlar.' : ''}</p>`, foot: this.main('boy', 'Kaydet') });
   }
 
-  // Yeni üye düzeyini susamurunun sayfasında seçer. Düzen seçimle birlikte yazılır: yarıda kapanırsa sonraki açılışta yeniden sorulur
+  // Yeni üye düzeyini susamurunun sayfasında seçer. Sınava hazırlanan sonra sınavını seçer; düzen en sonda yazılır: yarıda kapanırsa sonraki açılışta yeniden sorulur
   welcome() {
+    const gun = this.mode === 'gun';
     closeGame();
-    Welcome.begin(Store.uid, { onPick: () => YdsTab.choose('durak', { size: 50 }), onBack: () => YdsTab.page('yds-giris', { step: 'soru' }) });
+    Welcome.begin(Store.uid, {
+      onPick: (level) => { YdsTab.setEasy(level); if (!gun) YdsTab.choose('durak', { size: 50 }); },
+      onBack: () => YdsTab.page('yds-giris', { step: 'soru' }),
+      onDone: gun ? () => YdsTab.page('yds-giris', { step: 'sinav' }) : null
+    });
   }
   done(text) { closeGame(); if (text) showToast(text, 'success'); HomeScreen.render(); }
   act(a, b) {
     const id = b.dataset.id;
     if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.pickLevel = Number(id); this.mark(id); }
-    else if (a === 'soru') { if (this.mode === 'gun') this.go('sinav'); else if (this.fresh) this.welcome(); else { YdsTab.choose('durak'); this.done(); } }
+    else if (a === 'soru') { if (this.fresh) this.welcome(); else if (this.mode === 'gun') this.go('sinav'); else { YdsTab.choose('durak'); this.done(); } }
     else if (a === 'duzey') {
       if (!this.pickLevel) { closeGame(); return; }
-      if (this.pickLevel !== YdsTab.level) { Welcome.setLevel(Store.uid, this.pickLevel); Store.set('s:seviye', { lv: this.pickLevel, of: this.pickLevel }); Store.push(); this.done('Seviyeniz kaydedildi.'); } else this.done();
+      const on = !!YdsTab.easy.length || !!$('ys-kolaysiz')?.checked;
+      if (this.pickLevel === YdsTab.level && on === !!YdsTab.easy.length) { this.done(); return; }
+      Welcome.setLevel(Store.uid, this.pickLevel);
+      if (on) YdsTab.setEasy(this.pickLevel);
+      this.done('Düzeyiniz kaydedildi.');
     }
     else if (a === 'olc') { closeGame(); launchGame('level-test'); }
     else if (a === 'more') { this.more = true; this.sinav(); }
@@ -1082,24 +1148,31 @@ class YdsSetupPage extends YolPage {
   }
 }
 
-// Bölüm tamamlandı: ne kadarı zaten biliniyordu, ne kadarı yeni; durakta tempo önerisi; beşinci durakta liman
+// Gün / durak tamamlandı: ne kadarı zaten biliniyordu, ne kadarı yeni; durakta tempo önerisi. On günlük bölüm de bittiyse yerine bölüm sonu gelir (bir kez).
 class YdsDonePage extends YolPage {
   open({ no }) {
     const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
     this.next = next;
-    const every = HARBOUR[T.mode], port = no % every === 0 ? T.harbourAt(no / every) : null, line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`;
-    this.port = port && port.whole && T.learnedIn(port).length >= 20 ? port : null;
+    const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
+    if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line);
     // Öneri yalnızca kendi hızında çalışana: çok kaçırdıysa küçülür, neredeyse hiç kaçırmadıysa büyür. Karar kullanıcınındır.
-    const share = words.length ? bad / words.length : 0, to = T.mode !== 'durak' || at < 0 || !next || this.port ? 0 : share >= .35 && at > 0 ? PACE[at - 1] : share <= .08 && o.learned >= 20 && at < PACE.length - 1 ? PACE[at + 1] : 0;
+    const share = words.length ? bad / words.length : 0, to = T.mode !== 'durak' || at < 0 || !next ? 0 : share >= .35 && at > 0 ? PACE[at - 1] : share <= .08 && o.learned >= 20 && at < PACE.length - 1 ? PACE[at + 1] : 0;
     this.to = to;
     const body = to && to < size ? line(words.length - bad, 'kelime aklınızda kaldı') + line(bad, 'kelime tekrar istiyor') : (o.known ? line(o.known, 'kelimeyi zaten biliyordunuz') : '') + (o.learned ? line(o.learned, 'yeni kelime öğrendiniz') : '');
-    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${no}. ${W.ad}<br>tamamlandı`, body: `${body}${to ? `<h2>Sıradaki durak ${to} kelime olsun mu?</h2><p class="soluk">${to < size ? 'Tekrara daha çok yer kalır.' : 'Çok az kelime kaçırdınız, biraz daha hızlı gidebilirsiniz.'}</p>` : `<p class="soluk">${this.port ? `${this.port.from}. - ${this.port.to}. ${W.ad} bitti. İsterseniz limanda toparlanın.` : `Öğrendikleriniz yarından başlayarak yeniden sorulacak.`}</p>`}`,
-      foot: to ? this.main('resize', `${to} kelimeyle devam et`) + this.link('next', `${size} kalsın`) : (this.port ? this.main('port', `${this.port.k}. limana uğra`) : next ? this.main('next', `${next}. ${W.e} geç`) : this.main('home', 'Ana Menü')) + (next && !this.port ? this.link('home', 'Ana Menü') : this.port && next ? this.link('next', `${next}. ${W.e} geç`) : '') });
+    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${no}. ${W.ad}<br>tamamlandı`, body: `${body}${to ? `<h2>Sıradaki durak ${to} kelime olsun mu?</h2><p class="soluk">${to < size ? 'Tekrara daha çok yer kalır.' : 'Çok az kelime kaçırdınız, biraz daha hızlı gidebilirsiniz.'}</p>` : '<p class="soluk">Öğrendikleriniz yarından başlayarak yeniden sorulacak.</p>'}`,
+      foot: to ? this.main('resize', `${to} kelimeyle devam et`) + this.link('next', `${size} kalsın`) : (next ? this.main('next', `${next}. ${W.e} geç`) + this.link('home', 'Ana Menü') : this.main('home', 'Ana Menü')) });
+  }
+  chapterEnd(c, days, line) {
+    const T = YdsTab, sum = (f) => days.reduce((n, d) => n + d[f], 0), next = this.next ? T.chapter(this.next) : null, on = next && next.k !== c.k, port = c.to === c.k * CHAPTER && T.harbour();
+    Store.set('s:bolumsonu:' + c.k, 1);
+    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
+      <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>`,
+      foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
   act(a) {
     if (a === 'resize') { YdsTab.resize(this.to); if (this.next) YdsTab.go2(this.next); Store.push(); closeGame(); }
     else if (a === 'next') { YdsTab.go2(this.next); closeGame(); }
-    else if (a === 'port') { this.destroy(); currentGameInstance = new YdsHarbourPage(); currentGameInstance.init({ k: this.port.k }); }
+    else if (a === 'lower') { const lv = YdsTab.level - 1; Welcome.setLevel(Store.uid, lv); YdsTab.go2(this.next); YdsTab.setEasy(lv); closeGame(); showToast('Düzeyinizi bir basamak düşürdük. Daha kolay kelimeler de gelecek.', 'success'); }
     else { if (this.next) YdsTab.go2(this.next); HomeScreen.go('bugun'); closeGame(); }
   }
 }
@@ -1109,8 +1182,8 @@ class YdsHarbourPage extends YolPage {
   open({ k }) {
     const T = YdsTab, h = this.h = T.harbourAt(k), W = T.W, pool = this.pool = T.learnedIn(h), s = T.harbourState === h.id ? T.harbourStep : 0;
     this.words = T.weakest(pool, 30);
-    const li = (icon, t, ok) => `<li>${svg(ICON[ok ? 'ok' : icon])}<span>${t}</span></li>`, many = T.mode === 'gun' ? 'Yedi' : 'Beş';
-    this.show({ art: Art.harbour(), cls: 'buyuk', title: `${k}. liman`, over: `${h.from}. - ${h.to}. ${W.ad}`, body: `<h2>Yeni kelime yok, toparlanma var</h2><ul class="ys-madde">${li('repeat', `${many} ${W.de} en çok zorlandığınız ${this.words.length} kelime`, s > 0)}${li('form', `${many} ${W.in} kelimelerinden 20 soruluk deneme`)}</ul>`,
+    const li = (icon, t, ok) => `<li>${svg(ICON[ok ? 'ok' : icon])}<span>${t}</span></li>`;
+    this.show({ art: Art.harbour(), cls: 'buyuk', title: `${k}. liman`, over: `${h.from}. - ${h.to}. ${W.ad}`, body: `<h2>Yeni kelime yok, toparlanma var</h2><ul class="ys-madde">${li('repeat', `Bu bölümde en çok zorlandığınız ${this.words.length} kelime`, s > 0)}${li('form', 'Bu bölümün kelimelerinden 20 soruluk deneme')}</ul>`,
       foot: (s ? this.main('exam', 'Denemeye başla') : this.main('words', `${this.words.length} kelimeye başla`)) + this.link('skip', s ? 'Denemeyi çözmeden bitir' : 'Limana uğramadan devam et') });
   }
   act(a) {
@@ -1119,6 +1192,55 @@ class YdsHarbourPage extends YolPage {
     else if (a === 'exam') { Store.set('s:liman:' + h.id, 1); closeGame(); setTimeout(() => T.open('yds-deneme', this.pool, { no: h.to, id: 'liman-' + h.id, title: `${h.k}. liman`, pool: this.pool, text: null }, true), 0); }
     else { Store.set('s:liman:' + h.id, 1); Store.push(); closeGame(); }
   }
+}
+
+// Kolay kelimeler: düzeye göre çok kolay olduğu için sorulmayanlar. Emin olunmayan çalışmaya eklenir. Toplam sayı yazılmaz.
+class YdsEasyPage extends YolPage {
+  open() {
+    this.words = YdsTab.easyWords();
+    this.show({ title: 'Kolay kelimeler', cls: 'uzun', body: `<p class="soluk">Düzeyinize göre çok kolay oldukları için sorulmuyorlar. Emin olmadığınızı çalışmanıza ekleyin.</p>
+      <input type="search" class="ys-ara" id="ys-ara" placeholder="Kelime ara" aria-label="Kolay kelimelerde ara" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+      <div id="ys-kolay"></div>`, foot: this.main('look', 'Kartlarla göz at') });
+    const box = $('ys-kolay'), page = this.root.querySelector('.ys-kay');
+    if (!box) return;
+    $('ys-ara').addEventListener('input', () => this.draw());
+    page.addEventListener('scroll', () => { if (page.scrollTop + page.clientHeight > page.scrollHeight - 600) this.more(); }, { passive: true });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-word]'), w = b && YdsTab.byKey.get(b.dataset.word);
+      if (!w) return;
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      YdsTab.addEasy(w, on);
+      b.setAttribute('aria-pressed', on); b.textContent = on ? 'Eklendi' : 'Ekle';
+      b.setAttribute('aria-label', `${w.en}: ${b.textContent}`);
+    });
+    this.draw();
+  }
+  draw() {
+    const q = $('ys-ara').value.trim(), en = q.toLowerCase(), tr = q.toLocaleLowerCase('tr');
+    // Tam karşılığı olan önce, sonra o harflerle başlayanlar; sözcüğün ortasındaki harfler sayılmaz ("ev" yazınca "cevap" gelmez)
+    const rank = (w) => { const t = String(w.tr).toLocaleLowerCase('tr'); return w.en.toLowerCase() === en || meaningSet(w.tr).has(tr) ? 0 : w.en.toLowerCase().startsWith(en) ? 1 : t.split(/[^\p{L}]+/u).some(x => x.startsWith(tr)) || (q.includes(' ') && t.includes(tr)) ? 2 : 3; };
+    this.list = !q ? this.words : this.words.map(w => [rank(w), w]).filter(x => x[0] < 3).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    this.at = 0;
+    $('ys-kolay').innerHTML = this.list.length ? '' : '<p class="soluk">Bu yazışla kolay kelime yok.</p>';
+    this.more();
+  }
+  more() {
+    const part = this.list.slice(this.at, this.at + 40);
+    if (!part.length) return;
+    this.at += part.length;
+    $('ys-kolay').insertAdjacentHTML('beforeend', part.map(w => { const on = !!YdsTab.extra(w), t = on ? 'Eklendi' : 'Ekle';
+      return `<div class="ys-kolay"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div><button type="button" data-tap-free data-word="${escapeHtml(WordProgress.key(w))}" aria-pressed="${on}" aria-label="${escapeHtml(w.en)}: ${t}">${t}</button></div>`; }).join(''));
+  }
+  // Yirmişer yirmişer gezilir; bakmak hiçbir şey kaydetmez
+  act(a) {
+    const T = YdsTab, list = this.words.filter(w => !T.extra(w));
+    if (a !== 'look' || !list.length) return;
+    const from = T.easyAt >= list.length ? 0 : T.easyAt || 0, words = list.slice(from, from + 20);
+    T.easyAt = from + words.length;
+    closeGame();
+    setTimeout(() => launchGame('yds-kart', { words, look: true, scope: T.scope(words, true) }), 0);
+  }
+  destroy() { Store.push(); }
 }
 
 class YdsHowPage extends YolPage {
@@ -1131,68 +1253,14 @@ class YdsHowPage extends YolPage {
 }
 
 // ---------------------------------------------------------------------------------------------- Oyunlar
-// Bilindiği düşünülen kelime: kart yerine tek soru. Bilen öğrenmiş sayılır ve 7 gün sonra bir kez daha sorulur; bilemeyenin kartı gelir.
-class YdsAskGame extends MqScreen {
-  init(opts) {
-    this.cls = 'lt';
-    this.words = opts.words.slice(); this.no = opts.no; this.i = 0; this.right = 0;
-    this.keyHandler = (e) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const i = '12345'.indexOf(e.key);
-      if (e.key === 'Enter' && this.over) $('yds-next')?.click(); else if (e.key.length === 1 && i >= 0) this.answer(i === 4 ? -1 : i); else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', this.keyHandler);
-    this.ask();
-  }
-  ask() {
-    const w = this.words[this.i], n = this.words.length;
-    this.locked = false;
-    this.options = shuffleArray([{ text: askTr(w), ok: true, word: w }, ...pickDistractorWords(YdsTab.all, w, 3, 'tr').map(d => ({ text: askTr(d), ok: false, word: d }))]);
-    if (!this.frame(2, `<div class="mq-up"><div class="mq-top">${this.exitHtml()}<div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${this.i / n})"></i></div><span class="mq-no">${this.i + 1}/${n}</span></div>
-        <div class="mq-word"><h1 lang="en">${escapeHtml(w.en)}</h1><div class="mq-ask"><span>Anlamı hangisi?</span></div></div></div>
-      <div class="mq-opts" id="ys-opts">${this.options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em aria-hidden="true">${i + 1}</em><span>${trHtml(o.text)}</span></button>`).join('')}</div>
-      <button type="button" class="lt-idk" id="ys-idk">Bilmiyorum</button>`)) return;
-    this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
-    this.on('ys-idk', () => this.answer(-1));
-    this.fit();
-  }
-  answer(i) {
-    const o = i < 0 ? null : this.options[i], w = this.words[this.i];
-    if (this.locked || this.over || (i >= 0 && !o)) return;
-    this.locked = true;
-    const ok = !!(o && o.ok), item = 's:yok:' + YdsTab.id(this.no), [n, r] = Store.get(item) || [0, 0];
-    if (this.no !== YdsTab.cur) YdsTab.go2(this.no);
-    Store.set(item, [n + 1, r + (ok ? 1 : 0)]);
-    YdsTab.decide(w, ok ? 'k' : 'l');
-    YdsTab.count('e');
-    if (ok) this.right++;
-    this._mark('ys-opts', this.options, i);
-    $('ys-idk').disabled = true;
-    this.say(ok ? 'Doğru' : `${w.en}: ${w.tr}`);
-    this.timer = setTimeout(() => { if (++this.i < this.words.length) this.ask(); else this.end(); }, ok ? 600 : 1200);
-  }
-  end() {
-    this.over = true;
-    Store.push();
-    const q = YdsTab.portion(this.no), n = q.fresh.length;
-    if (!n && !q.ready.length) { closeGame(); return; }
-    this.frame(2, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Kısa yoklama bitti</h1></div></div>
-      <div class="mq-page"><p class="ys-iki"><b>${this.right}</b><span>kelimeyi zaten biliyordunuz</span></p><p class="ys-iki"><b>${n + q.ready.length}</b><span>kelime öğreneceksiniz</span></p></div>
-      <button type="button" class="mq-main" id="yds-next">${n ? `${n} karta bak` : 'Devam et'}</button>`);
-    this.on('yds-next', () => YdsTab.go(this.no));
-  }
-  destroy() { this.over = true; clearTimeout(this.timer); window.removeEventListener('keydown', this.keyHandler); Store.push(); }
-}
-
 // Öğrenme kartları: Kelime Kartları'nın kendisi; ayar ekranı atlanır, bitince YDS ekranında oyun seçilir
 class YdsCardsGame extends FlashcardsGame {
   constructor(words, opts) { super(words || [], opts || { skipSetup: true }); this.skipSetup = true; }
-  init(opts) { if (opts && opts.words) { this.sourceWords = opts.words.slice(); this.game = opts.game || 0; } super.init(); }
+  init(opts) { if (opts && opts.words) { this.sourceWords = opts.words.slice(); this.game = opts.game || 0; this.look = !!opts.look; } super.init(); }
   pickDir(w) { return w && WordProgress.stageOf(w) < 1 ? 'en-tr' : super.pickDir(w); }           // ilk tanışma her zaman İngilizceden
   restart(words, opts) {
     if (!words && opts && !opts.skipSetup) return this.renderSetup();   // sondaki "Ayarlar": yalnızca yön ve ses
-    const game = this.game; this.destroy(); currentGameInstance = new YdsCardsGame(words || this.sourceWords); currentGameInstance.game = game; currentGameInstance.init();
+    const { game, look } = this; this.destroy(); currentGameInstance = new YdsCardsGame(words || this.sourceWords); Object.assign(currentGameInstance, { game, look }); currentGameInstance.init();
   }
   renderComplete() {
     super.renderComplete();
@@ -1200,6 +1268,11 @@ class YdsCardsGame extends FlashcardsGame {
     const foot = document.querySelector('#wk .ls-foot');
     if (!foot) return;
     [...document.querySelectorAll('#wk .wk-end .wk-note')].filter(e => /^(Bakılmayan|Bütün kelimeler)/.test(e.textContent)).forEach(e => e.remove());   // tur sayacı bu destede tutulmaz
+    if (this.look) {
+      foot.insertAdjacentHTML('beforeend', '<button type="button" class="wk-main" id="yds-next">Kolay kelimelere dön</button>');
+      $('yds-next').addEventListener('click', () => { closeGame(); setTimeout(() => YdsTab.page('yds-kolay'), 0); });
+      return;
+    }
     const rest = this.sourceWords.filter(w => YdsTab.state(w) === 'l' || YdsTab.isFree(w)), skipped = rest.filter(w => WordProgress.stageOf(w) < 1).length;
     if (skipped) document.querySelector('#wk .wk-end p')?.insertAdjacentHTML('afterend', `<p class="wk-note" id="yds-skip">Çevirmediğiniz ${skipped} kelimenin kartı yeniden gelecek.</p>`);
     foot.insertAdjacentHTML('beforeend', `<button type="button" class="wk-main" id="yds-next">${skipped ? 'Devam et' : this.game ? 'Şıklarla tamamla' : 'Bitir'}</button>`);
@@ -1670,8 +1743,8 @@ class YdsQuizGame extends MqScreen {
   }
   destroy() { this.gone = true; this.asking = false; clearTimeout(this.timer); window.removeEventListener('keydown', this.keyHandler); if (window.speechSynthesis) window.speechSynthesis.cancel(); }
 }
-Object.assign(GAMES, { 'yds-quiz': YdsQuizGame, 'yds-paragraf': YdsTextGame, 'yds-deneme': YdsExamGame, 'yds-sor': YdsAskGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame,
-  'yds-giris': YdsSetupPage, 'yds-bitti': YdsDonePage, 'yds-liman': YdsHarbourPage, 'yds-nasil': YdsHowPage, 'yds-inatci': StubbornReviewGame });
+Object.assign(GAMES, { 'yds-quiz': YdsQuizGame, 'yds-paragraf': YdsTextGame, 'yds-deneme': YdsExamGame, 'yds-kart': YdsCardsGame, 'yds-tekrar': YdsReviewGame,
+  'yds-giris': YdsSetupPage, 'yds-bitti': YdsDonePage, 'yds-liman': YdsHarbourPage, 'yds-nasil': YdsHowPage, 'yds-kolay': YdsEasyPage, 'yds-inatci': StubbornReviewGame });
 
 // ---------------------------------------------------------------------------------------------- Uygulamaya bağlanma
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('Atölye:', e); } };   // sekmedeki bir hata uygulamayı durdurmasın
