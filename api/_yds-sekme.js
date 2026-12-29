@@ -38,6 +38,10 @@ async function get(req, res, pool, userId) {
   return res.status(200).json({ success: true, items: r.rows.map(x => [x.item, x.value, Number(x.at)]), since: now - 60000, list: await listVersion(pool) });
 }
 
+// En iyi sonuç (Quiz, Deneme, Paragraf) ve açılan kilit: yenisi değil büyüğü kalır; geride kalmış cihaz ezemez. Kilitte 1 = hepsi açık. İstemcide: topOf
+const top = (t) => `(CASE WHEN ${t}.item !~ '^s:(quiz|den|par|kilit):' OR jsonb_typeof(${t}.value) <> 'number' THEN -1
+  WHEN ${t}.item LIKE 's:kilit:%' AND ${t}.value = '1'::jsonb THEN 100 ELSE (${t}.value #>> '{}')::numeric END)`;
+
 // POST /api/words { action: 'yds', items: [[item, value, at], …] }
 async function save(res, pool, userId, body) {
   await tables(pool);
@@ -54,7 +58,9 @@ async function save(res, pool, userId, body) {
     if (n > 30000) return res.status(400).json({ success: false, error: 'Kayıt sınırına ulaşıldı.' });
     await pool.query(`INSERT INTO yds_state (user_id, item, value, at, saved)
       SELECT $1, x.item, x.value, x.at, $3 FROM jsonb_to_recordset($2::jsonb) AS x(item text, value jsonb, at bigint)
-      ON CONFLICT (user_id, item) DO UPDATE SET value = EXCLUDED.value, at = EXCLUDED.at, saved = EXCLUDED.saved WHERE yds_state.at <= EXCLUDED.at`,
+      ON CONFLICT (user_id, item) DO UPDATE SET value = CASE WHEN ${top('yds_state')} > ${top('EXCLUDED')} THEN yds_state.value ELSE EXCLUDED.value END,
+        at = GREATEST(yds_state.at, EXCLUDED.at), saved = EXCLUDED.saved
+      WHERE CASE WHEN ${top('yds_state')} >= 0 AND ${top('EXCLUDED')} >= 0 THEN TRUE ELSE yds_state.at <= EXCLUDED.at END`,
     [userId, JSON.stringify(list.map(([item, value, at]) => ({ item, value, at }))), now]);
   }
   return res.status(200).json({ success: true, saved: list.length });

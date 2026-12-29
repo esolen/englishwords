@@ -21,6 +21,10 @@ liste[0].syn=[liste[1].en]; liste[0].ant=[liste[2].en,'',7];
   await post('words',{action:'yds',items:[['w:aaa','l',1000]]},t1);
   const oz=x=>x.filter(i=>i[0]!=='s:duzen');   // deneme sunucusu düzeni ekler
   let r=await get('words?yds=1',t1); ok(oz(r[1].items).length===2&&r[1].items.find(x=>x[0]==='w:aaa')[1]==='k','eski tarihli yazma yenisini ezmez, bozuk kayıt atlanır',r);
+  // En iyi sonuç ve kilit: geride kalmış cihaz ezemez, büyüğü kalır (t2 ile; sonra silinmez, aşağıda sayılır)
+  { const t9=(await post('auth/register',{username:'ikicihaz',password:'Kayip2026x',email:'ic@x.com'}))[1].token, yaz=(...i)=>post('words',{action:'yds',items:i},t9), al=async()=>Object.fromEntries((await get('words?yds=1',t9))[1].items.map(x=>[x[0],x[1]]));
+    await yaz(['s:quiz:9',10,1000],['s:kilit:9',1,1000],['s:gun',4,3000]); await yaz(['s:quiz:9',3,2000],['s:kilit:9',20,2000],['s:gun',2,2000]); let o=await al(); const a=[o['s:quiz:9'],o['s:kilit:9'],o['s:gun']]; await yaz(['s:quiz:9',12,500]); o=await al();
+    ok(a.join()==='10,1,4'&&o['s:quiz:9']===12,'iki cihaz: en iyi sonucun ve kilidin büyüğü kalır, ötekilerde yenisi',[a,o]); }
   ok((await get('words?yds=1',t2))[1].items.filter(i=>i[0]!=='s:duzen').length===0,'başkasının kararı görünmez');
 
   // ---------- istemci

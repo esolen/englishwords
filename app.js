@@ -3315,9 +3315,13 @@ function meaningSet(tr) {
 }
 // Soru ve şık seçerken: "-den önce" ile "önce" aynı anlam sayılır (ikisi birden şık olursa iki doğru cevap doğar).
 // Panelin tekrar ayıklaması bunu KULLANMAZ: orada anlamlar birebir karşılaştırılır.
+const quizSets = new Map();   // her şıklı soruda bütün liste taranır: ayrıştırma bir kez yapılsın. Dönen küme DEĞİŞTİRİLMEZ
 function quizMeanings(tr) {
+  const kept = quizSets.get(tr);
+  if (kept) return kept;
   const out = meaningSet(tr);
   [...out].forEach(m => { const x = m.replace(/^(?:-\S+\s+|\.\.\.\s*)+/, ''); if (x) out.add(x); });
+  quizSets.set(tr, out);
   return out;
 }
 function meaningsOverlap(a, b) {
@@ -3451,7 +3455,7 @@ function buildSynonymQuestion(word, count = 4) {
   const correctWord = byEn.get(normEn(correct)) || null;
   const banned = new Set([normEn(word.en), ...syns.map(normEn),
     ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
-  const avoid = quizMeanings(word.tr);
+  const avoid = new Set(quizMeanings(word.tr));
   if (correctWord) quizMeanings(correctWord.tr).forEach(m => avoid.add(m));
   // Şıklar aynı "biçimde" olsun (tek kelime / kalıp / parantezli) ki biçim cevabı ele vermesin
   const shape = (t) => (/\s/.test(t.trim()) ? 'm' : 's') + (/[()\/]/.test(t) ? 'p' : '');
@@ -7898,6 +7902,8 @@ GAMES['difficult-words'] = DifficultWordsGame;
 // AUTH & NEON VERİTABANI SERVİSİ (ZORUNLU GİRİŞ VE ROUTE GUARD)
 // ============================================================================
 const AuthStore = {
+  // Oturumu cihaza yazar. Depolama dolu ya da kapalıysa oturum yalnızca açık sayfada kalır; giriş yarıda kesilmez
+  keep() { try { localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user)); } catch (e) { /* yoksay */ } },
   USER_STORAGE_KEY: 'wordplay_user_session_v1',
   user: null,
 
@@ -8050,7 +8056,7 @@ const AuthStore = {
           close();
           WordProgress.reset();
           this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
-          localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+          AuthStore.keep();
           showToast('Şifreniz yenilendi, hoş geldiniz!', 'success');
           this.showApp();
           await this.fetchUserWords();
@@ -8226,7 +8232,7 @@ const AuthStore = {
         try { data = await resp.json(); } catch (err) { data = null; }
         if (data && data.success && data.token) {
           AuthStore.user.token = data.token;
-          localStorage.setItem(AuthStore.USER_STORAGE_KEY, JSON.stringify(AuthStore.user));
+          AuthStore.keep();
           close();
           showToast('Şifreniz güncellendi. Diğer cihazlardaki oturumlar kapatıldı.', 'success');
         } else {
@@ -8318,7 +8324,7 @@ const AuthStore = {
       const data = await resp.json().catch(() => null);
       if (!data || !data.success || !this.user) return;
       this.user.is_admin = !!data.is_admin;
-      localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+      AuthStore.keep();
       this.updateAdminButtons();
     } catch (e) { /* çevrimdışı: kayıtlı değer kalır */ }
   },
@@ -8452,7 +8458,7 @@ const AuthStore = {
 
           if (data && data.success && data.user && data.token) {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
-            localStorage.setItem(this.USER_STORAGE_KEY, JSON.stringify(this.user));
+            AuthStore.keep();
             if (eye && field('gate-password').type === 'text') eye.click();     // sonraki girişte şifre açık kalmasın
             Welcome.mailed = isRegisterMode && !!data.email_sent;     // karşılama bunu kendi sayfasında yazar
             this.showApp();

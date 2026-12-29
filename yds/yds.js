@@ -38,6 +38,9 @@ const addDays = (day, n) => { const [y, m, d] = day.split('-').map(Number); retu
 const between = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
 // ---------------------------------------------------------------------------------------------- Kayıt ve eşitleme
+// En iyi sonuçlar ve açılan kilitler: iki cihazda yazılanın yenisi değil büyüğü kalır (kilitte 1 = hepsi açık). Sunucuda da aynıdır.
+const topOf = (item, v) => (!/^s:(quiz|den|par|kilit):/.test(item) || typeof v !== 'number' ? -1 : item.startsWith('s:kilit:') && v === 1 ? 100 : v);
+
 const Store = {
   uid: null, items: {}, dirty: {}, since: 0, pulled: false, timer: null, busy: false, pullAt: 0,
   get key() { return 'yds_v1_' + this.uid; },
@@ -45,8 +48,9 @@ const Store = {
     this.uid = uid;
     const o = uid ? LocalQueue.read(this.key) : {}, obj = (x) => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
     this.items = obj(o.items); this.dirty = obj(o.dirty); this.since = Number(o.since) || 0; this.pulled = !!o.pulled;
-    this.pullAt = 0;
+    this.pullAt = 0; this.fresh = '';
   },
+  fresh: '',                       // hesaptaki kayıtların bu cihaza en son alındığı gün: kendiliğinden yazılanlar (replan) ondan önce yazılmaz
   write() {
     // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır)
     const o = this.uid ? LocalQueue.read(this.key) : {};
@@ -89,7 +93,13 @@ const Store = {
     try { const r = await apiFetch(`/api/words?yds=1&since=${this.since}`); j = r.ok ? await r.json() : null; } catch (e) { /* bağlantı yok */ }
     if (this.uid !== uid) return null;
     if (!j || !j.success || !Array.isArray(j.items)) { this.again(); return null; }
-    j.items.forEach(([n, v, at]) => { const mine = this.items[n]; if (!mine || at > mine.at) { this.items[n] = { v, at }; delete this.dirty[n]; } });
+    j.items.forEach(([n, v, at]) => {
+      const mine = this.items[n], a = topOf(n, v), b = mine ? topOf(n, mine.v) : -1;
+      if (mine && a >= 0 && b >= 0 && a !== b) {
+        if (a > b) { this.items[n] = { v, at: Math.max(at, mine.at) }; delete this.dirty[n]; } else { mine.at = Math.max(at, mine.at); this.dirty[n] = 1; }
+      } else if (!mine || at > mine.at) { this.items[n] = { v, at }; delete this.dirty[n]; }
+    });
+    this.fresh = YdsTab.today();
     this.since = j.since; this.pulled = true; YdsTab.cutBy = null;
     this.write();
     if (Object.keys(this.dirty).length) this.push();
@@ -387,7 +397,7 @@ const YdsTab = {
   // Çalışılamayan gün suçlanmaz: kalan kelimeler kalan günlere yeniden bölünür (günde bir kez; sayıyı kendisi seçende dokunulmaz)
   replan() {
     const p = this.plan0, x = Exams.target(), today = this.today();
-    if (this.mode !== 'gun' || !p.auto || p.at === today || !x || !this.words.length) return;
+    if (Store.fresh !== today || this.mode !== 'gun' || !p.auto || p.at === today || !x || !this.words.length) return;
     const c = this.calc(x.sinav);
     const late = c.days > 0 && c.short, moved = c.days && c.rest && (c.per > this.packSize || this.packSize - c.per >= 10);
     Store.set('s:plan', { ...p, at: today, late });
@@ -1887,8 +1897,15 @@ AdminPanel.renderLibrary = async function () {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) Store.push(true);
-  else if (Store.uid) { if (Date.now() - Store.pullAt > 10 * 60000 && !currentGameInstance) YdsTab.refresh(); else HomeScreen.render(); }
+  else if (Store.uid && !lookAgain()) HomeScreen.render();
 });
+// Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir
+function lookAgain() {
+  if (!Store.uid || currentGameInstance || YdsTab.asking || Date.now() - Store.pullAt < 60000) return false;
+  YdsTab.refresh();
+  return true;
+}
+window.addEventListener('focus', () => { if (!document.hidden) lookAgain(); });
 window.addEventListener('online', () => Store.push());
 
 window.YdsTab = YdsTab;
