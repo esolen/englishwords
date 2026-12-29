@@ -2197,13 +2197,14 @@ const BackButton = {
   popped() {
     if (this.own) {
       this.own = false;
-      if (currentGameInstance) this.opened();   // kapanır kapanmaz yeni oyun açıldıysa kaydı yeniden koy
+      if (currentGameInstance || Welcome.open) this.opened();   // kapanır kapanmaz yeni oyun açıldıysa kaydı yeniden koy
       else if (HomeScreen.page !== 'bugun' && !(history.state && history.state.sayfa)) history.pushState({ sayfa: HomeScreen.page }, '');
       if (Sheet.anyOpen()) this.sheetOpened();   // kapanır kapanmaz yeni pencere açıldıysa
     } else if (Sheet.anyOpen()) {   // geri tuşu: sözlükte önce önceki kelimeye döner; sonra yalnızca pencere kapanır, arkadaki bölüm değişmez
       const st = history.state;
       if (!(st && st.pencere && Dictionary.back(st.derin || 0))) Sheet.closeAll();
     }
+    else if (Welcome.open && !this.armed()) { Welcome.back(); if (Welcome.open) this.opened(); }   // karşılamadaki "Geri" ile aynı
     else if (currentGameInstance && !this.armed()) {
       const g = currentGameInstance;
       if (!(g.onBack && g.onBack())) closeGame();   // oyun geri tuşunu kendi karşıladıysa (Mini Deneme'nin onayı) açık kalır
@@ -7811,13 +7812,15 @@ const Welcome = {
     window.addEventListener('keydown', this.keyHandler);
     document.body.classList.add('in-welcome');
     this.el.hidden = false;
+    BackButton.opened();
     this.choose();
   },
 
   close() {
     if (!this.open) return;
     window.removeEventListener('keydown', this.keyHandler);
-    this.uid = this.onPick = this.onBack = this.onDone = null;
+    this.uid = this.onPick = this.onBack = this.onDone = this.back = null;
+    BackButton.closed();
     document.body.classList.remove('in-welcome');
     this.el.hidden = true;
     this.el.innerHTML = '';
@@ -7839,6 +7842,7 @@ const Welcome = {
         ${body}
       </div>`;
     this.drawn = Date.now();
+    this.back = back;
     this._on('wl-back', back);
     this.el.scrollTop = 0;
     if (!document.querySelector('.modal-backdrop:not(.hidden), dialog[open]')) this.el.querySelector('h1').focus({ preventScroll: true });
@@ -8416,7 +8420,8 @@ const AuthStore = {
         if (submitBtn) submitBtn.disabled = true;
         try {
           const endpoint = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
-          const resp = await fetch(endpoint, {
+          const id = isRegisterMode ? username + '\n' + password : '';
+          let resp = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(isRegisterMode
@@ -8426,6 +8431,13 @@ const AuthStore = {
 
           let data = null;
           try { data = await resp.json(); } catch (parseErr) { data = null; }
+          // Yanıtı yolda kaybolan kayıt: hesap açılmış olabilir. Aynı bilgilerle yeniden deneyen "alınmış" görmez, hesabına girer
+          if (id && resp.status === 409 && this._lostSignup === id) {
+            resp = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+            const own = await resp.json().catch(() => null);
+            if (own && own.success) data = own;
+          }
+          this._lostSignup = id && resp.status >= 500 ? id : '';
 
           if (data && data.success && data.user && data.token) {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
@@ -8445,6 +8457,7 @@ const AuthStore = {
               `Sunucu şu an yanıt vermiyor (kod ${resp.status}). Lütfen birkaç saniye sonra tekrar deneyin.`);
           }
         } catch (err) {
+          this._lostSignup = isRegisterMode ? username + '\n' + password : '';
           this.showGateError('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
         } finally {
           if (submitBtn) submitBtn.disabled = false;

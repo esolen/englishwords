@@ -746,7 +746,7 @@ const YdsTab = {
     const box = $('yol');
     if (!box) return;
     if (AuthStore.wordState !== 'hazir') return this.paint(box, '', '');   // durum yazısı ekranın üstündedir (#words-state)
-    if (!this.ready) return this.paint(box, this.waitHtml('Kelimeler hazırlanıyor…', true), 'bekle');
+    if (!this.ready) return this.paint(box, this.waitHtml(this.list ? 'Kelimeler hazırlanıyor…' : 'Kelimeler ilk açılışta bir kez indiriliyor…', true), 'bekle');
     this.replan();
     const p = this.plan();
     if (!this.all.length || !WordStore.words.length) return this.paint(box, '', 'bos');
@@ -762,12 +762,12 @@ const YdsTab = {
     // Bölümün sonu; sınav yaklaşana kadar tarihi de burada yazar
     const tight = soon && gun && rest * 7 / Math.max(1, 7 - (this.plan0.off || []).length) > days;   // az günde çalışanda bölüm sınavdan sonra biter: iki sayı çelişmesin
     const end = tight ? '' : `<p class="yol-son">${gun ? (rest ? `Fenere ${rest} gün kaldı.` : 'Bölümün son günü.') : rest ? `Bölümün sonuna ${rest} durak kaldı.` : 'Bölümün son durağı.'}${x && !soon ? ` Sınavınız ${Exams.short(x.sinav)}'${Exams.on(x.sinav)}.` : ''}</p>`;
-    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() ? `<p class="yol-son">Planınız yenilendi: günde ${num(fresh[1])} kelime.</p>` : end;
+    const fresh = Store.get('s:yenisayi'), told = gun && fresh && fresh[0] === this.today() ? `<p class="yol-son">Planınız yenilendi: ${s.day.begun && this.packSize !== s.day.total ? 'sıradaki günden başlayarak ' : ''}günde ${num(fresh[1])} kelime.</p>` : end;
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     let body;
-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
+    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
     else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
     else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '')
@@ -786,7 +786,7 @@ const YdsTab = {
     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const change = link('drop', 'Sayıyı değiştir');
     let body = '';
-    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `Önce kısa bir hatırlama. ${this.after(s)}`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
+    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `${p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}. ${this.after(s)}`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
     else if (kind === 'tamam') { const next = this.nextDay(no); body = here ? go(next ? `${next}. ${W.e} geç` : 'Öğrendiklerimi hatırla') : go('Yeniden çalış'); }
     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi tazeleyin.') + go('Öğrendiklerimi hatırla');
     else if (kind === 'kart') body = text(`Bakacağınız ${num(q.fresh.length)} kart kaldı.`) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
@@ -811,7 +811,7 @@ const YdsTab = {
     const box = $('yds-page');
     if (!box || box.hidden) return;
     if (AuthStore.wordState !== 'hazir') return this.paint(box, '<h1 class="hs-big">Atölye</h1>', '');
-    if (!this.ready) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml('Kelimeler hazırlanıyor…', true)}`, '');
+    if (!this.ready) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml(this.list ? 'Kelimeler hazırlanıyor…' : 'Kelimeler ilk açılışta bir kez indiriliyor…', true)}`, '');
     this.replan();
     const p = this.plan();
     if (!this.all.length || !WordStore.words.length) return this.paint(box, `<h1 class="hs-big">Atölye</h1>${this.waitHtml('Kelimelere ulaşılamadı. Bağlantınız gelince burada görünecek.')}`, '');
@@ -932,7 +932,9 @@ const YdsTab = {
     const b = e.target.closest('[data-yds]');
     if (!b) return;
     const act = b.dataset.yds, again = () => HomeScreen.render(), day = Number(b.dataset.day) || 0;
-    if (act === 'home') { this.view = 0; this.go(this.cur); }
+    // İlk soruyu geri tuşuyla kapatan yeni üye çalışmaya başlarken soruyu yeniden görür; düzey seçimi atlanmaz
+    if (this.unanswered && ['home', 'go', 'game', 'lockgo', 'lockgame'].includes(act)) { const q = () => this.page('yds-giris', { step: 'soru' }); if ($('yds-sheet').open) this.leave(q); else q(); }
+    else if (act === 'home') { this.view = 0; this.go(this.cur); }
     else if (act === 'go') this.go();
     else if (act === 'grid') this.sheet('grid');
     else if (act === 'how') this.page('yds-nasil');
@@ -980,6 +982,7 @@ const YdsTab = {
   },
 
   // Çalışma düzeni bir kez sorulur: kelimeler ve hesabın kaydı geldikten sonra, Ana Menü açıkken. Cevapsız kapatılırsa sonraki açılışta yeniden sorulur.
+  get unanswered() { return this.asked && !Store.get('s:duzen') && !Store.get('s:gun') && !this.all.some(w => this.state(w)); },
   ask() {
     if (this.asked || !this.ready || !Store.pulled || Store.get('s:duzen') || !AuthStore.user || AuthStore.user.is_admin || AuthStore.wordState !== 'hazir' || AuthStore.degraded) return;
     if (HomeScreen.page !== 'bugun' || currentGameInstance || Welcome.open || document.querySelector('dialog[open], .modal-backdrop:not(.hidden)') || BackButton.own) return;

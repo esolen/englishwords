@@ -321,7 +321,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yanlış seçim pahalı değildir: yalnızca çok kolay kelimeler atlanır, bölüm sonunda "Zor geldi, düzeyimi düşüreyim" vardır, düzey Ben'den her zaman değişir.
 - Düzen (`s:duzen`) seçimle birlikte yazılır: seçmeden kapanırsa sonraki açılışta baştan sorulur; ayrı durum kaydı ve sunucuda yeni hesap sorgusu yoktur. En az 40 kelime ister; yönetici görmez.
 - Seviye `LessonQueue` ile gider (`Welcome.setLevel`; bağlantı yoksa bekler), kelime ilerlemesi yazılmaz. Sonradan: Ben → Seviyem (`YdsSetupPage.duzey`), orada "Sorularla ölçmek istiyorum" Seviyemi Bul'u açar.
-- Üslup: kibar "siz". Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz. `history`'ye dokunmaz.
+- Üslup: kibar "siz". Şıkka, sayfa açıldıktan 0,3 sn geçmeden dokunmak sayılmaz. Telefonun geri tuşu sayfadaki "Geri" ile aynıdır (`Welcome.back`, kayıt `BackButton`'dadır). İlk soruyu geri tuşuyla kapatan yeni üye, sarı düğmeye basınca soruyu yeniden görür (`unanswered`).
 - Karakter (kullanıcı seçti): kahverengi susamuru, sarı fular; **şapka, gözlük, kıyafet, bıyık EKLENMEZ**, kürk rengi değişmez. `karakter/*.svg` (selam, merak, kitap, sakin, kutla) `.claude/planlar/karakter/son.py` ile üretilir;
   **Yalnızca karşılamada ve İstatistik'in haftalık özetinde görünür** (kullanıcı kararı: sürekli çıkarsa yorar): karşılamada selam verir, düzey seçilince vedalaşır. Oyun, Ana Menü, Atölye, bildirim ya da boş ekrana EKLEMEYİN.
   SVG içinde yazı tipi kullanmayın (`<img>` içinde yüklenmez).
@@ -358,6 +358,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 30 kayıt (okul, yurt ve telefon hatları tek adresi paylaşır).
 - **E-postayla giriş:** `@` varsa doğrulanmış, sonra bekleyen adreslerde aranır; en çok 3 hesapta şifre denenir, yalnızca tutan açılır. Hatalar hem yazılana hem bulunan kullanıcı adlarına işlenir;
   kilitli hesap SESSİZCE atlanır, hata metni her durumda aynıdır (adresin hesabı olduğu belli edilmez). Giriş ekranı `.gate*` stilleridir, Tailwind'e bağlı değildir.
+- Yanıtı yolda kaybolan kayıt aynı bilgilerle yinelenirse "alınmış" yerine o hesaba girilir (`_lostSignup`).
 - Giriş/kayıt formunda tarayıcının uyarı baloncuğu KULLANILMAZ (`noValidate`; telefon diline göre İngilizce çıkıyor, düğmeyi örtüyordu): `fieldError` → `showGateError(metin, kutu)` ilk hatayı kutunun altında yazar. Kayıttan sonraki
   "doğrulama bağlantısı gönderdik" karşılamada bildirim değil, sayfa yazısıdır (`Welcome.mailed`). Test: `tests/oyunlar/ilk-gun.js`.
 - Çıkış ve şifre değiştirme `POST /api/auth/login` içinde `action: 'logout' | 'change_password'` ile işlenir.
