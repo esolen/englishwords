@@ -142,7 +142,9 @@ module.exports = async function handler(req, res) {
       if (!id || id.length > 254) return res.status(400).json({ success: false, error: 'E-posta adresinizi veya kullanıcı adınızı girin.' });
       if (!mail.mailConfigured()) return res.status(503).json({ success: false, error: 'E-posta ile şifre yenileme henüz ayarlanmadı (site yöneticisi SMTP ayarlarını eklemeli).' });
       const ip = auth.clientIp(req);
-      if (!await auth.reserveAttempt(pool, 'reset_ip', ip, 10, 60) || !await auth.reserveAttempt(pool, 'reset_id', id, 3, 60)) {
+      const ipSlot = await auth.reserveAttempt(pool, 'reset_ip', ip, 10, 60);
+      if (!ipSlot || !await auth.reserveAttempt(pool, 'reset_id', id, 3, 60)) {
+        await auth.releaseAttempt(pool, ipSlot);   // bir kişinin tekrarı bütün ağın hakkını bitirmesin
         return res.status(429).json({ success: false, error: 'Çok fazla istek. Lütfen bir saat sonra tekrar deneyin.' });
       }
       const users = (await pool.query(

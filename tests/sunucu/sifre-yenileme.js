@@ -120,6 +120,7 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await p.click('#gate-toggle-mode-btn'); e=await ekran(); ok(e.tasma<=0&&e.kural==='true,true,true'&&e.etiket==='Kullanıcı adı'&&!e.kucuk,'kayıt: kurallar hep görünür',e); await p.screenshot({path:require('path').join(__dirname,'../.cikti/kayit.png')}); await p.click('#gate-toggle-mode-btn');
   // istek sınırı
   let last; for(let i=0;i<4;i++){ [s,d]=await post('login',{action:'request_reset',identifier:'spam@x.com'}); last=s; } ok(last===429,'aynı adrese saatte 3 istekten fazlası engellenir');
+  for(let i=0;i<8;i++) await post('login',{action:'request_reset',identifier:'spam@x.com'}); [s,d]=await post('login',{action:'request_reset',identifier:'baska@x.com'}); ok(s===200,'bir kişinin tekrarı ağdaki başkasının şifre yenilemesini engellemez',[s,d]);
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
   await c.end(); await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

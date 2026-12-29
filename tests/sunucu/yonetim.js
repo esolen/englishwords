@@ -67,6 +67,7 @@ const adm=(b,t)=>post('admin',b,t);
   [s,d]=await post('auth/register',{username:'veli',password:'Veli12345x',email:'v@x.com'}); const V=d.token;
   r=await Promise.all([...Array(25)].map((_,i)=>post('auth/login',{username:'veli',password:'Yanlis123'+i}))); ok(r.filter(x=>x[0]===401).length<=8&&r.some(x=>x[0]===429),'aynı anda 25 yanlış giriş: en çok 8 şifre denenir',r.map(x=>x[0]));
   r=await Promise.all([...Array(20)].map((_,i)=>post('auth/login',{action:'change_password',current_password:'Yanlis123'+i,new_password:'YeniSifre9'},V))); ok(r.filter(x=>x[0]===401).length<=8&&r.some(x=>x[0]===429),'şifre değiştirmede mevcut şifre sınırsız denenemez',r.map(x=>x[0]));
+  await post('auth/register',{username:'can',password:'Can12345x',email:'c@x.com'}); r=await Promise.all([...Array(8)].map(()=>post('auth/login',{username:'can',password:'Can12345x'}))); ok(r.every(x=>x[0]===200),'aynı anda doğru girişler birbirini kilitlemez',r.map(x=>x[0]));
   [s,d]=await post('words/add',{words:[...Array(201)].map((_,i)=>({english:'w'+i,turkish:'t'}))},V); ok(s===400,'bir seferde en çok 200 kelime',d);
   for(let i=0;i<10;i++) await post('words/add',{words:[...Array(200)].map((_,k)=>({english:'w'+i+'x'+k,turkish:'t'}))},V); [s,d]=await post('words/add',{words:[{english:'fazla',turkish:'t'}]},V); ok(s===400,'hesap başına kelime sınırı',d);
   [s,d]=await post('words/add',{words:[null,{english:{a:1},turkish:5}]},V); ok(s===400,'bozuk kayıt sunucuyu düşürmez',[s,d]);

@@ -932,13 +932,13 @@ const YdsTab = {
       <button type="button" class="hs-go" data-yds="intro" data-id="${id}" data-day="${no}">Başla</button></div>`;
   },
   lockHtml(ad, no) {
-    const o = this.dayStats(no), left = this.lockLeft(ad, no, o), done = Math.min(30, o.known + o.learned), W = 320, at = (n) => 14 + n / 30 * (W - 46);
+    const last = this.finalWeek(), o = this.dayStats(no), left = this.lockLeft(ad, no, o), done = Math.min(30, o.known + o.learned), W = 320, at = (n) => 14 + n / 30 * (W - 46);
     return `<div class="kilit"><div class="kilit-bas">${Art.exam(ad)}<div><h2 id="yds-sheet-title">${ad}</h2><p>${this.TESTS[ad][0].split('. ')[0].replace(/\.?$/, '.')}</p></div></div>
-      <h3>${left} kelime daha öğrenince açılır</h3>
+      <h3>${last ? 'Sınav haftasında yeni kelime açılmıyor' : `${left} kelime daha öğrenince açılır`}</h3>
       <svg class="kilit-yol" viewBox="0 0 ${W} 96" role="img" aria-label="${LOCKS.map(([a, n]) => `${a} ${n} kelimede, ${this.lockLeft(a, no, o) ? 'kilitli' : 'açık'}`).join('; ')}"><path d="M14 24H${at(30)}" stroke="#2f5f8c" stroke-width="10" stroke-linecap="round"/>${done ? `<path d="M14 24H${at(done)}" stroke="#fff" stroke-width="10" stroke-linecap="round"/>` : ''}
         ${LOCKS.map(([a, n]) => { const x = at(n), ok = !this.lockLeft(a, no, o); return `<circle cx="${x}" cy="24" r="16" fill="${ok ? '#fff' : '#1f4468'}" stroke="${ok ? '#fff' : '#8fb2d4'}" stroke-width="3"/><text x="${x}" y="29.500" text-anchor="middle" font-size="15" font-weight="700" fill="${ok ? '#17324d' : '#fff'}">${n}</text><text x="${x - (n === 30 ? 6 : 0)}" y="66" text-anchor="middle" font-size="15.500" font-weight="700" fill="#fff">${a}</text><text x="${x - (n === 30 ? 6 : 0)}" y="86" text-anchor="middle" font-size="14.500" fill="#cfdeee">${ok ? 'Açık' : 'Kilitli'}</text>`; }).join('')}</svg>
-      <div class="raf dort">${this.GAMES.slice(1).map(([id, name, , , a]) => `<button type="button" data-yds="lockgame" data-game="${id}" data-day="${no}" aria-label="${name}">${Art.game(id)}<b>${a}</b></button>`).join('')}</div>
-      <button type="button" class="hs-go" data-yds="lockgo" data-day="${no}" data-n="${left}">${left} kelimeye başla</button></div>`;
+      ${last ? '' : `<div class="raf dort">${this.GAMES.slice(1).map(([id, name, , , a]) => `<button type="button" data-yds="lockgame" data-game="${id}" data-day="${no}" aria-label="${name}">${Art.game(id)}<b>${a}</b></button>`).join('')}</div>`}
+      ${last ? '<button type="button" class="hs-go" id="yds-sheet-close">Tamam</button>' : `<button type="button" class="hs-go" data-yds="lockgo" data-day="${no}" data-n="${left}">${left} kelimeye başla</button>`}</div>`;
   },
 
   sheet(view, no = 0, id = '') {
@@ -1217,7 +1217,7 @@ class YdsDonePage extends YolPage {
     Store.set('s:bolumsonu:' + c.k, 1);
     this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
       <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>`,
-      foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
+      foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port && this.next ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
   act(a) {
     if (a === 'resize') { YdsTab.resize(this.to); if (this.next) YdsTab.go2(this.next); Store.push(); closeGame(); }

@@ -164,15 +164,6 @@ function clientIp(req) {
 
 // Basit kaba kuvvet koruması: son `windowMin` dakikada `kind`+`key` için kayıtlı
 // deneme sayısı `max`'a ulaştıysa true döner.
-async function isRateLimited(pool, kind, key, max, windowMin) {
-  const r = await pool.query(
-    `SELECT COUNT(*)::int AS c FROM auth_attempts
-      WHERE kind = $1 AND key = $2 AND created_at > CURRENT_TIMESTAMP - ($3 || ' minutes')::interval`,
-    [kind, String(key), String(windowMin)]
-  );
-  return r.rows[0].c >= max;
-}
-
 async function cleanAttempts(pool) {
   await pool.query(`DELETE FROM auth_attempts WHERE created_at < CURRENT_TIMESTAMP - interval '1 day'`);
   await pool.query('DELETE FROM user_sessions WHERE expires_at < CURRENT_TIMESTAMP');
@@ -182,7 +173,12 @@ async function cleanAttempts(pool) {
 // Sınır dolduysa null döner ve kendi kaydını siler (kilit uzamaz). Şifre doğru çıkarsa kayıt releaseAttempt ile geri alınır.
 async function reserveAttempt(pool, kind, key, max, windowMin) {
   const id = (await pool.query('INSERT INTO auth_attempts (kind, key) VALUES ($1, $2) RETURNING id', [kind, String(key)])).rows[0].id;
-  if (await isRateLimited(pool, kind, key, max + 1, windowMin)) { await releaseAttempt(pool, id); return null; }
+  // Yalnızca kendinden önceki denemeler sayılır: aynı anda doğru şifreyle girenler (aynı okul ağı) birbirini kilitlemesin
+  const n = (await pool.query(
+    `SELECT COUNT(*)::int AS c FROM auth_attempts
+      WHERE kind = $1 AND key = $2 AND id <= $3 AND created_at > CURRENT_TIMESTAMP - ($4 || ' minutes')::interval`,
+    [kind, String(key), id, String(windowMin)])).rows[0].c;
+  if (n > max) { await releaseAttempt(pool, id); return null; }
   if (Math.random() < 0.05) await cleanAttempts(pool);
   return id;
 }
