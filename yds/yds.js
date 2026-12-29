@@ -147,7 +147,7 @@ const YdsTab = {
   // Metinler bölümlerin iç sırasını da belirler: liste onlarla birlikte açılır, en çok 5 sn beklenir
   loadTexts() {
     if (this.texts) return Promise.resolve();
-    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.28').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
+    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.29').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
     return Promise.race([this.textJob, new Promise(ok => setTimeout(ok, 5000))]);
   },
 

@@ -3696,6 +3696,15 @@ class MqScreen {
   }
 }
 
+// Telefon döndürülünce yazılar yeniden sığdırılır (kendi dinleyicisi olan oyunlar dışında)
+window.addEventListener('resize', () => {
+  const g = currentGameInstance;
+  if (!(g instanceof MqScreen) || g.resizeHandler || !g.root || g.root !== g._root) return;
+  const low = g.root.querySelector('.mq-opts, .mq-why');
+  if (low) low.style.fontSize = '';
+  if (g.fitCard) g.fitCard(); else g.fit();
+});
+
 // Çoktan Seçmeli (2D, tam ekran): kelime bir mektubun üstünde, dört şık dört uzun pul.
 //  * Doğruda pul zarfa yapışır ve damgalanır, kendiliğinden ilerler. Yanlışta doğrusu, cümle ve seçilenin anlamı gösterilir, "Devam" beklenir.
 //  * Doğru/yanlış renkle değil işaret + yazıyla anlatılır (kırmızı/yeşil seviye renkleriyle karışır).
@@ -5774,7 +5783,8 @@ const TwinPairs = {
     Object.entries(Confused._read()).forEach(([id, v]) => {
       let ks; try { ks = JSON.parse(id); } catch (e) { return; }
       const [a, b] = Array.isArray(ks) ? ks.map(k => byKey.get(k)) : [];
-      if (a && b && v && v.n > 0) found.push({ a, b, tier: 0, rank: v.n + Math.random() });
+      // tek seferlik yanlış, yazımı hiç benzemeyen iki kelimeyi (help / unpopular) çift yapmaz
+      if (a && b && v && (v.n > 1 || (v.n > 0 && this.likeness(normEn(a.en), normEn(b.en))))) found.push({ a, b, tier: 0, rank: v.n + Math.random() });
     });
     const byLen = new Map();
     pool.forEach(w => {

@@ -33,7 +33,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(r.n===8&&r.uniq===16&&r.seen&&!r.bad,'8 çift, 16 ayrı kelime; önce ikisi de görülmüş olanlar',r); console.log('  çift arama süresi:',r.ms,'ms');
   r=await G(()=>{wipe(); const ws=WordStore.getWords(),all=ws.filter(w=>/^[a-z]{5,}$/.test(w.en)); all.filter((_,i)=>i%9===0).forEach(w=>see(w)); const fresh=()=>TwinPairs.find(ws,8).flat().filter(w=>!WordProgress.get(w)).length; const a=TwinPairs.find(ws,8).every(p=>p.some(w=>WordProgress.get(w))); DailyGoal.set(10); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:WordProgress.today(),count:8})); const two=fresh(); localStorage.setItem('daily_new_v1_'+AuthStore.user.id,JSON.stringify({day:WordProgress.today(),count:10})); return [a,two,fresh()];});
   ok(r[0]&&r[1]<=2&&r[2]===0,'çiftte en az biri görülmüş; günlük yeni kelime hedefi aşılmaz',r);
-  r=await G(()=>{wipe(); WordStore.getWords().slice(0,900).forEach(w=>see(w)); Confused.add(W('delay'),W('escape')); return TwinPairs.find(WordStore.getWords(),8)[0].map(w=>w.en).sort().join();});
+  r=await G(()=>{wipe(); WordStore.getWords().slice(0,900).forEach(w=>see(w)); Confused.add(W('delay'),W('escape')); const bir=TwinPairs.find(WordStore.getWords(),8).some(p=>p.some(w=>w.en==='delay')&&p.some(w=>w.en==='escape')); Confused.add(W('delay'),W('escape')); return (bir?'tek yanlışla geldi ':'')+TwinPairs.find(WordStore.getWords(),8)[0].map(w=>w.en).sort().join();});
   ok(r==='delay,escape','kullanıcının karıştırdığı çift en başta (yazımı benzemese de)',r);
 
   // Akış

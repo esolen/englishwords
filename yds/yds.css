@@ -327,3 +327,14 @@
 .ys-kolay span { color: var(--hs-soluk); }
 .ys-kolay button { flex: none; min-width: 5.6em; min-height: 46px; padding: 0 14px; border-radius: 23px; box-shadow: inset 0 0 0 2px #456f97; font-weight: 700; }
 .ys-kolay button[aria-pressed="true"] { background: #fff; box-shadow: none; color: var(--hs-zemin); }
+/* Yan tutulan telefon: soru solda, şıklar sağda */
+@media (max-height: 480px) and (min-width: 560px) {
+  .qz .mq-in:has(> .qz-kart), .de:has(.de-kart, .yp-kap) .mq-in { max-width: 860px; }
+  .qz .mq-in:has(> .qz-kart) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
+  .qz .mq-in:has(> .qz-kart) > :not(.qz-kart, .mq-opts, .mq-main) { grid-column: 1 / 3; }
+  .qz .mq-in > .mq-opts, #de-body > .mq-opts { align-content: safe center; }
+  #de-body:has(> .mq-opts) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  #de-body > .de-kart { grid-row: 1 / 3; }
+  #de-body > .de-kart + .mq-opts { grid-row: 1 / 3; }
+  #de-body > .yp-kap { grid-row: 1 / 3; }
+}

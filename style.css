@@ -743,6 +743,14 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 }
 @media (prefers-reduced-motion: reduce) { .mq *, .mq *::after { animation-duration: .01ms !important; animation-delay: 0s !important; } }
 
+/* Yan tutulan telefon: soru solda, şıklar sağda. Alt alta kalınca soruya yer kalmıyordu */
+@media (max-height: 480px) and (min-width: 560px) {
+  .mc .mq-in:has(> .mq-opts), .lt .mq-in:has(> .mq-opts), .tb .mq-in:has(> .mq-opts) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); max-width: 860px; }
+  .mc .mq-in > .mq-opts, .lt .mq-in > .mq-opts, .tb .mq-in > .mq-opts { align-content: safe center; }
+  .mc .mq-in:has(> .mq-why) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; max-width: 860px; }
+  .mc .mq-in:has(> .mq-why) > :nth-child(n + 3) { grid-column: 1 / 3; }
+}
+
 /* ============================================================================
    ÇOKTAN SEÇMELİ (.mc) — kelime mektubun üstünde, şıklar uzun pul. Pul kenarı maske ile oyulur; renk yalnızca süs, doğru/yanlış işaret + yazı
    ============================================================================ */
@@ -1843,3 +1851,5 @@ body.sozluk:not(.in-game), body.sozluk:not(.in-game) main { overflow: visible !i
   .sz { margin-bottom: -40px; }
   .hs-sheet.sz-page { inset: 0 0 0 112px; margin: 0; height: auto; border-radius: 0; }
 }
+/* Yan tutulan telefon: dört bilet iki sütunda, hepsi kaydırmadan görünür */
+@media (max-height: 480px) and (min-width: 560px) { .tp { --sahne: 40px; --kart-boy: 78px; } .tp .mq-opts { grid-template-columns: 1fr 1fr; } }

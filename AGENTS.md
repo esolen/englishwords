@@ -85,6 +85,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Yarıda çıkışı sorması gereken oyun `onBack()` yazar: `true` = geri tuşunu kendim karşıladım (oyun açık kalır, `BackButton` geçmiş kaydını yeniler), `false` = çıkılsın. Şu an yalnızca Mini Deneme'dedir.
 - Test: `tests/oyunlar/geri-tusu.js`.
 
+## Yan tutulan telefon
+
+- Uygulama dik telefon içindir (`manifest` dik kilitler) ama tarayıcıda yan çevrilebilir. En çok 480 px boyda soru solda, şıklar sağdadır (Hatırlama'da biletler iki sütun); alt alta kalınca soru hiç görünmüyordu. Dik görünüm değişmez.
+- Döndürülünce yazı yeniden sığdırılır (`MqScreen`'in üstündeki `resize` dinleyicisi; kendi `resizeHandler`'ı olan oyun hariç). Yeni soru ekranı eklenince `yatay-ekran` testine girer.
+
 ## Oyun sonu düğmeleri ve sayaç
 
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
@@ -467,7 +472,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Yazımı benzeyen kelimeleri ayırma. Oyunlar'da kendi satırı YOKTUR (kullanıcı kararı: oyun sayısı azaltıldı); yalnızca Günlük Tekrar giriş ekranındaki `#review-twin-btn` açar (`TwinPairs.ready`: benzer çift yoksa düğme çıkmaz). 20'den az kelime görülmüşken ve eş anlamlı modunda düğme çıkmaz.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
-- Çift seçimi `TwinPairs.find`: `Confused` çiftleri → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
+- Çift seçimi `TwinPairs.find`: `Confused` çiftleri (yazımı benzemiyorsa en az iki kez karıştırılmışsa) → ikisi de görülmüş → biri görülmüş. **İkisi de yeni olan çift verilmez**; günlük yeni kelime hedefi aşılmaz.
   `likeness`: harf farkı 1-2; aynı kökün ekli hâlleri ve İngiliz/Amerikan yazımı ikiz değildir. `clash` (ortak anlam, eş anlam, anlamda ortak sözcük) iki doğru cevabı
   engeller, KALDIRMAYIN. Kodda sabit çift listesi yoktur.
 - Beceri `self` (iki şıkta şans %50: en çok Tanıdık), "Biliyor"+ kelimede `practice`. Yanlış: turda bir `recordMistake` + `Confused.add`; 4 soru sonra tekrar (`practice`).
