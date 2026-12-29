@@ -585,7 +585,7 @@ const YdsTab = {
   pool: 'bugun',
   // Seçilen bölümler kelimeleriyle durur: numaralar boy değişince kayar, ilk kelimenin yeri kaymaz
   myDays() { const d = Store.get('s:gunler'); return (Array.isArray(d) ? d : []).filter(no => no >= 1 && no <= this.lastDay); },
-  daysWords(days, all = !!Store.get('s:gunhepsi')) { return [...new Set(days.flatMap(no => this.dayWords(no)))].filter(w => all || !['k', 'b'].includes(this.state(w))); },
+  daysWords(days, all = !!Store.get('s:gunhepsi')) { return [...new Set(days.flatMap(no => this.dayWords(no)))].filter(w => (all || !['k', 'b'].includes(this.state(w))) && !(this.finalWeek() && this.isFree(w))); },   // sınav haftasında yeni kelime açılmaz
   daysText(days) {   // 1, 3-5, 60
     const out = [];
     days.forEach(no => { const l = out[out.length - 1]; if (l && l[1] === no - 1) l[1] = no; else out.push([no, no]); });
@@ -609,7 +609,7 @@ const YdsTab = {
     if (this.pool === 'gunler' && !n.gunler) this.pool = 'bugun';
     const pool = this.pool === 'bugun' && n.bugun < 4 && n.hepsi > n.bugun ? 'hepsi' : this.pool, count = n[pool];
     const off = this.GAMES.filter(g => count < g[3]), tab = (id, name) => `<button type="button" data-yds="pool" data-pool="${id}" aria-pressed="${pool === id}" ${n[id] ? '' : 'disabled'}>${name}<b>${num(n[id])}</b></button>`;
-    const hard = this.all.filter(w => WordProgress.isStubborn(WordProgress.get(w))).length, twins = TwinPairs && this.all.filter(w => { const g = WordProgress.get(w); return g && g.seen; }).length >= 20;
+    const hard = this.all.filter(w => WordProgress.isStubborn(WordProgress.get(w))).length, twins = TwinPairs.ready(WordStore.getWords());
     return `<section class="yds-play">
       ${n.hepsi ? `<div class="yds-pool" role="group" aria-label="Hangi kelimelerle?">${tab('bugun', 'Bugün öğrendiklerim')}${tab('hepsi', 'Bütün öğrendiklerim')}</div>` : ''}
       <div class="yds-pool"><button type="button" class="yds-gun" data-yds="choose" aria-pressed="${pool === 'gunler'}"><span>${n.gunler ? `Seçtiklerim: ${this.daysText(days)}. ${this.W.ad}<b>${num(n.gunler)}</b>` : `İstediğim ${this.mode === 'gun' ? 'günleri' : 'durakları'} seç`}</span>${CHEV}</button></div>

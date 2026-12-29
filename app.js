@@ -2961,7 +2961,7 @@ class FlashcardsGame {
       box.innerHTML = `<div class="wk-word" lang="en" style="--len:${len};--max:${WkCard.fit(word.en, [58, 46, 36, 30, 26])}px">${escapeHtml(word.en)}</div>${word.ipa ? `<span class="wk-ipa">[${escapeHtml(word.ipa)}]</span>` : ''}${listen}`;
     } else {
       const full = askTr(word), ask = (Meanings.cut(full, ';') || [full]).flatMap(g => Meanings.apart(g)).join('; ');
-      box.innerHTML = `<div class="kd-ask" style="font-size:${WkCard.fit(ask, [32, 28, 23, 19, 17])}px">${Meanings.html(ask)}</div>`;   // İngilizcesi arka yüzde, dinleme düğmesi onun yanında (renderArea)
+      box.innerHTML = `<div class="kd-ask" style="font-size:${WkCard.fit(ask, [32, 28, 23, 19, 17])}px">${Meanings.html(ask)}</div>${this.isFlipped && this.view === 'syn' ? `<div class="kd-en" lang="en">${escapeHtml(word.en)}</div>` : ''}`;   // İngilizcesi arka yüzde, dinleme düğmesi onun yanında (renderArea)
     }
     this.on('fc-say', () => AudioService.speak(word.en));
   }
@@ -3481,9 +3481,11 @@ const ScopeTour = {
   get part() { return this.on && !!WordStore.scope.part; },
   // scope.rank: günün bütün kelimeleri soruluyorsa sıra (küçük önce); aynı sıradakiler karışıktır
   get ranked() { return this.on && !!WordStore.scope.rank; },
-  // Bu oyunda az önce sorulan kelime kendi sırasının en sonuna, bakılmamışların da arkasına geçer: her turda aynı kelimeler gelmez
+  // Bu oyunda az önce sorulan kelime kendi sırasının en sonuna, bakılmamışların da arkasına geçer: her turda aynı kelimeler gelmez.
+  // Daha öğrenilmemiş kelime, az önce sorulmuş olsa da öğrenilmişlerin önündedir
   sorted(list) {
-    const asked = WordStore.scope.asked, r = new Map(list.map(w => [w, WordStore.scope.rank(w) + (asked && asked.has(WordProgress.key(w)) ? 1.5 : 0)]));
+    const asked = WordStore.scope.asked, of = (w) => { const n = WordStore.scope.rank(w); return asked && asked.has(WordProgress.key(w)) ? (n < 2 ? 1.5 + n / 10 : n + 1.5) : n; };
+    const r = new Map(list.map(w => [w, of(w)]));
     return shuffleArray(list.slice()).sort((a, b) => r.get(a) - r.get(b));
   },
   mark(w) { const s = WordStore.scope; if (s) (s.asked || (s.asked = new Set())).add(WordProgress.key(w)); },
@@ -4787,7 +4789,7 @@ class MatchingGame extends MqScreen {
     const { time, prev, isRecord } = this.saved, T = MatchingGame.formatTime;
     const missed = Array.from(this.missed.values()), n = this.built.length;
     const more = ScopeTour.part && WordStore.scope.left().length > 0;
-    const record = isRecord ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(prev)}` : '';
+    const record = isRecord && T(prev || 0) !== T(time) ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(isRecord ? time : prev)}` : '';
     if (!this.frame(1, `
       <div class="mq-top mt-top">${this.exitHtml()}</div>
       <div class="mq-page mt-end">
@@ -5696,6 +5698,16 @@ GAMES['fill-blanks'] = FillBlanksGame;
 // Günlük Tekrar'ın giriş ekranından ve Ben → Kendi seçtiğim kelimeler'den açılır.
 // ============================================================================
 const TwinPairs = {
+  // Düğme yalnızca oyun gerçekten açılabilecekse görünür: en az 20 görülmüş kelime ve yeterli benzer çift
+  ready(words) {
+    const s = WordProgress.summary(words), seen = s.total - s.fresh, uid = AuthStore.user && AuthStore.user.id;
+    if (seen < 20) return false;
+    // Çift aramak uzun sürer: bir kez bulununca ya da çok kelime görülmüşken yeniden aranmaz
+    if (seen >= 300 || this.readyFor === uid) return true;
+    if (this.find(words, TwinBridgeGame.MIN_PAIRS).length < TwinBridgeGame.MIN_PAIRS) return false;
+    this.readyFor = uid;
+    return true;
+  },
   SUFFIX: new Set(('e es s ed d er or ing ion ions ive al ally ly y ity able ible ance ence ant ent ancy ency ic ical ism ist ize ise ous ful '
     + 'less ness ment ure ate ary ory is t ce cy n th en ee on ve te ge re se').split(' ')),
   LIGHT: new Set('etmek olmak vermek yapmak almak olan olarak için gibi daha çok birini birşeyi şeyi kimse kişi veya bir ile'.split(' ')),
@@ -6366,7 +6378,7 @@ class ReviewCenterGame extends MqScreen {
   }
 
   // İkizler Köprüsü görülmüş kelimelerin benzerlerini sorar: ilk derslerden önce düğmesi çıkmaz
-  _twinReady() { const s = WordProgress.summary(this.pool); return s.total - s.fresh >= 20; }
+  _twinReady() { return TwinPairs.ready(this.pool); }
 
   _endNote() { return ''; }
 
@@ -7781,10 +7793,11 @@ const Placement = {
     return out;
   },
   // Aynı metin iki kez gelmez, türler art arda tekrarlanmaz. log[].i = TEXTS sırası
-  question(pick, log) {
+  // seed (hesap): sayfa yenilenince aynı metin gelir
+  question(pick, log, seed = 0) {
     const level = this.nextLevel(pick, log), used = log.map(x => x.i), last = log.length ? this.TEXTS[used[used.length - 1]][1] : '';
     const free = this.TEXTS.map((t, i) => i).filter(i => this.TEXTS[i][0] === level && !used.includes(i)), other = free.filter(i => this.TEXTS[i][1] !== last);
-    const i = shuffleArray(other.length ? other : free)[0], [, type, text, ask, options] = this.TEXTS[i];
+    const from = other.length ? other : free, i = from[(seed * 7 + log.length * 3) % from.length], [, type, text, ask, options] = this.TEXTS[i];
     return { i, level, type, text, ask, right: options[0], options: shuffleArray(options.slice()) };
   }
 };
@@ -7886,7 +7899,7 @@ const Welcome = {
   metin() {
     const { pick, answers } = this.read(this.uid), n = answers.length;
     if (n >= Placement.N) { this.result(Placement.level(pick, answers)); return; }
-    const q = this.q = this.shown[n] || (this.shown[n] = Placement.question(pick, answers));      // "Geri" aynı metni gösterir
+    const q = this.q = this.shown[n] || (this.shown[n] = Placement.question(pick, answers, Number(this.uid) || 0));      // "Geri" aynı metni gösterir
     this._html({ poz: q.type === 'anlam' ? 'kitap' : 'sakin', bar: 20 + 65 * n / Placement.N, skip: true,
       back: () => { this.shown.length = n; if (n) { this.save({ answers: answers.slice(0, -1) }); this.go('metin'); } else this.go('cumle'); },
       title: q.type === 'anlam' ? q.ask : q.type === 'kelime' ? 'Altı çizili kelime burada ne demek?' : 'Boşluğa hangisi uygun?', body: `

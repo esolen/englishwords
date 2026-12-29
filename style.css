@@ -459,6 +459,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .kd-head { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-wrap: wrap; align-content: safe center; align-items: center; column-gap: 8px; }
 .kd .wk-word { max-width: calc(100% - 66px);   /* dinle düğmesi hep yanında kalır */ overflow-wrap: normal; text-wrap: balance; font-size: min(var(--max), calc((min(100vw, 460px) - 150px) / (var(--len) * .58))); }
 .kd .wk-ipa { width: 100%; order: 3; }
+.kd-en { width: 100%; padding-left: 20px; font-size: 1.375rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .kd-ask { width: 100%; font-family: Outfit, Inter, system-ui, sans-serif; font-weight: 700; line-height: 1.25; overflow-wrap: normal; }
 .kd-area { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 4px 13px 13px; }
 .kd-area > * { flex: none; }
