@@ -570,7 +570,9 @@ const YdsTab = {
   },
   review(p = this.plan()) { this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Hatırlama' }); },
   lastWeek() {
-    const words = this.weakest(this.all, TURN);
+    // Az önce sorulanlar sona kalır: art arda açılan iki turda aynı kelimeler gelmez
+    const now = Date.now(), fresh = (w) => { const p = WordProgress.get(w); return !!p && now - p.seen < 30 * 60000; };
+    const words = [...this.weakest(this.all.filter(w => !fresh(w)), TURN), ...this.weakest(this.all.filter(fresh), TURN)].slice(0, TURN);
     if (words.length < 4) return showToast('Önce birkaç kelime öğrenin.', 'info');
     this.open('yds-tekrar', words, { title: 'Hatırlama' });
   },

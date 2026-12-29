@@ -88,7 +88,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
   Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
-- Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar; çubuk yalnızca asıl soruları sayar ve geri gitmez.
+- Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar (Atölye parçasında yalnızca "Tekrar": kaçan yeniden kaçabilir, toplam büyürdü); çubuk yalnızca asıl soruları sayar ve geri gitmez.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
 
@@ -173,7 +173,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Açılışta seçim ekranı: **Alıştırma** / **Mini Deneme** (aşağıda). Belirli kelimelerle açılış (`new FillBlanksGame(missed)`), "Yeni Tur"
   (`{practice:true}`) ve Eş Anlamlılarla Çalış modu ekranı atlayıp doğrudan alıştırmaya girer.
 - **Defter sayfası ve yapışkan notlar** (kullanıcı seçti; `.fb-page`, `.fb-note`, `.fb-card`): cümle çizgili defterde (Literata), boşluk yazının içinde, dört şık dört renkli not (2x2). Not rengi sıraya bağlı süstür, seviye ya da ipucu DEĞİLDİR; DOM'da cevaptan önce doğru şık işareti YOKTUR.
-  Doğru not boşluğa **beklemeden** yapışır (uçma hareketi eklemeyin: kullanıcı bekletici ve yorucu hareket istemiyor). Cümle yerinden oynamaz; altında aynı boyda Türkçesi (karşılığı `TrMark` ile boyalı) ve aynı renkte büyük notta kelime + anlamların tamamı (`_answerPage`; doğru ve yanlış aynı sayfadır, yanlışta "Seçtiğiniz" satırı eklenir). Tur sonunda bilinenler renkli not, kaçanlar kesik çizgili boş yer.
+  Doğru not boşluğa **beklemeden** yapışır (uçma hareketi eklemeyin: kullanıcı bekletici ve yorucu hareket istemiyor). Cümle yerinden oynamaz: boşluk dört şıkkın en uzunu kadardır (`_gapWidth`, `--bos`), doğru not aynı yere oturur; altında aynı boyda Türkçesi (karşılığı `TrMark` ile boyalı) ve aynı renkte büyük notta kelime + anlamların tamamı (`_answerPage`; doğru ve yanlış aynı sayfadır, yanlışta "Seçtiğiniz" satırı eklenir). Tur sonunda bilinenler renkli not, kaçanlar kesik çizgili boş yer.
   Sığdırma `fit()`: not boyu → defter yazısı (`--s`; çizgi aralığı `--r` onunla daralır) → alt metin. Kelime bölünmez. Düzene dokununca gerçek listenin tamamıyla ölçün. Seçim ekranı ve Mini Deneme bu görünümde değildir.
 - `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …]}`, boşluk `_`. Özgün cümleler
   (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.

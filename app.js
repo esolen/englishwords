@@ -671,7 +671,7 @@ const WordProgress = {
       seen.add(k);
       const p = this.get(w);
       if (!p || !p.seen) { fresh++; stages[0]++; return; }
-      stages[p.stage]++;
+      stages[Math.max(1, p.stage)]++;   // görülmüş ama daha bilinmemiş kelime "çalışılmadı" sayılmaz
       if (this.isDue(p, now)) due++;
     });
     return { due, fresh, stages, total: seen.size };
@@ -3230,7 +3230,7 @@ class FlashcardsGame {
           : `<div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>`}
         ${ScopeTour.on && !none ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
-        ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div><div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div></dl>
+        ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div>${ScopeTour.on ? '' : `<div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div>`}</dl>
         <h2>Baktığınız kelimeler</h2>
         <div class="wk-rows">${words.map(row).join('')}</div>` : ''}
         ${none ? '' : `<p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>`}
@@ -3491,7 +3491,8 @@ const ScopeTour = {
   // Parçada kaçan kelime aynı oyunda en çok 3 kez daha sorulur; bilinmezse parçada kalır, sarı düğmeyle yeniden gelir
   REPEATS: 3,
   // Sonda tek kelime kalınca aynı soru üst üste gelmesin: araya bu turda sorulmuş başka kelimeler girer
-  between(list, word, wait) { return shuffleArray(uniqueWords(list).filter(w => w !== word)).slice(0, Math.max(0, 2 - wait)); },
+  // last: sırada en sonda duran kelime; araya o girerse kendisiyle üst üste gelirdi
+  between(list, word, wait, last) { return shuffleArray(uniqueWords(list).filter(w => w !== word && w !== last)).slice(0, Math.max(0, 2 - wait)); },
   rest() {
     const s = WordStore.scope, asked = s.asked || (s.asked = new Set());
     return uniqueWords(s.words).filter(w => !asked.has(WordProgress.key(w)));
@@ -3643,12 +3644,12 @@ class MqScreen {
   }
 
   // Tur sayacı: toplam, seçilen soru sayısında sabit kalır. Araya giren tekrarda "Tekrar", asıl sorular bitince kalan tekrarlar
-  // "Tekrar 1/3" yazar. Çubuk yalnızca asıl sorularla ilerler: tekrarda oynamaz, sondaki tekrarlarda dolu kalır.
+  // "Tekrar 1/3" yazar (parçada yalnızca "Tekrar": kaçan kelime yine kaçabilir, toplam büyürdü). Çubuk yalnızca asıl sorularla ilerler: tekrarda oynamaz, sondaki tekrarlarda dolu kalır.
   _count(unit) {
     const main = (list) => list.filter(e => !e.repeat).length, all = main(this.queue), n = main(this.queue.slice(0, this.index + 1));
     if (!this.queue[this.index].repeat) return { text: `${n}/${all}`, label: `${unit} ${n} / ${all}`, bar: n / all };
     const last = this.queue.reduce((k, e, i) => (e.repeat ? k : i), -1);
-    const text = this.index > last ? `Tekrar ${this.index - last}/${this.queue.length - 1 - last}` : 'Tekrar';
+    const text = this.index > last && !ScopeTour.part ? `Tekrar ${this.index - last}/${this.queue.length - 1 - last}` : 'Tekrar';
     return { text, label: text.replace('/', ' / '), bar: n / all };
   }
 
@@ -3894,7 +3895,7 @@ class MultipleChoiceGame extends MqScreen {
     const all = Math.min(this.base, this.words.length), again = this.again, n = again ? this.words.length - all : all, i = this.currentIndex + 1 - (again ? all : 0);
     return `<div class="mq-top">${this.exitHtml()}
       <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${again ? 1 : i / n})"></i></div>
-      <span class="mq-no" aria-label="${again ? 'Tekrar' : 'Soru'} ${i} / ${n}">${again ? 'Tekrar ' : ''}${i}/${n}</span>
+      <span class="mq-no" aria-label="${again ? 'Tekrar' : `Soru ${i} / ${n}`}">${again ? 'Tekrar' : `${i}/${n}`}</span>
       <button type="button" class="mq-round" id="quiz-star-btn">${this.icon('star')}</button></div>`;
   }
 
@@ -4015,7 +4016,7 @@ class MultipleChoiceGame extends MqScreen {
       if (ScopeTour.part) {
         const key = WordProgress.key(word), n = (this.tries.get(key) || 0) + 1;
         this.tries.set(key, n);
-        if (n <= ScopeTour.REPEATS) this.words.push(...ScopeTour.between(this.words.slice(0, this.base), word, this.words.length - 1 - this.currentIndex), word);
+        if (n <= ScopeTour.REPEATS) this.words.push(...ScopeTour.between(this.words.slice(0, this.base), word, this.words.length - 1 - this.currentIndex, this.words[this.words.length - 1]), word);
       }
       if (!again) { this.wrongCount++; this.wrongWords.push(word); }
       // Zorlu Kelimeler istatistiği: kelime başına bir kez, anında (tekrar turunda ikinci kez yazılmaz)
@@ -4965,7 +4966,9 @@ class FillBlanksGame extends MqScreen {
     this.frame(2, `${this._headHtml('Boşluk doldurma')}<div class="ls-state"><p>Cümleler hazırlanıyor…</p></div>`);
     window.addEventListener('keydown', this.keyHandler);
     window.addEventListener('resize', this.resizeHandler);
-    SentenceBank.load().then(() => {
+    // Yazı tipi de beklenir (en çok 0,8 sn): boşluğun boyu ölçülürken hazır olmalı
+    const font = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 26px Literata').catch(() => 0), new Promise(r => setTimeout(r, 800))]) : 0;
+    Promise.all([SentenceBank.load(), font]).then(() => {
       if (this.phase !== 'loading') return;   // yüklenirken oyundan çıkıldı
       this.words = this._pick();
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
@@ -5017,12 +5020,24 @@ class FillBlanksGame extends MqScreen {
 
   // Defterdeki yazı: boşluklu cümle, anlam ya da eş anlamı sorulan (altı çizili) kelime. note: boşluğa yapışan not
   _sentenceHtml(q, note = '') {
-    const gap = note || '<span class="ls-gap" role="img" aria-label="boşluk"></span>';
+    // Boşluk, dört şıkkın en uzunu kadardır; doğru not aynı yere oturur: cevaplanınca satırlar yer değiştirmez, boy da cevabı ele vermez
+    // Yalnızca cümlede: anlam sorusunda boşluk tek başına satırdadır, boyu hep aynıdır
+    const width = q.kind === 'sentence' ? `--bos:${this._gapWidth(q)}em` : '';
+    const gap = note ? note.replace('<b class="fb-note"', `<b style="${width}" class="fb-note"`) : `<span class="ls-gap" style="${width}" role="img" aria-label="boşluk"></span>`;
     if (q.kind === 'meaning') return `<h1>${trHtml(askTr(q.word))}</h1><p class="fb-row">${gap}</p>`;
     if (q.kind === 'sentence') return `<h1 class="ls-sent"><span lang="en">${escapeHtml(q.sentence.text).replace('_', () => gap)}</span></h1>`;
     if (!q.sentence) return `<h1 lang="en">${escapeHtml(q.word.en)}</h1><p class="fb-row">≈ ${gap}</p>`;
     const [a, b] = q.sentence.text.split('_');
     return `<h1 class="ls-sent"><span lang="en">${escapeHtml(a)}<u>${escapeHtml(this._cased(q.sentence.answer, a))}</u>${escapeHtml(b)}</span></h1><p class="fb-row"><span lang="en">${escapeHtml(q.sentence.answer)}</span> ≈ ${gap}</p>`;
+  }
+
+  _gapWidth(q) {
+    if (!q.gap) {
+      const c = (FillBlanksGame.pen = FillBlanksGame.pen || document.createElement('canvas').getContext('2d'));
+      c.font = '700 100px Literata, Georgia, serif';
+      q.gap = Math.max(3.4, ...q.options.map(o => Math.ceil(c.measureText(this._cased(o.text, '')).width + 90) / 100));   // 90: notun iki yan payı
+    }
+    return q.gap;
   }
 
   // Doğru not, listedeki rengiyle (renk sıraya bağlı süstür, cevabı ele vermez)
@@ -5125,7 +5140,7 @@ class FillBlanksGame extends MqScreen {
       }
       q.again = ScopeTour.part ? entry.repeat < ScopeTour.REPEATS : (entry.repeat < FillBlanksGame.MAX_REPEATS && this.queue.filter(e => e.repeat).length < Math.max(4, Math.ceil(this.queue.filter(e => !e.repeat).length / 2)));   // tur en çok yarısı kadar uzar
       if (q.again) {
-        if (ScopeTour.part) this.queue.push(...ScopeTour.between(this.queue.filter(e => !e.repeat).map(e => e.word), word, this.queue.length - 1 - this.index).map(w => ({ word: w, repeat: ScopeTour.REPEATS })));
+        if (ScopeTour.part) this.queue.push(...ScopeTour.between(this.queue.filter(e => !e.repeat).map(e => e.word), word, this.queue.length - 1 - this.index, this.queue[this.queue.length - 1].word).map(w => ({ word: w, repeat: ScopeTour.REPEATS })));
         this.queue.splice(Math.min(this.queue.length, this.index + FillBlanksGame.REPEAT_GAP), 0, { word, repeat: entry.repeat + 1 });
       }
     }
@@ -6605,7 +6620,8 @@ class ReviewCenterGame extends MqScreen {
     const up = this.results.filter(r => r.after > r.before).length;
     const missed = this.results.filter(r => !r.correct).map(r => r.word);
     const tomorrow = new Date(); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 2);
-    const next = this.pool.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < tomorrow.getTime(); }).length;
+    // Atölye'nin turunda havuz yalnızca o turun kelimeleridir: yarının sayısı buradan çıkmaz, yazılmaz
+    const next = ScopeTour.on ? 0 : this.pool.filter(w => { const p = WordProgress.get(w); return p && p.seen && p.due > 0 && p.due < tomorrow.getTime(); }).length;
     try { if (AuthStore && AuthStore.user && AuthStore.user.id) AuthStore.recordStatToBackend('review-center', this.score, []); } catch (e) { /* yoksay */ }
     WordProgress.flush();
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
