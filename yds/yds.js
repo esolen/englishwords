@@ -409,6 +409,9 @@ const YdsTab = {
     const first = !Store.get('s:duzen') && !Store.get('s:gun') && !this.all.some(w => this.state(w));
     if (first) Store.set('s:bolum', [[0, size || 50]]);
     if (!Store.get('s:bolum')) Store.set('s:bolum', this.runs);
+    // Durağın boyu, araya giren sınav planının günlük sayısıyla değişmesin: dönünce kendi seçtiği boy geri gelir
+    if (mode === 'gun' && !first && this.mode === 'durak') Store.set('s:durakboy', this.packSize);
+    if (mode === 'durak' && this.mode === 'gun' && !size) size = Store.get('s:durakboy') || 0;
     Store.set('s:duzen', mode);
     if (exam) Store.set('s:sinav', exam);
     if (mode === 'gun') Store.set('s:plan', { auto, off, at: this.today(), n: auto ? 0 : size || this.packSize, late: true });   // n: kendi seçtiği sayı; durak boyu değişse de kalır · late: yetişmediği plan sayfasında söylendi
@@ -868,7 +871,7 @@ const YdsTab = {
     if (!box) return;
     if (!this.ready || !this.all.length) return this.paint(box, '', '');
     this.build();
-    const m = this.mode, gun = m === 'gun', x = gun ? Exams.target() : null, off = this.plan0.off || [];
+    const m = this.mode, gun = m === 'gun', x = gun ? Exams.target() : Exams.chosen(), off = this.plan0.off || [];
     const pick = (id, t, s) => `<button type="button" role="radio" class="duzen" data-yds="mode" data-mode="${id}" aria-checked="${m === id}"><i aria-hidden="true"></i><span><b>${t}</b><small>${s}</small></span></button>`;
     const row = (act, t, v = '') => `<button type="button" class="hs-item" data-yds="${act}"><span class="hs-t"><b>${t}</b></span><span class="yds-val">${v}</span>${CHEV}</button>`;
     const sw = (act, t, s, on) => `<div class="hs-row"><label for="yds-${act}">${t}<small>${s}</small></label><input type="checkbox" role="switch" class="hs-switch" id="yds-${act}" data-switch="${act}" ${on ? 'checked' : ''}></div>`;
@@ -995,7 +998,7 @@ const YdsTab = {
     else if (act === 'pace') this.page('yds-giris', { step: this.mode === 'gun' ? 'sayi' : 'boy' });
     else if (act === 'mode') {
       if (b.dataset.mode === this.mode && Store.get('s:duzen')) return;
-      if (b.dataset.mode === 'gun') this.page('yds-giris', { step: 'sinav' });
+      if (b.dataset.mode === 'gun') this.page('yds-giris', { step: 'donus' });
       else { this.choose('durak'); again(); showToast(`${this.cur}. duraktan devam ediyorsunuz.`, 'success'); }
     }
     else if (act === 'easy') this.page('yds-kolay');
@@ -1076,6 +1079,8 @@ const Exams = {
     const open = this.open(day);
     return open.find(x => x.id === id) || open.find(x => /^YDS/.test(x.ad)) || open[0] || null;
   },
+  // Kişinin kendi seçtiği, tarihi geçmemiş sınav; seçmediyse null
+  chosen() { const x = Store.get('s:sinav') ? this.target() : null; return x && x.id === Store.get('s:sinav') ? x : null; },
   // Başvuru bilgisi: açıksa son gün, açılmadıysa aralık
   apply(x, day = this.day()) {
     if (!x.basvuru) return '';
@@ -1126,6 +1131,13 @@ class YdsSetupPage extends YolPage {
       ${YdsTab.easy.length ? `<p class="soluk">Çok kolay kelimeler size sorulmaz; Kolay kelimeler sayfasında durur.${YdsTab.dayStats(YdsTab.cur).begun ? ` Değişiklik sıradaki ${YdsTab.mode === 'gun' ? 'günden' : 'duraktan'} başlar.` : ''}</p>`
         : `<div class="hs-row"><label for="ys-kolaysiz">Çok kolay kelimeler sorulmasın<small>Kapalıyken çalışma sıranız olduğu gibi kalır</small></label><input type="checkbox" role="switch" class="hs-switch" id="ys-kolaysiz"></div>`}
       <button type="button" class="hs-item" data-do="olc"><span class="hs-t"><b>Sorularla ölçmek istiyorum</b></span>${CHEV}</button>`, foot: this.main('duzey', 'Kaydet') });
+  }
+  // Gün gün düzene dönen kişinin sınavı ve kendi seçtiği sayı durur; yeniden sorulmaz (sınav Ben'den değişir). Sınavı geçmişse sorulur
+  donus() {
+    const x = YdsTab.mode !== 'gun' && Store.get('s:plan') ? Exams.chosen() : null;
+    if (this.step === 'donus') this.step = '';     // kendisi sayfa değildir: geri tuşu buraya dönmez
+    if (x) { this.exam = x; this.size = YdsTab.plan0.auto ? 0 : YdsTab.plan0.n || YdsTab.packSize; }
+    this.go(x ? 'plan' : 'sinav');
   }
   sinav() {
     const day = Exams.day(), all = Exams.open(day).filter(x => between(day, x.sinav) > 0), list = this.more ? all : all.slice(0, 5), t = Store.get('s:sinav');
@@ -1178,10 +1190,7 @@ class YdsSetupPage extends YolPage {
     const id = b.dataset.id;
     if (a === 'pick') { if (this.step === 'soru') this.mode = id; else this.pickLevel = Number(id); this.mark(id); }
     else if (a === 'soru') { if (this.fresh) this.welcome(); else if (this.mode === 'gun') {
-        // Gün gün düzene dönen kişinin sınavı ve kendi seçtiği sayı durur; yeniden sorulmaz (sınav Ben'den değişir)
-        const t = YdsTab.mode !== 'gun' && Store.get('s:plan') ? Exams.target() : null, x = t && t.id === Store.get('s:sinav') ? t : null;   // geçmiş sınavda yeniden sorulur
-        if (x) { this.exam = x; this.size = YdsTab.plan0.auto ? 0 : YdsTab.plan0.n || YdsTab.packSize; }
-        this.go(x ? 'plan' : 'sinav');
+        this.donus();
       } else { YdsTab.choose('durak'); this.done(); } }
     else if (a === 'duzey') {
       if (!this.pickLevel) { closeGame(); return; }
