@@ -47,7 +47,11 @@ const Store = {
     this.items = obj(o.items); this.dirty = obj(o.dirty); this.since = Number(o.since) || 0; this.pulled = !!o.pulled;
     this.pullAt = 0;
   },
-  write() { try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
+  write() {
+    // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır)
+    const o = this.uid ? LocalQueue.read(this.key) : {};
+    Object.keys(o.dirty || {}).forEach(n => { const x = (o.items || {})[n], mine = this.items[n]; if (x && (!mine || x.at > mine.at)) { this.items[n] = x; this.dirty[n] = 1; } });
+    try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
   get(item) { const x = this.items[item]; return x ? x.v : undefined; },
   set(item, v) {
     if (!this.uid) return;
@@ -66,7 +70,7 @@ const Store = {
     this.busy = true;
     let ok = false;
     try {
-      const r = await apiFetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yds', items: sent }), keepalive });
+      const r = await apiFetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yds', items: sent }), keepalive, signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined });   // yanıtsız istek sonrakileri tutmasın
       ok = r.ok;
     } catch (e) { /* bağlantı yok: cihazda bekler */ }
     this.busy = false;
@@ -102,8 +106,8 @@ const ListCopy = {
       r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
     });
   },
-  async read() { try { const db = await this.db(); return await new Promise((ok) => { const q = db.transaction('liste').objectStore('liste').get('son'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } },
-  async write(v) { try { const db = await this.db(); db.transaction('liste', 'readwrite').objectStore('liste').put(v, 'son'); } catch (e) { /* yoksay */ } }
+  async read(key = 'son') { try { const db = await this.db(); return await new Promise((ok) => { const q = db.transaction('liste').objectStore('liste').get(key); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } },
+  async write(v, key = 'son') { try { const db = await this.db(); db.transaction('liste', 'readwrite').objectStore('liste').put(v, key); } catch (e) { /* yoksay */ } }
 };
 
 // ---------------------------------------------------------------------------------------------- Bölümler ve plan
@@ -147,11 +151,18 @@ const YdsTab = {
     if (this.on) await this.load(version);
     HomeScreen.render();
   },
-  // Metinler bölümlerin iç sırasını da belirler: liste onlarla birlikte açılır, en çok 5 sn beklenir
+  // Metinler bölümlerin iç sırasını da belirler: onlarsız açılırsa günün kelimeleri değişir, yarım gün "bitti" görünür. Bu yüzden cihazda kopyası durur;
+  // kopya da ağ da yoksa bölümler açılmaz, 10 sn sonra yeniden denenir. Yeni sürüm 5 sn'de inmezse eski kopya kullanılır
+  TEXTS: 'yds/paragraf.json?v=1.30',
   loadTexts() {
     if (this.texts) return Promise.resolve();
-    this.textJob = this.textJob || fetch('yds/paragraf.json?v=1.30').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { this.texts = o; this.builtFrom = null; if (this.ready) HomeScreen.render(); }).catch(() => { this.textJob = null; });
-    return Promise.race([this.textJob, new Promise(ok => setTimeout(ok, 5000))]);
+    return this.textJob = this.textJob || (async () => {
+      const copy = await ListCopy.read('metin'), use = (o) => { this.texts = o; this.builtFrom = null; };
+      if (copy && copy.url === this.TEXTS) return use(copy.o);
+      const net = fetch(this.TEXTS, AbortSignal.timeout ? { signal: AbortSignal.timeout(60000) } : {}).then(r => { this.textBad = r.status === 404; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(o => { ListCopy.write({ url: this.TEXTS, o }, 'metin'); return o; });
+      if (!copy) return use(await net);
+      use(await Promise.race([net.catch(() => null), new Promise(ok => setTimeout(ok, 5000, null))]) || copy.o);
+    })().catch(() => { /* bağlantı yok */ }).finally(() => { this.textJob = null; });
   },
 
   // device: yalnızca cihazdaki kopya (yoksa beklenir; önce uygulamanın kelimeleri gösterilip sonra değişmesin)
@@ -172,6 +183,11 @@ const YdsTab = {
         if (!version) copy = null; else copy = await this.download() || copy;
       }
       await texts;
+      if (!this.texts && !this.textBad) {   // textBad: sunucu dosyayı vermedi (beklemekle gelmez), metinsiz açılır
+        clearTimeout(this.textTimer);
+        this.textTimer = setTimeout(() => { if (Store.uid === uid && !this.ready) this.load(version); }, 10000);
+        return;
+      }
       // Oyunun ortasında liste değişmez: kapanınca attach() uygular
       if (Store.uid === uid && !(device && !copy)) {
         if (this.ready && copy && currentGameInstance) { if (copy !== this.list) this.next = copy; }
@@ -1733,7 +1749,8 @@ class YdsQuizGame extends MqScreen {
 
   // Yazı kesilmez: önce karttaki yazı biraz küçülür; cevap açıkken kartta da yazan şıklar kalkar; sonra ikisi de küçülür, yine sığmazsa kart kayar
   fitCard() {
-    const card = $('qz-card'), opts = $('qz-opts'), box = card.querySelector('.qz-orta');
+    const card = $('qz-card'), opts = $('qz-opts'), box = card && card.querySelector('.qz-orta');
+    if (!box) return;      // sonuç ekranı
     opts.classList.remove('mq-enter');
     const over = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;
     let k = 1, f = parseFloat(getComputedStyle(opts).fontSize);
@@ -1863,6 +1880,6 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => Store.push());
 
 window.YdsTab = YdsTab;
-Object.assign(YdsTab, { Store, Exams });
+Object.assign(YdsTab, { Store, Exams, ListCopy });
 safe(() => YdsTab.setup());
 })();

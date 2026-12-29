@@ -1299,11 +1299,11 @@ const HomeScreen = {
   },
 
   // today: bugünün sırası (0 = gelecek 7 gün, 6 = geçen 7 gün)
-  weekHtml(counts, label, today = 0) {
+  weekHtml(counts, label, today = 0, text = this.num) {
     const max = Math.max(1, ...counts), now = new Date();
     const day = (i, weekday) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i - today).toLocaleDateString('tr-TR', { weekday });
-    return `<div class="hs-week" role="img" aria-label="${label}: ${counts.map((n, i) => `${i !== today ? day(i, 'long') : 'Bugün'} ${n}`).join(', ')}">
-      ${counts.map((n, i) => `<div class="${i !== today ? '' : 'now'}"><span>${this.num(n)}</span><i style="height:${n ? Math.max(6, Math.round(n / max * 44)) : 0}px"></i></div>`).join('')}
+    return `<div class="hs-week" role="img" aria-label="${label}: ${counts.map((n, i) => `${i !== today ? day(i, 'long') : 'Bugün'} ${i === today ? text(n) : n}`).join(', ')}">
+      ${counts.map((n, i) => `<div class="${i !== today ? '' : 'now'}"><span>${i === today ? text(n) : this.num(n)}</span><i style="height:${n ? Math.max(6, Math.round(n / max * 44)) : 0}px"></i></div>`).join('')}
       ${counts.map((_, i) => `<small class="${i !== today ? '' : 'now'}">${i !== today ? day(i, 'short') : 'Bugün'}</small>`).join('')}</div>`;
   },
 
@@ -1330,7 +1330,7 @@ const HomeScreen = {
     this.el('hs-progress').hidden = !seen;
     if (seen) {
       this.el('hs-stages').innerHTML = sum.stages.map((n, i) => !i ? '' : `<li><span><b>${WordProgress.STAGE_NAMES[i]}</b><small>${WordProgress.STAGE_NOTES[i]}</small></span> <strong>${this.num(n)}</strong></li>`).join('');
-      this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())), 'Tekrar sayıları');
+      this.el('hs-week').innerHTML = this.weekHtml(WordProgress.week(uniqueWords(WordStore.getWords())), 'Tekrar sayıları', 0, (n) => WordProgress.dueText(n));
     }
   },
 
@@ -6705,7 +6705,7 @@ class ReviewCenterGame extends MqScreen {
     const row = (r) => this._missHtml(r.word, [this.fixed.has(WordProgress.key(r.word)) ? 'Bu turda düzeltildi' : '',
       r.after !== r.before ? `${WordProgress.STAGE_NAMES[r.before]} → ${WordProgress.STAGE_NAMES[r.after]}` : ''].filter(Boolean).join(' · '));
     const list = (title, items) => items.length ? `<h2>${title}</h2>${items.map(row).join('')}` : '';
-    const sum = [up ? `${up} kelime bir aşama ilerledi.` : '', next ? `Yarın akşama kadar ${next} tekrar gelecek.` : ''].filter(Boolean).join(' ');
+    const sum = [up ? `${up} kelime bir aşama ilerledi.` : '', next ? `Yarın akşama kadar ${WordProgress.dueText(next)} tekrar gelecek.` : ''].filter(Boolean).join(' ');
     const page = (html) => (this.room ? `<div class="mq-top">${this.exitHtml()}</div>
         <div class="tp-levha"><h1>Hatırlama bitti</h1><p id="rv-score">${this._sumText(ok, total)}</p></div><div class="tp-son">${html}</div>`
       : `${this._headHtml('Tur bitti')}${html}`);
@@ -8101,7 +8101,7 @@ const AuthStore = {
       const data = await resp.json().catch(() => null);
       if (!data || !data.success) { status.textContent = 'Hesap bilgisi alınamadı.'; return; }
       if (data.email_verified && data.email) {
-        status.innerHTML = `<b>✓ ${escapeHtml(data.email)}</b> doğrulandı. <button type="button" id="cp-email-remove" class="sh-link">Kaldır</button>`;
+        status.innerHTML = `<b>✓ ${escapeHtml(data.email)}</b> doğrulandı. <button type="button" id="cp-email-remove" class="sh-link">Kaldır</button>${data.pending_email && data.pending_email !== data.email ? `<br><b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. Doğrulayana kadar eski adresiniz geçerlidir.` : ''}`;
         const rm = box.querySelector('#cp-email-remove');
         if (rm) rm.addEventListener('click', async () => {
           await apiFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_email' }) }).catch(() => null);
@@ -8130,7 +8130,7 @@ const AuthStore = {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email })
           });
           const data = await resp.json().catch(() => null);
-          if (data && data.success) { show(data.message, true); box.querySelector('#cp-email').value = ''; }
+          if (data && data.success) { show(data.message, true); box.querySelector('#cp-email').value = ''; this.loadEmailSection(modal); }
           else show((data && data.error) || 'Doğrulama bağlantısı gönderilemedi.', false);
         } catch (e) {
           show('Sunucuya ulaşılamadı.', false);
