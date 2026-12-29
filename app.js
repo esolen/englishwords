@@ -6364,7 +6364,8 @@ class ReviewCenterGame extends MqScreen {
   _start() {
     if (SentenceBank.map || SynonymMode.on) { this._play(); return; }
     this.phase = 'loading';
-    this.frame(2, `${this._headHtml('Günlük tekrar')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
+    // Pencereli turda bekleme yazısı çıkmaz: perde baştan kapalı gelir, cümleler hazır olunca açılır
+    this.frame(2, this.room ? `<div class="mq-top">${this.exitHtml()}</div>` : `${this._headHtml('Günlük tekrar')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
     this._enter();
     const wait = new Promise(resolve => { this.timer = setTimeout(resolve, ReviewCenterGame.BANK_WAIT); });
     Promise.race([SentenceBank.load(), wait]).then(() => {

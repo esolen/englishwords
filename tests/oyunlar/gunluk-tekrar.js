@@ -115,6 +115,10 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{one(U[4],1); pick(false).click();}); await p.waitForSelector('#review-continue');
   r=await G(()=>[currentGameInstance.q.dir,document.querySelector('.mq-why').textContent,ADDS]); ok(r[0]==='en-to-tr'&&/The old clock near the .* window/.test(r[1])&&/yine durdu/.test(r[1])&&r[2]===1,'yanlış açıklamasında örnek cümle ve çevirisi',r);
   // cümle dosyası inmezse eski soru türü
+  // cümleler inerken yazı çıkmaz: perde kapalı bekler
+  await G(()=>{window.BANK=SentenceBank.map; SentenceBank.map=null; SentenceBank.loading=new Promise(r=>{window.GELDI=r;}); one(U[5],3);}); await p.waitForTimeout(150);
+  ok(await G(()=>currentGameInstance.phase==='loading'&&!/hazırlanıyor|yükleniyor/i.test(document.getElementById('game-stage').innerText)&&document.querySelector('#rw-on').dataset.is==='kapali'&&document.querySelector('#rw-on .rw-perde path').hasAttribute('d')),'beklerken perde kapalı durur, yükleniyor yazmaz');
+  await G(()=>{SentenceBank.map=BANK; GELDI(BANK);}); await p.waitForFunction(()=>currentGameInstance.phase==='play'); await G(()=>{SentenceBank.loading=null; closeGame();}); await p.waitForTimeout(300);
   await G(()=>{window.BANK=SentenceBank.map; SentenceBank.map=null; SentenceBank.loading=Promise.resolve(new Map()); one(U[5],3);}); await p.waitForFunction(()=>currentGameInstance.phase==='play');
   ok(await G(()=>currentGameInstance.q.dir!=='sentence'&&!!document.getElementById('review-options')),'cümle dosyası inmezse eski soru türü'); await G(()=>{SentenceBank.map=BANK; SentenceBank.loading=null; closeGame();}); await p.waitForTimeout(300);
 

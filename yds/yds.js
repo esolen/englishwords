@@ -744,6 +744,8 @@ const YdsTab = {
     this.replan();
     const p = this.plan();
     if (!this.all.length || !WordStore.words.length) return this.paint(box, '', 'bos');
+    // Hatırlama sırada: cümleler şimdiden iner, dokununca beklenmez
+    if (p.reviews.length && !SentenceBank.map && !this.early) { this.early = true; setTimeout(() => SentenceBank.load(), 400); }
     const no = this.cur, s = this.now(p, no), W = this.W, gun = this.mode === 'gun', x = gun ? Exams.target() : null, days = x ? between(Exams.day(), x.sinav) : 0;
     const done = s.day.known + s.day.learned, f = s.day.total ? done / s.day.total : 0, port = this.harbour();
     let art;
