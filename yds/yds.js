@@ -1629,9 +1629,9 @@ class YdsExamGame extends MiniExamGame {
   }
   _review() {
     this.review = true;
-    const missed = this.questions.filter(q => q.word && !this._right(q)).map(q => q.word), lines = this.text ? this.text.p.flat() : [];
+    const missed = this.questions.filter(q => q.word && !this._right(q)).map(q => q.word), lines = this.text ? this.text.p.flat() : [], byEn = new Map(WordStore.getAllWords().map(w => [WordProgress.key(w), w]));
     const row = (q, i) => {
-      const kind = q.choice === null ? 'Boş' : this._right(q) ? 'Doğru' : 'Yanlış', mine = kind === 'Yanlış' ? `<p class="me-res-mine">Seçtiğiniz: <span lang="en">${escapeHtml(q.options[q.choice])}</span></p>` : '';
+      const kind = q.choice === null ? 'Boş' : this._right(q) ? 'Doğru' : 'Yanlış', mine = kind === 'Yanlış' ? `<p class="me-res-mine">Seçtiğiniz: <span lang="en">${escapeHtml(q.options[q.choice])}</span>${q.word && byEn.get(q.options[q.choice]) ? ` = ${trHtml(byEn.get(q.options[q.choice]).tr)}` : ''}</p>` : '';
       return `<li class="me-res"><p class="me-res-head">${kind === 'Boş' ? '' : this.icon(kind === 'Doğru' ? 'ok' : 'x')}<b>${kind}</b><span>Soru ${i + 1}</span></p>
         ${q.word ? `<p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p><p class="me-res-tr">${escapeHtml(q.tr)}</p><p class="me-res-mean"><b lang="en">${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>${mine}`
           : `<p class="me-res-sent" lang="en">${escapeHtml(q.stem)}</p><p class="me-res-mean">Doğrusu: <b lang="en">${escapeHtml(q.answer)}</b></p>${mine}<p class="me-res-mean" lang="en">${escapeHtml(lines[q.at][0])}</p><p class="me-res-tr">${trHtml(lines[q.at][1])}</p>${q.note && q.kind !== 'Ayrıntı' ? `<p class="me-res-mean">${trHtml(q.note)}</p>` : ''}`}</li>`;
