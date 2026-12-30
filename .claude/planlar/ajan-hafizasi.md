@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.6).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.7).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -28,8 +28,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
-## Onaylandı ve yapıldı (canlıda, v4.3.6)
-- İnfilak'ta bomba sırayla dolaşır (siz, Defne, Kerem, Can), kimdeyse orada kalır. Son anda bilinen bombanın boşta patlaması ve hakların ekibin olması kullanıcıya soruldu.
+## Onaylandı ve yapıldı (canlıda, v4.3.7)
+- İnfilak'ta bomba sırayla dolaşır (siz, Defne, Kerem, Can), kimdeyse orada kalır. Üç hak ekibindir; son anda bilinen bomba boşta patlar; adlar yazar. Yeni kelimenin İnfilak'ta sorulması kullanıcının kararıdır (oyunlar günün bütün kelimelerini sorar).
 - Ana Menü'de sayacın neden 0 durduğu; doğrulama yazısında adres; durak sonunda tempo sorusuyla birlikte sınav bağlantısı.
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
