@@ -564,8 +564,11 @@ const YdsTab = {
   // Karar haftanın ilk açılışında bir kez yazılır: hafta içinde 30'a ulaşınca kelimeler kapanmasın. Hesabın kaydı alınmadan yazılmaz (bkz. replan)
   keepWeek() {
     const x = this.mode === 'gun' ? Exams.mine() : null, n = x ? between(Exams.day(), x.sinav) : -1, s = Store.get('s:sonhafta');
-    if (n < 0 || n > FINAL_DAYS || Store.fresh !== this.today() || !this.words.length || (Array.isArray(s) && s[0] === x.sinav)) return;
-    Store.set('s:sonhafta', [x.sinav, this.openWeek(x.sinav) ? 1 : 0]);
+    if (n < 0 || n > FINAL_DAYS || !this.words.length || (Array.isArray(s) && s[0] === x.sinav)) return;
+    const open = this.openWeek(x.sinav);
+    if (Store.fresh === this.today()) Store.set('s:sonhafta', [x.sinav, open ? 1 : 0]);
+    // İnternetsiz açılış: yalnızca "açık" kararı, zayıf kayıtla yazılır (hesaptaki gerçek karar onu yener); yoksa 30. kelimede kapanırdı
+    else if (open && Store.pulled) Store.set('s:sonhafta', [x.sinav, 1], 1);
   },
 
   // Günün planı: ekrandaki her şey ve sıradaki adım buradan çıkar

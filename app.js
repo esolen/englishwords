@@ -7330,7 +7330,7 @@ class TimeAttackGame extends MqScreen {
   _order() {
     // Parçada önce bilinmemiş kelimeler; hepsi bilinince (ya da kaçanlar sırasını beklerken) parçanın tamamı döner
     const wait = new Set(this.retryQueue.map(r => r.word));
-    if (ScopeTour.ranked && !this.synMode) { const l = ScopeTour.sorted(this.roundPool()), free = l.filter(w => !wait.has(w)); return free.length ? free : l; }
+    if (ScopeTour.ranked) { const l = ScopeTour.sorted(this.roundPool()), free = l.filter(w => !wait.has(w)); return free.length ? free : l; }
     const left = ScopeTour.part ? WordStore.scope.left().filter(w => !wait.has(w)) : [];
     const order = WordProgress.order(left.length ? left : this.roundPool(), { gameType: 'time-attack', limit: 400 }), idle = order.filter(w => !wait.has(w)), all = idle.length ? idle : order;
     if (!LevelFocus.beginner()) return all;
