@@ -787,6 +787,24 @@ const YdsTab = {
     for (let i = no - 1; i > 0; i--) if (this.lockLeft(ad, i) === 0 && (ad !== 'Paragraf' || this.textOf(i))) return i;
     return no;
   },
+  // Sıradaki çözülmemiş ve açık olan sınav: Quiz → Deneme → Paragraf (after: az önce bitenden sonrakiler). Yoksa bağlantı çıkmaz.
+  nextExam(no, after = '') {
+    const list = LOCKS.map(x => x[0]);
+    return list.slice(list.indexOf(after) + 1).find(ad => (ad !== 'Paragraf' || this.textOf(no)) && !this.lockLeft(ad, no) && this.best(ad, no) === null) || '';
+  },
+  // Sonuç ekranının altındaki tek bağlantı; limandaki deneme bölümün denemesi değildir
+  addNextExam(root, no, id, after) {
+    const ad = String(id) === String(this.id(no)) && this.nextExam(no, after), foot = root && root.querySelector('.ls-foot');
+    if (!ad || !foot) return;
+    foot.insertAdjacentHTML('beforeend', `<button type="button" class="wk-link" id="yds-sonra">Sırada ${ad} var, ${this.examNote(ad, no, this.dayStats(no))}</button>`);
+    $('yds-sonra').addEventListener('click', () => this.toExam(ad, no));
+  },
+  toExam(ad, no) { closeGame(); setTimeout(() => this.exam(ad, no), 0); },
+  // Kilitli kutuda: aynı sınavın açık ve çözülmemiş olduğu en yakın önceki bölüm
+  openExam(ad, no) {
+    for (let i = no - 1; i > 0; i--) if ((ad !== 'Paragraf' || this.textOf(i)) && !this.lockLeft(ad, i) && this.best(ad, i) === null) return i;
+    return 0;
+  },
   // Oyuna ilk dokunuşta kısa anlatım; sonra doğrudan açılır
   intro(id) { return !Store.get('s:bilgi:' + id); },
 
@@ -980,13 +998,13 @@ const YdsTab = {
       <button type="button" class="hs-go" data-yds="intro" data-id="${id}" data-day="${no}">Başla</button></div>`;
   },
   lockHtml(ad, no) {
-    const last = this.finalWeek(), o = this.dayStats(no), left = this.lockLeft(ad, no, o), done = Math.min(30, o.known + o.learned), W = 320, at = (n) => 14 + n / 30 * (W - 46);
+    const last = this.finalWeek(), prev = last ? 0 : this.openExam(ad, no), o = this.dayStats(no), left = this.lockLeft(ad, no, o), done = Math.min(30, o.known + o.learned), W = 320, at = (n) => 14 + n / 30 * (W - 46);
     return `<div class="kilit"><div class="kilit-bas">${Art.exam(ad)}<div><h2 id="yds-sheet-title">${ad}</h2><p>${this.TESTS[ad][0].split('. ')[0].replace(/\.?$/, '.')}</p></div></div>
       <h3>${last ? 'Sınav haftasında yeni kelime açılmıyor' : `${left} kelime daha öğrenince açılır`}</h3>
       <svg class="kilit-yol" viewBox="0 0 ${W} 96" role="img" aria-label="${LOCKS.map(([a, n]) => `${a} ${n} kelimede, ${this.lockLeft(a, no, o) ? 'kilitli' : 'açık'}`).join('; ')}"><path d="M14 24H${at(30)}" stroke="#2f5f8c" stroke-width="10" stroke-linecap="round"/>${done ? `<path d="M14 24H${at(done)}" stroke="#fff" stroke-width="10" stroke-linecap="round"/>` : ''}
         ${LOCKS.map(([a, n]) => { const x = at(n), ok = !this.lockLeft(a, no, o); return `<circle cx="${x}" cy="24" r="16" fill="${ok ? '#fff' : '#1f4468'}" stroke="${ok ? '#fff' : '#8fb2d4'}" stroke-width="3"/><text x="${x}" y="29.500" text-anchor="middle" font-size="15" font-weight="700" fill="${ok ? '#17324d' : '#fff'}">${n}</text><text x="${x - (n === 30 ? 6 : 0)}" y="66" text-anchor="middle" font-size="15.500" font-weight="700" fill="#fff">${a}</text><text x="${x - (n === 30 ? 6 : 0)}" y="86" text-anchor="middle" font-size="14.500" fill="#cfdeee">${ok ? 'Açık' : 'Kilitli'}</text>`; }).join('')}</svg>
       ${last ? '' : `<div class="raf dort">${this.GAMES.slice(1).map(([id, name, , , a]) => `<button type="button" data-yds="lockgame" data-game="${id}" data-day="${no}" aria-label="${name}">${Art.game(id)}<b>${a}</b></button>`).join('')}</div>`}
-      ${last ? '<button type="button" class="hs-go" id="yds-sheet-close">Tamam</button>' : `<button type="button" class="hs-go" data-yds="lockgo" data-day="${no}" data-n="${left}">${left} kelimeye başla</button>`}</div>`;
+      ${last ? '<button type="button" class="hs-go" id="yds-sheet-close">Tamam</button>' : `<button type="button" class="hs-go" data-yds="lockgo" data-day="${no}" data-n="${left}">${left} kelimeye başla</button>`}${prev ? `<button type="button" class="yds-link" data-yds="lockexam" data-name="${ad}" data-day="${prev}">${prev}. ${this.W.in} ${{ Quiz: "Quiz'i", Deneme: 'Denemesi', Paragraf: 'Paragrafı' }[ad]} açık, onu çözün</button>` : ''}</div>`;
   },
 
   sheet(view, no = 0, id = '') {
@@ -1019,6 +1037,7 @@ const YdsTab = {
     else if (act === 'game') { if (this.intro(b.dataset.game)) this.sheet('oyun', this.no, b.dataset.game); else this.play(b.dataset.game); }
     else if (act === 'intro') { const id = b.dataset.id; Store.set('s:bilgi:' + id, 1); this.leave(() => (this.TESTS[id] ? this.exam(id, day) : this.play(id, false, day))); }
     else if (act === 'lockgame') this.leave(() => { Store.set('s:bilgi:' + b.dataset.game, 1); this.play(b.dataset.game, false, day); });
+    else if (act === 'lockexam') this.leave(() => this.exam(b.dataset.name, day));
     else if (act === 'lockgo') this.leave(() => { const q = this.portion(day); if (q.step) this.go(day); else this.start(day, Number(b.dataset.n)); });
     else if (act === 'step') { this.look(Math.min(this.lastDay, Math.max(1, this.no + Number(b.dataset.by)))); again(); }
     else if (act === 'show') { this.look(day); $('yds-sheet').close(); again(); }
@@ -1261,23 +1280,29 @@ class YdsDonePage extends YolPage {
     const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
     this.next = next;
     const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
-    if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line);
+    if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line, no);
     // Öneri yalnızca kendi hızında çalışana: çok kaçırdıysa küçülür, neredeyse hiç kaçırmadıysa büyür. Karar kullanıcınındır.
     const share = words.length ? bad / words.length : 0, to = T.mode !== 'durak' || at < 0 || !next ? 0 : share >= .35 && at > 0 ? PACE[at - 1] : share <= .08 && o.learned >= 20 && at < PACE.length - 1 ? PACE[at + 1] : 0;
     this.to = to;
     const body = to && to < size ? line(words.length - bad, 'kelime aklınızda kaldı') + line(bad, 'kelime tekrar istiyor') : (o.known ? line(o.known, 'kelimeyi zaten biliyordunuz') : '') + (o.learned ? line(o.learned, 'yeni kelime öğrendiniz') : '');
-    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${no}. ${W.ad}<br>tamamlandı`, body: `${body}${to ? `<h2>Sıradaki durak ${to} kelime olsun mu?</h2><p class="soluk">${to < size ? 'Tekrara daha çok yer kalır.' : 'Çok az kelime kaçırdınız, biraz daha hızlı gidebilirsiniz.'}</p>` : '<p class="soluk">Öğrendikleriniz yarından başlayarak yeniden sorulacak.</p>'}`,
+    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${no}. ${W.ad}<br>tamamlandı`, body: `${body}${to ? `<h2>Sıradaki durak ${to} kelime olsun mu?</h2><p class="soluk">${to < size ? 'Tekrara daha çok yer kalır.' : 'Çok az kelime kaçırdınız, biraz daha hızlı gidebilirsiniz.'}</p>` : '<p class="soluk">Öğrendikleriniz yarından başlayarak yeniden sorulacak.</p>' + this.examRow(no)}`,
       foot: to ? this.main('resize', `${to} kelimeyle devam et`) + this.link('next', `${size} kalsın`) : (next ? this.main('next', `${next}. ${W.e} geç`) + this.link('home', 'Ana Menü') : this.main('home', 'Ana Menü')) });
   }
-  chapterEnd(c, days, line) {
+  examRow(no) {
+    const T = YdsTab, ad = this.exam = T.nextExam(no);
+    this.no = no;
+    return ad ? `<div class="yol-satir">${T.row('', 'form', `Kendinizi deneyin: ${ad}`, `${no}. ${T.W.in} ${ad === 'Paragraf' ? 'metni ve 4 soru' : `kelimelerinden ${T.examNote(ad, no, T.dayStats(no))}`}`).replace('data-yds=""', 'data-do="exam"')}</div>` : '';
+  }
+  chapterEnd(c, days, line, no) {
     const T = YdsTab, sum = (f) => days.reduce((n, d) => n + d[f], 0), next = this.next ? T.chapter(this.next) : null, on = next && next.k !== c.k, port = c.to === c.k * CHAPTER && T.harbour();
     Store.set('s:bolumsonu:' + c.k, 1);
     this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
-      <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>`,
+      <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>${port ? '' : this.examRow(no)}`,
       foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port && this.next ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
   act(a) {
     if (a === 'resize') { YdsTab.resize(this.to); if (this.next) YdsTab.go2(this.next); Store.push(); closeGame(); }
+    else if (a === 'exam') YdsTab.toExam(this.exam, this.no);
     else if (a === 'next') { YdsTab.go2(this.next); closeGame(); }
     else if (a === 'lower') { const lv = YdsTab.level - 1; Welcome.setLevel(Store.uid, lv); YdsTab.go2(this.next); YdsTab.setEasy(lv); closeGame(); showToast('Düzeyinizi bir basamak düşürdük. Daha kolay kelimeler de gelecek.', 'success'); }
     else { if (this.next) YdsTab.go2(this.next); HomeScreen.go('bugun'); closeGame(); }
@@ -1691,6 +1716,7 @@ class YdsExamGame extends MiniExamGame {
         ${rows.length ? `<h2>Yanlış ve boşlar</h2><div class="de-liste no">${rows.map(({ q, i }) => `<div><b>${i + 1}</b><span>${q.word ? `<b lang="en">${escapeHtml(q.word.en)}</b>${trHtml(q.word.tr)}` : `<b>Paragraf</b>${q.kind}`}</span></div>`).join('')}</div>` : ''}</div>
       <div class="ls-foot"><button type="button" class="wk-main" id="de-review">Cevapları incele</button><button type="button" class="wk-dark" id="me-home-btn">Bitir</button></div>`);
     this.on('de-review', () => this._review());
+    YdsTab.addNextExam(this.root, this.no, this.id, 'Deneme');
     this.on('me-home-btn', () => closeGame());
   }
   _review() {
@@ -1851,6 +1877,7 @@ class YdsQuizGame extends MqScreen {
     this.root.querySelectorAll('.qz-kucuk').forEach(b => b.addEventListener('click', () => AudioService.speak(missed[b.dataset.i].en)));
     this.on('qz-study', () => { this.destroy(); currentGameInstance = new FlashcardsGame(missed, { skipSetup: true }); currentGameInstance.init(); });
     this.on('qz-home', () => closeGame());
+    YdsTab.addNextExam(this.root, this.no, this.id, 'Quiz');
   }
   destroy() { this.gone = true; this.asking = false; clearTimeout(this.timer); window.removeEventListener('keydown', this.keyHandler); if (window.speechSynthesis) window.speechSynthesis.cancel(); }
 }
