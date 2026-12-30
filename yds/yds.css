@@ -107,6 +107,7 @@
 .ys-ust:has(+ *) { margin-bottom: -20px; }
 .ys-kay.buyuk .ys-ust { aspect-ratio: 390 / 380; max-height: 46vh; }
 .ys-kay.sikisik .ys-ust { max-height: 46vh; }
+@media (max-height: 780px) { .ys-kay.bolum .ys-ust { aspect-ratio: 390 / 230; } }
 @media (max-height: 700px) { .ys-kay.bolum .ys-ust { aspect-ratio: 390 / 205; } }   /* bölüm sonunun yazısı ve liman önerisi kesilmesin */
 @media (max-height: 780px) { .ys-kay.sikisik .ys-ust { aspect-ratio: 390 / 230; } }   /* tempo sorusu ve sınav satırı kaydırmadan görünsün */
 .ys-bas { position: relative; padding: calc(8px + env(safe-area-inset-top, 0px)) 20px 0; }
