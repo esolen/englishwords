@@ -46,6 +46,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     kur(0,'abavo','qa',['dimino']); kur(1,'mitavo','qb',['redavo']); kur(2,'dimino','qc, qortak'); kur(3,'redavo','qd, qortak'); const g=Object.assign(Object.create(MatchingGame.prototype),{synMode:true,pool:[all[0],all[1]]}); const cift=g._pickPairs(2).length;
     sakla.forEach(([w,en,tr,synonyms,antonyms])=>Object.assign(w,{en,tr,synonyms,antonyms})); return {edat,kok,kalip,cift};});
   ok(bic.edat===0&&bic.kok===0&&bic.kalip===0&&bic.cift===1,'eş anlamlı şık biçiminden belli olmaz; Ağaçta karışan iki çift birlikte gelmez',bic);
+  { const t=await p.evaluate(()=>['multiple-choice','fill-blanks','matching','time-attack','flashcards'].map(id=>YdsTab.introHtml(id,1).match(/<p>(.*?)<\/p>/)[1])); ok(t.slice(0,4).every(x=>/eş anlamlısı/.test(x))&&!/eş anlam/.test(t[4]),'mod açıkken oyun anlatımı eş anlamlıyı söyler',t); }
   // Çoktan Seçmeli
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(600);
   const mc=await p.evaluate(()=>({h:document.getElementById('game-stage').innerText.slice(0,200), syn:!!currentGameInstance.currentQuestion.syn, all:currentGameInstance.words.every(w=>synonymsOf(w).length)}));
@@ -70,6 +71,12 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await p.evaluate(()=>launchGame('fill-blanks')); await p.waitForTimeout(700);
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');
   await p.screenshot({path:OUT+'fb_syn.png'});
+  // cümledeki anlama uymayan eş anlamlı doğru sayılmaz; uyanı yoksa kelime cümlesiz sorulur
+  const uy=await p.evaluate(()=>{const all=WordStore.getAllWords(), sakla=all.slice(0,3).map(w=>[w,w.en,w.tr,w.synonyms,w.antonyms]), get=SentenceBank.get, kur=(i,en,tr,syn)=>Object.assign(all[i],{en,tr,synonyms:syn||[],antonyms:[]});
+    kur(0,'zarbel','amaç; itiraz etmek',['morvane','tilgo']); kur(1,'morvane','hedef, amaç'); kur(2,'tilgo','karşı çıkmak, itiraz etmek'); const kim=new Set(); let cumle=0;
+    SentenceBank.get=()=>({no:0,text:'The _ of the game is to win.',tr:'Oyunun amacı kazanmaktır.',distractors:['a','b','c'],answer:'zarbel'}); const g=currentGameInstance; for(let i=0;i<25;i++){const q=g._buildQuestion({word:all[0]}); kim.add(q.answer); if(q.sentence)cumle++;}
+    all[0].synonyms=['tilgo']; const q=g._buildQuestion({word:all[0]}), yalniz=[q.kind,q.answer,q.sentence]; SentenceBank.get=get; sakla.forEach(([w,en,tr,synonyms,antonyms])=>Object.assign(w,{en,tr,synonyms,antonyms})); return [[...kim].join(),cumle,yalniz.join()];});
+  ok(uy.join('|')==='morvane|25|syn,tilgo,','Boşluk: yalnızca cümledeki anlama uyan eş anlamlı sorulur',uy);
   await p.evaluate(()=>document.querySelector(`#blank-options-container [data-i="${currentGameInstance.q.options.findIndex(o=>!o.correct)}"]`).click()); await p.waitForSelector('#fb-why'); await p.waitForTimeout(200); await p.screenshot({path:OUT+'fb_syn2.png'});
   ok(await p.evaluate(()=>{const q=currentGameInstance.q; return document.querySelector('.fb-row .fb-note').textContent===q.answer&&document.querySelector('.fb-syn').textContent.includes('≈')&&document.querySelector('.fb-word b').textContent===q.word.en&&document.querySelector('.fb-card .mn').textContent===q.word.tr;}),'eş anlamlı notu ≈ yanındaki boşluğa yapışır, açıklaması altta');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);

@@ -3488,17 +3488,29 @@ function sharedParts(a, b) {
   return { edat, kok };
 }
 
-function buildSynonymQuestion(word, count = 4) {
-  const syns = synonymsOf(word);
+// Kelimenin bu cümledeki anlamına uyan eş anlamlıları ("The object of the game" = amaç: aim uyar, protest uymaz)
+function synonymsFor(word, sentenceTr) {
+  const list = synonymsOf(word), groups = String(word.tr || '').split(';').filter(x => x.trim());
+  if (groups.length < 2) return list;
+  const here = groups.filter(g => TrMark.find(g, sentenceTr)).map(quizMeanings), all = WordStore.getAllWords();
+  return list.filter(s => {
+    const own = ExtraMeanings.pair(word.en, s) || (all.find(w => normEn(w.en) === normEn(s)) || {}).tr || ExtraMeanings.get(s);
+    return !!own && (!!TrMark.find(own, sentenceTr) || here.some(g => meaningsOverlap(g, quizMeanings(own))));
+  });
+}
+
+// from: doğru şık yalnızca bunlardan seçilsin (kelimenin kendi eş anlamlılarından bir bölümü)
+function buildSynonymQuestion(word, count = 4, from = null) {
+  const syns = synonymsOf(word), pool = from && from.length ? from : syns;
   if (!syns.length) return null;
   ExtraMeanings.load();   // açıklamada, listede olmayan eş anlamlının Türkçesi için
   const all = WordStore.getAllWords();
   const byEn = new Map();
   all.forEach(w => { const k = normEn(w.en); if (k && !byEn.has(k)) byEn.set(k, w); });
-  const known = syns.filter(x => byEn.has(normEn(x)));
+  const known = pool.filter(x => byEn.has(normEn(x)));
   // Kökü soruyla aynı olan eş anlamlı ("advance" ≈ "advanced") cevabı ele verir: başkası varsa o sorulur
   const plain = (list) => { const l = list.filter(x => !sharedParts(word.en, x).kok); return l.length ? l : null; };
-  const correct = shuffleArray((known.length && Math.random() < 0.7 ? plain(known) : null) || plain(syns) || syns.slice())[0];
+  const correct = shuffleArray((known.length && Math.random() < 0.7 ? plain(known) : null) || plain(pool) || pool.slice())[0];
   const correctWord = byEn.get(normEn(correct)) || null;
   const banned = new Set([normEn(word.en), ...syns.map(normEn),
     ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
@@ -5106,8 +5118,9 @@ class FillBlanksGame extends MqScreen {
     const word = entry.word;
     const sentence = SentenceBank.get(word);
     if (SynonymMode.on) {
-      const syn = buildSynonymQuestion(word, 4);
-      if (syn) return { word, entry, kind: 'syn', syn, sentence, answer: syn.correct, options: syn.options };
+      // Cümle yalnızca sorulan eş anlamlı oradaki anlama uyuyorsa gösterilir; uyanı yoksa kelime cümlesiz sorulur
+      const fit = sentence ? synonymsFor(word, sentence.tr) : [], syn = buildSynonymQuestion(word, 4, fit);
+      if (syn) return { word, entry, kind: 'syn', syn, sentence: fit.length ? sentence : null, answer: syn.correct, options: syn.options };
     }
     const byEn = new Map(WordStore.getAllWords().map(w => [WordProgress.key(w), w]));
     if (sentence) {

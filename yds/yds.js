@@ -1014,7 +1014,9 @@ const YdsTab = {
   },
   introHtml(id, no) {
     const g = this.GAMES.find(x => x[0] === id), t = this.TESTS[id];
-    return `<div class="bilgi">${g ? Art.game(id) : Art.exam(id)}<h2 id="yds-sheet-title">${g ? g[1] : id}</h2><p>${g ? g[2] : t[0]}</p><p class="soluk">${g ? g[5] : t[1]}</p>
+    // "Eş anlamlısını sor" açıkken anlatım da onu söyler
+    const ne = g && SynonymMode.on && id !== 'flashcards' ? (id === 'fill-blanks' ? 'Cümledeki kelimenin eş anlamlısını bulun.' : g[2].replace('anlamını', 'eş anlamlısını').replace('anlamına', 'eş anlamlısına')) : g && g[2];
+    return `<div class="bilgi">${g ? Art.game(id) : Art.exam(id)}<h2 id="yds-sheet-title">${g ? g[1] : id}</h2><p>${g ? ne : t[0]}</p><p class="soluk">${g ? g[5] : t[1]}</p>
       <button type="button" class="hs-go" data-yds="intro" data-id="${id}" data-day="${no}">Başla</button></div>`;
   },
   lockHtml(ad, no) {
