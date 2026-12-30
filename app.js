@@ -6580,17 +6580,21 @@ class ReviewCenterGame extends MqScreen {
   // "Türkçesini göster" olan soruda biletlerin yazısı küçülmez: önce cümle, sonra çevirisi, sonra manzara daralır
   fit() {
     const box = document.getElementById('rv-tr'), low = document.getElementById('review-options');
-    if (this.room && !this.hintUsed && this.root) this.root.closest('.tp').style.removeProperty('--sahne');
+    const tp = this.root && this.root.closest('.tp');      // giriş ekranında yoktur
+    if (tp) tp.style.removeProperty('--sahne');
     if (!box || !low) { super.fit(); return; }
     const h = this.root.querySelector('.mq-word h1'), card = h.parentNode, over = () => card.scrollHeight > card.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1 || low.scrollHeight > low.clientHeight + 1;
-    if (!this.hintUsed) h.style.fontSize = `${this._big(h.lang, h.textContent.length)}px`;
+    h.style.fontSize = `${this._big(h.lang, h.textContent.length)}px`;
+    box.style.fontSize = '';
     low.classList.remove('mq-enter');
     let f = parseFloat(getComputedStyle(h).fontSize), t = 17;
     while (over() && f > 19) h.style.fontSize = `${--f}px`;
     while (over() && t > 15) box.style.fontSize = `${--t}px`;
-    const tp = this.root.closest('.tp');
     let y = parseFloat(getComputedStyle(card.previousElementSibling).paddingTop);
-    while (over() && y > 60) tp.style.setProperty('--sahne', `${y -= 4}px`);
+    const daral = (enAz) => { while (over() && y > enAz) tp.style.setProperty('--sahne', `${y -= 4}px`); };
+    if (window.innerHeight > 640) daral(90);      // deniz, tekne ve fener görünür kalsın
+    while (over() && f > 17) h.style.fontSize = `${--f}px`;
+    daral(60);      // yine sığmayan en uzun cümlede okunaklılık manzaradan önce gelir
     if (over()) super.fit();
     card.style.overflowY = over() ? 'auto' : '';      // çok küçük ekranda kart kendi içinde kayar
   }

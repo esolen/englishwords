@@ -1017,7 +1017,7 @@ const YdsTab = {
     else box.innerHTML = `<h2 id="yds-sheet-title">Kendi seçtiğim kelimeler</h2><p class="hs-sub">Kelimeleri seçin, sonra bir oyuna dokunun.</p>${this.gamesHtml()}${close}`;
     if (view === 'pick') { this.drawPick(); $('yds-all').addEventListener('change', (e) => { Store.set('s:gunhepsi', e.target.checked ? 1 : 0); this.drawPick(); }); }
     const d = $('yds-sheet'), again = d.open;
-    if (again) TapGuard.arm(box);
+    if (again || view === 'oyun') TapGuard.arm(box);      // "Başla" dokunulan yere gelir: çift dokunuş anlatımı atlayıp oyunu açmasın
     Sheet.open(d);
     d.scrollTop = 0;
     if (again) d.querySelector('button')?.focus({ preventScroll: true });
