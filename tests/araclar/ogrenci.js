@@ -1,6 +1,6 @@
 // Öğrenci telefonu: bir ajanın uygulamayı gerçek bir kullanıcı gibi, GÖREREK ve dokunarak kullanması için.
 // Önce:  OGRENCI=1 [KELIME_LISTESI=/yol/liste.json] node tests/araclar/gez-sunucusu.js
-// Sonra: node tests/araclar/ogrenci.js            (ADRES, KAPI, CIKTI, GENISLIK, YUKSEKLIK ile değişir)
+// Sonra: node tests/araclar/ogrenci.js            (ADRES, KAPI, CIKTI, GENISLIK, YUKSEKLIK, YAZI ile değişir; YAZI=130: telefonda yazı boyu %130)
 // Komut: curl -s localhost:12390 -d '{"dokun":"Başla"}'   → ekrandaki yazı, düğmeler, ekran görüntüsünün yolu
 //   {"bak":1}  {"dokun":"yazı"}  {"dokunNo":3}  {"xy":[200,400]}  {"yaz":["#kutu","metin"]}  {"tus":"Enter"}  {"kaydir":400}
 //   {"geri":1}  {"bekle":1500}  {"gun":1} (takvimi ileri alır, sayfayı yeniler)  {"yenile":1}  {"olc":".secici"} (boy, yazı boyu)
@@ -21,6 +21,7 @@ fs.mkdirSync(CIKTI, { recursive: true });
     const F = function (...a) { return new.target ? (a.length ? new D(...a) : new D(D.now() + kay())) : new D(D.now() + kay()).toString(); };
     F.prototype = D.prototype; F.UTC = D.UTC; F.parse = D.parse; F.now = () => D.now() + kay(); window.Date = F;
   });
+  if (process.env.YAZI) await c.addInitScript((y) => { const s = new CSSStyleSheet(); s.replaceSync(`:root{font-size:${y}% !important}`); document.adoptedStyleSheets = [s]; }, +process.env.YAZI);
   const p = await c.newPage(), hatalar = [];
   p.setDefaultTimeout(4000);
   p.on('pageerror', e => hatalar.push('HATA ' + e.message)); p.on('console', m => { if (m.type() === 'error') hatalar.push(m.text().slice(0, 200)); });

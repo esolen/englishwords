@@ -24,6 +24,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
 - Tur 22 (kendi hızında bir hafta): 30'luk hatırlama turundan sonra düğmenin yine "30 kelimeyi hatırlayın" demesi (öneri: ilk turdan sonra sarı düğme yeni kelimeye geçsin, kalan tekrar altta satır dursun); "Bu parçada 2 kelime kaldı" yazıp oyunun 10 kelime sorması; durakta "bugünlük yeter" işareti yok (düzen gereği).
+- Tur 23: Paragraf sonunda kaçan soruların ve doğru cevaplarının listesi; Deneme sonucunda "Paragraf / Kelime" yerine sorulan kelime; cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
+- Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
@@ -41,7 +43,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.16): anlam sorusunda kayıtlı eş anlamlının yanlış şık olması (iki doğru cevap; 1.260 soruda 1); bir Denemede cevabı aynı sözcük olan iki soru (tur 23).
+- Dalda (v4.3.16): anlam sorusunda kayıtlı eş anlamlının yanlış şık olması (iki doğru cevap; 1.260 soruda 1); bir Denemede cevabı aynı sözcük olan iki soru seyrekleşti (havuz çok küçükse yine olabilir; tur 23).
 - Canlıda (v4.3.15): iki cihazda biten tekrarın ve kartların öteki cihazda yeniden sorulması; favori ve Zorlu listesinin açık duran uygulamaya gelmemesi (tur 22). Bilerek bırakıldı: internetsiz yapılan favori/Zorlu işleminin sonradan yapılanı ezmesi (seyrek; sunucuda kelime başına zaman ister). Gerisi iki cihazda sağlam.
 - Canlıda (v4.3.14; kullanıcı onayladı): son haftaya 30'dan az kelimeyle girene yeni kelime açık (`s:sonhafta`); eş anlamlı oyununda önce çalışılmış kelimeler; Şıklar ve İnfilak sonunda eş anlamlısı; limanda biten turun hatırlanması; "Kendi seçtiğim kelimeler"den açılan oyundan aynı pencereye dönüş (tur 20-21).
 - Canlıda (v4.3.13): eş anlamlı açıkken Boşluk'ta cümledeki anlama uymayan kelimenin doğru sayılması (6.773 kelimenin 397'sinde yalnızca uyanı sorulur, 611'i cümlesiz sorulur); oyun anlatımı eş anlamlıyı söyler (tur 21).
