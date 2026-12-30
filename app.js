@@ -3314,6 +3314,7 @@ function resolveWordPos(word) {
   const tr = String(word.tr || '').trim();
   const firstTr = tr.split(',')[0].trim();
   if (/\s/.test(en)) return 'Phrasal Verb';
+  if (/ly$/.test(en) && /(olarak|açıdan|biçimde|şekilde|sürekli|çoğunlukla|başlıca)/.test(tr)) return 'Adv';   // mainly, constantly; likely, deadly sıfat kalır
   const parts = [...quizMeanings(tr)];
   if (parts.length && !/m[ae]k$/.test(firstTr) && parts.filter(isAdjTr).length * 2 >= parts.length) return 'Adj';
   if (/(tion|sion|ment|ness|ity|ance|ence|ship|hood|ism|ist|age|ure|ology)$/.test(en)) return 'Noun';

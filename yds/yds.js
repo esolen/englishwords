@@ -1363,7 +1363,7 @@ class YdsCardsGame extends FlashcardsGame {
   init(opts) { if (opts && opts.words) { this.sourceWords = opts.words.slice(); this.game = opts.game || 0; this.look = !!opts.look; } super.init(); }
   pickDir(w) { return w && WordProgress.stageOf(w) < 1 ? 'en-tr' : super.pickDir(w); }           // ilk tanışma her zaman İngilizceden
   restart(words, opts) {
-    if (!words && opts && !opts.skipSetup) return this.renderSetup();   // sondaki "Ayarlar": yalnızca yön ve ses
+    if (opts && !opts.skipSetup) return this.renderSetup();   // sondaki "Ayarlar": yalnızca yön ve ses
     const { game, look } = this; this.destroy(); currentGameInstance = new YdsCardsGame(words || this.sourceWords); Object.assign(currentGameInstance, { game, look }); currentGameInstance.init();
   }
   renderComplete() {
