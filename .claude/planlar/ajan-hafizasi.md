@@ -19,6 +19,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 ## Kullanıcının onayını bekliyor (yeniden bulgu yazma, yeni ölçüm varsa ekle)
 - Eş anlamlı açıkken eş anlamlısı olmayan kelimeler; gün listesinin kısalması; Deneme sonucunda "Kaçırdıklarımı çalış"; Paragraf sorusunun Türkçesi cevaptan sonra; Hatırlama sonunda kalan tekrar satırı.
 - Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
+- İlk gün (tur 14-15): kartlardan sonra Ana Menü'de "0 / 50" yazması; doğrulama yazısında adresin görünmemesi; durak sonunda sınav bağlantısı olmaması; az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
@@ -26,7 +27,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
-## Onaylandı ve yapıldı (dalda, v4.3.4)
+## Onaylandı ve yapıldı (canlıda, v4.3.4)
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)

@@ -94,6 +94,7 @@ module.exports = async function handler(req, res) {
     const lr = lesson && lesson.rows[0];
     const lessonLevel = (lr && lr.level_number) || 1, levelReady = !!lr && (lr.level_set === true || lessonLevel > 1);
 
+    // Alan eklenir ya da çıkarılırsa api/_levels.js VERSION'daki sayı artmalı; yoksa cihazlardaki eski kopya kalır
     const toWord = (r) => ({
       id: r.id,
       english: r.english,

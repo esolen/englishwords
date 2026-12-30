@@ -61,7 +61,7 @@ const levelOf = (word) => difficultyOf(word).level;
 const easeOf = (word) => { const d = difficultyOf(word); return d.rank < UNLISTED ? d.rank : null; };
 
 // Seviye verisinin özeti: cihazdaki kütüphane kopyası, seviyeler değişince eskimiş sayılsın.
-// levelOf/easeOf'un HESABI ya da /api/words satırının alanları değişirse baştaki sayı artırılmalı.
+// levelOf/easeOf'un HESABI, _yds.js classifyLevel ya da /api/words satırının alanları değişirse baştaki sayı artırılmalı.
 const VERSION = '1-' + hash(JSON.stringify([DATA, EASE_DATA]));
 
 module.exports = { MANUAL, VERSION, difficultyOf, levelOf, easeOf };

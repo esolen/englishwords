@@ -23,7 +23,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `classifyWord(word, allWords)` tek giriş noktasıdır.
 - `api/_db.js` — `getPool`, `ensureTables`, `parseBody`, `backfillYdsLevels`, `ydsDistribution`.
 - `api/_auth.js` — scrypt şifre, oturum anahtarı (`user_sessions`), `requireUser`, kaba kuvvet koruması (`auth_attempts`).
-  `ensureTables` tabloları kilitle (`pg_advisory_xact_lock`) ve yalnızca betik değiştiyse kurar (`schema_mark`): aynı anda uyanan sunucular birbirini kilitleyip 500 veriyordu. Kilidi kaldırmayın. Test: `soguk-baslangic`.
+  `ensureTables` tabloları kilitle (`pg_advisory_xact_lock`) ve yalnızca betik değiştiyse kurar (`schema_mark`): aynı anda uyanan sunucular birbirini kilitleyip 500 veriyordu. Kilidi kaldırmayın. Elle silinen tablo ya da sütun kendiliğinden geri gelmez: önce `DELETE FROM schema_mark`. Test: `soguk-baslangic`.
 - `scripts/backfill-yds.js` — kalıcı migrasyon: `DATABASE_URL=... node scripts/backfill-yds.js`
   (`--user`, `--force`, `--dry-run`). Hiçbir satırı SİLMEZ; yalnızca YDS alanlarını doldurur.
 
