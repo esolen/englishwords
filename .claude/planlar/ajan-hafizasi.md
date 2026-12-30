@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.2).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.3).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -28,7 +28,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 
 ## Düzeltildi (yeniden bozulursa yaz)
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.
-- Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi.
+- Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi; Atölye ve kaçanlar destesinin sonundaki "Ayarlar".
 
 ## Dersler
 - Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.

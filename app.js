@@ -3249,7 +3249,7 @@ class FlashcardsGame {
     document.getElementById('wk-foot').outerHTML = endFoot({ home: 'fc-home', again: 'fc-new-deck', label: own ? 'Yeniden bak' : ScopeTour.on ? ScopeTour.button() : 'Yeni deste', tour: none || (!own && ScopeTour.more) });   // hiç bakılmadıysa sarı düğme yeniden açmaktır
     this.on('fc-home', () => closeGame());
     this.on('fc-new-deck', () => this.restart(own ? this.sourceWords : null, { skipSetup: true }));
-    this.on('fc-settings', () => this.restart(own ? this.sourceWords : null, {}));
+    this.on('fc-settings', () => own ? this.renderSetup() : this.restart(null, {}));   // kaçanlarda ayar ekranı açılır, "Başla" aynı kelimeleri açar
   }
 
   restart(words, opts) {
