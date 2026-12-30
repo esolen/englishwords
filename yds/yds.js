@@ -733,6 +733,8 @@ const YdsTab = {
   // Sözlük → Favoriler → "Favorileri çalış": aynı pencere, Favorilerim seçili açılır
   playFavs() {
     if (!this.ready) return showToast('Kelimeler hazırlanıyor, biraz sonra yeniden deneyin.', 'info');
+    this.build();
+    if (!this.favWords().length) return showToast('Sınav haftasında yeni kelime açılmıyor. Favorilerinizde daha önce çalıştığınız kelime yok.', 'info');
     this.pool = 'favori';
     this.sheet('play');
   },
@@ -750,7 +752,7 @@ const YdsTab = {
       ${n.favori ? `<div class="yds-pool"><button type="button" class="yds-gun fav" data-yds="pool" data-pool="favori" aria-pressed="${pool === 'favori'}"><span>Favorilerim</span><b>${num(n.favori)}</b></button></div>` : ''}
       <div class="yds-pool"><button type="button" class="yds-gun" data-yds="choose" aria-pressed="${pool === 'gunler'}"><span>${n.gunler ? `Seçtiklerim: ${this.daysText(days)}. ${this.W.ad}<b>${num(n.gunler)}</b>` : `İstediğim ${this.mode === 'gun' ? 'günleri' : 'durakları'} seç`}</span>${CHEV}</button></div>
       <div class="raf bes">${this.GAMES.map(([id, name, , min, ad]) => `<button type="button" data-yds="play" data-game="${id}" data-pool="${pool}" aria-label="${name}" ${count < min ? 'disabled' : ''}>${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
-      ${off.length ? `<p class="hs-sub">${!count ? `İlk kelimelerinizi öğrenince ya da ${this.W.ad} seçince açılır.` : `${off.map(g => g[4]).join(', ')} için en az ${off[0][3]} kelime gerekiyor.`}</p>` : ''}
+      ${off.length ? `<p class="hs-sub">${!count ? `İlk kelimelerinizi öğrenince ya da ${this.W.ad} seçince açılır.` : `${[4, 6].map(k => [off.filter(g => g[3] === k).map(g => g[4]).join(', '), k]).filter(x => x[0]).map(([a, k]) => `${a} için en az ${k}`).join('; ')} kelime gerekiyor.`}</p>` : ''}
       ${hard ? `<button type="button" class="hs-item" data-yds="stubborn"><span class="hs-t"><b>İnatçı kelimeler</b><small>Defalarca unuttuğunuz ${num(hard)} kelime</small></span>${CHEV}</button>` : ''}
       ${twins ? `<button type="button" class="hs-item" data-yds="twins"><span class="hs-t"><b>Birbirine benzeyenler</b><small>Yazımı yakın kelimeleri ayırın</small></span>${CHEV}</button>` : ''}</section>`;
   },
