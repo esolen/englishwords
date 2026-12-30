@@ -181,7 +181,8 @@ const WordStore = {
 
   notifyUpdate() {
     try {
-      if (typeof updateHeaderBadges === 'function') {
+      // Oturum açıksa ekranı renderWordState çizer: aynı çizim iki kez yapılmasın
+      if (typeof updateHeaderBadges === 'function' && !(typeof AuthStore !== 'undefined' && AuthStore.user)) {
         updateHeaderBadges();
       }
     } catch (err) {
@@ -3407,45 +3408,42 @@ function verbForm(tr) {
 
 // Aynı türden çeldirici tercih eden akıllı şık seçici.
 // Verilen havuz yetmezse tüm kelimelerden tamamlar; böylece şık sayısı eksik kalmaz.
+// Liste karışık sırayla taranır ve en uygun türden yeterli şık bulununca durulur: 11 bin kelimenin hepsine bakmak zayıf telefonda her soruda yarım saniye donduruyordu.
 function pickDistractorWords(pool, correctWord, count, side) {
-  const targetPos = resolveWordPos(correctWord);
-  const correctMeanings = quizMeanings(correctWord.tr);
+  const targetPos = resolveWordPos(correctWord), correctMeanings = quizMeanings(correctWord.tr);
   const textOf = (w) => side === 'tr' ? String(w.tr || '').trim().toLocaleLowerCase('tr') : normEn(w.en);
-  const seen = new Set([textOf(correctWord)]);
-  const usedMeanings = new Set(correctMeanings);
-  const samePos = [];
-  const otherPos = [];
   // Karışık anlamlı kayıt ("destek; desteklemek", -1) her soruda çeldirici olabilir: yalnızca kendi sorusunda görünseydi cevabı ele verirdi
   const form = verbForm(correctWord.tr), fits = (w) => { const f = verbForm(w.tr); return form < 0 || f < 0 || f === form; };
-  const consider = (list) => {
-    (list || []).forEach(w => {
-      if (!isSafeDistractor(w, correctWord, correctMeanings)) return;
-      const key = textOf(w);
-      if (!key || seen.has(key)) return;
-      seen.add(key);
-      (resolveWordPos(w) === targetPos ? samePos : otherPos).push(w);
-    });
-  };
-  consider(pool);
-  if ([...samePos, ...otherPos].filter(fits).length < count) consider(WordStore.getAllWords());
-  // Çeldiriciler birbirleriyle de anlam paylaşmasın (aynı anlamlı iki yanlış şık olmasın)
-  const out = [];
   // Yakın seviyeden şık: kolay kelimenin yanında çok ileri kelime durursa cevap eleyerek bulunur
-  const L = Number(correctWord.ydsLevel) || 0, near = (list) => { const s = shuffleArray(list); return L ? [...s.filter(w => Math.abs((w.ydsLevel || L) - L) < 2), ...s.filter(w => Math.abs((w.ydsLevel || L) - L) > 1)] : s; };
-  for (const w of [...near(samePos.filter(fits)), ...near(otherPos.filter(fits)), ...near(samePos.filter(w => !fits(w))), ...near(otherPos.filter(w => !fits(w)))]) {
-    const ms = quizMeanings(w.tr);
-    if (meaningsOverlap(ms, usedMeanings)) continue;
-    ms.forEach(m => usedMeanings.add(m));
-    out.push(w);
-    if (out.length === count) break;
-  }
-  if (out.length < count) {
-    for (const w of [...samePos, ...otherPos]) {
-      if (out.length === count) break;
-      if (!out.includes(w)) out.push(w);
+  const L = Number(correctWord.ydsLevel) || 0, near = (w) => !L || Math.abs((w.ydsLevel || L) - L) < 2;
+  // Çeldiriciler birbirleriyle de anlam paylaşmasın (aynı anlamlı iki yanlış şık olmasın)
+  const taker = () => {
+    const used = new Set(correctMeanings), out = [];
+    return { out, take(w) { const ms = quizMeanings(w.tr); if (meaningsOverlap(ms, used)) return; ms.forEach(m => used.add(m)); out.push(w); } };
+  };
+  const scan = (list) => {
+    // Sıra: biçimi, türü, seviyesi uyan (0) → … → hiçbiri uymayan (7)
+    const arr = [...(list || [])], seen = new Set([textOf(correctWord)]), ranks = Array.from({ length: 8 }, () => []), best = taker();
+    for (let i = 0; i < arr.length; i++) {
+      const j = i + Math.floor(Math.random() * (arr.length - i)), w = arr[j];
+      arr[j] = arr[i];
+      if (!isSafeDistractor(w, correctWord, correctMeanings)) continue;
+      const key = textOf(w);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const r = (fits(w) ? 0 : 4) + (resolveWordPos(w) === targetPos ? 0 : 2) + (near(w) ? 0 : 1);
+      ranks[r].push(w);
+      if (!r) { best.take(w); if (best.out.length === count) return { enough: best.out }; }
     }
-  }
-  return out;
+    return { ranks };
+  };
+  let found = scan(pool);
+  if (!found.enough && found.ranks.slice(0, 4).flat().length < count) found = scan([...(pool || []), ...WordStore.getAllWords()]);
+  if (found.enough) return found.enough;
+  const all = found.ranks.flat(), last = taker();
+  for (const w of all) { last.take(w); if (last.out.length === count) break; }
+  for (const w of all) { if (last.out.length >= count) break; if (!last.out.includes(w)) last.out.push(w); }
+  return last.out;
 }
 
 // --- "Eş Anlamlılarla Çalış" modu ---
@@ -8918,14 +8916,20 @@ const AuthStore = {
     words.forEach(w => { if (w.en && wrongSet.has(w.en.toLowerCase())) w.wrongCount = 1; });
 
     this.wordState = 'hazir';
-    if (WordStore.owner !== uid) SynonymMode.load();
+    const kept = WordStore.owner === uid;
+    if (!kept) SynonymMode.load();
     WordStore.owner = uid;
     WordStore.studyList = list;
     // Kelime hafıza motoru: kullanıcının kendi ilerleme kayıtları (+ bekleyen kuyruk)
     WordProgress.load(progress, { offline });
     const waiting = LessonQueue.level(uid);      // cihazda ölçülmüş, sunucuya henüz ulaşmamış seviye öne geçer
     LevelFocus.update(waiting || meta.level, waiting ? true : meta.ready);
-    WordStore.setWords(words);
+    // Cihaz kopyasıyla açıldıktan sonra sunucudan aynı liste gelirse dizi değişmez: Atölye bütün listeyi ikinci kez kurup ekranı dondurmasın
+    const now = WordStore.words, text = (w) => [w.id, w.en, w.tr, w.ipa, w.example_en, w.example_tr, w.pos, w.partOfSpeech, w.ydsLevel, w.ease, w.isLibrary, w.synonyms.join('|'), w.antonyms.join('|')].join('\n');
+    if (kept && now.length === words.length && words.every((w, i) => text(w) === text(now[i]))) {
+      words.forEach((w, i) => { now[i].wrongCount = w.wrongCount; });
+      WordStore.notifyUpdate();
+    } else WordStore.setWords(words);
   },
 
   syncStudyListWord(wordEn, action = 'add') { ListSync.put('study', wordEn, action); },

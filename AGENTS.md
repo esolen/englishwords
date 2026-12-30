@@ -505,7 +505,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Soru ve şık seçen kod `quizMeanings` kullanır: "önce" ile "-den önce" aynı anlam sayılır.
 - Şık üretimi yalnızca `pickDistractorWords(pool, word, count, side)` ile yapılır. Çeldirici; aynı İngilizce
   kelime olamaz, doğru kelimenin kayıtlı eş anlamlısı olamaz (iki yönde) ve onunla **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
-  Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
+  Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Liste karışık sırayla taranır, biçimi, türü ve seviyesi uyan yeterli şık bulununca durulur: her soruda bütün listeyi taramaya DÖNMEYİN (zayıf telefonda 0,4 sn donuyordu). Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - **Şıkların biçimi eşlenir** (`verbForm`): doğru anlamın hepsi -mak/-mek ise çeldiriciler de öyledir, hiçbiri değilse fiil olmaz. Karışık anlamlı kayıt her soruda çıkabilir; dışarıda bırakmayın (yalnızca kendi sorusunda görünür, tek karışık şık %98 doğru cevap olurdu). Yoksa cevap ekinden bulunuyordu. Kelime türü bilgisi değildir, ekranda gösterilmez.
 - Sıfatın yanına önce sıfat gelir (`isAdjTr`, `resolveWordPos`: tahmin Türkçe karşılığın ekinden ve eksiz sıfatlardandır; değiştirince her yönde ölçün: sıfatlar, adlar, -ly zarfları, listede tür bilgisi yoktur; ekranda gösterilmez). "psikolojik" yanında "sebze", "konserve" durunca cevap eleyerek bulunuyordu.
@@ -655,6 +655,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `#offline-strip`). Zorlu/yıldız listesinden biri okunamazsa kopyadaki kullanılır, boş sayılmaz. `wordState`: `yukleniyor` /
   `ulasilamadi` (`#words-state`, "Tekrar dene") / `hazir`; "Kelimeler henüz hazır değil" yalnızca `hazir` ve liste boşken.
   Her `await`'ten sonra oturumun aynı olduğu denetlenir.
+- Kopyayla açıldıktan sonra sunucudan aynı liste gelirse `WordStore.words` dizisi değişmez (`_applyWords`), yalnızca Zorlu işaretleri güncellenir: yeni dizi Atölye'yi baştan kurdurup ekranı donduruyordu.
 - **Kopya beklemeden açılır** (kullanıcı: "Kelimeler yükleniyor" büyük sorun): bellekte liste yokken cihaz kopyası hemen gösterilir (`degraded='kopya'`, şerit yok), istek arkada sürer. `SLOW_MS` (10 sn)
   içinde yanıt gelmezse `'yavas'` olur ve şerit çıkar. Geç yanıt oyun açık değilse uygulanır, açıksa `deferred`. Kopya yoksa "yükleniyor" sürer. Sunucuyu yeniden bekletmeyin.
   Geç yanıt eski olabilir: bekleyen kuyruklar + istekten sonra onaylanan yıldız/zorlu (`ListSync.recent`) üstüne uygulanır.
