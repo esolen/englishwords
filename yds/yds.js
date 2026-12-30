@@ -1868,7 +1868,7 @@ class YdsQuizGame extends MqScreen {
     const q = this.items[this.i], { kind, word } = q, tr = kind === 'anlam' || kind === 'ses';
     this.asking = true;
     const body = kind === 'ses' ? `<button type="button" class="qz-dinle" id="qz-say" data-tap-free aria-label="Dinle">${this.icon('sound')}</button><p class="qz-ip">Dinlemek için dokunun</p><button type="button" class="qz-yok" id="qz-mute">Şu an dinleyemiyorum</button>`
-      : kind === 'cumle' ? `<p class="qz-cum" lang="en">${escapeHtml(q.s.text).replace('_', '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>`
+      : kind === 'cumle' ? `<p class="qz-cum" lang="en">${gapHtml(q.s.text, '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>`
         : `<p class="qz-soz"${kind === 'anlam' ? ' lang="en"' : ''}>${kind === 'anlam' ? escapeHtml(word.en) : trHtml(askTr(word))}</p>`;
     if (!this.frame(2, `${this.topHtml('Quiz')}${this.stripHtml()}
       <div class="qz-kart" id="qz-card"><h2>${YdsQuizGame.KINDS[kind][1]}</h2><div class="qz-orta">${body}</div></div>

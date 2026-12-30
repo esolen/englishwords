@@ -108,5 +108,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     ok(m.errs.length===0,name+': sayfa hatası yok',m.errs); await m.close();
   }
   ok(p.errs.length===0,'sayfa hatası yok',p.errs);
+  // Dar telefon ve büyük yazı: uzun sözcük harften bölünmez, küçülür; cümledeki nokta boşluktan ayrılıp alt satıra düşmez
+  { const d=await page(b,{viewport:{width:360,height:640}}); await login(d,'ayse','Ayse12345'); await d.waitForFunction(()=>WordStore.words.length>20); await d.addStyleTag({content:':root{font-size:130% !important}'});
+    const r=await d.evaluate(async()=>{launchGame('multiple-choice'); currentGameInstance.start(); await new Promise(r=>setTimeout(r,300)); const h=document.querySelector('.mq-word h1'), out=[]; for(const s of ['concerning','throughout','notwithstanding','straightforwardness']){h.textContent=s; currentGameInstance.fit(); const t=document.createRange(); t.selectNodeContents(h.firstChild); out.push([s,new Set([...t.getClientRects()].map(x=>Math.round(x.top))).size,h.scrollWidth<=h.clientWidth+1]);} closeGame(); const e=document.createElement('p'); e.innerHTML=gapHtml('see a _.','<i></i>')+gapHtml('<b>_</b> ok','<i></i>'); return {out,bir:e.querySelector('span').innerHTML,b:e.querySelectorAll('b').length,i:e.querySelectorAll('i').length};});
+    ok(r.out.every(x=>x[1]===1&&x[2])&&r.bir==='<i></i>.'&&r.b===0&&r.i===2,'uzun sözcük bölünmez, nokta boşluğun yanında kalır',r); await d.context().close(); }
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

@@ -7,7 +7,7 @@
 .yol-cizim text { font-family: Inter, system-ui, sans-serif; }
 .yol-yazi { position: relative; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 0; }
 .yol-yazi p { font-size: min(1.0625rem, 5.4vw); font-weight: 600; line-height: 1.3; }
-.hs .yol-yazi h1 { font-size: min(2.375rem, 11vw); line-height: 1.1; letter-spacing: -.02em; }
+.hs .yol-yazi h1 { font-size: min(2.375rem, 10vw); line-height: 1.1; letter-spacing: -.02em; }
 .hs .yol-yazi h1.sayi { font-size: min(2.875rem, 14vw); font-variant-numeric: tabular-nums; }
 .yol-panel { position: relative; flex: none; margin-top: -20px; padding: 20px 20px 14px; border-radius: 24px 24px 0 0; background: var(--hs-zemin); }
 .yol-panel h2 { font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
@@ -20,7 +20,7 @@
 .yol-satir { margin-top: 6px; }
 .hs .yol-satir button.hs-item:last-child, .ys .yol-satir button.hs-item { border-bottom: 0; }
 .yol-bekle { padding-top: 24px; }
-@media (max-height: 700px) { .yol-ust { min-height: 200px; } .hs .yol-yazi h1 { font-size: 2rem; } .hs .yol-yazi h1.sayi { font-size: 2.375rem; } .yol-panel { padding-top: 16px; padding-bottom: 6px; } }
+@media (max-height: 700px) { .yol-ust { min-height: 200px; } .hs .yol-yazi h1 { font-size: min(2rem, 9.4vw); } .hs .yol-yazi h1.sayi { font-size: min(2.375rem, 11.5vw); } .yol-panel { padding-top: 16px; padding-bottom: 6px; } }
 @media (min-width: 900px) { .yol { min-height: 100vh; } .yol-ust { max-height: 560px; } }
 
 #yds-sheet :is(h2, h3) { font-family: Inter, system-ui, sans-serif; }

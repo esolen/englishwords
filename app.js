@@ -3375,6 +3375,8 @@ function askTr(w) {
 }
 // Aramada Türkçe harf farkı sayılmaz: "vazgecmek" = "vazgeçmek", "ISIK" = "ışık", "hâl" = "hal"
 const foldTr = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+// Cümledeki boşluk: ardından gelen nokta ya da virgül tek başına alt satıra düşmez
+const gapHtml = (text, gap) => escapeHtml(text).replace(/_([.,;:!?)]*)/, (m, end) => (end ? `<span style="white-space:nowrap">${gap}${end}</span>` : gap));
 const normEn = (s) => String(s == null ? '' : s).trim().toLowerCase();
 
 // Bir kelime, doğru cevapla karıştırılmadan çeldirici olabilir mi?
@@ -3713,7 +3715,7 @@ class MqScreen {
   _listenHtml(id) { return `<button type="button" class="mq-round" id="${id}" aria-label="Dinle" title="Dinle (R)">${this.icon('sound')}</button>`; }
 
   // Boşluklu cümle soru başlığı
-  _blankHtml(s) { return `<h1 class="ls-sent"><span lang="en">${escapeHtml(s.text).replace('_', '<span class="ls-gap" role="img" aria-label="boşluk"></span>')}</span></h1>`; }
+  _blankHtml(s) { return `<h1 class="ls-sent"><span lang="en">${gapHtml(s.text, '<span class="ls-gap" role="img" aria-label="boşluk"></span>')}</span></h1>`; }
 
   _sentencePair(s) { return `<p lang="en">${SentenceBank.filled(s)}</p><p>${escapeHtml(s.tr)}</p>`; }
 
@@ -5147,7 +5149,7 @@ class FillBlanksGame extends MqScreen {
     const width = q.kind === 'sentence' ? `--bos:${this._gapWidth(q)}em` : '';
     const gap = note ? note.replace('<b class="fb-note"', `<b style="${width}" class="fb-note"`) : `<span class="ls-gap" style="${width}" role="img" aria-label="boşluk"></span>`;
     if (q.kind === 'meaning') return `<h1>${trHtml(askTr(q.word))}</h1><p class="fb-row">${gap}</p>`;
-    if (q.kind === 'sentence') return `<h1 class="ls-sent"><span lang="en">${escapeHtml(q.sentence.text).replace('_', () => gap)}</span></h1>`;
+    if (q.kind === 'sentence') return `<h1 class="ls-sent"><span lang="en">${gapHtml(q.sentence.text, gap)}</span></h1>`;
     if (!q.sentence) return `<h1 lang="en">${escapeHtml(q.word.en)}</h1><p class="fb-row">≈ ${gap}</p>`;
     const [a, b] = q.sentence.text.split('_');
     return `<h1 class="ls-sent"><span lang="en">${escapeHtml(a)}<u>${escapeHtml(this._cased(q.sentence.answer, a))}</u>${escapeHtml(b)}</span></h1><p class="fb-row"><span lang="en">${escapeHtml(q.sentence.answer)}</span> ≈ ${gap}</p>`;

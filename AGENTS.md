@@ -174,7 +174,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Doğruda kendiliğinden ilerler; yanlışta 0,65 sn sonra `_explain()`: anlamların tamamı (zarftaki pulda), `SentenceBank` cümlesi, seçilen şıkkın anlamı; **"Devam" beklenir**.
 - **Tekrar turu alıştırmadır:** doğrular `practice`, yanlışlar yeniden `recordMistake` / `Confused.add` EDİLMEZ (eskiden iki tekrar kelimeyi Zorlu listesinden çıkarıyordu).
 - Klavye 1-4 / A-D, R, Enter; Ctrl/Cmd/Alt'lı ve basılı tutulan (`e.repeat`) tuş cevap SAYILMAZ. TR→EN'de cevaptan önce ses verilmez.
-- `fit()` yazıyı sığana kadar küçültür (kesilmez). Ölçüm `mq-enter` giriş hareketi EKLENMEDEN yapılır; yoksa taşmış sanıp her kelimeyi küçültür.
+- `fit()` yazıyı sığana kadar küçültür (kesilmez; sözcük harften bölünmez, `overflow-wrap: anywhere` eklemeyin: taşma ölçülemez, 360 px'te "concernin / g" çıkıyordu). Boşluklu cümle `gapHtml` ile basılır: nokta tek başına alt satıra düşmez. Ölçüm `mq-enter` giriş hareketi EKLENMEDEN yapılır; yoksa taşmış sanıp her kelimeyi küçültür.
 - Puan: `10 * (1 + min(4, floor(seri/3)))`, sonuç ekranında gösterilir. Test: `tests/oyunlar/coktan-secmeli.js`.
 
 ## Boşluk Doldurma (`fill-blanks`, `.mq.fb`, 2D) ve cümle bankası
