@@ -268,6 +268,8 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   const d=await fresh(); await d.pg.goto(ROOT+'/'); await login(d.pg,'ayse'); await ready(d.pg); await G(d.pg,()=>navigator.serviceWorker.ready); await stored(d.pg);
   await d.pg.reload(); await ready(d.pg);
   let held=0; await d.x.unrouteAll(); await d.x.route(/cdn\.tailwindcss|unpkg\.com|fonts\./,r=>{ if(r.request().serviceWorker()) held++; });
+  // Hatırlama sırası gelmişse (saate bağlı) cümleler açılıştan 0,4 sn sonra inmeye başlar; HTTP/1.1'in 6 bağlantısından birini tutup kelime isteğini bekletmesin (canlıda HTTP/2)
+  await d.pg.waitForTimeout(500); await G(d.pg,async()=>{await SentenceBank.load();});
   await fetch(ROOT+'/__bekle?v=60000'); const t1=Date.now(); await d.pg.reload(); await ready(d.pg); const took=Date.now()-t1;
   console.log('INFO asılı ağda açılış '+took+' ms, bekletilen SW CDN isteği '+held);
   ok(held>0&&took>2500&&took<9000&&await G(d.pg,()=>!!window.lucide),'asılı ağ: sayfa saklı kopyadan kelimelerle açılır',[took,held]);
