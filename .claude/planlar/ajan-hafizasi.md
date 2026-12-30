@@ -32,6 +32,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara verende (tur 16: 7 ve 14 gün) takastır: iyi hatırlayan daha çok kelime hatırlar, zayıf hatırlayanda fark yok, ama 1.000-3.300 kelime hiç görülmez. **Karar: uygulanmıyor**, yeniden ölçmeyin.
 - İnfilak'ın süresi (tur 18, benzetim): 6 sn'den hızlı cevaplayanda bilinen kelime süre yüzünden yanlış yazılmaz (%1'den az); 3-9 sn'de cevaplayanda %2-7.
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
+- Quiz/Deneme (tur 23, 3.600 cümle sorusu): cümle sorularının %96'sında yanlış şıkların hiçbiri o bölümün kelimesi değil; cümleyi anlamadan yalnızca bugünün kelimesini tanıyan çoğunu bilir. "En uzunu seç" %38-40. Anlam, İngilizce ve dinleme sorularında ipucu yok; şık yeri dengeli. Çözümü veri işi, kullanıcı kararı bekliyor.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
 ## Onaylandı ve yapıldı (canlıda, v4.3.7)
@@ -40,6 +41,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.16): anlam sorusunda kayıtlı eş anlamlının yanlış şık olması (iki doğru cevap; 1.260 soruda 1); bir Denemede cevabı aynı sözcük olan iki soru (tur 23).
 - Canlıda (v4.3.15): iki cihazda biten tekrarın ve kartların öteki cihazda yeniden sorulması; favori ve Zorlu listesinin açık duran uygulamaya gelmemesi (tur 22). Bilerek bırakıldı: internetsiz yapılan favori/Zorlu işleminin sonradan yapılanı ezmesi (seyrek; sunucuda kelime başına zaman ister). Gerisi iki cihazda sağlam.
 - Canlıda (v4.3.14; kullanıcı onayladı): son haftaya 30'dan az kelimeyle girene yeni kelime açık (`s:sonhafta`); eş anlamlı oyununda önce çalışılmış kelimeler; Şıklar ve İnfilak sonunda eş anlamlısı; limanda biten turun hatırlanması; "Kendi seçtiğim kelimeler"den açılan oyundan aynı pencereye dönüş (tur 20-21).
 - Canlıda (v4.3.13): eş anlamlı açıkken Boşluk'ta cümledeki anlama uymayan kelimenin doğru sayılması (6.773 kelimenin 397'sinde yalnızca uyanı sorulur, 611'i cümlesiz sorulur); oyun anlatımı eş anlamlıyı söyler (tur 21).

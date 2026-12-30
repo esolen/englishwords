@@ -504,7 +504,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `meaningSet(tr)` anlamları yalnızca KARŞILAŞTIRMA için ayrıştırır (virgül, `;`, `/`, parantez içi yok sayılır).
   Soru ve şık seçen kod `quizMeanings` kullanır: "önce" ile "-den önce" aynı anlam sayılır.
 - Şık üretimi yalnızca `pickDistractorWords(pool, word, count, side)` ile yapılır. Çeldirici; aynı İngilizce
-  kelime olamaz ve doğru kelimeyle **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
+  kelime olamaz, doğru kelimenin kayıtlı eş anlamlısı olamaz (iki yönde) ve onunla **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - **Şıkların biçimi eşlenir** (`verbForm`): doğru anlamın hepsi -mak/-mek ise çeldiriciler de öyledir, hiçbiri değilse fiil olmaz. Karışık anlamlı kayıt her soruda çıkabilir; dışarıda bırakmayın (yalnızca kendi sorusunda görünür, tek karışık şık %98 doğru cevap olurdu). Yoksa cevap ekinden bulunuyordu. Kelime türü bilgisi değildir, ekranda gösterilmez.

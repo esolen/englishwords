@@ -10,6 +10,7 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   await page.evaluate(()=>{const m=document.getElementById('change-password-modal'); if(m) m.close();});
   await page.waitForTimeout(200);
 
+  { const r=await page.evaluate(()=>{const W=[['consa','sonuç olarak',['accora']],['accora','buna göre',[]],['tersa','dolayısıyla',['consa']],['yana','yarın',[]],['yanb','dün',[]],['yanc','bugün',[]]].map(([en,tr,synonyms],i)=>({id:'z'+i,en,tr,synonyms})); const o=new Set(); for(let i=0;i<30;i++) for(const s of ['tr','en']) pickDistractorWords(W,W[0],3,s).forEach(w=>o.add(w.en)); const t=performance.now(); for(let i=0;i<20;i++) pickDistractorWords(WordStore.getAllWords(),WordStore.getAllWords()[i],3,'tr'); return [[...o].sort().join(),(performance.now()-t)/20];}); ok(r[0]==='yana,yanb,yanc','eş anlamlısı yanlış şık olmaz (iki yönde)',r); }
   // 1) Ortak çeldirici seçici: 400 rastgele soru
   const r1=await page.evaluate(()=>{const all=WordStore.getAllWords(); let bad=[],short=0;
     for(let i=0;i<400;i++){const w=all[i%all.length]; const side=i%2?'tr':'en'; const d=pickDistractorWords(WordStore.getQuizDistractorPool(),w,3,side);

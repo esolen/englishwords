@@ -3381,11 +3381,13 @@ const normEn = (s) => String(s == null ? '' : s).trim().toLowerCase();
 // - Aynı İngilizce kelime (ör. kütüphane + kendi kopyası) olamaz.
 // - Doğru kelimeyle ORTAK bir Türkçe anlamı olan kelime olamaz; aksi halde soruda
 //   iki doğru cevap olur (ör. "abundant = bol" sorusunda "plentiful = bol, çok").
+// - Kayıtlı eş anlamlısı da olamaz: Türkçesi başka sözcüklerle yazılmış olabilir (consequently / accordingly).
+const listsSyn = (a, b) => { const n = normEn(b.en); return Array.isArray(a.synonyms) && a.synonyms.some(x => normEn(x) === n); };
 function isSafeDistractor(w, correctWord, correctMeanings) {
   if (!w || String(w.id) === String(correctWord.id)) return false;
   if (!normEn(w.en) || !String(w.tr || '').trim()) return false;
   if (normEn(w.en) === normEn(correctWord.en)) return false;
-  return !meaningsOverlap(quizMeanings(w.tr), correctMeanings);
+  return !meaningsOverlap(quizMeanings(w.tr), correctMeanings) && !listsSyn(correctWord, w) && !listsSyn(w, correctWord);
 }
 
 // Türkçesi fiil mi: 1 = bütün anlamlar -mak/-mek, 0 = hiçbiri, -1 = karışık ya da belirsiz ("yemek").
