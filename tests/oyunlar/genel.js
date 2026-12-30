@@ -27,6 +27,9 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   await page.screenshot({path:OUT+'g_fill.png'});
   await page.evaluate(()=>closeGame());
 
+  // Sıfatın yanına önce sıfat gelir ("psikolojik" yanında "sebze" durursa cevap eleyerek bulunur); biçim yalnızca Türkçesinden tahmin edilir
+  const sifat=await page.evaluate(()=>{const W=[['sa','psikolojik, ruhsal'],['sb','renkli'],['sc','etkisiz'],['sd','göze çarpan'],['se','bölgesel'],['i1','sebze'],['i2','konserve'],['i3','insan'],['i4','tarafsızlık'],['i5','masa']].map(([en,tr],i)=>({id:'s'+i,en,tr,ydsLevel:3})); let s=true,n=true; for(let i=0;i<20;i++){s=s&&pickDistractorWords(W,W[0],3,'tr').every(x=>x.en[0]==='s'); n=n&&pickDistractorWords(W,W[5],3,'tr').every(x=>x.en[0]==='i');} return [s,n];});
+  ok(sifat.join()==='true,true','sıfatın yanına sıfat, ismin yanına isim öncelikle gelir',sifat);
   // Doğru şık ekinden (-mak/-mek) belli olmaz: fiil anlamın yanında fiil, ötekinin yanında fiil olmayan
   const bicim=await page.evaluate(()=>{const W=[['fv1','koşmak, kaçmak'],['fv2','silmek'],['fv3','yıkmak; bozmak'],['fv4','(suyu) dökmek'],['fn1','masa'],['fn2','ekmek'],['fn3','hızlı'],['fn4','deniz'],['fk','sorun; yayımlamak'],['fy','yemek']].map(([en,tr],i)=>({id:'f'+i,en,tr,ydsLevel:2}));
     const ek=(w)=>pickDistractorWords(W,w,3,'tr').map(x=>x.en); let v=true,n=true,k=0; for(let i=0;i<20;i++){v=v&&ek(W[0]).every(x=>/^f[vky]/.test(x)); n=n&&ek(W[4]).every(x=>/^f[nky]/.test(x)); k+=ek(W[0]).filter(x=>/^f[ky]/.test(x)).length;} return [v,n,k>0,...W.slice(5).map(w=>verbForm(w.tr))];});

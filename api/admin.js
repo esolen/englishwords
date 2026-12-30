@@ -362,11 +362,12 @@ module.exports = async function handler(req, res) {
            lvl >= 1 && lvl <= 5 ? MANUAL + lvl : 0, id, libraryId]
         );
         await logAction(pool, admin, 'library_update', english, `${before.english} = ${before.turkish}  →  ${english} = ${turkish}`);
-        // Adı değişen kelimenin yazılı cümlesi eski adı sorardı: kaldırılır (cümle bankasına ya da anlam sorusuna döner)
+        // Adı değişen kelimenin yazılı cümlesi eski adı sorardı: kaldırılır (cümle bankasına ya da anlam sorusuna döner). Yalnızca parantez, boşluk farkıysa kalır.
+        const plain = (t) => String(t).toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
         const renamed = before.english.trim().toLowerCase() !== english.toLowerCase();
-        if (renamed) await pool.query('UPDATE user_words SET sentence = NULL WHERE id = $1 AND user_id = $2', [id, libraryId]);
+        const cut = renamed && plain(before.english) !== plain(english) ? (await pool.query('UPDATE user_words SET sentence = NULL WHERE id = $1 AND user_id = $2 AND sentence IS NOT NULL', [id, libraryId])).rowCount : 0;
         if (before.turkish !== turkish) await ydsSekme.fixMeaning(pool, before.english, before.turkish, turkish).catch(e => console.warn('Atölye listesi güncellenemedi:', e && e.message));
-        return ok({ message: renamed ? 'Kelime güncellendi. İngilizcesi Atölye\'de eski yazımıyla kalır.' : 'Kelime güncellendi.' });
+        return ok({ message: renamed ? `Kelime güncellendi. İngilizcesi Atölye'de eski yazımıyla kalır.${cut ? ' Eski yazımı soran örnek cümlesi kaldırıldı.' : ''}` : 'Kelime güncellendi.' });
       }
 
       if (action === 'library_delete') {

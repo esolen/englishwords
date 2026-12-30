@@ -3286,6 +3286,8 @@ function posLabelTr(pos) {
 }
 
 // Kelime türünü belirle: DB alanı varsa onu normalize et, yoksa ek/kök sezgisiyle tespit et
+// Türkçe karşılığın biçiminden sıfat tahmini ("renkli", "psikolojik", "beklenmedik", "göze çarpan"): yalnızca benzer şıkları yan yana getirmek için
+const ADJ_TR = /(^.{3,}(l[ıiuü]|s[ıiuü]z|s[ae]l|m[ıiuü]ş|d[ıiuü]k|[dt][ae]ki|n[ck]i|[^lyş]ik|[bn]îl?|[aeı]l[ıi]r|m[ae]z)$)|(\s.*[ae]n$)/;
 function resolveWordPos(word) {
   if (!word) return '';
   const raw = String(word.partOfSpeech || word.part_of_speech || word.pos || '').trim();
@@ -3304,8 +3306,10 @@ function resolveWordPos(word) {
   const tr = String(word.tr || '').trim();
   const firstTr = tr.split(',')[0].trim();
   if (/\s/.test(en)) return 'Phrasal Verb';
+  const parts = [...quizMeanings(tr)];
+  if (parts.length && !/m[ae]k$/.test(firstTr) && parts.filter(x => ADJ_TR.test(x)).length * 2 >= parts.length) return 'Adj';
   if (/(tion|sion|ment|ness|ity|ance|ence|ship|hood|ism|ist|age|ure|ology)$/.test(en)) return 'Noun';
-  if (/(ous|ful|ive|able|ible|al|ic|ish|less|ant|ent)$/.test(en)) return 'Adj';
+  if (/(ous|ful|ive|able|ible|ic|ish|less)$/.test(en)) return 'Adj';
   if (/ly$/.test(en) && en.length > 4) return 'Adv';
   if (/(mak|mek)$/.test(firstTr)) return 'Verb';
   return 'Noun';
@@ -9591,13 +9595,13 @@ const AdminPanel = {
       <select class="admin-input" id="ed-lvl">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(w.yds_level) === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <p class="admin-note">İngilizce yazımı değişirse kullanıcıların bu kelimedeki eski ilerlemesi yeni yazımla eşleşmez.</p>`, async (d) => {
       const g = (s) => d.querySelector(s).value;
-      await this.call('library_update', {
+      const r = await this.call('library_update', {
         id, english: g('#ed-en'), turkish: g('#ed-tr'), pronunciation: g('#ed-pr'),
         example_en: g('#ed-exen'), example_tr: g('#ed-extr'),
         // Seviye yalnızca değiştirildiyse gönderilir: elle verilen seviye otomatik olanın yerine geçer
         ...(Number(g('#ed-lvl')) !== Number(w.yds_level) ? { yds_level: Number(g('#ed-lvl')) } : {})
       });
-      showToast('Kelime güncellendi.', 'success');
+      showToast(r.message || 'Kelime güncellendi.', 'success');
       if (this.tab === 'reports') await this.renderReports(); else await this.renderLibrary(true);
       if (AuthStore.fetchUserWords) AuthStore.fetchUserWords();
     }, 'Kaydet');

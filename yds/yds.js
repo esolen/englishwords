@@ -1883,7 +1883,7 @@ async function replaceLibrary(panel) {
   panel.dialog('Kelimeleri değiştir', `
     <p>Kütüphanedeki <b>${num(old.length)}</b> kelime silinecek, yerine listedeki <b>${num(total)}</b> kelime gelecek. Bütün kullanıcılar için geçerli.</p>
     ${extra ? `<p>Listede olmayan <b>${num(extra)}</b> kelime (panelden ekledikleriniz de) tamamen gider.</p>` : ''}
-    <p class="admin-note">Panelde yazdığınız örnek cümle, okunuş ve seviyeler listedekilerle değişir.</p>
+    <p class="admin-note">Panelde yazdığınız örnek cümle ve okunuşlar silinir, seviyeler listedekilerle değişir. Yedek dosyasında yazılı kalırlar ama yüklenince kendiliğinden geri gelmezler.</p>
     <p class="admin-note">Silinmeden önce eski liste <b>eski-kelimeler.json</b> olarak iner; dosyayı saklayın. İlerleme kayıtları silinmez.</p>
     <p class="admin-note">Onaylamak için <b>DEĞİŞTİR</b> yazın:</p><input id="yds-confirm" class="admin-input" autocomplete="off">`, async (dlg) => {
     if (!/^de[ğg][iıİI]şt[iıİI]r$/i.test(dlg.querySelector('#yds-confirm').value.trim())) throw new Error('Onay için DEĞİŞTİR yazın.');
@@ -1899,17 +1899,23 @@ async function replaceLibrary(panel) {
 // Dosya yayındaki listeden ne kadar farklı? moved = ikisinde de olup sırası (yani günü) değişebilecek kelimeler
 function listDiff(old, now) {
   const key = (w) => String((w && w.en) || '').trim().toLowerCase(), at = new Map(now.map((w, i) => [key(w), i])), was = new Set(old.map(key));
-  let gone = 0, moved = 0;
-  old.forEach((w, i) => { const n = at.get(key(w)); if (n === undefined) gone++; else if (n !== i) moved++; });
-  return { gone, moved, added: now.filter(w => !was.has(key(w))).length };
+  const body = (w) => JSON.stringify([w.tr, w.lv, w.s || null, w.syn || [], w.ant || []]);
+  let gone = 0, moved = 0, changed = 0;
+  old.forEach((w, i) => {
+    const n = now[i] && key(now[i]) === key(w) ? i : at.get(key(w));   // aynı başlık iki kez varsa kendi yerine bakılır
+    if (n === undefined) { gone++; return; }
+    if (n !== i) moved++;
+    if (body(now[n]) !== body(w)) changed++;
+  });
+  return { gone, moved, changed, added: now.filter(w => !was.has(key(w))).length };
 }
 // Yayınlamadan önce sorar: gün sınırları listenin sırasına bağlıdır, yanlış dosya herkesin günlerini kaydırırdı. true = yayınla
 function askList(panel, old, now) {
-  const { gone, moved, added } = listDiff(old, now), risky = gone > 0 || moved > 0, li = (n, t) => (n ? `<li><b>${num(n)}</b> ${t}</li>` : '');
+  const { gone, moved, changed, added } = listDiff(old, now), risky = gone > 0 || moved > 0, li = (n, t) => (n ? `<li><b>${num(n)}</b> ${t}</li>` : '');
   return new Promise((done) => {
     const dlg = panel.dialog('Çalışma listesini yayınla', `
       <p>Yayındaki listede <b>${num(old.length)}</b>, dosyada <b>${num(now.length)}</b> kelime var. Bütün kullanıcılar için geçerli.</p>
-      <ul>${li(gone, 'kelime listeden çıkacak')}${li(added, 'yeni kelime gelecek')}${li(moved, 'kelimenin sırası değişecek: bitirilmiş günler yarım görünebilir')}</ul>
+      <ul>${li(gone, 'kelime listeden çıkacak')}${li(added, 'yeni kelime gelecek')}${li(moved, 'kelimenin sırası değişecek: bitirilmiş günler yarım görünebilir')}${li(changed, 'kelimenin anlamı, cümlesi, düzeyi ya da eş / zıt anlamlısı dosyadakiyle değişecek (panelde düzelttikleriniz de)')}</ul>${gone + moved + changed + added ? '' : '<p>Dosya yayındaki listeyle aynı.</p>'}
       <p class="admin-note">Önce yayındaki liste <b>calisma-listesi-yedek.json</b> olarak iner; aynı yerden yüklerseniz her şey eski hâline döner. İlerleme silinmez.</p>
       ${risky ? '<p class="admin-note">Onaylamak için <b>YAYINLA</b> yazın:</p><input id="yds-list-confirm" class="admin-input" autocomplete="off">' : ''}`, async (d) => {
       if (risky && !/^yay[ıiIİ]nla$/i.test(d.querySelector('#yds-list-confirm').value.trim())) throw new Error('Onay için YAYINLA yazın.');
