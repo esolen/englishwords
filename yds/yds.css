@@ -106,6 +106,8 @@
 .ys-ust { position: relative; flex: none; width: 100%; aspect-ratio: 390 / 196; max-height: 34vh; min-height: 150px; overflow: hidden; color: #17324d; }
 .ys-ust:has(+ *) { margin-bottom: -20px; }
 .ys-kay.buyuk .ys-ust { aspect-ratio: 390 / 380; max-height: 46vh; }
+.ys-kay.sikisik .ys-ust { max-height: 46vh; }
+@media (max-height: 780px) { .ys-kay.sikisik .ys-ust { aspect-ratio: 390 / 230; } }   /* tempo sorusu ve sınav satırı kaydırmadan görünsün */
 .ys-bas { position: relative; padding: calc(8px + env(safe-area-inset-top, 0px)) 20px 0; }
 .ys-bas .mq-exit, .ys-bas > button { margin-left: -12px; color: #17324d; }
 .ys-bas h1 { max-width: min(9em, 72vw); font-size: 1.875rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
@@ -146,6 +148,7 @@
 .ys-boy > b, .ys-boy span b { line-height: 1.25; }
 .ys-boy span b { display: block; font-weight: 700; }
 .ys-boy small { font-size: .9375rem; color: var(--hs-soluk); }
+.ys-adres { color: var(--hs-yazi, #fff); overflow-wrap: anywhere; }
 .ys-iki { display: flex; align-items: baseline; gap: 16px; padding: 8px 0; }
 .ys-iki + .ys-iki { border-top: 1px solid var(--hs-cizgi); }
 .ys-ic > p.ys-iki + p.ys-iki { margin-top: 0; }

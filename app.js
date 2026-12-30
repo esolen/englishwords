@@ -8548,7 +8548,7 @@ const AuthStore = {
             this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
             AuthStore.keep();
             if (eye && field('gate-password').type === 'text') eye.click();     // sonraki girişte şifre açık kalmasın
-            Welcome.mailed = isRegisterMode && !!data.email_sent;     // karşılama bunu kendi sayfasında yazar
+            Welcome.mailed = isRegisterMode && data.email_sent ? document.getElementById('gate-email').value.trim() : '';     // karşılama bunu kendi sayfasında yazar
             this.showApp();
             await this.fetchUserWords();
             if (data.weak_password) {

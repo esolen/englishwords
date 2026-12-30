@@ -19,7 +19,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,200).map
   ok(istek===0,'hatalı form sunucuya gitmez',istek);
   await p.click('#gate-eye'); ok(await G(()=>document.getElementById('gate-password').type==='text'&&document.getElementById('gate-eye').textContent==='Gizle'),'Göster şifreyi açar');
   await p.fill('#gate-password','ayse12345'); await git(); await p.waitForSelector('.ys-kutu'); await p.waitForTimeout(500);
-  const w=await G(()=>({not:/doğrulama bağlantısı/.test(document.getElementById('mq').textContent),bildirim:document.getElementById('toast-container').textContent.trim(),tip:document.getElementById('gate-password').type}));
+  const w=await G(()=>({not:/Doğrulama bağlantısını ayse@x\.com adresine gönderdik/.test(document.getElementById('mq').textContent),bildirim:document.getElementById('toast-container').textContent.trim(),tip:document.getElementById('gate-password').type}));
   ok(w.not&&!w.bildirim,'e-posta notu sayfada yazar, karşılamayı bildirim örtmez',w); ok(w.tip==='password','girişten sonra şifre yeniden gizli',w);
   ok(await G(()=>/Nasıl çalışmak istersiniz/.test(document.querySelector('.ys h1').textContent)&&document.querySelectorAll('.ys-kutu').length===2),'yeni üye önce çalışma düzenini seçer'); await p.screenshot({path:require('path').join(__dirname,'../.cikti/ilk-gun-duzen.png')});
   await G(()=>{closeGame(); YdsTab.choose('durak',{size:50}); WordStore.recordMistake(WordStore.getAllWords()[0].id,'multiple-choice');});
