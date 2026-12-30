@@ -16,6 +16,7 @@
 .yol-sira b { font-size: 1.125rem; font-weight: 700; }
 .yol-sira span { color: var(--hs-soluk); }
 .yol-panel .yds-bar { margin-bottom: 16px; }
+.yol-panel .yds-bar + h2:has(+ .hs-go) { margin-bottom: 14px; }
 .yol-satir { margin-top: 6px; }
 .hs .yol-satir button.hs-item:last-child { border-bottom: 0; }
 .yol-bekle { padding-top: 24px; }

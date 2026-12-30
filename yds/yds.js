@@ -465,6 +465,7 @@ const YdsTab = {
     this.opened(no, o);
     if (o.free || o.wait || Store.get('s:bitti:' + id)) return;
     Store.set('s:bitti:' + id, 1);
+    Store.set('s:bugunbitti', [this.today(), id]);
     // Yeri hiç yazılmamış kullanıcıda çalışılan bölüm "ilk bitmemiş"tir: biten bölümde kalsın, kutlama ve "sıradakine geç" gelsin
     if (!Store.get('s:gun') && Store.get('s:duzen')) Store.set('s:gun', no);
     if (no === this.cur) this.justDone = id;
@@ -844,7 +845,7 @@ const YdsTab = {
     let body;
     if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
-    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
+    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>Bugünün işi bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
     else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '')
       + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
     const rows = [
@@ -853,6 +854,8 @@ const YdsTab = {
       !gun ? this.row('setup', 'days', 'Sınav planı kurun', 'İsterseniz gün gün ilerleyin') : ''].filter(Boolean).slice(0, 2).join('');
     this.paint(box, `<div class="yol ${gun ? 'gun' : 'durak'}"><div class="yol-ust">${art}<div class="yol-yazi">${top}</div></div><div class="yol-panel">${body}${rows ? `<div class="yol-satir">${rows}</div>` : ''}</div></div>`, s.kind + no);
   },
+  // Gün düzeninde, bölüm bugün bittiyse ve hatırlama da kalmadıysa: ertesi gün ya da tekrar beklerken yazmaz
+  doneToday(no, p) { const b = Store.get('s:bugunbitti'); return this.mode === 'gun' && !p.reviews.length && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
   partSize(left) { return this.size && this.size < left ? this.size : left; },
 
   // Atölye
