@@ -27,7 +27,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
 ## Onaylandı ve yapıldı (dalda, v4.3.4)
-- "Bugünün işi bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
+- "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.

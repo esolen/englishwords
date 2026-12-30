@@ -48,11 +48,21 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await p.fill('#cp-email','Ornek.Test@Example.com'); await p.click('#cp-email-save'); await p.waitForTimeout(1200);
   ok(await p.isVisible('#cp-email-msg')&&/doğrulama bağlantısı gönderildi/.test(await p.textContent('#cp-email-msg')),'doğrulama e-postası gönderildi mesajı');
   await p.screenshot({path:OUT+'acc_modal.png'});
-  let ms=mails(); const vm=ms[ms.length-1];
+  let ms=mails(); let vm=ms[ms.length-1];
   ok(vm&&vm.to.includes('ornek.test@example.com')&&/verify_email=/.test(vm.text),'doğrulama e-postası küçük harfli adrese, bağlantıyla geldi',vm);
   // doğrulanmış adresi hiç olmayan hesapta bağlantı bekleyen adrese gider (bekletilir; aşağıda doğrulama akışı sürer)
   [s,d]=await post('login',{action:'request_reset',identifier:'ornek.test@example.com'}); const bek=mails();
   ok(bek.length===ms.length+1&&/reset=/.test(bek[bek.length-1].text)&&bek[bek.length-1].to.includes('ornek.test@example.com'),'doğrulanmamış kayıt adresine de yenileme bağlantısı gider');
+  // bekleyen adres de korunur: yenileme bağlantısı ona gittiği için şifresiz değiştirilirse hesap ele geçirilebilirdi
+  { const t=(await post('login',{username:'deniz',password:'Eski1234x'}))[1], tok=t.token||t.user.token, bekleyen=async()=>(await c.query("SELECT pending_email FROM users WHERE username='deniz'")).rows[0].pending_email, n=mails().length;
+    [s,d]=await post('login',{action:'set_email',email:'hirsiz@x.com'},tok); const [s1]=await post('login',{action:'remove_email'},tok), [s2]=await post('login',{action:'set_email',email:'hirsiz@x.com',password:'Yanlis11'},tok);
+    ok(s===403&&d.password===true&&s1===403&&s2===403&&await bekleyen()==='ornek.test@example.com'&&mails().length===n,'doğrulanmamış adres şifresiz değiştirilemez ve kaldırılamaz',[s,s1,s2,await bekleyen()]);
+    ok(!(await p.isVisible('#cp-email-pass')),'Hesabım: bekleyen adreste şifre kutusu boşuna çıkmaz');
+    await p.fill('#cp-email','baska@x.com'); ok(await p.isVisible('#cp-email-pass'),'başka adres yazılınca şifre sorulur'); await p.click('#cp-email-save'); await p.waitForTimeout(300); ok(/Önce şifrenizi yazın/.test(await p.textContent('#cp-email-msg'))&&await bekleyen()==='ornek.test@example.com','şifre boşken değişmez'); await p.screenshot({path:OUT+'acc_bekleyen.png'});
+    await p.fill('#cp-email-pass','Eski1234x'); await p.click('#cp-email-save'); await p.waitForTimeout(1200); ok(await bekleyen()==='baska@x.com','doğru şifreyle değişir',await bekleyen());
+    await c.query("UPDATE users SET pending_email='ornek.test@example.com' WHERE username='deniz'"); await c.query("DELETE FROM auth_attempts WHERE kind IN ('change_password','verify_mail')");
+    await p.evaluate(()=>{document.querySelector('#cp-email').value='';AuthStore.loadEmailSection(document.querySelector('#cp-email-box').closest('dialog,[id$=modal]')||document);}); await p.waitForTimeout(600); ok(await p.inputValue('#cp-email')==='ornek.test@example.com'&&!(await p.isVisible('#cp-email-pass')),'aynı adrese yeniden göndermek şifre istemez');
+    [s]=await post('login',{action:'set_email',email:'Ornek.Test@Example.com'},tok); ok(s===200,'sunucu da istemez',s); vm=mails().pop(); /* yeni bağlantı eskisini geçersiz kılar */ await c.query("DELETE FROM auth_attempts WHERE kind='verify_mail'"); }
   const vlink=/(http\S+verify_email=[A-Za-z0-9_-]+)/.exec(vm.text)[1];
   await p.goto(vlink); await css(p); await p.waitForTimeout(1000);
   ok(!/verify_email/.test(p.url()),'bağlantı anahtarı adres çubuğundan silindi',p.url());

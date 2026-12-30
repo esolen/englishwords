@@ -244,7 +244,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Sınav `yds/takvim.json`'dan ya da elle tarih. O dosyadaki `rol` ve `not` hesap sahibinin kişisel notudur, EKRANDA GÖSTERİLMEZ. Son 7 gün yalnızca tekrar (`finalWeek`). Kaçan gün suçlanmaz, borç yazılmaz.
 - Kendi hızında'ya geçip dönen kişinin sınavı yeniden sorulmaz, kendi seçtiği sayı ve dinlenme günleri kalır (`YdsSetupPage.donus`); durağın boyu da planın günlük sayısıyla değişmez (`s:durakboy`). Bölüm, yeni kelimenin kesildiği son haftadan önce bitmiyorsa "Fenere N gün" yazılmaz. Seçilen sınav geçince sıradaki sınav onun adına SEÇİLMEZ (`Exams.mine`, `gone`): Ana Menü bir satırla söyler.
 - **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye iki düzende de önce düzeyini seçer (`Welcome.begin`; sınava hazırlanan sonra sınavını seçer). Eski kullanıcıya "Şu anki düzenim kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
-- Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "Bugünün işi bitti" yazar (`doneToday`, `s:bugunbitti`); durak düzeninde ve ertesi gün yazmaz.
+- Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "1. gün bitti" yazar ("Bugünün işi" yazmayın: dünden kalan tek kelimeyle de biter) (`doneToday`, `s:bugunbitti`); durak düzeninde ve ertesi gün yazmaz.
 - **Ana Menü** (`home`): büyük çizim (gün: günbatımı + deniz feneri; durak: gündüz + adalar), tek sarı düğme (`#hs-start`), en çok iki satır iş. **Atölye** (`render`): ‹ N ›, çubuk, parça sayısı, tek sarı düğme; "Pekiştirin" rafı (beş oyun), "Sınava hazırlanın" rafı (Quiz, Deneme, Paragraf). İkisi de sırayı `now()`'dan okur.
   Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
 - **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`). Sınav haftasında kilit açılamayacağı için üçü en son açık olan günden gelir (`examDay`).
@@ -567,7 +567,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - `POST /api/auth/login` action'ları: `account`, `set_email`, `remove_email`, `verify_email`, `request_reset`, `reset_password`.
   `request_reset` her durumda AYNI genel mesajı döner (hesap var/yok sızdırılmaz) ve doğrulanmış e-postaya gönderir; doğrulanmış adresi HİÇ olmayan hesapta kayıtta yazılan bekleyen adrese
   gider (kullanıcı kararı). `reset_password` adres hâlâ hesabınsa çalışır ve bekleyen adresi doğrulanmış yapar.
-  Doğrulanmış adres varken `set_email` ve `remove_email` şifre ister (`emailGuard`; 403, sınır `change_password` ile ortak); doğrulanmış adresi olmayandan sorulmaz.
+  Kayıtlı adres (bekleyen dahil: yenileme bağlantısı ona da gider) varken `set_email` ve `remove_email` şifre ister (`emailGuard`; 403, sınır `change_password` ile ortak); hiç adresi olmayandan ve aynı bekleyen adrese yeniden gönderenden sorulmaz.
   Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
 - Kayıtta e-posta zorunlu (`emailPolicyError`). E-postası olmayan eski kullanıcılara girişte BİR KEZ sorulur
   (`needs_email`, sonra `email_prompted=TRUE`); "Hesabım" penceresinden sonradan eklenebilir/değiştirilebilir.

@@ -8179,7 +8179,7 @@ const AuthStore = {
     const status = box.querySelector('#cp-email-status');
     const msg = box.querySelector('#cp-email-msg');
     const show = (t, ok) => { msg.textContent = t; msg.classList.toggle('hata', !ok); msg.hidden = false; };
-    // Doğrulanmış adres varken değiştirmek ve kaldırmak şifre ister (sunucu denetler; kutu yalnızca o zaman görünür)
+    // Kayıtlı adresi değiştirmek ve kaldırmak şifre ister (sunucu denetler). Bekleyen adrese yeniden göndermek istemez: kutu, başka adres yazılınca çıkar
     const pass = box.querySelector('#cp-email-pass'), passBox = box.querySelector('#cp-email-pass-box');
     const hasPass = () => { if (passBox.hidden || pass.value) return true; show('Önce şifrenizi yazın.', false); pass.focus(); return false; };
     msg.hidden = true;
@@ -8191,7 +8191,8 @@ const AuthStore = {
       });
       const data = await resp.json().catch(() => null);
       if (!data || !data.success) { status.textContent = 'Hesap bilgisi alınamadı.'; return; }
-      passBox.hidden = !data.email_verified;
+      const field = box.querySelector('#cp-email'), wait = String(data.pending_email || '').toLowerCase();
+      field.oninput = () => { passBox.hidden = !data.email_verified && (!wait || !field.value.trim() || field.value.trim().toLowerCase() === wait); };
       if (data.email_verified && data.email) {
         status.innerHTML = `<b>✓ ${escapeHtml(data.email)}</b> doğrulandı. <button type="button" id="cp-email-remove" class="sh-link">Kaldır</button>${data.pending_email && data.pending_email !== data.email ? `<br><b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. Doğrulayana kadar eski adresiniz geçerlidir.` : ''}`;
         const rm = box.querySelector('#cp-email-remove');
@@ -8211,6 +8212,7 @@ const AuthStore = {
       } else {
         status.innerHTML = 'Henüz e-posta eklenmedi. Şifrenizi unutursanız yenileyebilmek için ekleyin.';
       }
+      field.oninput();
       if (!data.mail_enabled) status.innerHTML += '<br>E-posta gönderimi henüz ayarlanmadı (SMTP ayarları eklenince çalışır).';
     } catch (e) {
       status.textContent = 'Sunucuya ulaşılamadı.';

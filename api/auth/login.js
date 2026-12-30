@@ -18,11 +18,13 @@ const mail = require('../_mail');
 // Hiçbir şifreyle eşleşmeyen kayıt (hesap yokken de aynı hesaplama yapılsın diye)
 const NOBODY = `scrypt$16384$8$1$${Buffer.alloc(16).toString('base64')}$${Buffer.alloc(64).toString('base64')}`;
 
-// Doğrulanmış adres şifre yenilemenin anahtarıdır: açık kalan bir telefondan değiştirilmesin ya da kaldırılmasın diye şifre sorulur.
-// Doğrulanmış adresi olmayandan sorulmaz. Sınır, şifre değiştirmeyle ortaktır. true = sürsün; değilse yanıt verilmiştir.
-async function emailGuard(pool, res, user, password) {
-  const row = (await pool.query('SELECT password_hash, email_verified FROM users WHERE id = $1', [user.id])).rows[0];
-  if (row && !row.email_verified) return true;
+// Kayıtlı adres şifre yenilemenin anahtarıdır: açık kalan bir telefondan değiştirilmesin ya da kaldırılmasın diye şifre sorulur.
+// Doğrulanmamış (bekleyen) adres de öyledir: hiç doğrulanmış adres yoksa yenileme bağlantısı ona gider. Aynı bekleyen adrese
+// bağlantıyı yeniden göndermek (same) ve hiç adresi olmayanın eklemesi şifre istemez. Sınır, şifre değiştirmeyle ortaktır.
+// true = sürsün; değilse yanıt verilmiştir.
+async function emailGuard(pool, res, user, password, same = '') {
+  const row = (await pool.query('SELECT password_hash, email_verified, pending_email FROM users WHERE id = $1', [user.id])).rows[0];
+  if (row && !row.email_verified && (!row.pending_email || (same && row.pending_email.toLowerCase() === same.toLowerCase()))) return true;
   const deny = (code, error) => { res.status(code).json({ success: false, error, password: true }); return false; };
   if (!password) return deny(403, 'Önce şifrenizi yazın.');
   const slot = await auth.reserveAttempt(pool, 'change_password', String(user.id), 8, 15);
@@ -119,7 +121,7 @@ module.exports = async function handler(req, res) {
       const email = auth.normEmail(body.email);
       const err = auth.emailPolicyError(email);
       if (err) return res.status(400).json({ success: false, error: err });
-      if (!await emailGuard(pool, res, user, String(body.password || ''))) return;
+      if (!await emailGuard(pool, res, user, String(body.password || ''), email)) return;
       // Adres "doğrulama bekliyor" olarak kaydedilir; doğrulanınca şifre yenilemede kullanılır
       await pool.query('UPDATE users SET pending_email = $1, email_prompted = TRUE WHERE id = $2', [email, user.id]);
       if (!mail.mailConfigured()) {
