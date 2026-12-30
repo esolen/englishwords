@@ -18,6 +18,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 
 ## Kullanıcının onayını bekliyor (yeniden bulgu yazma, yeni ölçüm varsa ekle)
 - Eş anlamlı açıkken eş anlamlısı olmayan kelimeler; gün listesinin kısalması; Deneme sonucunda "Kaçırdıklarımı çalış"; Paragraf sorusunun Türkçesi cevaptan sonra; Hatırlama sonunda kalan tekrar satırı.
+- Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)

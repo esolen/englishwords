@@ -30,3 +30,6 @@ Yaşadıkça not al, sonunda verilen yola yaz ve özetini döndür.
 3. Bulgular tablosu: **Hata / Eksik / Fazla / Kafa karıştıran / Görünüm**; her satırda ekran, ne oldu, nasıl yinelenir, görüntü yolu, önem (1-3), kanıt (gördüm / tahmin).
 4. En çok işe yarayacak 5 değişiklik, öğrenci gözüyle. 5. İyi olan, dokunulmaması gerekenler. 6. Denemediğin yerler.
 Görmediğini yazma, sayı uydurma. Emin değilsen "emin değilim" de. Kararı ana ajan verir.
+
+## Play Store'u düşünerek
+Uygulama ileride Play Store'a çıkacak: mağazadan yeni indirmiş biri gibi bak; raporun sonuna tek satır "Play Store açısından: engel / risk / uygun / ilgisi yok" ve nedenini yaz.

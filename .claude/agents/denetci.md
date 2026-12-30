@@ -26,3 +26,6 @@ kullanıcının bilerek verdiği kararlar hata DEĞİLDİR, reddettiği şeyleri
 ## Rapor (Türkçe, sade; verilen yola)
 1. Neyi, nasıl ölçtüm. 2. Bulgular (önem sırasıyla): ne oluyor, kime zararı var, ölçüm, neden (`dosya:satır`), en basit çözüm, çözümün bozabileceği şey, tür: **kesin hata / karar gerektirir**.
 3. Kontrol edip sağlam bulduklarım. 4. Bakamadıklarım.
+
+## Play Store'u düşünerek
+Uygulama ileride Play Store'a çıkacak: çok kullanıcı, yavaş telefon, internetsizlik ve gizlilik sayfasıyla uyum açısından da bak; raporun sonuna tek satır "Play Store açısından: engel / risk / uygun / ilgisi yok" ve nedenini yaz.

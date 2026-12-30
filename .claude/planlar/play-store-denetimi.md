@@ -12,6 +12,15 @@
 4. Geliştirici hesabı Google'ın bir kerelik kayıt ücretini ister (tutar doğrulanmadı). Kişisel hesapta en az 12 kişi, aralıksız 14 gün kapalı deneme yapmadan yayın açılmaz; pay bırakıp 15 kişi bulun.
 5. Kütüphanedeki sözlük kaynaklı kelimeler: temiz liste bitmeden ticari yayına çıkılmamalı.
 
+## Ayrıntılı denetim (30 Aralık 2026) ve karar
+Kullanıcı kararı: başvuru için erken, geliştirme sürer; işler buna hazırlık olacak şekilde yapılır. İlk sürüm reklamsız ve ücretsiz önerildi; para kazanma önerisi ileride tek seferlik "Tam sürüm" (karar verilmedi).
+Şimdiden kodda yapılabilecekler (görünen her şey önce sorulur):
+- [ ] Açılışta ortak kütüphanenin veritabanından yeniden okunmaması (ücretsiz aylık okuma sınırı çok kullanıcıda dolar).
+- [ ] "Kaynaklar ve lisanslar" sayfası: NGSL, NAWL, CEFR-J, Octanove, Kayra0Z listesi ve EnglishAFL (kaynak gösterme şartı bugünkü site için de geçerli).
+- [ ] Gizlilik Politikası: ad, sorumlu kişi, iletişim, haklar, yaş, cihaz kodu.
+- [ ] Sınav sayfasında resmî takvim bağlantısı ve bağımsızlık cümlesi.
+- [ ] Tek ad. [ ] Yazı tiplerinin siteden verilmesi. [ ] `viewport-fit=cover` ve kenar payları (gerçek telefonda denenmeli). [ ] İnternetsizken gizlilik sayfasının açılması.
+
 ## Yayın anında yapılacak (benim işim)
 - Siteyi Android paketine sarma (Bubblewrap / TWA, ücretsiz), hedef Android 16 (API 36).
 - `/.well-known/assetlinks.json`: imza anahtarı oluşunca. Mağaza görselleri ve kısa tanıtım yazısı. Veri güvenliği formu `gizlilik.html`'den doldurulur.

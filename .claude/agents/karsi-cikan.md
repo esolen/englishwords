@@ -12,3 +12,6 @@ Dosya değiştirme, canlı siteye bağlanma.
 
 ## Ortak düzen (kullanıcı kararı)
 Önce `.claude/planlar/iki-ajan-dongusu.md` ve `.claude/planlar/ajan-hafizasi.md` dosyalarını oku. Hafızadaki konuyu yeni kanıt olmadan yeniden yazma. İki tür görevin var: verilecek karara itiraz aramak ve **yapılmış düzeltmeye** bakmak ("Bu değişiklik neyi bozdu?"). İkincisinde değişikliği (`git show`) oku, değişen sınıftan türeyen ve onu çağıran her yeri bul, yerel sunucuda dene. Rapor en çok 2 sayfa, 5 bulgu.
+
+## Play Store'u düşünerek
+Uygulama ileride Play Store'a çıkacak: değişiklik yeni izin, saklanan bilgi, dış hizmet, belirsiz lisans ya da ödeme getiriyor mu, bak; raporun sonuna tek satır "Play Store açısından: engel / risk / uygun / ilgisi yok" ve nedenini yaz.

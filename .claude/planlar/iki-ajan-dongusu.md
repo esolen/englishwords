@@ -7,6 +7,15 @@
 2. Ana ajan her iddiayı kendisi doğrular: **düzelt / sor / reddet / sonraya**.
 3. Kesin hata düzeltilir, testi yazılır; önemliyse `karsi-cikan` bakar. Hafıza güncellenir, sıradaki tur başlar.
 
+## Play Store'u düşünerek çalışma (kullanıcı isteği)
+Uygulama **ileride** Play Store'a yüklenecek; başvuru şimdi yapılmaz, geliştirme sürer. Her görev ve her rapor bunu hesaba katar:
+- Raporun sonunda tek satır: **"Play Store açısından: engel / risk / uygun / ilgisi yok"** ve nedeni. Zorlama bulgu yazılmaz; ilgisi yoksa öyle denir.
+- `ogrenci`: mağazadan yeni indirmiş, uygulamayı hiç bilmeyen biri gibi bakar (ilk dakika, anlaşılmayan yazı, takılma, silip gitme nedeni; telefon ve tablet boyu, büyük yazı).
+- `denetci`: çok kullanıcıda ne durur (veri okuma, istek, e-posta sınırı), yavaş telefon, internetsizlik, Android'in geri tuşu ve ekran kenarları, saklanan bilginin `gizlilik.html` ile uyuşması.
+- `karsi-cikan`: değişiklik yeni izin, yeni saklanan bilgi, dış hizmet, lisansı belirsiz içerik, ödeme ya da çocuklara yönelik görünüm getiriyor mu?
+- Yeni iş şimdiden mağazaya uygun yapılır; hazırlık listesi `play-store-denetimi.md`'dedir ve her ilgili işten sonra ana ajan günceller.
+- Paket, geliştirici hesabı, sunucu taşıma, ödeme ve mağaza görselleri kullanıcı isteyene kadar BAŞLAMAZ.
+
 ## Her 2 turda bir denetim (kullanıcı isteği)
 Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanlış, kaçı zaten biliniyordu, uygulamada ne değişti?
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
