@@ -25,6 +25,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
 - Tur 23: cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
+- Tur 26 (yeni başlayan, sınavsız; iki gün takılmadan bitti): 1. durakta Seviye 2-3 kelimeler, 2. durakta en kolaylar (ölçüm tur 27'de); Quiz cümle sorusunda seviye 1-2'ye "Türkçesini göster"; yeni başlayana 50 yerine 30'luk durak. Kartta görülen kelimenin ilk yanlışta Zorlu'ya girmesi kurala uygun.
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
