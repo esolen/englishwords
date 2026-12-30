@@ -22,6 +22,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
 - İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
+- Tur 20: son hafta başlayan ya da 4'ten az kelimesi olan sınav adayı hiçbir şey yapamıyor (öneri: son haftadan önce 30 kelime öğrenmemişse yeni kelime açık kalsın); limanda 30 kelimeden sonra yenileyince kelimelerin baştan istenmesi; sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
@@ -37,6 +38,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.10): sınav geçtiği hatırlama beklerken de yazar; küçük ekranda bölüm sonu yazısı kesilmez; sınav haftasında raf yazısı; dinlenme günü satırı gün yarımken de çıkar; sayı değişince bugünün neden değişmediği söylenir (tur 20). Bölüm sonu sayıları, liman, geri sayım, düzensiz haftada dönüş sağlam.
 - Canlıda (v4.3.8-9): Favorilerden çalışma (Ben ve Sözlük; doğru cevap sırası gelmemiş kelimede alıştırmadır, bilerek); kaybolan geri adımından sonra ilk geri basışının yutulması; İstatistik cümlesi yalnızca Ana Menü'nün sorduğu tekrarı sayar; silinen favori sayıda kalmaz; kart sonunda "Yeni tanıştığınız" önceden görüleni saymaz; sınav değiştirirken "Günlük sayım aynı kalsın". Öteki sayaçlar iki düzende ve iki cihazda tuttu (tur 19).
 - Ben'deyken yenileyince ayarların çizilmemesi. Kopan bağlantıda kart, oyun, Quiz, favori ve ayar kaybı yok (tur 16).
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.

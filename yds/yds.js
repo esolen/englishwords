@@ -876,11 +876,12 @@ const YdsTab = {
     const go = (t) => `<button type="button" class="hs-go" id="hs-start" data-yds="home">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
+    const off = this.restDay() && !p.n.o && !p.n.t ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '';   // o gün hiç çalışılmadıysa
     let body;
-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2><p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}`;
+    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
     else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>${no}. gün bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
-    else body = bar + (this.restDay() && !done ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '') + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
+    else body = bar + (off ? off : s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
       + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
     const rows = [
       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
@@ -933,7 +934,7 @@ const YdsTab = {
     this.paint(box, `${this.panelHtml(s)}
       <div class="yds-head"><h2>Pekiştirin</h2><button type="button" class="yds-link" data-yds="how">Nasıl çalışır?</button></div><p class="yds-ne">${this.W.In} kelimelerini oyunla tekrar edin</p>
       <div class="raf bes">${this.GAMES.map(([id, name, , , ad]) => `<button type="button" data-yds="game" data-game="${id}" aria-label="${name}">${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
-      <div class="yds-head"><h2>Sınava hazırlanın</h2></div><p class="yds-ne">${left ? 'Kelime öğrendikçe sırayla açılır' : `${this.W.In} kelimeleriyle kendinizi deneyin`}</p>
+      <div class="yds-head"><h2>Sınava hazırlanın</h2></div><p class="yds-ne">${p.final && left ? (left === LOCKS.length ? 'Sınav haftasında yeni kelime açılmıyor' : 'Açık olanlarla kendinizi deneyin') : left ? 'Kelime öğrendikçe sırayla açılır' : `${this.W.In} kelimeleriyle kendinizi deneyin`}</p>
       ${this.shelf(s.no, o)}`, s.kind + s.no);
   },
   // Ben: çalışma düzeni ve ayarlar
@@ -1293,7 +1294,9 @@ class YdsSetupPage extends YolPage {
     else if (a === 'sayi') {
       if (this.trail.length) { this.trail.pop(); this.step = ''; this.go('plan'); this.trail = this.trail.filter(Boolean); return; }
       const auto = !this.size || (YdsTab.plan0.auto && this.size === YdsTab.packSize), n = this.size || YdsTab.calc(this.exam.sinav, this.off).per;
-      YdsTab.choose('gun', { size: n, auto, off: this.off }); this.done('Planınız kaydedildi.');
+      YdsTab.choose('gun', { size: n, auto, off: this.off });
+      const d = YdsTab.dayStats(YdsTab.cur);
+      this.done(`Planınız kaydedildi.${d.begun && d.free + d.wait && d.total !== n ? ` Başladığınız gün ${d.total} kelime kalır, ${n} kelime sıradaki günden başlar.` : ''}`);
     }
     else if (a === 'boy') { if (this.size) { YdsTab.resize(this.size); Store.push(); } this.done(this.size ? 'Kaydedildi.' : ''); }
   }
@@ -1321,7 +1324,7 @@ class YdsDonePage extends YolPage {
   chapterEnd(c, days, line, no) {
     const T = YdsTab, sum = (f) => days.reduce((n, d) => n + d[f], 0), next = this.next ? T.chapter(this.next) : null, on = next && next.k !== c.k, port = c.to === c.k * CHAPTER && T.harbour();
     Store.set('s:bolumsonu:' + c.k, 1);
-    this.show({ art: Art.done(), cls: 'buyuk', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
+    this.show({ art: Art.done(), cls: 'buyuk bolum', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
       <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>${port ? '' : this.examRow(no)}`,
       foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port && this.next ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
