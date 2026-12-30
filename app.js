@@ -3287,7 +3287,14 @@ function posLabelTr(pos) {
 
 // Kelime türünü belirle: DB alanı varsa onu normalize et, yoksa ek/kök sezgisiyle tespit et
 // Türkçe karşılığın biçiminden sıfat tahmini ("renkli", "psikolojik", "beklenmedik", "göze çarpan"): yalnızca benzer şıkları yan yana getirmek için
-const ADJ_TR = /(^.{3,}(l[ıiuü]|s[ıiuü]z|s[ae]l|m[ıiuü]ş|d[ıiuü]k|[dt][ae]ki|n[ck]i|[^lyş]ik|[bn]îl?|[aeı]l[ıi]r|m[ae]z)$)|(\s.*[ae]n$)/;
+const ADJ_TR = /(^.{3,}(l[ıiuü]|s[ıiuü]z|s[ae]l|m[ıiuü]ş|d[ıiuü]k|[dt][ae]ki|nki|rinci|[^lyşz]ik|[bn]îl?|[aeı]l[ıi]r|m[ae]z)$)|(\s.*[ae]n$)/;
+// Eki olmayan yaygın Türkçe sıfatlar (kelime listesi değildir)
+const ADJ_BASE = new Set(('doğal genel özel yerel resmî resmi tıbbi tıbbî normal federal feodal ulusal dijital sanal termal ideal formal güncel temel toplam merkezî merkezi siyasi siyasî ticari ticarî mali malî hayati hayatî tarihî tarihi ahlaki ahlakî coğrafi coğrafî felsefi felsefî manevi manevî mesleki meslekî mimari kısmi kısmî nihai nihaî ' +
+  'gerçek yapay olası yasal mükemmel sabit sık seyrek uzak yakın baskın özgün başlıca yetkin parlak yaygın açık kapalı iç dış yıllık aynı ek uygun uygunsuz masum muhteşem son ilk ilkel rahat uykuda bol eşit denk ucuz pahalı dürüst düzgün karanlık aydınlık eşdeğer bitişik mevsimlik tropikal devasa saydam acil anormal olağanüstü sıradan ortak durgun fahiş dikey yatay yanal hamile hoş seçkin komik emin kesin geçici akıcı sonraki önceki sembolik dakik seri gülünç makul çalışkan muhalif gür zarif sıkı gevşek kırsal boş dolu saçma savurgan zeki antik modern ' +
+  'büyük küçük yeni eski genç yaşlı güzel çirkin iyi kötü doğru yanlış hızlı yavaş sıcak soğuk sert yumuşak derin sığ geniş dar kalın ince ağır hafif kısa uzun yüksek alçak düşük kolay zor basit karmaşık temiz kirli kuru ıslak zengin yoksul fakir güçlü zayıf keskin kör sağır aç tok yorgun hasta sağlam bozuk kırık düz eğri yoğun nadir ender ciddi cesur korkak cömert cimri kaba nazik kibar tembel üzgün mutlu kızgın öfkeli ünlü meşhur gizli tuhaf garip katı sıvı canlı ölü çıplak olgun ham taze bayat uluslararası kalıcı ölümcül potansiyel profesyonel egemen hâkim asgari azami ani acımasız kasvetli muazzam hoşgörülü eşsiz radikal birkaç birçok kültürel sosyokültürel doğaüstü hiyerarşik değişik').split(' '));
+// Sonu bunlarla biten karşılıklar da sıfattır: "kabileye ait", "dünya dışı", "suça yatkın", "caydırıcı"
+const ADJ_END = /\s(ait|özgü|dışı|yatkın|uygun|arası|kalma|aykırı|ilişkin)$|.{3}(edici|[ae]yıcı|rıcı|rici|ürücü|kâr|sever)$/;
+const isAdjTr = (x) => x !== 'hırsız' && (ADJ_BASE.has(x) || ADJ_TR.test(x) || ADJ_END.test(x));
 function resolveWordPos(word) {
   if (!word) return '';
   const raw = String(word.partOfSpeech || word.part_of_speech || word.pos || '').trim();
@@ -3307,9 +3314,9 @@ function resolveWordPos(word) {
   const firstTr = tr.split(',')[0].trim();
   if (/\s/.test(en)) return 'Phrasal Verb';
   const parts = [...quizMeanings(tr)];
-  if (parts.length && !/m[ae]k$/.test(firstTr) && parts.filter(x => ADJ_TR.test(x)).length * 2 >= parts.length) return 'Adj';
+  if (parts.length && !/m[ae]k$/.test(firstTr) && parts.filter(isAdjTr).length * 2 >= parts.length) return 'Adj';
   if (/(tion|sion|ment|ness|ity|ance|ence|ship|hood|ism|ist|age|ure|ology)$/.test(en)) return 'Noun';
-  if (/(ous|ful|ive|able|ible|ic|ish|less)$/.test(en)) return 'Adj';
+  if (en.length > 5 && /(ous|ful|ive|able|ible|ic|ish|less)$/.test(en)) return 'Adj';
   if (/ly$/.test(en) && en.length > 4) return 'Adv';
   if (/(mak|mek)$/.test(firstTr)) return 'Verb';
   return 'Noun';

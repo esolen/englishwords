@@ -29,6 +29,8 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
 
   // Sıfatın yanına önce sıfat gelir ("psikolojik" yanında "sebze" durursa cevap eleyerek bulunur); biçim yalnızca Türkçesinden tahmin edilir
   const sifat=await page.evaluate(()=>{const W=[['sa','psikolojik, ruhsal'],['sb','renkli'],['sc','etkisiz'],['sd','göze çarpan'],['se','bölgesel'],['i1','sebze'],['i2','konserve'],['i3','insan'],['i4','tarafsızlık'],['i5','masa']].map(([en,tr],i)=>({id:'s'+i,en,tr,ydsLevel:3})); let s=true,n=true; for(let i=0;i<20;i++){s=s&&pickDistractorWords(W,W[0],3,'tr').every(x=>x.en[0]==='s'); n=n&&pickDistractorWords(W,W[5],3,'tr').every(x=>x.en[0]==='i');} return [s,n];});
+  const ekli=await page.evaluate(()=>[['natural','doğal'],['current','güncel'],['legal','yasal'],['tribal','kabileye ait'],['animal','hayvan'],['event','etkinlik'],['table','masa'],['thief','hırsız']].map(([en,tr])=>resolveWordPos({en,tr})).join());
+  ok(ekli==='Adj,Adj,Adj,Adj,Noun,Noun,Noun,Noun','eki belli olmayan sıfat (doğal, güncel) sıfat sayılır; hayvan, masa, hırsız sayılmaz',ekli);
   ok(sifat.join()==='true,true','sıfatın yanına sıfat, ismin yanına isim öncelikle gelir',sifat);
   // Doğru şık ekinden (-mak/-mek) belli olmaz: fiil anlamın yanında fiil, ötekinin yanında fiil olmayan
   const bicim=await page.evaluate(()=>{const W=[['fv1','koşmak, kaçmak'],['fv2','silmek'],['fv3','yıkmak; bozmak'],['fv4','(suyu) dökmek'],['fn1','masa'],['fn2','ekmek'],['fn3','hızlı'],['fn4','deniz'],['fk','sorun; yayımlamak'],['fy','yemek']].map(([en,tr],i)=>({id:'f'+i,en,tr,ydsLevel:2}));

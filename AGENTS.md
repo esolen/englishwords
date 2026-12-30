@@ -501,7 +501,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Sunucudaki `_engine.js buildOptions`
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - **Şıkların biçimi eşlenir** (`verbForm`): doğru anlamın hepsi -mak/-mek ise çeldiriciler de öyledir, hiçbiri değilse fiil olmaz. Karışık anlamlı kayıt her soruda çıkabilir; dışarıda bırakmayın (yalnızca kendi sorusunda görünür, tek karışık şık %98 doğru cevap olurdu). Yoksa cevap ekinden bulunuyordu. Kelime türü bilgisi değildir, ekranda gösterilmez.
-- Sıfatın yanına önce sıfat gelir (`ADJ_TR`, `resolveWordPos`: tahmin Türkçe karşılığın ekindendir, listede tür bilgisi yoktur; ekranda gösterilmez). "psikolojik" yanında "sebze", "konserve" durunca cevap eleyerek bulunuyordu.
+- Sıfatın yanına önce sıfat gelir (`isAdjTr`, `resolveWordPos`: tahmin Türkçe karşılığın ekinden ve eksiz sıfatlardandır; değiştirince iki yönde de ölçün: sıfatlar VE adlar, listede tür bilgisi yoktur; ekranda gösterilmez). "psikolojik" yanında "sebze", "konserve" durunca cevap eleyerek bulunuyordu.
 - Çeldirici önce aynı ya da komşu seviyeden seçilir (kolay kelimenin yanında çok ileri kelime cevabı eleyerek buldurur).
 - Boşluk Doldurma ve Günlük Tekrar'da yanlış tekrarları turu en çok yarısı kadar uzatır (`q.again`).
 - Kelime Ağacı turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.
