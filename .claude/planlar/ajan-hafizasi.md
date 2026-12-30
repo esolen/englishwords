@@ -1,0 +1,32 @@
+# Ajanların ortak hafızası
+
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.2).
+Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
+
+## Reddedildi (yeniden önerme)
+- Kullanıcı reddetti: gün serisi, rozet, puan, sık bildirim, ses efekti, kendiliğinden okunuş, 3D, widget, tasarım ajanı, kaldırılan oyunlar, metinli yerleştirme, "bunu biliyor musun" yoklaması, toplam ya da kalan kelime sayısı, kartlardan önce ayırma ekranı, kartta soru/tahmin, adım listesi, sayı kutuları, küçük süzgeçler, iç içe kutular.
+- Atölye'den açılan oyunda mod ve soru sayısı sorulmaz. Ağaç ve Hatırlama'da yanlışta açıklama sayfası açılmaz.
+- Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
+
+## Tartıldı, yapılmayacak
+- "Devam" düğmesinin bekleme süresini uzatmak (hızlı çalışanı yavaşlatır).
+- Cümle sorularına daha zor yanlış şık (iki doğru cevap doğurabilir).
+- Oyunların yalnızca kartına bakılan kelimeyi sorması (kullanıcı tersini istedi).
+- "Hangi pulla yola çıksın?", perde, tekne, tur sonunda kaçanların tek tek gelmesi: kullanıcının seçtiği düzen.
+- Sayfa yenilenince yarım Deneme'yi sürdürmek; saat geri alınınca sayaç; panelde geri tuşu; Favoriler'de ayrı arama.
+
+## Kullanıcının onayını bekliyor (yeniden bulgu yazma, yeni ölçüm varsa ekle)
+- Bekleyen tekrar 30'u aşmışken günlük yeni kelime sayısının artması.
+- Gün bitince "Bugünün işi bitti" satırı; gün sonunda Quiz → Deneme → Paragraf bağlantısı.
+- Seviye 1-2'de Hatırlama cümlesinin Türkçesi istenince açılsın.
+- Eş anlamlı açıkken eş anlamlısı olmayan kelimeler; gün listesinin kısalması; Deneme sonucunda "Kaçırdıklarımı çalış"; Paragraf sorusunun Türkçesi cevaptan sonra; Hatırlama sonunda kalan tekrar satırı.
+- Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
+
+## Düzeltildi (yeniden bozulursa yaz)
+- Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.
+- Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi.
+
+## Dersler
+- Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.
+- Kelime kuralı bir türde ölçülüp ötekinde bozuldu (önce sıfatlar, sonra zarflar). Bütün türlerde, gerçek listeyle ölç.
+- `waitForFunction(async …)` beklemez; test sessizce yanlış geçer ya da kalır.
