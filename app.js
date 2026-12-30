@@ -8141,7 +8141,11 @@ const AuthStore = {
     const status = box.querySelector('#cp-email-status');
     const msg = box.querySelector('#cp-email-msg');
     const show = (t, ok) => { msg.textContent = t; msg.classList.toggle('hata', !ok); msg.hidden = false; };
+    // Doğrulanmış adres varken değiştirmek ve kaldırmak şifre ister (sunucu denetler; kutu yalnızca o zaman görünür)
+    const pass = box.querySelector('#cp-email-pass'), passBox = box.querySelector('#cp-email-pass-box');
+    const hasPass = () => { if (passBox.hidden || pass.value) return true; show('Önce şifrenizi yazın.', false); pass.focus(); return false; };
     msg.hidden = true;
+    pass.value = '';
     status.textContent = 'Yükleniyor…';
     try {
       const resp = await apiFetch('/api/auth/login', {
@@ -8149,12 +8153,18 @@ const AuthStore = {
       });
       const data = await resp.json().catch(() => null);
       if (!data || !data.success) { status.textContent = 'Hesap bilgisi alınamadı.'; return; }
+      passBox.hidden = !data.email_verified;
       if (data.email_verified && data.email) {
         status.innerHTML = `<b>✓ ${escapeHtml(data.email)}</b> doğrulandı. <button type="button" id="cp-email-remove" class="sh-link">Kaldır</button>${data.pending_email && data.pending_email !== data.email ? `<br><b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. Doğrulayana kadar eski adresiniz geçerlidir.` : ''}`;
         const rm = box.querySelector('#cp-email-remove');
         if (rm) rm.addEventListener('click', async () => {
-          await apiFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_email' }) }).catch(() => null);
-          this.loadEmailSection(modal);
+          if (!hasPass()) return;
+          rm.disabled = true;
+          const resp = await apiFetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'remove_email', password: pass.value }) }).catch(() => null);
+          const done = resp && await resp.json().catch(() => null);
+          rm.disabled = false;
+          if (done && done.success) { await this.loadEmailSection(modal); show('E-posta adresiniz kaldırıldı.', true); }
+          else { show((done && done.error) || 'Sunucuya ulaşılamadı.', false); if (done && done.password) pass.focus(); }
         });
       } else if (data.pending_email) {
         status.innerHTML = `<b>${escapeHtml(data.pending_email)}</b> doğrulama bekliyor. E-postanızdaki bağlantıya dokunun ya da aşağıdan "Doğrula" ile yeniden gönderin.`;
@@ -8173,14 +8183,15 @@ const AuthStore = {
       save.addEventListener('click', async () => {
         const email = box.querySelector('#cp-email').value.trim();
         if (!email) return show('E-posta adresinizi yazın.', false);
+        if (!hasPass()) return;
         save.disabled = true;
         try {
           const resp = await apiFetch('/api/auth/login', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email })
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set_email', email, password: pass.value })
           });
           const data = await resp.json().catch(() => null);
           if (data && data.success) { await this.loadEmailSection(modal); box.querySelector('#cp-email').value = ''; show(data.message, true); }
-          else show((data && data.error) || 'Doğrulama bağlantısı gönderilemedi.', false);
+          else { show((data && data.error) || 'Doğrulama bağlantısı gönderilemedi.', false); if (data && data.password) { passBox.hidden = false; pass.focus(); } }
         } catch (e) {
           show('Sunucuya ulaşılamadı.', false);
         } finally { save.disabled = false; }
@@ -8227,6 +8238,10 @@ const AuthStore = {
           <div class="sh-inline">
             <input type="email" id="cp-email" autocomplete="email" autocapitalize="none" placeholder="ornek@gmail.com">
             <button type="button" id="cp-email-save" class="sh-second">Doğrula</button>
+          </div>
+          <div id="cp-email-pass-box" hidden>
+            <label for="cp-email-pass">Şifreniz (adresi değiştirmek ya da kaldırmak için)</label>
+            <input type="password" id="cp-email-pass" autocomplete="current-password">
           </div>
           <p id="cp-email-msg" class="sh-msg" role="status" hidden></p>
         </div>

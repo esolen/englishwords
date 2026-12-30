@@ -59,6 +59,19 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   await p.evaluate(()=>AuthStore.openChangePasswordModal()); await p.waitForTimeout(700);
   ok(/ornek\.test@example\.com/.test(await p.textContent('#cp-email-status')),'e-posta doğrulandı olarak görünüyor');
   [s,d]=await post('login',{action:'verify_email',token:/verify_email=([A-Za-z0-9_-]+)/.exec(vm.text)[1]}); ok(s===400,'doğrulama bağlantısı ikinci kez kullanılamaz');
+  // doğrulanmış adres: değiştirmek ve kaldırmak şifre ister
+  { const t=(await post('login',{username:'deniz',password:'Eski1234x'}))[1], tok=t.token||t.user.token, satir=async()=>(await c.query("SELECT email,pending_email FROM users WHERE username='deniz'")).rows[0];
+    const n0=mails().length; [s,d]=await post('login',{action:'set_email',email:'hirsiz@x.com'},tok); ok(s===403&&/şifrenizi/.test(d.error),'şifresiz adres değiştirilemez',[s,d]);
+    [s,d]=await post('login',{action:'set_email',email:'hirsiz@x.com',password:'Yanlis11'},tok); ok(s===403&&d.error==='Şifre hatalı.','yanlış şifreyle adres değiştirilemez',[s,d]);
+    [s]=await post('login',{action:'remove_email'},tok); const [s1]=await post('login',{action:'remove_email',password:'Yanlis11'},tok); let k=await satir(); ok(s===403&&s1===403&&k.email==='ornek.test@example.com'&&!k.pending_email&&mails().length===n0,'şifresiz kaldırılamaz, e-posta da gitmez',[s,s1,k]);
+    for(let i=0;i<7;i++) await post('login',{action:'remove_email',password:'Yanlis11'},tok); [s]=await post('login',{action:'remove_email',password:'Eski1234x'},tok); ok(s===429&&(await satir()).email,'8 hatalı denemeden sonra beklenir',s);
+    await c.query("DELETE FROM auth_attempts WHERE kind='change_password'");
+    ok(await p.isVisible('#cp-email-pass'),'Hesabım: doğrulanmış adreste şifre kutusu görünür');
+    await p.click('#cp-email-remove'); await p.waitForTimeout(300); ok(/Önce şifrenizi yazın/.test(await p.textContent('#cp-email-msg'))&&(await satir()).email,'şifre boşken kaldırılmaz, neden yazılır');
+    await p.fill('#cp-email-pass','Yanlis11'); await p.click('#cp-email-remove'); await p.waitForTimeout(900); ok(/Şifre hatalı/.test(await p.textContent('#cp-email-msg'))&&(await satir()).email,'yanlış şifre ekranda söylenir');
+    await p.fill('#cp-email','yeni.adres@x.com'); await p.fill('#cp-email-pass','Eski1234x'); await p.click('#cp-email-save'); await p.waitForTimeout(1200); k=await satir(); ok(k.pending_email==='yeni.adres@x.com'&&k.email==='ornek.test@example.com'&&await p.inputValue('#cp-email-pass')==='','doğru şifreyle yeni adres doğrulama bekler, eskisi durur, kutu boşalır',k);
+    await p.fill('#cp-email-pass','Eski1234x'); await p.click('#cp-email-remove'); await p.waitForTimeout(1200); k=await satir(); ok(!k.email&&!k.pending_email&&!(await p.isVisible('#cp-email-pass'))&&/kaldırıldı/.test(await p.textContent('#cp-email-msg')),'doğru şifreyle kaldırılır, şifre kutusu kalkar',k);
+    await c.query("UPDATE users SET email='ornek.test@example.com',email_verified=TRUE,pending_email=NULL WHERE username='deniz'"); await c.query("DELETE FROM auth_attempts WHERE kind='verify_mail'"); }
   // çıkış → şifremi unuttum
   await p.evaluate(()=>{document.getElementById('change-password-modal').classList.add('hidden'); localStorage.clear();}); await p.goto('http://localhost:'+process.env.PORT+'/'); await css(p);
   await p.click('#gate-forgot-btn'); await p.fill('#fg-id','ORNEK.TEST@example.com'); await p.click('#fg-submit'); await p.waitForTimeout(1500);

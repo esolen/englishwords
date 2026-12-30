@@ -3,8 +3,8 @@
 //   { action: 'logout' }            (Bearer)     → oturumu sonlandırır
 //   { action: 'change_password', current_password, new_password } (Bearer)
 //   { action: 'account' }                           (Bearer) → kullanıcı adı + e-posta durumu
-//   { action: 'set_email', email }                  (Bearer) → doğrulama bağlantısı gönderir
-//   { action: 'remove_email' }                      (Bearer)
+//   { action: 'set_email', email, password? }       (Bearer) → doğrulama bağlantısı gönderir; doğrulanmış adres varsa şifre ister
+//   { action: 'remove_email', password }            (Bearer)
 //   { action: 'verify_email', token }                         → e-postayı hesaba bağlar
 //   { action: 'request_reset', identifier }                   → e-posta veya kullanıcı adı; yenileme bağlantısı
 //   { action: 'reset_password', token, new_password }         → yeni şifre, oturum açar
@@ -17,6 +17,21 @@ const mail = require('../_mail');
 
 // Hiçbir şifreyle eşleşmeyen kayıt (hesap yokken de aynı hesaplama yapılsın diye)
 const NOBODY = `scrypt$16384$8$1$${Buffer.alloc(16).toString('base64')}$${Buffer.alloc(64).toString('base64')}`;
+
+// Doğrulanmış adres şifre yenilemenin anahtarıdır: açık kalan bir telefondan değiştirilmesin ya da kaldırılmasın diye şifre sorulur.
+// Doğrulanmış adresi olmayandan sorulmaz. Sınır, şifre değiştirmeyle ortaktır. true = sürsün; değilse yanıt verilmiştir.
+async function emailGuard(pool, res, user, password) {
+  const row = (await pool.query('SELECT password_hash, email_verified FROM users WHERE id = $1', [user.id])).rows[0];
+  if (row && !row.email_verified) return true;
+  const deny = (code, error) => { res.status(code).json({ success: false, error, password: true }); return false; };
+  if (!password) return deny(403, 'Önce şifrenizi yazın.');
+  const slot = await auth.reserveAttempt(pool, 'change_password', String(user.id), 8, 15);
+  if (!slot) return deny(429, 'Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.');
+  const check = row ? await auth.verifyPassword(password, row.password_hash) : { ok: false };
+  if (!check.ok) return deny(403, 'Şifre hatalı.');
+  await auth.releaseAttempt(pool, slot);
+  return true;
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
@@ -104,6 +119,7 @@ module.exports = async function handler(req, res) {
       const email = auth.normEmail(body.email);
       const err = auth.emailPolicyError(email);
       if (err) return res.status(400).json({ success: false, error: err });
+      if (!await emailGuard(pool, res, user, String(body.password || ''))) return;
       // Adres "doğrulama bekliyor" olarak kaydedilir; doğrulanınca şifre yenilemede kullanılır
       await pool.query('UPDATE users SET pending_email = $1, email_prompted = TRUE WHERE id = $2', [email, user.id]);
       if (!mail.mailConfigured()) {
@@ -126,6 +142,7 @@ module.exports = async function handler(req, res) {
     if (action === 'remove_email') {
       const user = await auth.requireUser(req, res, pool);
       if (!user) return;
+      if (!await emailGuard(pool, res, user, String(body.password || ''))) return;
       await pool.query('UPDATE users SET email = NULL, email_verified = FALSE, pending_email = NULL WHERE id = $1', [user.id]);
       return res.status(200).json({ success: true });
     }
