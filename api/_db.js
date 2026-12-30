@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 let Pool = null;
 try {
   Pool = require('pg').Pool;
@@ -27,12 +28,17 @@ function getPool() {
   return cachedPool;
 }
 
-let migrated = false;
+let ready = null;
 
+// Uykudan uyanan sunucuda aynı anda gelen istekler tek kurulumu bekler. Hata olursa sıradaki istek yeniden dener.
 async function ensureTables() {
   const p = getPool();
   if (!p) return false;
-  if (migrated) return true;
+  if (!ready) ready = migrate(p).catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+async function migrate(p) {
 
   const createQuery = `
     CREATE TABLE IF NOT EXISTS users (
@@ -214,8 +220,14 @@ async function ensureTables() {
     );
   `;
 
-  await p.query(createQuery);
-  migrated = true;
+  // Tablolar bu betikle kurulmuşsa betik hiç çalışmaz. Çalışacaksa sırayla: ayrı uyanan iki sunucu aynı tabloları
+  // aynı anda değiştirince birbirini kilitliyor (deadlock) ve isteklerin bir kısmı 500 alıyordu.
+  const mark = crypto.createHash('sha1').update(createQuery).digest('hex');
+  const now = await p.query('SELECT mark FROM schema_mark WHERE id = 1').catch(() => null);
+  if (now && now.rows[0] && now.rows[0].mark === mark) return true;
+  await p.query(`SELECT pg_advisory_xact_lock(727401); ${createQuery}
+    CREATE TABLE IF NOT EXISTS schema_mark (id INTEGER PRIMARY KEY, mark VARCHAR(40) NOT NULL);
+    INSERT INTO schema_mark (id, mark) VALUES (1, '${mark}') ON CONFLICT (id) DO UPDATE SET mark = EXCLUDED.mark;`);
   return true;
 }
 

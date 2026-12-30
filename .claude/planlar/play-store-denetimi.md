@@ -16,6 +16,8 @@
 Kullanıcı kararı: başvuru için erken, geliştirme sürer; işler buna hazırlık olacak şekilde yapılır. İlk sürüm reklamsız ve ücretsiz önerildi; para kazanma önerisi ileride tek seferlik "Tam sürüm" (karar verilmedi).
 Şimdiden kodda yapılabilecekler (görünen her şey önce sorulur):
 - [x] Açılışta ortak kütüphanenin veritabanından yeniden okunmaması (ücretsiz aylık okuma sınırı çok kullanıcıda dolar).
+- [x] Uykudan aynı anda uyanan sunucularda istek hatası (kilitlenme).
+- [ ] Günde 40-150 kullanıcıya yaklaşınca (ölçüm: tur 15; şimdi gerekmez): cevapları toplu göndermek (bugün cevap başına 1-3 çağrı), ilerlemeyi yalnızca değişenlerle okumak, Atölye listesi ve cümleleri panelde tek düzeltmede baştan indirmemek. Kayıt sistemine dokunur: her biri ayrı iş ve ayrı test.
 - [ ] "Kaynaklar ve lisanslar" sayfası: NGSL, NAWL, CEFR-J, Octanove, Kayra0Z listesi ve EnglishAFL (kaynak gösterme şartı bugünkü site için de geçerli).
 - [ ] Gizlilik Politikası: ad, sorumlu kişi, iletişim, haklar, yaş, cihaz kodu.
 - [ ] Sınav sayfasında resmî takvim bağlantısı ve bağımsızlık cümlesi.
