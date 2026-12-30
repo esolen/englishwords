@@ -196,7 +196,7 @@ module.exports = async function handler(req, res) {
       const policyErr = auth.passwordPolicyError(next);
       if (policyErr) return res.status(400).json({ success: false, error: policyErr });
       const row = await auth.consumeEmailToken(pool, body.token, 'reset');
-      if (!row) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.' });
+      if (!row) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.', expired: true });
       const u = (await pool.query('SELECT id, username, disabled FROM users WHERE id = $1', [row.user_id])).rows[0];
       if (!u) return res.status(400).json({ success: false, error: 'Hesap bulunamadı.' });
       if (u.disabled) return res.status(403).json({ success: false, error: 'Bu hesap yönetici tarafından askıya alındı.' });
@@ -207,7 +207,7 @@ module.exports = async function handler(req, res) {
                 pending_email = CASE WHEN email_verified AND email IS NOT NULL THEN pending_email ELSE NULL END
           WHERE id = $2 AND LOWER(CASE WHEN email_verified AND email IS NOT NULL THEN email ELSE pending_email END) = LOWER($3)`,
         [await auth.hashPassword(next), u.id, row.email]);
-      if (!saved.rowCount) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.' });
+      if (!saved.rowCount) return res.status(400).json({ success: false, error: 'Şifre yenileme bağlantısı geçersiz, kullanılmış veya süresi dolmuş. Lütfen yeni bağlantı isteyin.', expired: true });
       await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [u.id]);
       await pool.query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [u.id]);
       await auth.clearAttempts(pool, 'login_user', u.username);   // kilit varsa kalksın

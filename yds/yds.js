@@ -165,9 +165,15 @@ const YdsTab = {
     let version = null;
     try { version = await Store.pull(); await first; } finally { this.asking = false; }
     if (this.on) await this.load(version);
+    if (version !== null) this.synAccount();
     // Kararlar geldi ama hafıza kaydı eski: beklenirse öteki cihazda biten tekrar ve kartlar burada yeniden sorulurdu
     if (Store.foreign) { Store.foreign = false; await WordProgress.refresh(true); }
     HomeScreen.render();
+  },
+  // "Eş anlamlısını sor" ayarı yeni telefona da gelsin; hesapta kayıt yoksa bu cihazdaki açık ayar bir kez yazılır
+  synAccount() {
+    const x = Store.items['s:es'];
+    if (x) SynonymMode.take(x.v, x.at); else if (!WordStore.scope && SynonymMode.on) Store.set('s:es', 1, 1);
   },
   // Metinler bölümlerin iç sırasını da belirler: onlarsız açılırsa günün kelimeleri değişir, yarım gün "bitti" görünür. Bu yüzden cihazda kopyası durur;
   // kopya da ağ da yoksa bölümler açılmaz, 10 sn sonra yeniden denenir. Yeni sürüm 5 sn'de inmezse eski kopya kullanılır
@@ -1169,7 +1175,7 @@ const YdsTab = {
     [$('yds-page'), $('yol'), $('yds-ben')].forEach(el => el.addEventListener('click', (e) => this.click(e)));
     $('yds-ben').addEventListener('change', (e) => {
       const k = e.target.dataset.switch;
-      if (k === 'syn') SynonymMode.set(e.target.checked);
+      if (k === 'syn') { SynonymMode.set(e.target.checked); Store.set('s:es', e.target.checked ? 1 : 0); }
       $('yds-ben').lastHtml = null;
     });
     $('yds-sheet').addEventListener('click', (e) => {

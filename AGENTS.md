@@ -572,7 +572,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `request_reset` her durumda AYNI genel mesajı döner (hesap var/yok sızdırılmaz) ve doğrulanmış e-postaya gönderir; doğrulanmış adresi HİÇ olmayan hesapta kayıtta yazılan bekleyen adrese
   gider (kullanıcı kararı). `reset_password` adres hâlâ hesabınsa çalışır ve bekleyen adresi doğrulanmış yapar.
   Kayıtlı adres (bekleyen dahil: yenileme bağlantısı ona da gider) varken `set_email` ve `remove_email` şifre ister (`emailGuard`; 403, sınır `change_password` ile ortak); hiç adresi olmayandan ve aynı bekleyen adrese yeniden gönderenden sorulmaz.
-  Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
+  Geçersiz bağlantıda yanıt `expired: true` taşır: pencerede "Şifremi kaydet"in yerini "Yeni bağlantı iste" alır. Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
 - Kayıtta e-posta zorunlu (`emailPolicyError`). E-postası olmayan eski kullanıcılara girişte BİR KEZ sorulur
   (`needs_email`, sonra `email_prompted=TRUE`); "Hesabım" penceresinden sonradan eklenebilir/değiştirilebilir.
 - İstemci: `?reset=` / `?verify_email=` parametreleri `AuthStore.readEmailLink()` ile okunup adres çubuğundan silinir.
@@ -632,7 +632,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Eş anlamlısını sor (`SynonymMode`, `synonym_mode_v1_<uid>`)
 
-- Ben → "Eş anlamlısını sor". **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür.
+- Ben → "Eş anlamlısını sor". Ayar hesapla gelir (`s:es`; `synAccount`, `SynonymMode.take`; `at` 1 = eski cihaz ayarı, elle seçileni ezmez). **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür.
 - **Açıkken** Atölye'nin Pekiştirin oyunları, bölümün eş anlamlısı olan kelimelerini eş anlamlısıyla sorar (`dayGame` → `scope.syn`); yeterli kelime yoksa bunu söyler ve Türkçesini sorar. Önce çalışılmış kelimeler, sonra yeniler gelir. Şıklar, İnfilak ve Ağaç sonunda kaçanın yanında eş anlamlısı da yazar. Sarı düğme, Quiz ve Deneme etkilenmez. Oyun kapanınca hesabın ayarı geri gelir.
 - `SYN_GAMES`: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching. Bunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır, `buildSynonymQuestion()` ile "kelime ≈ ?" sorar (çeldirici eş/zıt ya da ortak anlamlı olamaz; soruyla aynı edatlı şık tek kalmaz, soruyla aynı köklü eş anlamlı başkası varken sorulmaz: `sharedParts`; cevap biçimden bulunuyordu).
   Boşluk Doldurma'da cümle yalnızca sorulan eş anlamlı oradaki anlama uyuyorsa gösterilir (`synonymsFor`; "The object of the game" için protest doğru sayılıyordu), yoksa kelime cümlesiz sorulur.

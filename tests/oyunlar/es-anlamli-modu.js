@@ -101,6 +101,14 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await m.evaluate(()=>{window.scrollTo(0, document.getElementById('game-stage').getBoundingClientRect().top+window.scrollY-60); document.body.scrollLeft=0;});
   await m.screenshot({path:OUT+'syn_phone.png'});
   ok(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'telefonda yatay taşma yok');
+  // Ayar hesapla gelir: eski cihazdaki açık ayar hesaba yazılır, yeni telefona gelir, orada kapatılınca ötekinde de kapanır
+  { await post('register',{username:'fatma',password:'Fatma12345',email:'f@x.com'}); const bir=await page(b), iki=await page(b), K="localStorage.getItem('synonym_mode_v1_'+AuthStore.user.id)", al=q=>q.evaluate(async()=>{YdsTab.synAccount(); await YdsTab.Store.push(); await YdsTab.Store.pull(); YdsTab.synAccount(); return [SynonymMode.on,localStorage.getItem('synonym_mode_v1_'+AuthStore.user.id),(YdsTab.Store.items['s:es']||{}).at===1].join();}), bekle=q=>q.waitForFunction(()=>YdsTab.Store.pulled&&!YdsTab.asking);
+    await login(bir,'fatma','Fatma12345'); await bekle(bir); ok(await al(bir)==='false,,false','ayara hiç dokunmayanın hesabına bir şey yazılmaz');
+    await bir.evaluate(()=>SynonymMode.set(true)); let r=await al(bir); ok(r==='true,1,true','eski cihazdaki açık ayar hesaba bir kez yazılır',r);
+    await login(iki,'fatma','Fatma12345'); await bekle(iki); r=await al(iki); ok(r==='true,1,true','yeni telefonda ayar açık gelir',r);
+    await iki.evaluate(()=>HomeScreen.go('ben')); await iki.waitForSelector('#yds-syn'); ok(await iki.isChecked('#yds-syn'),'yeni telefonda anahtar açık görünür'); await iki.click('#yds-syn'); await iki.waitForTimeout(300); ok(await al(iki)==='false,0,false','elle kapatılınca kapalı kalır');
+    r=await al(bir); ok(r==='false,0,false','kapatılan ayar öteki cihazda da kapanır',r);
+    r=await bir.evaluate(()=>{const k='synonym_mode_v1_'+AuthStore.user.id; SynonymMode.take(1,1); const a=SynonymMode.on; localStorage.removeItem(k); WordStore.scope={words:[],syn:false}; SynonymMode.on=false; SynonymMode.take(1,9); const o=SynonymMode.on; WordStore.setScope(null); return [a,o,SynonymMode.on].join();}); ok(r==='false,false,true','eski kayıt elle seçileni değiştirmez; oyun açıkken mod oynamaz, kapanınca gelir',r); p.errs.push(...bir.errs,...iki.errs); }
   ok(p.errs.length===0&&m.errs.length===0,'sayfa hatası yok',[p.errs,m.errs]);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();

@@ -106,7 +106,7 @@ const css=async p=>{await p.waitForTimeout(600); await p.addStyleTag({content:'.
   ok(await p.evaluate(()=>!!(AuthStore.user&&AuthStore.user.token&&AuthStore.user.username==='deniz')),'şifre yenilendi ve oturum açıldı');
   [s,d]=await post('login',{username:'deniz',password:'Eski1234x'}); ok(s===401,'eski şifre artık geçersiz');
   [s,d]=await post('login',{username:'deniz',password:'Çiçek2025a'.normalize('NFD')}); ok(s===200,'yeni şifre (Türkçe harfli, farklı klavye) ile giriş');
-  [s,d]=await post('login',{action:'reset_password',token:tok2,new_password:'Baska1234'}); ok(s===400,'bağlantı ikinci kez kullanılamaz');
+  [s,d]=await post('login',{action:'reset_password',token:tok2,new_password:'Baska1234'}); ok(s===400&&d.expired===true,'bağlantı ikinci kez kullanılamaz');
   // kilit kaldırılıyor mu: 8 hatalı giriş → kilit → reset → giriş
   for(let i=0;i<8;i++) await post('login',{username:'deniz',password:'yanlis'+i});
   [s,d]=await post('login',{username:'deniz',password:'Çiçek2025a'}); ok(s===429,'8 hatalı deneme sonrası kilit');

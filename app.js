@@ -3456,7 +3456,14 @@ const SynonymMode = {
   on: false,
   get key() { return `${this.KEY}_${AuthStore.user ? AuthStore.user.id : 'guest'}`; },   // hesaba özel
   load() { try { this.on = localStorage.getItem(this.key) === '1'; } catch (e) { this.on = false; } return this; },
-  set(v) { this.on = !!v; try { localStorage.setItem(this.key, this.on ? '1' : '0'); } catch (e) { /* yoksay */ } }
+  set(v) { this.on = !!v; try { localStorage.setItem(this.key, this.on ? '1' : '0'); } catch (e) { /* yoksay */ } },
+  // Ayar hesapla gelir (Atölye kaydı s:es). at 1 = bu özellikten önceki cihaz ayarı: bu cihazda elle seçilmiş olanın yerine geçmez
+  take(v, at) {
+    let own = null;
+    try { own = localStorage.getItem(this.key); if (own === null || at > 1) localStorage.setItem(this.key, v ? '1' : '0'); } catch (e) { /* yoksay */ }
+    if (!WordStore.scope) this.load();   // oyun açıkken mod oyunundur
+    return own;
+  }
 };
 
 function synonymsOf(word) {
@@ -8159,16 +8166,25 @@ const AuthStore = {
 
   openResetModal(token) {
     const { modal, close } = this.simpleModal('reset-modal', 'Yeni Şifre Belirle', `
-      <p class="sh-text">E-postanızdaki bağlantı doğrulandıktan sonra şifreniz değişir ve oturumunuz açılır. Diğer cihazlardaki oturumlar kapanır.</p>
+      <p class="sh-text">Şifrenizi kaydedince hesabınıza girersiniz. Diğer cihazlardaki oturumlar kapanır.</p>
       <form id="rs-form">
         <label for="rs-new">Yeni şifre</label>
-        <input type="password" id="rs-new" required autocomplete="new-password" aria-describedby="rs-rule">
+        <div class="gate-pw"><input type="password" id="rs-new" required autocomplete="new-password" aria-describedby="rs-rule"><button type="button" id="rs-eye" class="gate-link" aria-label="Şifreleri göster">Göster</button></div>
         <p class="sh-rule" id="rs-rule">En az 8 karakter, bir harf ve bir rakam</p>
         <label for="rs-new2">Yeni şifre (tekrar)</label>
         <input type="password" id="rs-new2" required autocomplete="new-password">
         <p id="rs-msg" class="sh-msg hata" role="alert" hidden></p>
         <button type="submit" id="rs-submit" class="hs-go">Şifremi kaydet</button>
+        <button type="button" id="rs-again" class="hs-go" hidden>Yeni bağlantı iste</button>
       </form>`);
+    const eye = modal.querySelector('#rs-eye'), again = modal.querySelector('#rs-again');
+    eye.addEventListener('click', () => {   // iki kutu birlikte açılır
+      const show = eye.textContent === 'Göster';
+      modal.querySelectorAll('#rs-new, #rs-new2').forEach(x => { x.type = show ? 'text' : 'password'; });
+      eye.textContent = show ? 'Gizle' : 'Göster';
+      eye.setAttribute('aria-label', show ? 'Şifreleri gizle' : 'Şifreleri göster');
+    });
+    again.addEventListener('click', () => { close(); this.openForgotModal(); });
     const msg = modal.querySelector('#rs-msg');
     const showErr = (t) => { msg.textContent = t; msg.hidden = false; };
     modal.querySelector('#rs-form').addEventListener('submit', async (e) => {
@@ -8194,7 +8210,10 @@ const AuthStore = {
           showToast('Şifreniz yenilendi, hoş geldiniz!', 'success');
           this.showApp();
           await this.fetchUserWords();
-        } else showErr((data && data.error) || 'Şifre yenilenemedi. Lütfen tekrar deneyin.');
+        } else {
+          showErr((data && data.error) || 'Şifre yenilenemedi. Lütfen tekrar deneyin.');
+          if (data && data.expired) { btn.hidden = true; again.hidden = false; }   // bu bağlantıyla artık kaydedilemez
+        }
       } catch (err) {
         showErr('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
       } finally { btn.disabled = false; }
