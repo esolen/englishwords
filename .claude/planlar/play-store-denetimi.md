@@ -15,7 +15,7 @@
 ## Ayrıntılı denetim (30 Aralık 2026) ve karar
 Kullanıcı kararı: başvuru için erken, geliştirme sürer; işler buna hazırlık olacak şekilde yapılır. İlk sürüm reklamsız ve ücretsiz önerildi; para kazanma önerisi ileride tek seferlik "Tam sürüm" (karar verilmedi).
 Şimdiden kodda yapılabilecekler (görünen her şey önce sorulur):
-- [ ] Açılışta ortak kütüphanenin veritabanından yeniden okunmaması (ücretsiz aylık okuma sınırı çok kullanıcıda dolar).
+- [x] Açılışta ortak kütüphanenin veritabanından yeniden okunmaması (ücretsiz aylık okuma sınırı çok kullanıcıda dolar).
 - [ ] "Kaynaklar ve lisanslar" sayfası: NGSL, NAWL, CEFR-J, Octanove, Kayra0Z listesi ve EnglishAFL (kaynak gösterme şartı bugünkü site için de geçerli).
 - [ ] Gizlilik Politikası: ad, sorumlu kişi, iletişim, haklar, yaş, cihaz kodu.
 - [ ] Sınav sayfasında resmî takvim bağlantısı ve bağımsızlık cümlesi.

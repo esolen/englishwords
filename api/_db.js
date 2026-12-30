@@ -439,6 +439,18 @@ async function fetchVisibleWords(pool, userId, { order = 'DESC' } = {}) {
   return r.rows.filter(w => !w.is_library || !own.has(key(w)));
 }
 
+// Ortak kütüphanenin özeti: satırlar okunmadan, veritabanının içinde hesaplanır (kütüphane 1 MB'tan büyüktür; ücretsiz planda aylık okuma sınırı var).
+// Kişisel kelimesi olanda null: aynı kelime kendisinde de varsa kütüphaneninki çıkarılır, liste ona göre değişir.
+async function libraryStamp(pool, userId, libraryId) {
+  if (!libraryId) return null;
+  const r = (await pool.query(
+    `SELECT COUNT(*)::int AS n,
+            md5(string_agg(md5(ROW(id, english, turkish, pronunciation, example_en, example_tr, pos, yds_level, part_of_speech, synonyms, antonyms)::text), '' ORDER BY id)) AS hash,
+            EXISTS (SELECT 1 FROM user_words WHERE user_id = $2 AND user_id <> $1) AS own
+       FROM user_words WHERE user_id = $1`, [libraryId, userId])).rows[0];
+  return r.n && !r.own ? { count: r.n, hash: r.hash } : null;
+}
+
 // Kullanıcının zorlu kelimeleri (bütün istatistik satırlarından, küçük harf, tekrarsız)
 async function fetchWrongWords(pool, userId) {
   const r = await pool.query('SELECT wrong_words FROM user_statistics WHERE user_id = $1', [userId]);
@@ -650,6 +662,7 @@ module.exports = {
   backfillYdsLevels,
   ydsDistribution,
   getLibraryOwnerId,
+  libraryStamp,
   saveReport,
   fetchVisibleWords,
   fetchSentences,

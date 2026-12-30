@@ -25,6 +25,16 @@ let fails=0; const ok=(c,m,x)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' → '+
   r=await call(words,{token:owner.t}); ok(!r.body.words.some(w=>w.english==='serendipity'),'sahip, ali\'nin eklediği kelimeyi GÖRMEZ');
   r=await call(words,{token:bob.t}); ok(r.body.words.length===12&&!r.body.words.some(w=>w.english==='serendipity'),'bob, ali\'nin kelimesini GÖRMEZ');
   ok(await snap()===before,'kütüphane (sahibin) kelimeleri hiç değişmedi');
+  // cihazdaki kopya güncelse kütüphane veritabanından okunmaz (aylık okuma sınırı); değişince yeniden gelir
+  { const get=async(t,lib)=>{const q=pool.constructor.prototype.query; let n=0; pool.constructor.prototype.query=async function(...a){const s=await q.apply(this,a); if(s&&s.rows&&/FROM user_words/.test(String(a[0]))) n+=s.rows.filter(x=>x.english).length; return s;}; try{const x=await call(words,{query:lib?{lib}:{},token:t}); return {...x.body,okunan:n};}finally{pool.constructor.prototype.query=q;}};
+    const b0=await get(bob.t), h=b0.library.hash; ok(b0.words.length===12&&!b0.library.same&&b0.okunan===12,'kopyası olmayana kütüphanenin tamamı gider',[b0.words.length,b0.okunan]);
+    let b=await get(bob.t,h); ok(b.library.same&&b.words.length===0&&b.count===12&&b.okunan===0,'kopyası güncel olana hiçbir kelime okunmaz',[b.library,b.okunan]);
+    const o=await get(owner.t,h); ok(o.library.same&&o.library.own===true&&o.okunan===0,'sahipte de özet aynıdır ve okunmaz',o.library);
+    const a=await get(ali.t,h); ok(!a.library.same&&a.words.length===13,'kendi kelimesi olana kendi listesi gider',[a.library,a.words.length]);
+    const a2=await get(ali.t,a.library.hash); ok(a2.library.same&&a2.words.length===2,'onun kopyası da kendi özetiyle tanınır',a2.words.length);
+    await pool.query("UPDATE user_words SET turkish='kısa, özlü' WHERE user_id=$1 AND english='brief'",[owner.id]);
+    b=await get(bob.t,h); ok(!b.library.same&&b.library.hash!==h&&b.words.find(w=>w.english==='brief').turkish==='kısa, özlü','anlam düzeltilince liste yeniden gelir',b.library);
+    await pool.query("UPDATE user_words SET turkish='kısa' WHERE user_id=$1 AND english='brief'",[owner.id]); b=await get(bob.t,h); ok(b.library.same,'eski hâline dönünce özet de aynıdır'); }
   // özel liste gizliliği
   await call(studyAdd,{method:'POST',body:{english:'abandon'},token:owner.t});
   await call(studyAdd,{method:'POST',body:{english:'vague'},token:ali.t});

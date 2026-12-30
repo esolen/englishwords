@@ -654,6 +654,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Geç yanıt eski olabilir: bekleyen kuyruklar + istekten sonra onaylanan yıldız/zorlu (`ListSync.recent`) üstüne uygulanır.
 - **Açılışta tek istek:** `/api/words` yanıtı `wrong_words` ve `study_list`'i de taşır (`null` = okunamadı; istemci o zaman kendi ucuna sorar). Vercel'de her uç uykudan ayrı uyanır (1-2 sn): açılışa sırayla beklenen yeni istek EKLEMEYİN.
 - **Ortak kütüphane cihazda kalır** (`OfflineCopy.library`, özet `library_hash_v1`; kişisel değildir, çıkışta silinmez): istek `&lib=<özet>` taşır, sunucu aynıysa yalnızca kişisel kelimeleri gönderir (`library.same`). Kopya okunamazsa tamamı istenir. İçine kişisel kelime YAZMAYIN.
+  Özet veritabanında hesaplanır (`libraryStamp`): kopya güncelse kütüphane satırları HİÇ okunmaz (ücretsiz veritabanında aylık okuma sınırı var). Seviye hesabı ya da yanıt satırının alanları değişirse `_levels.js` `VERSION` başındaki sayı artar.
   `GET /api/words` sorguları aynı anda çalışır; sıraya dizmeyin. "Yükleniyor" yazıları `.late` ile ancak 1,2 sn sonra görünür.
 - **Cümleler de cihazda kalır** (`SentenceBank._own`, `OfflineCopy.sentences`, anahtar `cumle:<uid>`; hesaba özeldir, çıkışta silinir): istek `&h=<özet>` taşır, sunucu aynıysa `same` döner (2,3 MB okunmaz, inmez). Ulaşılamazsa kopya kullanılır, sonraki açılışta yeniden sorulur (`partial`).
 - **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).

@@ -1,7 +1,7 @@
-const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences, fetchWrongWords, fetchStudyList, getLibraryOwnerId } = require('./_db');
+const { getPool, ensureTables, parseBody, backfillYdsLevels, fetchVisibleWords, fetchProgress, saveProgress, fetchStudyDays, saveStudyDays, saveReport, fetchSentences, fetchWrongWords, fetchStudyList, getLibraryOwnerId, libraryStamp } = require('./_db');
 const crypto = require('crypto');
 const { requireUser } = require('./_auth');
-const { levelOf, easeOf } = require('./_levels');
+const { levelOf, easeOf, VERSION } = require('./_levels');
 const ydsSekme = require('./_yds-sekme');
 
 module.exports = async function handler(req, res) {
@@ -69,7 +69,13 @@ module.exports = async function handler(req, res) {
 
     // Sorgular birbirini beklemez (açılış süresi). null = okunamadı, boş liste DÖNMEYİN: istemci "hepsi yeni / hiç yok" sanır.
     const safe = (job, name, other = null) => job.catch(e => { console.warn(name + ' skipped:', e && e.message); return other; });
+    // Özet önce, satırlar sonra: arada kelime değişirse cihazda eski özet kalır ve sıradaki açılışta yeniden iner
+    const known = String((req.query && req.query.lib) || '');
+    let stamp = null, kept = false;
     const visible = async () => {
+      stamp = await libraryStamp(pool, userId, await getLibraryOwnerId(pool)).catch(e => { console.warn('Library stamp skipped:', e && e.message); return null; });
+      if (stamp) stamp.hash = crypto.createHash('sha1').update(VERSION + stamp.hash).digest('hex').slice(0, 20);
+      if (stamp && known === stamp.hash) { kept = true; return []; }      // cihazdaki kopya güncel: kütüphane hiç okunmaz
       const list = await fetchVisibleWords(pool, userId, { order: 'DESC' });   // kendi kelimeleri + ortak kütüphane (salt okunur)
       // YDS alanı atanmamış kendi kelimesi varsa doldur (en çok 400; kalanı sonraki isteklerde), yoksa hiç uğraşma
       if (!list.some(w => !w.is_library && !Number(w.yds_level))) return list;
@@ -109,8 +115,8 @@ module.exports = async function handler(req, res) {
     const shared = [], own = [];
     rows.forEach(r => (libraryId && (r.is_library || libraryId === userId) ? shared : own).push(toWord(r)));
     shared.forEach(w => { w.library = true; });
-    const hash = shared.length ? crypto.createHash('sha1').update(JSON.stringify(shared)).digest('hex').slice(0, 20) : null;
-    const same = !!hash && !!req.query && req.query.lib === hash;
+    const hash = stamp ? stamp.hash : shared.length ? crypto.createHash('sha1').update(JSON.stringify(shared)).digest('hex').slice(0, 20) : null;
+    const same = !!hash && known === hash;
     if (libraryId === userId) shared.forEach(w => { w.library = false; });
     const userWords = same ? own : rows.length === own.length ? own : [...own, ...shared].sort((a, b) => b.id - a.id);
 
@@ -119,7 +125,7 @@ module.exports = async function handler(req, res) {
       wrong_words: wrongWords,
       study_list: studyList,
       words: userWords,
-      count: rows.length,
+      count: kept ? stamp.count : rows.length,
       library: hash && { hash, same, own: libraryId === userId },
       lesson_level: lessonLevel,
       level_ready: levelReady,      // seviye biliniyor: test çözülmüş ya da 2. seviyeye ulaşılmış
