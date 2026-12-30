@@ -14,16 +14,16 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Oyunların yalnızca kartına bakılan kelimeyi sorması (kullanıcı tersini istedi).
 - "Hangi pulla yola çıksın?", perde, tekne, tur sonunda kaçanların tek tek gelmesi: kullanıcının seçtiği düzen.
 - Sayfa yenilenince yarım Deneme'yi sürdürmek; saat geri alınınca sayaç; panelde geri tuşu; Favoriler'de ayrı arama.
+- "Bekleyen tekrar 30'u aşınca günlük sayı kendiliğinden yükselmesin": ölçüldü, hatırlanan kelime değişmiyor (en çok %1,4), ara veren yüzlerce kelimeyi hiç görmüyor. Geri çekildi.
 
 ## Kullanıcının onayını bekliyor (yeniden bulgu yazma, yeni ölçüm varsa ekle)
-- Bekleyen tekrar 30'u aşmışken günlük yeni kelime sayısının artması.
 - Gün bitince "Bugünün işi bitti" satırı; gün sonunda Quiz → Deneme → Paragraf bağlantısı.
 - Seviye 1-2'de Hatırlama cümlesinin Türkçesi istenince açılsın.
 - Eş anlamlı açıkken eş anlamlısı olmayan kelimeler; gün listesinin kısalması; Deneme sonucunda "Kaçırdıklarımı çalış"; Paragraf sorusunun Türkçesi cevaptan sonra; Hatırlama sonunda kalan tekrar satırı.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
-- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı.
+- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara veren öğrencide denenmedi.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
 ## Düzeltildi (yeniden bozulursa yaz)
@@ -31,6 +31,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi; Atölye ve kaçanlar destesinin sonundaki "Ayarlar".
 
 ## Dersler
+- Ölçülmemiş öğrenme kuralı kullanıcıya önerilmez; önce `denetci` ölçer. Yeni ajan ya da ölçüm önermeden önce eski raporlara bakılır.
 - Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.
 - Kelime kuralı bir türde ölçülüp ötekinde bozuldu (önce sıfatlar, sonra zarflar). Bütün türlerde, gerçek listeyle ölç.
 - `waitForFunction(async …)` beklemez; test sessizce yanlış geçer ya da kalır.
