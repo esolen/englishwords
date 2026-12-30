@@ -4104,7 +4104,7 @@ class MultipleChoiceGame extends MqScreen {
     const isCorrect = !!(q.options[index] && q.options[index].isCorrect);
     this.answered = { isCorrect, index };
     const again = this.again;
-    if (!again) this.answers.push({ word, isCorrect });
+    if (!again) this.answers.push({ word, isCorrect, syn: q.syn });
 
     if (isCorrect) {
       this.score += 10 * (1 + Math.min(4, Math.floor(this.streak / 3)));
@@ -4241,7 +4241,7 @@ class MultipleChoiceGame extends MqScreen {
   renderComplete() {
     this.phase = 'done';
     this.locked = false;
-    const total = this.answers.length, wrong = this.wrongWords, right = this.answers.filter(a => a.isCorrect).map(a => a.word);
+    const total = this.answers.length, wrong = this.wrongWords, right = this.answers.filter(a => a.isCorrect).map(a => a.word), syn = new Map(this.answers.map(a => [a.word, a.syn]));
     if (!this.frame(2, `
       <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Pul albümünüz</h1></div>
         <div class="mc-sum"><p class="mq-big">${this.correctCount}/${total}</p>
@@ -4249,7 +4249,7 @@ class MultipleChoiceGame extends MqScreen {
       </div>
       <div class="mq-page">
         ${wrong.length ? `<h2>Bir daha bakalım</h2><div class="mc-album">${wrong.map(w => `
-          <div class="mc-empty"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>
+          <div class="mc-empty"><b lang="en">${escapeHtml(w.en)}${syn.get(w) ? ` ≈ ${escapeHtml(syn.get(w).correct)}` : ''}</b><span>${trHtml(w.tr)}</span>
             <button type="button" class="mq-round quiz-wrong-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}</div>
           ${!this.retryOnly && wrong.some(w => isWordInHardList(w)) ? '<p class="mq-note">Zorlandığınız kelimeler Zorlu listenizde.</p>' : ''}`
         : '<p class="mq-note">Hepsini bildiniz.</p>'}
@@ -5084,7 +5084,8 @@ class FillBlanksGame extends MqScreen {
     window.addEventListener('resize', this.resizeHandler);
     // Yazı tipi de beklenir (en çok 0,8 sn): boşluğun boyu ölçülürken hazır olmalı
     const font = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 26px Literata').catch(() => 0), new Promise(r => setTimeout(r, 800))]) : 0;
-    Promise.all([SentenceBank.load(), font]).then(() => {
+    // Eş anlamlı modunda ilk sorunun cümlesi de eş anlamlının Türkçesine göre seçilir
+    Promise.all([SentenceBank.load(), font, SynonymMode.on && Promise.race([ExtraMeanings.load(), new Promise(r => setTimeout(r, 2000))])]).then(() => {
       if (this.phase !== 'loading') return;   // yüklenirken oyundan çıkıldı
       this.words = this._pick();
       this.queue = this.words.map(word => ({ word, repeat: 0 }));
@@ -7252,6 +7253,7 @@ class TimeAttackGame extends MqScreen {
     this.blasts = 0;              // son anda bilinip boşta patlayanlar
     this.lives = TimeAttackGame.LIVES;
     this.missed = new Map();      // kelime anahtarı → kelime (turda yanlış yapılanlar)
+    this.syns = new Map();        // kelime anahtarı → kaçırılan eş anlamlısı
     this.fixed = new Set();       // kaçırılıp aynı turda doğru bilinenler
     this.saved = null;
     this.awaitingContinue = false;
@@ -7488,6 +7490,7 @@ class TimeAttackGame extends MqScreen {
       this.wrongCount++;
       if (!this.missed.has(key)) {
         this.missed.set(key, word);
+        if (this.q.syn) this.syns.set(key, this.q.syn.correct);
         WordStore.recordMistake(word.id, 'time-attack', dir === 'tr-to-en' ? 'recall' : 'recognition'); // turda kelime başına 1 kez
         if (chosen && dir !== 'syn') Confused.add(word, chosen.word);
       }
@@ -7586,7 +7589,7 @@ class TimeAttackGame extends MqScreen {
         <h1 class="ta-ad">${this.score ? `${this.score} kez elden ele` : 'Tur bitti'}</h1>
         <p class="mq-note">${[record, this.blasts ? `${this.blasts} kez son anda bildiniz.` : ''].filter(Boolean).join(' ')}</p>
         ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
-          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? '<small>Sonra doğru bildiniz</small>' : ''}</div>
+          <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}${this.syns.has(WordProgress.key(w)) ? ` ≈ ${escapeHtml(this.syns.get(WordProgress.key(w)))}` : ''}</b><span>${trHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? '<small>Sonra doğru bildiniz</small>' : ''}</div>
             <button type="button" class="mq-round ta-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
         <button type="button" class="ta-link" id="ta-change">Fitili değiştir</button>
       </div>
