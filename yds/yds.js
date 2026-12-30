@@ -903,7 +903,7 @@ const YdsTab = {
     const word = (n) => `${num(n)} kelime`;
     const off = this.restDay() && !p.n.o && !p.n.t ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '';   // o gün hiç çalışılmadıysa
     let body;
-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`)}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
+    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
     else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>${no}. gün bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
     else body = bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
@@ -916,8 +916,10 @@ const YdsTab = {
   },
   // Gün düzeninde, bölüm bugün bittiyse ve hatırlama da kalmadıysa: ertesi gün ya da tekrar beklerken yazmaz
   doneToday(no, p) { const b = Store.get('s:bugunbitti'); return this.mode === 'gun' && !p.reviews.length && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
+  // Bugün hatırlamaya başlanmışsa "daha": biten tur sayılmamış gibi görünmesin. Bekleyenin toplamı yazılmaz
+  askText(p) { const n = `${num(Math.min(p.reviews.length, TURN))} kelime`; return p.n.t ? `${n} daha hatırlayın` : `${n}yi hatırlayın`; },
   // Kartlarına bakılan kelime oyunla tamamlanır: sayaç 0'da durunca nedeni yazsın
-  partText(q) { return q.fresh.length ? `Bakacağınız ${num(q.fresh.length)} kart kaldı.` : q.learned ? `Bu parçada ${num(q.ready.length)} kelime kaldı. Bir oyunla daha tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`; },
+  partText(q) { return q.fresh.length ? `Bakacağınız ${num(q.fresh.length)} kart kaldı.` : q.learned ? `${num(q.ready.length)} kelime kaldı. Kısa bir turla tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`; },
   partSize(left) { return this.size && this.size < left ? this.size : left; },
 
   // Atölye
@@ -926,7 +928,7 @@ const YdsTab = {
     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
     const change = link('drop', 'Sayıyı değiştir');
     let body = '';
-    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `${p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}. ${this.after(s)}`) + go(`${word(Math.min(p.reviews.length, TURN))}yi hatırlayın`) + link('skip', 'Şimdilik geç');
+    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `${p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}. ${this.after(s)}`) + go(this.askText(p)) + link('skip', 'Şimdilik geç');
     else if (kind === 'tamam') { const next = this.nextDay(no); body = here ? go(next ? `${next}. ${W.e} geç` : 'Öğrendiklerimi hatırla') : go('Yeniden çalış'); }
     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi tazeleyin.') + go('Öğrendiklerimi hatırla');
     else if (kind === 'kart') body = text(this.partText(q)) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
@@ -1500,6 +1502,7 @@ class YdsReviewGame extends ReviewCenterGame {
 
 // Paragraf: metni oku (kelimeye dokununca anlamı), 4 soru, cevabın geçtiği cümle, sonunda metnin Türkçesi.
 // Kelime ilerlemesi YAZMAZ; günün en iyi sonucu hesapta durur (s:par:<gün>).
+const gapped = (stem) => escapeHtml(stem).replace('----', '<span class="yp-gap" role="img" aria-label="boşluk"></span>');
 class YdsTextGame extends MqScreen {
   static half = {};   // yarıda bırakılan paragraf kaldığı sorudan sürer (bu oturumda)
   init(opts) {
@@ -1592,7 +1595,7 @@ class YdsTextGame extends MqScreen {
     this.options = shuffleArray(opts.map((text, k) => ({ text, ok: k === 0 })));
     this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf</h1><span class="mq-no" aria-label="Soru ${this.i + 1} / ${this.text.q.length}">${this.i + 1}/${this.text.q.length}</span></div>
       <div class="yp-kap"><div class="yp-text" id="yp-text" lang="en" tabindex="0">${this.textHtml()}</div><div class="yp-word bos" id="yp-word" aria-live="polite"></div></div>
-      <h2 class="yp-ask" lang="en">${escapeHtml(stem).replace('----', '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</h2>
+      <h2 class="yp-ask" lang="en">${gapped(stem)}</h2>
       <div class="mq-opts" id="yp-opts" lang="en">${this.options.map((o, k) => `<button type="button" class="mq-opt" data-k="${k}"><em aria-hidden="true">${'ABCD'[k]}</em><span>${escapeHtml(o.text)}</span></button>`).join('')}</div>`);
     this.bindText();
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.k))));
@@ -1624,7 +1627,7 @@ class YdsTextGame extends MqScreen {
     const n = this.text.q.length, key = 's:par:' + this.id, best = Store.get(key);
     if (typeof best !== 'number' || this.right > best) { Store.set(key, this.right); Store.push(); }
     this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf bitti</h1></div>
-      <div class="mq-page"><p class="mq-big">${this.right}/${n}</p><p class="mq-sum">${this.missed.length ? `Bir daha bakılacak soru türü: ${[...new Set(this.missed.map(i => this.text.q[i][0].toLocaleLowerCase('tr')))].join(', ')}.` : 'Soruların hepsini bildiniz.'}</p>
+      <div class="mq-page"><p class="mq-big">${this.right}/${n}</p>${this.missed.length ? `<h2>Bir daha bakalım</h2><div class="yp-iki yp-kac">${this.missed.map(i => { const [kind, stem, opts] = this.text.q[i]; return `<div><small>${kind}</small><p lang="en">${gapped(stem)}</p><p lang="en"><b>${escapeHtml(opts[0])}</b></p></div>`; }).join('')}</div>` : '<p class="mq-sum">Soruların hepsini bildiniz.</p>'}
         <h2>Metnin Türkçesi</h2><div class="yp-iki">${this.text.p.flat().map(([en, tr]) => `<div><p lang="en">${escapeHtml(en)}</p><p>${trHtml(tr)}</p></div>`).join('')}</div></div>
       <div class="ls-foot"><button type="button" class="wk-main" id="yp-home">Bitir</button><button type="button" class="wk-dark" id="yp-again">Yeniden çöz</button></div>`);
     this.on('yp-home', () => closeGame());
@@ -1775,6 +1778,8 @@ class YdsExamGame extends MiniExamGame {
     if (this._owner() && (typeof best !== 'number' || right > best)) { Store.set(key, right); Store.push(); }
     this._result();
   }
+  // Metin sorusu: kelime sorusunda sorulan kelime de yazar
+  aboutHtml(q) { const m = q.kind === 'Kelime' && q.stem.match(/"([^"]+)"/); return m ? `<b lang="en">${escapeHtml(m[1])}</b>Paragraf, kelime sorusu` : `<b>Paragraf</b>${q.kind}`; }
   _result() {
     this.review = false;
     const all = this.questions, right = (list) => list.filter(q => this._right(q)).length, blank = all.filter(q => q.choice === null).length, wrong = all.length - right(all) - blank;
@@ -1783,7 +1788,7 @@ class YdsExamGame extends MiniExamGame {
       <div class="mq-page"><p class="mq-big" id="me-score">${right(all)} / ${all.length}</p>
         <p class="mq-sum">${[wrong ? `${wrong} yanlış` : '', blank ? `${blank} boş` : ''].filter(Boolean).join(', ') || 'Soruların hepsini bildiniz'}. ${Math.max(1, Math.round(this.usedMs / 60000))} dakikada çözdünüz.</p>
         <h2>Bölümlere göre</h2><div class="de-liste">${part('Kelime soruları', words)}${text.length ? part('Paragraf soruları', text) : ''}</div>
-        ${rows.length ? `<h2>Yanlış ve boşlar</h2><div class="de-liste no">${rows.map(({ q, i }) => `<div><b>${i + 1}</b><span>${q.word ? `<b lang="en">${escapeHtml(q.word.en)}</b>${trHtml(q.word.tr)}` : `<b>Paragraf</b>${q.kind}`}</span></div>`).join('')}</div>` : ''}</div>
+        ${rows.length ? `<h2>Yanlış ve boşlar</h2><div class="de-liste no">${rows.map(({ q, i }) => `<div><b>${i + 1}</b><span>${q.word ? `<b lang="en">${escapeHtml(q.word.en)}</b>${trHtml(q.word.tr)}` : this.aboutHtml(q)}</span></div>`).join('')}</div>` : ''}</div>
       <div class="ls-foot"><button type="button" class="wk-main" id="de-review">Cevapları incele</button><button type="button" class="wk-dark" id="me-home-btn">Bitir</button></div>`);
     this.on('de-review', () => this._review());
     YdsTab.addNextExam(this.root, this.no, this.id, 'Deneme');

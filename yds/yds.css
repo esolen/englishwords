@@ -349,3 +349,6 @@
   #de-body > .de-kart + .mq-opts { grid-row: 1 / 3; }
   #de-body > .yp-kap { grid-row: 1 / 3; }
 }
+.yp-kac small { display: block; margin-bottom: 2px; color: var(--hs-soluk); font-size: .9375rem; }
+.yp-kac p + p { color: inherit; }
+.yp-kac + h2 { margin-top: 18px; }

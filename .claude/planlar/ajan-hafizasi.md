@@ -23,8 +23,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
-- Tur 22 (kendi hızında bir hafta): 30'luk hatırlama turundan sonra düğmenin yine "30 kelimeyi hatırlayın" demesi (yalnızca yazı değişsin: ilk turdan sonra "30 kelime daha hatırlayın"; düğmenin yeni kelimeye geçmesi tur 24'te ölçüldü ve vazgeçildi); "Bu parçada 2 kelime kaldı" yazıp oyunun 10 kelime sorması; durakta "bugünlük yeter" işareti yok (düzen gereği).
-- Tur 23: Paragraf sonunda kaçan soruların ve doğru cevaplarının listesi; Deneme sonucunda "Paragraf / Kelime" yerine sorulan kelime; cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
+- Tur 23: cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
@@ -44,6 +43,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.18, kullanıcı onayladı): ilk turdan sonra "30 kelime daha hatırlayın"; "2 kelime kaldı. Kısa bir turla tamamlayın."; Paragraf sonunda kaçan sorular doğru cevabıyla; Deneme sonucunda sorulan kelime.
 - Dalda (v4.3.17): dar telefonda Şıklar'da uzun kelimenin harften bölünmesi; büyük yazıda Quiz'de noktanın alta düşmesi, Ağaç sonunda okun yazıya, Ana Menü'de fenerin başlığa binmesi, Sözlük aramasında yazının kesilmesi (tur 24). %130 yazıyla ilk gün bitirilebiliyor. Bilerek: planın sayısı 10'dan az değişince gün boyu aynı kalır, plan sayfası yeni öneriyi (85) gösterir, Ben eskisini (90).
 - Dalda (v4.3.16): anlam sorusunda kayıtlı eş anlamlının yanlış şık olması (iki doğru cevap; 1.260 soruda 1); bir Denemede cevabı aynı sözcük olan iki soru seyrekleşti (havuz çok küçükse yine olabilir; tur 23).
 - Canlıda (v4.3.15): iki cihazda biten tekrarın ve kartların öteki cihazda yeniden sorulması; favori ve Zorlu listesinin açık duran uygulamaya gelmemesi (tur 22). Bilerek bırakıldı: internetsiz yapılan favori/Zorlu işleminin sonradan yapılanı ezmesi (seyrek; sunucuda kelime başına zaman ister). Gerisi iki cihazda sağlam.
