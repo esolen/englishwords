@@ -22,7 +22,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
 - İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
-- Tur 18-19: Favorilerden çalışma yolu; aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
+- Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
@@ -37,7 +37,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.8): İstatistik cümlesi yalnızca Ana Menü'nün sorduğu tekrarı sayar; silinen favori sayıda kalmaz; kart sonunda "Yeni tanıştığınız" önceden görüleni saymaz; sınav değiştirirken "Günlük sayım aynı kalsın". Öteki sayaçlar iki düzende ve iki cihazda tuttu (tur 19).
+- Canlıda (v4.3.8-9): Favorilerden çalışma (Ben ve Sözlük; doğru cevap sırası gelmemiş kelimede alıştırmadır, bilerek); kaybolan geri adımından sonra ilk geri basışının yutulması; İstatistik cümlesi yalnızca Ana Menü'nün sorduğu tekrarı sayar; silinen favori sayıda kalmaz; kart sonunda "Yeni tanıştığınız" önceden görüleni saymaz; sınav değiştirirken "Günlük sayım aynı kalsın". Öteki sayaçlar iki düzende ve iki cihazda tuttu (tur 19).
 - Ben'deyken yenileyince ayarların çizilmemesi. Kopan bağlantıda kart, oyun, Quiz, favori ve ayar kaybı yok (tur 16).
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.
 - Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi; Atölye ve kaçanlar destesinin sonundaki "Ayarlar".
@@ -46,4 +46,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Ölçülmemiş öğrenme kuralı kullanıcıya önerilmez; önce `denetci` ölçer. Yeni ajan ya da ölçüm önermeden önce eski raporlara bakılır.
 - Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.
 - Kelime kuralı bir türde ölçülüp ötekinde bozuldu (önce sıfatlar, sonra zarflar). Bütün türlerde, gerçek listeyle ölç.
+- Yarıda kesilen testin sunucusu açık kalır ve sonraki koşuda aynı kapıyı tutar: testi durdurunca `node sunucu.js` artıklarını da kapat.
 - `waitForFunction(async …)` beklemez; test sessizce yanlış geçer ya da kalır.
