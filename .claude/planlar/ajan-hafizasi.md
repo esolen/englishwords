@@ -23,7 +23,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
-- Tur 22 (kendi hızında bir hafta): 30'luk hatırlama turundan sonra düğmenin yine "30 kelimeyi hatırlayın" demesi (öneri: ilk turdan sonra sarı düğme yeni kelimeye geçsin, kalan tekrar altta satır dursun); "Bu parçada 2 kelime kaldı" yazıp oyunun 10 kelime sorması; durakta "bugünlük yeter" işareti yok (düzen gereği).
+- Tur 22 (kendi hızında bir hafta): 30'luk hatırlama turundan sonra düğmenin yine "30 kelimeyi hatırlayın" demesi (yalnızca yazı değişsin: ilk turdan sonra "30 kelime daha hatırlayın"; düğmenin yeni kelimeye geçmesi tur 24'te ölçüldü ve vazgeçildi); "Bu parçada 2 kelime kaldı" yazıp oyunun 10 kelime sorması; durakta "bugünlük yeter" işareti yok (düzen gereği).
 - Tur 23: Paragraf sonunda kaçan soruların ve doğru cevaplarının listesi; Deneme sonucunda "Paragraf / Kelime" yerine sorulan kelime; cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
@@ -35,6 +35,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - İnfilak'ın süresi (tur 18, benzetim): 6 sn'den hızlı cevaplayanda bilinen kelime süre yüzünden yanlış yazılmaz (%1'den az); 3-9 sn'de cevaplayanda %2-7.
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Quiz/Deneme (tur 23, 3.600 cümle sorusu): cümle sorularının %96'sında yanlış şıkların hiçbiri o bölümün kelimesi değil; cümleyi anlamadan yalnızca bugünün kelimesini tanıyan çoğunu bilir. "En uzunu seç" %38-40. Anlam, İngilizce ve dinleme sorularında ipucu yok; şık yeri dengeli. Çözümü veri işi, kullanıcı kararı bekliyor.
+- İlk 30'luk hatırlamadan sonra yeni kelimeye geçmek (tur 24, benzetim, 88 gün, üç unutma modeli): kalan tekrar yapılmazsa bekleyen her gün ~60 artıp 4.000'i geçer; akılda kalan çoğu durumda belirgin az (iki modelde yarıdan az). Yalnızca kalanı gerçekten yapıp süresi yetende zararsız. Bugünkü sıra kalır.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
 ## Onaylandı ve yapıldı (canlıda, v4.3.7)
