@@ -167,6 +167,7 @@ async function masaustu(b){
   ok(m.t==='liberty'&&m.say&&m.s.join()==='liberty','TR→EN: açınca İngilizce gelir ve seslendirilir',m);
 
   // bitiş
+  ok(await page.evaluate(()=>{const g=currentGameInstance, w=WordStore.words.find(x=>!(WordProgress.get(x)||{}).seen), z=WordStore.words.find(x=>x!==w&&!(WordProgress.get(x)||{}).seen), eski=g.fresh, k=[w,z].map(x=>WordProgress.key(x)); g.fresh=new Set([String(w.id)]); k.forEach(x=>WordProgress.map.set(x,{stage:1,seen:Date.now(),due:0})); const n=g.progressSummary([w,z]).moved; k.forEach(x=>WordProgress.map.delete(x)); g.fresh=eski; return n===1;}),'"Yeni tanıştığınız": önceden görülmüş kelime sayılmaz');
   await page.evaluate(()=>{FlashcardSettings.autoSpeak=false; currentGameInstance.restart(null,{skipSetup:true}); currentGameInstance.reduced=true;});
   const bitir=await page.evaluate(async()=>{const g=currentGameInstance, bekle=()=>new Promise(r=>setTimeout(r,170)); let i=0; const n=g.queue.length;
     while(document.getElementById('wk-card')){ if(i<3) g.turn(); g.pendingTurn&&g.pendingTurn(); g.next(); i++; await bekle(); } return {n,i,t:document.getElementById('wk').innerText, rows:document.querySelectorAll('.wk-row').length, h:document.querySelector('.wk-end h2').textContent, dl:[...document.querySelectorAll('.wk-end dd')].map(x=>+x.textContent), num:document.querySelector('.wk-num').textContent};});

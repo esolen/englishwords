@@ -1226,7 +1226,7 @@ class YdsSetupPage extends YolPage {
         <p>${!c.rest ? 'Sınav kelimelerinin hepsini öğrendiniz.' : c.short ? `Bu sürede bütün kelimeler yetişmez. ${c.past ? 'Sınavda en çok çıkanlarla' : 'En sık kullanılanlarla'} başlıyoruz.` : `${c.past ? 'Çıkmış sınavlardaki kelimeler' : 'Kelimeler'} ${num(c.used)} güne bölündü.`}</p>
         ${row('Yeni kelimeler', c.used > 1 ? `1. - ${num(c.used)}. gün` : '1. gün')}${row('Yalnızca tekrar', `Son ${FINAL_DAYS} gün`)}
         <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b></span>${CHEV}</button>
-        ${keep ? `<button type="button" class="hs-item" data-do="keep"><span class="hs-t"><b>Şu anki düzenim kalsın</b><small>Günde ${now} kelime</small></span>${CHEV}</button>` : ''}`
+        ${keep ? `<button type="button" class="hs-item" data-do="keep"><span class="hs-t"><b>Günlük sayım aynı kalsın</b><small>Günde ${now} kelime</small></span>${CHEV}</button>` : ''}`
       : `<p class="ys-dev kisa"><b>Yalnızca tekrar</b></p><p>Sınavınıza bir haftadan az kaldı. Yeni kelime açılmaz, öğrendikleriniz sorulur.</p>`, foot: this.main('plan', 'Planı başlat') });
   }
   sayi() {

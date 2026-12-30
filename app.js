@@ -1298,11 +1298,11 @@ const HomeScreen = {
     if (document.body.classList.contains('in-game')) return;
     const words = WordStore.getWords(), all = WordStore.getAllWords();
     const set = (id, v) => { const e = this.el(id); if (e) e.textContent = v; };
-    set('study-list-count-badge', WordStore.studyList ? WordStore.studyList.size : 0);
+    set('study-list-count-badge', Dictionary.fav().length);   // listeyle aynı kaynak: silinen kelime sayılmaz
     set('difficult-count-badge', WordStore.getDifficultWords().length);
     if (this.page === 'bugun') this.el('hs-h1-empty').hidden = all.length > 0;   // yükleniyor / ulaşılamadı / boş kütüphane kutuları konuşur
     else if (this.page === 'kelimeler') this.renderWords();
-    else if (this.page === 'istatistik') this.renderStats(all, WordProgress.summary(words).due);
+    else if (this.page === 'istatistik') this.renderStats(all, this.reviewCount(words));
     else if (this.page === 'ben') this.renderMe();
   },
 
@@ -1313,6 +1313,12 @@ const HomeScreen = {
     return `<div class="hs-week" role="img" aria-label="${label}: ${counts.map((n, i) => `${i !== today ? day(i, 'long') : 'Bugün'} ${i === today ? text(n) : n}`).join(', ')}">
       ${counts.map((n, i) => `<div class="${i !== today ? '' : 'now'}"><span>${i === today ? text(n) : this.num(n)}</span><i style="height:${n ? Math.max(6, Math.round(n / max * 44)) : 0}px"></i></div>`).join('')}
       ${counts.map((_, i) => `<small class="${i !== today ? '' : 'now'}">${i !== today ? day(i, 'short') : 'Bugün'}</small>`).join('')}</div>`;
+  },
+
+  // Özetteki tekrar sayısı Ana Menü'nün sorduğu kadardır: kartına bakılıp tamamlanmayan kelime orada değil, parçada döner
+  reviewCount(words) {
+    const y = window.YdsTab;
+    return !y || !y.on ? WordProgress.summary(words).due : y.ready ? y.plan().reviews.length : 0;
   },
 
   // Haftanın tek cümlelik özeti. Sayılar gerçektir; az çalışılan hafta suçlanmaz, kayıt yoksa tahmin yazılmaz.
@@ -2712,7 +2718,7 @@ class FlashcardsGame {
     this.looked = new Set();       // anlamı açılıp geçilen kelimeler
     this.peeked = new Set();       // arka yüzü görülen kelimeler
     this.saved = new Set();        // geri dönülünce aynı kart ikinci kez kaydedilmez
-    this.stageBefore = new Map();  // id → destenin başındaki hafıza aşaması
+    this.fresh = new Set();  // destenin başında hiç görülmemiş kelimeler
     this.busy = false;
     this.keyHandler = (e) => this.onKey(e);
     this.resizeHandler = () => { this.size(); this.fitCard(); };
@@ -2858,7 +2864,7 @@ class FlashcardsGame {
     this.looked.clear();
     this.peeked.clear();
     this.saved.clear();
-    this.stageBefore = new Map(words.map(w => [String(w.id), WordProgress.stageOf(w)]));
+    this.fresh = new Set(words.filter(w => !(WordProgress.get(w) || {}).seen).map(w => String(w.id)));
     // Eş anlamlıların Türkçesini göstermek için tüm geçerli kelimeler (filtreden bağımsız)
     this.meaningOf = new Map();
     [...WordStore.getDistractorPool(), ...(WordStore.words || [])].forEach(w => {   // kapsam (YDS) açıkken de bütün liste
@@ -3219,8 +3225,8 @@ class FlashcardsGame {
     const end = new Date(); end.setHours(23, 59, 59, 999); end.setDate(end.getDate() + 1);
     let moved = 0, dueSoon = 0;
     words.forEach(w => {
-      if (WordProgress.stageOf(w) > (this.stageBefore.get(String(w.id)) || 0)) moved++;
       const p = WordProgress.get(w);
+      if (p && p.seen && this.fresh.has(String(w.id))) moved++;
       if (p && p.due > now && p.due <= end.getTime()) dueSoon++;
     });
     return { moved, dueSoon };

@@ -4,6 +4,7 @@
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
+- "Geride olduğum söylensin" (tur 19): kaçan gün suçlanmaz. Zorlu kartlarına soru; her yanlışta "Zorlu'ya eklendi" yazısı (tur 18).
 - Kullanıcı reddetti: gün serisi, rozet, puan, sık bildirim, ses efekti, kendiliğinden okunuş, 3D, widget, tasarım ajanı, kaldırılan oyunlar, metinli yerleştirme, "bunu biliyor musun" yoklaması, toplam ya da kalan kelime sayısı, kartlardan önce ayırma ekranı, kartta soru/tahmin, adım listesi, sayı kutuları, küçük süzgeçler, iç içe kutular.
 - Atölye'den açılan oyunda mod ve soru sayısı sorulmaz. Ağaç ve Hatırlama'da yanlışta açıklama sayfası açılmaz.
 - Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
@@ -21,10 +22,12 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
 - İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
+- Tur 18-19: Favorilerden çalışma yolu; aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
 - Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara verende (tur 16: 7 ve 14 gün) takastır: iyi hatırlayan daha çok kelime hatırlar, zayıf hatırlayanda fark yok, ama 1.000-3.300 kelime hiç görülmez. **Karar: uygulanmıyor**, yeniden ölçmeyin.
+- İnfilak'ın süresi (tur 18, benzetim): 6 sn'den hızlı cevaplayanda bilinen kelime süre yüzünden yanlış yazılmaz (%1'den az); 3-9 sn'de cevaplayanda %2-7.
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
@@ -34,6 +37,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.8): İstatistik cümlesi yalnızca Ana Menü'nün sorduğu tekrarı sayar; silinen favori sayıda kalmaz; kart sonunda "Yeni tanıştığınız" önceden görüleni saymaz; sınav değiştirirken "Günlük sayım aynı kalsın". Öteki sayaçlar iki düzende ve iki cihazda tuttu (tur 19).
 - Ben'deyken yenileyince ayarların çizilmemesi. Kopan bağlantıda kart, oyun, Quiz, favori ve ayar kaybı yok (tur 16).
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.
 - Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi; Atölye ve kaçanlar destesinin sonundaki "Ayarlar".
