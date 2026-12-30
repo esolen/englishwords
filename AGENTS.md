@@ -442,6 +442,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Belirli kelimelerle (`new ReviewCenterGame(missed)`) açılınca giriş ekranı atlanır. Ortak parçalar `MqScreen`'dedir (`_mark`, `_showSentence`,
   `_chosenHtml`, `_missHtml`). Test: `tests/oyunlar/gunluk-tekrar.js`.
 - **Hatırlama ekranı: tren penceresi** (kullanıcı seçti; `RoomWindow`, `.rw`, `.tp`; Günlük Tekrar ve Atölye'nin hatırlaması aynıdır, giriş ekranı ve İnatçı turu deniz mavisi kalır). Pencerede Ana Menü'nün denizi (gün düzeni: günbatımı + fener, durak: gündüz + ada), altında kelime kartı ve dört bilet.
+  Seviye 1-2'de (`LevelFocus.rung` < 3) cümle sorusunda "Türkçesini göster" vardır (`_hint`, H; kullanıcı onayı): açılan soru `recall` yazılır. Şıkların yazısı küçülmez; önce cümle, çevirisi, sonra manzara daralır. Daha ileri düzeyde çıkmaz.
   Cümleler inerken yazı çıkmaz, perde kapalı bekler; Ana Menü'de hatırlama sıradaysa cümleler önceden iner.
   **Perde yalnızca tur başlarken açılır, tur bitince kapanır**; kelimeler arasında oynamaz (`this.back` katmanı bir kez kurulur). Kapalıyken BÜTÜN sahneyi örter; ilk kelime ve şıklar perde açılınca belirir. Yarıda çıkışta kapanmaz. Sonuç kapalı perdenin önünde yazar ("30 kelimenin 27'sini hatırladınız").
   **Yanlışta açıklama sayfası AÇILMAZ** (kullanıcı isteği; `_brief`): seçilen ✗, doğrusu ✓, 1,5 sn (`WRONG_SHOW`) sonra sıradaki, dokununca hemen; kelime aynı turda yine sorulur. Tur sonunda kaçanlar tek tek gelir (`_lookBack`: anlamlar, cümle, ilk seçilen; "Geç" sonuca götürür; perde açık kalır, puan bundan önce yazılır).

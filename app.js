@@ -6512,6 +6512,7 @@ class ReviewCenterGame extends MqScreen {
     this.currentDir = dir;
     this.locked = false;
     this.answered = false;
+    this.hintUsed = false;
     this.awaitingContinue = false;
     const p = WordProgress.get(word);
     const tag = entry.repeat ? 'Bir daha' : WordProgress.isDue(p) ? 'Tekrar zamanı' : (!p || !p.seen) ? 'Yeni kelime' : word.wrongCount > 0 ? 'Zorlu' : 'Pekiştirme';
@@ -6525,6 +6526,7 @@ class ReviewCenterGame extends MqScreen {
         ${this.room ? `<div class="tp-bos">${hard}</div>` : ''}
         <div class="mq-word">
           ${h1}
+          ${this.room && dir === 'sentence' && q.s.tr && LevelFocus.rung() < 3 ? '<div class="tp-tr" id="rv-tr"><button type="button" id="rv-tr-btn">Türkçesini göster</button></div>' : ''}
           ${english && word.ipa ? `<p class="mq-ipa">[${escapeHtml(word.ipa)}]</p>` : ''}
           <div class="mq-ask" id="rv-ask"><span>${this.room && !entry.repeat && tag !== 'Yeni kelime' ? '' : `${tag} · `}${label}</span>${english ? this._listenHtml('review-listen') : ''}</div>
         </div>
@@ -6537,6 +6539,7 @@ class ReviewCenterGame extends MqScreen {
     if (this.room) RoomWindow.sail(this.queue.slice(0, this.index).filter(e => !e.repeat).length / Math.max(1, this.queue.filter(e => !e.repeat).length));
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this._answer(Number(b.dataset.i))));
     this.on('review-listen', () => AudioService.speak(word.en));
+    this.on('rv-tr-btn', () => this._hint());
     this.fit();
     document.getElementById('review-options').classList.add('mq-enter');
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.phase === 'play' && this.q === q && !this.answered) this.fit(); });
@@ -6559,8 +6562,37 @@ class ReviewCenterGame extends MqScreen {
     // TR→EN ve cümle sorusunda cevaptan önce dinletmek cevabı verir
     if (key === 'r' && (this.locked || this.q.dir === 'en-to-tr' || this.q.dir === 'syn')) { e.preventDefault(); AudioService.speak(this.q.word.en); return; }
     if (this.locked) return;
+    if (key === 'h') { e.preventDefault(); this._hint(); return; }
     const i = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 }[key];
     if (i !== undefined && this.q.options[i]) { e.preventDefault(); this._answer(i); }
+  }
+
+  // Başlangıç düzeyinde cümlenin Türkçesi istenince açılır; açılan soru "hatırlama" sayılır, "cümlede" değil (Boşluk Doldurma'daki gibi)
+  _hint() {
+    const box = document.getElementById('rv-tr');
+    if (!box || this.hintUsed || this.locked || this.waiting || this.phase !== 'play') return;
+    this.hintUsed = true;
+    box.innerHTML = `<p>${escapeHtml(this.q.s.tr)}</p>`;
+    this.say(this.q.s.tr);
+    this.fit();
+  }
+
+  // "Türkçesini göster" olan soruda biletlerin yazısı küçülmez: önce cümle, sonra çevirisi, sonra manzara daralır
+  fit() {
+    const box = document.getElementById('rv-tr'), low = document.getElementById('review-options');
+    if (this.room && !this.hintUsed && this.root) this.root.closest('.tp').style.removeProperty('--sahne');
+    if (!box || !low) { super.fit(); return; }
+    const h = this.root.querySelector('.mq-word h1'), card = h.parentNode, over = () => card.scrollHeight > card.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1 || low.scrollHeight > low.clientHeight + 1;
+    if (!this.hintUsed) h.style.fontSize = `${this._big(h.lang, h.textContent.length)}px`;
+    low.classList.remove('mq-enter');
+    let f = parseFloat(getComputedStyle(h).fontSize), t = 17;
+    while (over() && f > 19) h.style.fontSize = `${--f}px`;
+    while (over() && t > 15) box.style.fontSize = `${--t}px`;
+    const tp = this.root.closest('.tp');
+    let y = parseFloat(getComputedStyle(card.previousElementSibling).paddingTop);
+    while (over() && y > 60) tp.style.setProperty('--sahne', `${y -= 4}px`);
+    if (over()) super.fit();
+    card.style.overflowY = over() ? 'auto' : '';      // çok küçük ekranda kart kendi içinde kayar
   }
 
   _answer(i) {
@@ -6568,8 +6600,10 @@ class ReviewCenterGame extends MqScreen {
     if (this.locked || this.phase !== 'play' || !o) return;
     this.locked = true;
     this.answered = true;
+    const ask = document.getElementById('rv-tr-btn');
+    if (ask) ask.style.visibility = 'hidden';      // yeri kalır: kart oynamaz
     const { word, entry, dir } = q;
-    const skill = dir === 'sentence' ? 'context' : dir === 'tr-to-en' ? 'recall' : 'recognition';
+    const skill = dir === 'sentence' ? (this.hintUsed ? 'recall' : 'context') : dir === 'tr-to-en' ? 'recall' : 'recognition';
     const before = WordProgress.stageOf(word);
     const correct = o.correct;
     if (correct) {

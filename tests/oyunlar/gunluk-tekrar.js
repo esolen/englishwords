@@ -120,6 +120,15 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{bak(); return document.getElementById('mq').textContent;}); ok(/The old clock near the/.test(r)&&/yine durdu/.test(r),'cümle sorusunda yanlış: dolu cümle ve çevirisi',r);
   r=await G(async()=>{const g=one(U[1],2); pick(false).click(); clearTimeout(g.timer); g.index=4; g.render(); const d=g.q.dir,n=WordProgress.stageOf(U[1]); LOG.length=0; pick(true).click(); return [d,n,LOG[0][3],ADDS];});
   ok(JSON.stringify(r)==='["sentence",1,"practice",0]','tekrar kartı yine cümle ve "practice" (aşama 1\'e düşse de)',r);
+  // başlangıç düzeyinde cümlenin Türkçesi istenince açılır; açılan soru hatırlama sayılır
+  { const T=()=>G(()=>{const b=document.getElementById('rv-tr'); return b?b.textContent.trim():'';});
+    await G(()=>{window.RUNG=LevelFocus.rung; LevelFocus.rung=()=>3; one(U[0],2);}); ok(await T()==='','düzeyi ileride olana "Türkçesini göster" çıkmaz');
+    await G(()=>{LevelFocus.rung=()=>2; one(U[0],2);}); await p.waitForFunction(()=>!currentGameInstance.waiting); await p.waitForTimeout(450); ok(await T()==='Türkçesini göster'&&!/yine durdu/.test(await p.textContent('#mq')),'başlangıçta kapalı gelir',await T()); await p.screenshot({path:OUT+'rv_turkce_kapali.png'});
+    const boy=()=>G(()=>getComputedStyle(document.getElementById('review-options')).fontSize), b0=await boy(); await p.click('#rv-tr-btn'); ok(/yine durdu/.test(await T())&&!await p.$('#rv-tr-btn')&&await boy()===b0,'dokununca Türkçesi açılır, şıkların yazısı küçülmez',[await T(),b0,await boy()]); await p.screenshot({path:OUT+'rv_turkce_acik.png'});
+    r=await G(()=>{LOG.length=0; pick(true).click(); return [LOG.length,LOG[0][3],WordProgress.stageOf(U[0])];}); ok(r.join()==='1,recall,2','Türkçesi açılınca hatırlama yazılır, "Bağlamda"ya geçmez',r);
+    r=await G(()=>{one(U[0],2); pick(true).click(); return [LOG[0][3],WordProgress.stageOf(U[0])];}); ok(r.join()==='context,3','açılmadan bilinirse cümle sayılır',r);
+    await G(()=>one(U[0],2)); await p.waitForFunction(()=>!currentGameInstance.waiting); await p.keyboard.press('h'); ok(/yine durdu/.test(await T()),'klavyede H açar');
+    await G(()=>{one(U[1],2); pick(false).click();}); ok(await G(()=>getComputedStyle(document.getElementById('rv-tr-btn')).visibility==='hidden'),'cevaptan sonra düğme gizlenir'); r=await G(()=>[one(U[2],1).q.dir,!!document.getElementById('rv-tr')]); ok(r.join()==='en-to-tr,false','cümle olmayan soruda düğme yok',r); await G(()=>{LevelFocus.rung=RUNG;}); }
   r=await G(()=>[one(U[2],1).q.dir,one(U[3],0).q.dir]); ok(r.every(d=>d==='en-to-tr'),'Yeni/Tanıdık kelimede cümle sorulmaz',r);
   r=await G(()=>{SynonymMode.on=true; const w=uniqueWords(WordStore.getWords()).find(x=>synonymsOf(x).length); SentenceBank.map.set(w.en.toLowerCase(),SentenceBank.map.values().next().value); const d=one(w,3).q.dir; SynonymMode.on=false; return d;}); ok(r==='syn','eş anlamlı modunda cümle sorusu yok',r);
   // yanlış açıklamasında örnek cümle (cümle olmayan soruda da)
