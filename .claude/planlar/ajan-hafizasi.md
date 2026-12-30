@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.4).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.6).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -24,12 +24,13 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
-- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara veren öğrencide denenmedi.
+- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara verende (tur 16: 7 ve 14 gün) takastır: iyi hatırlayan daha çok kelime hatırlar, zayıf hatırlayanda fark yok, ama 1.000-3.300 kelime hiç görülmez. **Karar: uygulanmıyor**, yeniden ölçmeyin.
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
-## Onaylandı ve yapıldı (canlıda, v4.3.4)
-- (dalda, v4.3.5) Ana Menü'de sayacın neden 0 durduğu; doğrulama yazısında adres; durak sonunda tempo sorusuyla birlikte sınav bağlantısı.
+## Onaylandı ve yapıldı (canlıda, v4.3.6)
+- İnfilak'ta bomba sırayla dolaşır (siz, Defne, Kerem, Can), kimdeyse orada kalır. Son anda bilinen bombanın boşta patlaması ve hakların ekibin olması kullanıcıya soruldu.
+- Ana Menü'de sayacın neden 0 durduğu; doğrulama yazısında adres; durak sonunda tempo sorusuyla birlikte sınav bağlantısı.
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
