@@ -4,6 +4,7 @@
 // Komut: curl -s localhost:12390 -d '{"dokun":"Başla"}'   → ekrandaki yazı, düğmeler, ekran görüntüsünün yolu
 //   {"bak":1}  {"dokun":"yazı"}  {"dokunNo":3}  {"xy":[200,400]}  {"yaz":["#kutu","metin"]}  {"tus":"Enter"}  {"kaydir":400}
 //   {"geri":1}  {"bekle":1500}  {"gun":1} (takvimi ileri alır, sayfayı yeniler)  {"yenile":1}  {"olc":".secici"} (boy, yazı boyu)
+//   {"internet":0} (keser; 1 = açar)
 //   {"boy":[360,640]}  Birden çok adım: {"adimlar":[{...},{...}]}
 // Yalnızca localhost açılır; canlı siteye ASLA bağlanmaz.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -39,6 +40,7 @@ fs.mkdirSync(CIKTI, { recursive: true });
   });
   const adim = async (k) => {
     if (k.boy) await p.setViewportSize({ width: k.boy[0], height: k.boy[1] });
+    if (k.internet !== undefined) await c.setOffline(!Number(k.internet));
     if (k.yaz) await p.fill(k.yaz[0], k.yaz[1]);
     if (k.dokun) { const l = p.locator(SEC).filter({ hasText: k.dokun }).filter({ visible: true }); const tam = p.getByRole('button', { name: k.dokun, exact: true }).filter({ visible: true }); await ((await tam.count()) ? tam : l).first().tap(); }
     if (k.dokunNo) await p.locator(`[data-ogr="${k.dokunNo}"]`).tap();
