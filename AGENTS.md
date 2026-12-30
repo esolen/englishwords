@@ -634,7 +634,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Ben → "Eş anlamlısını sor". **Kapalıyken** eş/zıt anlamlılar YALNIZCA Kelime Kartları'nda ve Sözlük'ün kelime sayfasında görünür.
 - **Açıkken** Atölye'nin Pekiştirin oyunları, bölümün eş anlamlısı olan kelimelerini eş anlamlısıyla sorar (`dayGame` → `scope.syn`); yeterli kelime yoksa bunu söyler ve Türkçesini sorar. Sarı düğme, Quiz ve Deneme etkilenmez. Oyun kapanınca hesabın ayarı geri gelir.
-- `SYN_GAMES`: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching. Bunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır, `buildSynonymQuestion()` ile "kelime ≈ ?" sorar (çeldirici eş/zıt ya da ortak anlamlı olamaz).
+- `SYN_GAMES`: flashcards, multiple-choice, review-center, fill-blanks, time-attack, matching. Bunlar `synonymModeWords()` ile yalnızca eş anlamlısı olan kelimeleri kullanır, `buildSynonymQuestion()` ile "kelime ≈ ?" sorar (çeldirici eş/zıt ya da ortak anlamlı olamaz; soruyla aynı edatlı şık tek kalmaz, soruyla aynı köklü eş anlamlı başkası varken sorulmaz: `sharedParts`; cevap biçimden bulunuyordu).
   Cevaptan sonra `synonymExplainText()` eş anlamlıyı ve anlamların TAMAMINI gösterir. Beceri: tanıma. Yeni oyun uygunsa listeye eklenir.
 
 ## İnternetsiz açılış (`sw.js` + `OfflineCopy`)

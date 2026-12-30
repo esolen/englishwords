@@ -3475,6 +3475,19 @@ function synonymModeWords(words) {
 // "hamper ≈ ?" sorusu: doğru şık kelimenin eş anlamlılarından biri; çeldiriciler İngilizce kelimeler.
 // Çeldirici; kelimenin/doğru cevabın eş veya zıt anlamlısı olamaz, onlarla ortak Türkçe anlam taşıyamaz
 // (iki doğru şık olmasın) ve çeldiriciler birbirleriyle de anlam paylaşmaz.
+// Soruyla şıkkın ortak edatı ("in advance of" / "ahead of"); ortak kök de sayılır ("advance" / "advanced")
+const SYN_PARTICLES = new Set('of to in on for with from by at about against into over under up down off out away back through around along after as than between upon'.split(' '));
+function sharedParts(a, b) {
+  const words = (t) => normEn(t).split(/[^a-z]+/).filter(Boolean), A = words(a), B = words(b), edat = [];
+  let kok = false;
+  for (const x of A) for (const y of B) {
+    if (SYN_PARTICLES.has(x) || SYN_PARTICLES.has(y)) { if (x === y) edat.push(x); continue; }
+    let i = 0; while (i < x.length && x[i] === y[i]) i++;
+    if (i >= 4 && i >= Math.min(x.length, y.length) * 0.7) kok = true;
+  }
+  return { edat, kok };
+}
+
 function buildSynonymQuestion(word, count = 4) {
   const syns = synonymsOf(word);
   if (!syns.length) return null;
@@ -3483,7 +3496,9 @@ function buildSynonymQuestion(word, count = 4) {
   const byEn = new Map();
   all.forEach(w => { const k = normEn(w.en); if (k && !byEn.has(k)) byEn.set(k, w); });
   const known = syns.filter(x => byEn.has(normEn(x)));
-  const correct = shuffleArray(known.length && Math.random() < 0.7 ? known.slice() : syns.slice())[0];
+  // Kökü soruyla aynı olan eş anlamlı ("advance" ≈ "advanced") cevabı ele verir: başkası varsa o sorulur
+  const plain = (list) => { const l = list.filter(x => !sharedParts(word.en, x).kok); return l.length ? l : null; };
+  const correct = shuffleArray((known.length && Math.random() < 0.7 ? plain(known) : null) || plain(syns) || syns.slice())[0];
   const correctWord = byEn.get(normEn(correct)) || null;
   const banned = new Set([normEn(word.en), ...syns.map(normEn),
     ...(Array.isArray(word.antonyms) ? word.antonyms : []).map(normEn)]);
@@ -3494,7 +3509,9 @@ function buildSynonymQuestion(word, count = 4) {
   const want = shape(correct);
   // Tür tahmini YALNIZCA iç sıralama için (ekranda gösterilmez): fiil şıkkın yanında zarf olmasın
   const wantPos = resolveWordPos(correctWord || word);
-  const same = [], other = [];
+  // Ortak edat tek şıkta kalırsa cevap edattan bulunur: aynı edatlı yanlış şıklar önce gelir
+  const edat = sharedParts(word.en, correct).edat;
+  const ranks = [[], [], [], [], [], [], [], []];
   for (const w of shuffleArray(all.slice())) {
     const k = normEn(w.en);
     if (!k || banned.has(k) || !String(w.tr || '').trim()) continue;
@@ -3503,11 +3520,12 @@ function buildSynonymQuestion(word, count = 4) {
     if (Array.isArray(w.antonyms) && w.antonyms.map(normEn).includes(normEn(word.en))) continue;
     if (meaningsOverlap(quizMeanings(w.tr), avoid)) continue;
     banned.add(k);
-    (shape(w.en) === want && resolveWordPos(w) === wantPos ? same : other).push(w);
-    if (same.length >= 40) break;
+    const r = (edat.length && !normEn(w.en).split(/[^a-z]+/).some(x => edat.includes(x)) ? 4 : 0) + (shape(w.en) === want ? 0 : 2) + (resolveWordPos(w) === wantPos ? 0 : 1);
+    ranks[r].push(w);
+    if (ranks[0].length >= 40) break;
   }
   const used = new Set(avoid), picked = [];
-  for (const w of [...same, ...other]) {
+  for (const w of ranks.flat()) {
     const ms = quizMeanings(w.tr);
     if (meaningsOverlap(ms, used)) continue;
     ms.forEach(m => used.add(m));
@@ -4523,17 +4541,22 @@ class MatchingGame extends MqScreen {
     if (a.syns.has(b.key) || b.syns.has(a.key)) return true;
     if (!this.synMode) return false;
     const ta = normEn(a.right), tb = normEn(b.right);
-    return ta === tb || ta === b.key || tb === a.key || b.syns.has(ta) || a.syns.has(tb);
+    // Sağdaki kelimenin anlamı ve eş anlamlıları da ayrı olmalı (abate ≈ diminish / mitigate ≈ reduce)
+    return ta === tb || ta === b.key || tb === a.key || b.syns.has(ta) || a.syns.has(tb) || a.more.has(tb) || b.more.has(ta) || a.more.has(b.key) || b.more.has(a.key)
+      || meaningsOverlap(a.means, b.meanings) || meaningsOverlap(a.meanings, b.means) || meaningsOverlap(a.means, b.means);
   }
 
   _pickPairs(n) {
-    const out = [];
+    const out = [], byEn = new Map();
+    if (this.synMode) WordStore.getAllWords().forEach(w => { const k = normEn(w.en); if (k && !byEn.has(k)) byEn.set(k, w); });
     const tryAdd = (w) => {
       if (out.length >= n) return;
       const syns = synonymsOf(w);
       const right = this.synMode ? shuffleArray(syns)[0] : askTr(w);
       if (!right || !w.en) return;
       const p = { word: w, key: normEn(w.en), right, meanings: quizMeanings(w.tr), syns: new Set(syns.map(normEn)) };
+      const rw = this.synMode ? byEn.get(normEn(right)) : null;
+      p.means = rw ? quizMeanings(rw.tr) : new Set(); p.more = new Set(rw ? synonymsOf(rw).map(normEn) : []);
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
     if (ScopeTour.part) shuffleArray(WordStore.scope.left()).forEach(tryAdd);   // önce daha bilinmemiş kelimeler; kalan yapraklar parçanın gerisinden

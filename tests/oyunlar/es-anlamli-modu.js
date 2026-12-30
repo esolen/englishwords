@@ -38,6 +38,14 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(qa.bad.length===0&&qa.nul<5,'300 soru: tek doğru şık, çeldirici eş anlamlı/aynı anlamlı değil',qa);
   // sorulan kelimeyle ortak eş anlamlısı olan kelime çeldirici olamaz (ikisi de doğru sayılabilirdi)
   ok(await p.evaluate(()=>{const ws=WordStore.getWords().filter(w=>synonymsOf(w).length), a=ws[0], s=synonymsOf(a)[0], es=[...WordStore.getAllWords()].filter(w=>w!==a&&normEn(w.en)!==normEn(s)&&!synonymsOf(a).map(normEn).includes(normEn(w.en))), eski=es.map(w=>w.synonyms), temiz=es.slice(0,12), kirli=new Set(es.slice(12).map(w=>normEn(w.en))); es.slice(12).forEach(w=>{w.synonyms=[...(w.synonyms||[]),synonymsOf(a)[synonymsOf(a).length-1]];}); let kotu=0; for(let i=0;i<60;i++) buildSynonymQuestion(a,4).options.forEach(o=>{if(!o.correct&&kirli.has(normEn(o.text)))kotu++;}); es.forEach((w,i)=>{w.synonyms=eski[i];}); return kotu===0;}),'ortak eş anlamlısı olan kelime çeldirici olmaz');
+  // cevap biçiminden bulunmasın: ortak edat tek şıkta kalmaz, aynı köklü eş anlamlı yerine öteki sorulur, kalıp şık tek kalmaz
+  const bic=await p.evaluate(()=>{const all=WordStore.getAllWords(), sakla=all.slice(0,9).map(w=>[w,w.en,w.tr,w.synonyms,w.antonyms]), kur=(i,en,tr,syn)=>Object.assign(all[i],{en,tr,synonyms:syn||[],antonyms:[]});
+    kur(0,'zarbel of','qq bir',['morvane of']); kur(1,'tilgo of','qq iki'); kur(2,'fenzu of','qq uc'); kur(3,'karpo of','qq dort'); kur(4,'bolvi with','qq bes'); kur(5,'plontage','qq alti',['plontaged','drevic']); kur(6,'surnel','qq yedi',['hopri lasku']);
+    let edat=0,kok=0,kalip=0; for(let i=0;i<30;i++){ if(!buildSynonymQuestion(all[0],4).options.every(o=>/\bof\b/.test(o.text)))edat++; if(buildSynonymQuestion(all[5],4).correct!=='drevic')kok++; if(buildSynonymQuestion(all[6],4).options.filter(o=>/\s/.test(o.text)).length<2)kalip++; }
+    // Ağaç: sağdaki kelimelerin anlamı ortaksa iki çift birlikte gelmez
+    kur(0,'abavo','qa',['dimino']); kur(1,'mitavo','qb',['redavo']); kur(2,'dimino','qc, qortak'); kur(3,'redavo','qd, qortak'); const g=Object.assign(Object.create(MatchingGame.prototype),{synMode:true,pool:[all[0],all[1]]}); const cift=g._pickPairs(2).length;
+    sakla.forEach(([w,en,tr,synonyms,antonyms])=>Object.assign(w,{en,tr,synonyms,antonyms})); return {edat,kok,kalip,cift};});
+  ok(bic.edat===0&&bic.kok===0&&bic.kalip===0&&bic.cift===1,'eş anlamlı şık biçiminden belli olmaz; Ağaçta karışan iki çift birlikte gelmez',bic);
   // Çoktan Seçmeli
   await p.evaluate(()=>(launchGame('multiple-choice'),currentGameInstance&&currentGameInstance.start())); await p.waitForTimeout(600);
   const mc=await p.evaluate(()=>({h:document.getElementById('game-stage').innerText.slice(0,200), syn:!!currentGameInstance.currentQuestion.syn, all:currentGameInstance.words.every(w=>synonymsOf(w).length)}));
