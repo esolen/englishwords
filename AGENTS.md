@@ -509,6 +509,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   aynı kuralı uygular. `shuffleArray(other).slice(0,3)` ile rastgele çeldirici SEÇMEYİN.
 - **Şıkların biçimi eşlenir** (`verbForm`): doğru anlamın hepsi -mak/-mek ise çeldiriciler de öyledir, hiçbiri değilse fiil olmaz. Karışık anlamlı kayıt her soruda çıkabilir; dışarıda bırakmayın (yalnızca kendi sorusunda görünür, tek karışık şık %98 doğru cevap olurdu). Yoksa cevap ekinden bulunuyordu. Kelime türü bilgisi değildir, ekranda gösterilmez.
 - Sıfatın yanına önce sıfat gelir (`isAdjTr`, `resolveWordPos`: tahmin Türkçe karşılığın ekinden ve eksiz sıfatlardandır; değiştirince her yönde ölçün: sıfatlar, adlar, -ly zarfları, listede tür bilgisi yoktur; ekranda gösterilmez). "psikolojik" yanında "sebze", "konserve" durunca cevap eleyerek bulunuyordu.
+- **Bağlaç, edat, zamir, belirteç ve Türkçesi ekle başlayan kelimeler** (`gluePos`, `GLUE`) yalnızca kendi grubundan şık alır, sıradan kelimenin yanına gelmez: "although" yanında "bilgisayar, ülke" durunca cevap %78 biçimden bulunuyordu, şimdi %25. Aynı anlama gelebilen karşılıklar (`NEAR_TR`: "-e rağmen" / "-e karşın") aynı soruda çıkmaz; değiştirince gerçek listeyle ölçün ve örnek soruları okuyun.
 - Çeldirici önce aynı ya da komşu seviyeden seçilir (kolay kelimenin yanında çok ileri kelime cevabı eleyerek buldurur).
 - Boşluk Doldurma ve Günlük Tekrar'da yanlış tekrarları turu en çok yarısı kadar uzatır (`q.again`).
 - Kelime Ağacı turunda aynı, ortak anlamlı veya eş anlamlı iki kelime birlikte seçilmez.

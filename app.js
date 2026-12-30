@@ -3310,8 +3310,36 @@ const ADJ_BASE = new Set(('doğal genel özel yerel resmî resmi tıbbi tıbbî 
 // Sonu bunlarla biten karşılıklar da sıfattır: "kabileye ait", "dünya dışı", "suça yatkın", "caydırıcı"
 const ADJ_END = /\s(ait|özgü|dışı|yatkın|uygun|arası|kalma|aykırı|ilişkin)$|.{3}(edici|[ae]yıcı|rıcı|rici|ürücü|kâr|sever)$/;
 const isAdjTr = (x) => x !== 'hırsız' && (ADJ_BASE.has(x) || ADJ_TR.test(x) || ADJ_END.test(x));
+// Dilbilgisi sözcükleri ayrı türdür: "although" yanında "bilgisayar, ülke, senaryo" durunca cevap kendini belli ediyordu.
+// Türkçesi ekle başlayanlar ("-e rağmen", "-e güvenmek") birbirine, listedeki bağlaç, edat, zamir ve belirteçler birbirine şık olur. (Bu bir kelime listesi değildir, oradan kelime sorulmaz.)
+const GLUE = new Set('many|simply|thus|as a result|through|throughout|very|concerning|both|regarding|all|thanks to|only|around|nearly|upon|yet|almost|also|across|just|particularly|in fact|something|in addition|other|during|every|never|however|always|once|actually|between|most|often|either|as well|now|usually|mostly|another|under|therefore|few|recently|more|even|ago|each|much|probably|still|together|several|later|quite|instead of|at least|over|least|especially|beyond|each other|considering|in terms of|among|instead|given that|ever|largely|itself|already|because|because of|provided that|along|themselves|mainly|such|away|within|otherwise|hardly|theirs|by means of|nor|in other words|sometimes|whereas|even so|on the other hand|near|nothing|everything|per|behind|moreover|furthermore|in contrast|again|for instance|for example|soon|previously|perhaps|rarely|everyone|as if|someone|anything|neither|in case|nonetheless|via|none|hence|nevertheless|seeing that|as to|currently|eventually|indeed|by contrast|entirely|on the contrary|one another|anyone|possibly|but for|below|definitely|except for|likewise|somewhat|himself|whenever|except|certainly|alongside|beside|else|above|merely|fairly|accordingly|whom|consequently|thereby|owing to|everywhere|with respect to|beneath|finally|maybe|at all|wherever|whatever|conversely|as though|in place of|ourselves|similarly|on behalf of|anyway|aside|namely|notably|lately|on account of|afterward|in short|with regard to|twice|nobody|surely|at first|everybody|somewhere|barely|meanwhile|ahead|myself|somehow|afterwards|excluding|ultimately|scarcely|underneath|in brief|formerly|anywhere|above all|now that|herself|after all|altogether|whereby|amid|presently|at most|somebody|in view of|nowhere|seldom|anybody|at last|partly|all in all|whichever|whoever|in conclusion|first of all|thereafter|by way of|amidst|wherein|in the light of|on condition that|amongst|although|though|if|unless|while|and|but|or|so|than|too|then'.split('|'));
+function gluePos(word) {
+  const tr = String(word.tr || '').trim(), en = normEn(word.en);
+  if (/^(-|\.\.\.|…)/.test(tr)) return /m[ae]k$/.test(tr.split(/[,;(]/)[0].trim()) ? (/\s/.test(en) ? 'EkFiil+' : 'EkFiil') : 'Ek';
+  return GLUE.has(en) ? 'Bag' : '';
+}
+// Bu sözcüklerin karşılıkları başka sözle aynı anlama gelebilir ("-e rağmen" / "-e karşın"): aynı soruda iki doğru şık olmasınlar
+const NEAR_TR = [/rağmen|karşın|karşılık|bile|hâ?lde|\bde$|oysa|halbuki|yine de|gene de|ancak|\bama\b|bununla birlikte|yandan|taraftan|aksine|tersi|tam tersi|karşı/, /yüzünden|dolayı|neden|sebeb|sebep|sayesinde|çünkü|madem|için|diye|amacı|niyet|zira|sonu[cç]|böylece|bu yolla|diğine göre|buna göre|korkusu|çalışarak/,
+  /şart|koşul|sürece|takdirde|eğer|medikçe|mezse|olmasaydı|ihtimal|varsay|hâ?linde|yeter ki|ölçüde/, /hariç|dışında|başka|\bbir yana/, /ilişkin|ilgili|ilişkili|bağlantılı|hakkında|konusunda|bakımından|açısından|gelince|\bgöre\b|uyarınca|ışığında|göz önü|dayanarak|temelinde/, /ayrıca|üstelik|yanı sıra|birlikte|beraber|\bdahi\b|ek olarak|\bde, da|hatta/,
+  /yerine|ziyade|mektense/, /kıyas|karşılaştır|oranla|orantı|göre/, /altında|altına|aşağı/, /üst|üzerin|yukarı|üstün/, /yanında|yakın|bitişik|çevresinde|etrafında/, /arasında|ortasında|içinde|dahilinde/, /boyunca|sırasında|sürecinde|ken\b/, /yoluyla|aracılığıyla|yardımıyla|üzerinden|sayesinde|yolu/,
+  /önce|eski|zamanlar|geçen|evvel|çoktan/, /sonra|sonunda|sonuç|nihay|son olarak/, /kadar|dek\b/, /şu an|şimdi|hâlihazır|hâlâ|henüz/, /birazdan|yakında/, /kesinlikle|elbette|mutlaka|gerçek|aslında|hakikaten/, /belki|muhtemel|olasılık|herhalde/, /neredeyse|hemen hemen|zar zor|güçlükle/, /oldukça|epey|çok|fazla|pek/, /yalnız|sadece/, /tamamen|bütün|büsbütün|hepsi/, /çoğunlukla|genellikle|başlıca|büyük ölçüde|genel/, /özellikle|bilhassa|her şeyden/, /nadiren|seyrek/, /bazen|ara sıra/, /her zaman|daima|\bher\b/,
+  /benzer|aynı|gibi|eş|denk|örneğ/, /kısaca|özetle|deyişle|yani/, /hiç|kimse/, /biri|bir şey/, /bir şekilde|nasılsa/, /bağlı|bağımlı|muhtaç|ihtiya[cç]|tabi/, /habersiz|farkında|bilmeyen|bilinci/, /uygun|uyum|elverişli/, /çeliş|tutarsız|uyumsuz|bağdaşmayan|anlaşmazlık|aykırı/, /yatkın|açık|duyarlı/, /kuşku|şüphe|temkin|çekin|kork|endişe|inanmayan/, /özgü|yerli/, /azalma|düşüş|indirim/, /yoksun|muaf|arınmış|sız\b|siz\b|yokluğ|olmadığı|bağımsız|bakılmaksızın|dikkate alma/, /meraklı|düşkün|hayran/, /güven|inan|bel bağla|dayan/, /karşı (çık|koy|gel)|diren|itiraz/, /neden ol|yol aç|sebep ol|katkı/, /oluş|içer|kapsa|ibaret/, /kaynaklan|\bgel(ir|mek)|doğmak/, /ait ol|sahip ol/, /odaklan|yoğunlaş|dikkat/, /katıl|dahil|yer al/, /uy(mak|gun)|riayet|bağlı kal/, /benze/, /yararlan|faydalan|kullan/];
+const nearSets = new Map();
+function nearGroups(tr) {
+  let kept = nearSets.get(tr);
+  if (kept) return kept;
+  const t = String(tr || '').toLocaleLowerCase('tr').replace(/\([^)]*\)/g, ' '), out = new Set();
+  NEAR_TR.forEach((re, i) => { if (t.split(/[,;]/).some(x => re.test(x.trim()))) out.add(i); });
+  (t.match(/[a-zçğıöşüâîû]{4,}/g) || []).forEach(x => { if (!/^ola(n|rak)$|^olma(k|sı)$|^etmek$/.test(x)) out.add(x.slice(0, 5)); });
+  nearSets.set(tr, out);
+  return out;
+}
+const sameGlue = (a, b) => { const p = gluePos(a), q = p && gluePos(b); if (!q) return false; const s = nearGroups(b.tr); return [...nearGroups(a.tr)].some(x => s.has(x)); };
+
 function resolveWordPos(word) {
   if (!word) return '';
+  const glue = gluePos(word);
+  if (glue) return glue;
   const raw = String(word.partOfSpeech || word.part_of_speech || word.pos || '').trim();
   if (raw) {
     const lower = raw.toLowerCase();
@@ -3390,7 +3418,7 @@ function isSafeDistractor(w, correctWord, correctMeanings) {
   if (!w || String(w.id) === String(correctWord.id)) return false;
   if (!normEn(w.en) || !String(w.tr || '').trim()) return false;
   if (normEn(w.en) === normEn(correctWord.en)) return false;
-  return !meaningsOverlap(quizMeanings(w.tr), correctMeanings) && !listsSyn(correctWord, w) && !listsSyn(w, correctWord);
+  return !meaningsOverlap(quizMeanings(w.tr), correctMeanings) && !listsSyn(correctWord, w) && !listsSyn(w, correctWord) && !sameGlue(correctWord, w);
 }
 
 // Türkçesi fiil mi: 1 = bütün anlamlar -mak/-mek, 0 = hiçbiri, -1 = karışık ya da belirsiz ("yemek").

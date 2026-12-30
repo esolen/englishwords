@@ -43,6 +43,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.21): bağlaç, edat ve ekle başlayan anlamlarda yanlış şıklar cevabı ele veriyordu (862 kelime; biçimden bulma %78 → %25), kendi grubundan seçiliyor (tur 26).
 - Dalda (v4.3.20): "Eş anlamlısını sor" hesapla gelir; yeni şifre penceresinde Göster ve Yeni bağlantı iste (kullanıcı onayı).
 - Canlıda (v4.3.19): Şıklar, İnfilak ve anlam soran öteki oyunlarda her soruda zayıf telefonda 0,4-0,9 sn donma (şık seçimi 419 → 13 ms, işlemci 6 kat yavaş); açılışta düğme çıktıktan sonraki takılma 0,65 → 0,39 sn (tur 25). Yeni telefona geçiş ve şifre yenileme sorunsuz.
 - Canlıda (v4.3.18): ilk turdan sonra "30 kelime daha hatırlayın"; "2 kelime kaldı. Kısa bir turla tamamlayın."; Paragraf sonunda kaçan sorular doğru cevabıyla; Deneme sonucunda sorulan kelime.
