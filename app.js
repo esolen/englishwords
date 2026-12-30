@@ -3232,23 +3232,24 @@ class FlashcardsGame {
     // Sayılar ve liste yalnızca anlamına bakılan kartlardır: açılmadan geçilen kart hiçbir yerde sayılmaz
     this.queue.forEach(e => { const id = String(e.word.id); if (this.looked.has(id) && !seen.has(id)) { seen.add(id); words.push(e.word); } });
     const { moved, dueSoon } = this.progressSummary(words), none = !words.length;
+    const own = ScopeTour.on && !!this.sourceWords;   // Quiz ya da Deneme'de kaçanlar: deste bu kadardır, günün öteki kartlarına geçilmez
     const row = (w) => `<div class="wk-row"><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span></div>`;
     const ok = this.frame('<h1 class="wk-mid wk-title">Deste bitti</h1>', '<button type="button" id="fc-settings" class="wk-link">Ayarlar</button>', `
       <div class="wk-page wk-end">
         ${none ? '<h2>Kartları çevirmediniz</h2><p class="wk-note">Anlamını görmek için karta dokunun. Çevrilmeyen kart sayılmaz.</p>'
           : `<div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>`}
-        ${ScopeTour.on && !none ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
+        ${ScopeTour.on && !none && !own ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
         ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div>${ScopeTour.on ? '' : `<div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div>`}</dl>
         <h2>Baktığınız kelimeler</h2>
         <div class="wk-rows">${words.map(row).join('')}</div>` : ''}
         ${none ? '' : `<p class="wk-note">Kartlar bir kelimeyi en çok "${WordProgress.STAGE_NAMES[1]}" aşamasına taşır. Sonrası için test oyunlarını oynayın.</p>`}
       </div>`, '');
     if (!ok) return;
-    document.getElementById('wk-foot').outerHTML = endFoot({ home: 'fc-home', again: 'fc-new-deck', label: ScopeTour.on ? ScopeTour.button() : 'Yeni deste', tour: none || ScopeTour.more });   // hiç bakılmadıysa sarı düğme yeniden açmaktır
+    document.getElementById('wk-foot').outerHTML = endFoot({ home: 'fc-home', again: 'fc-new-deck', label: own ? 'Yeniden bak' : ScopeTour.on ? ScopeTour.button() : 'Yeni deste', tour: none || (!own && ScopeTour.more) });   // hiç bakılmadıysa sarı düğme yeniden açmaktır
     this.on('fc-home', () => closeGame());
-    this.on('fc-new-deck', () => this.restart(null, { skipSetup: true }));
-    this.on('fc-settings', () => this.restart(null, {}));
+    this.on('fc-new-deck', () => this.restart(own ? this.sourceWords : null, { skipSetup: true }));
+    this.on('fc-settings', () => this.restart(own ? this.sourceWords : null, {}));
   }
 
   restart(words, opts) {

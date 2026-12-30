@@ -1567,7 +1567,8 @@ class YdsExamGame extends MiniExamGame {
     }
     let fresh = pool.filter(w => !(all[this.id] || new Set()).has(key(w)));
     if (fresh.length < W) { all[this.id] = new Set(); fresh = pool; }
-    const words = shuffleArray(fresh).slice(0, W);
+    // Quiz'de az önce cümlesi sorulan kelime sona kalır: aynı soru aynı şıklarla ikinci kez gelmesin
+    const quiz = YdsQuizGame.asked[this.id] || new Set(), words = shuffleArray(shuffleArray(fresh).sort((a, b) => quiz.has(key(a)) - quiz.has(key(b))).slice(0, W));
     all[this.id] = new Set([...(all[this.id] || []), ...words.map(key)]);
     this.questions = [...words.map(w => this._build(w)), ...(this.text ? this.text.q : []).map(([kind, stem, opts, at, note]) => ({ kind, stem, at, note, answer: opts[0], options: shuffleArray(opts), choice: null }))];
     this.phase = 'exam';
