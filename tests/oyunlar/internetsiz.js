@@ -6,6 +6,8 @@ const ROOT='http://localhost:'+process.env.PORT, B=ROOT+'/api/auth/', U=ROOT+'/a
 const post=async(p,b,t)=>{const r=await fetch(B+p,{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{Authorization:'Bearer '+t}:{}),body:JSON.stringify(b)});return [r.status,await r.json()];};
 const down=v=>fetch(ROOT+'/__down?v='+v);
 const G=(p,f,a)=>p.evaluate(f,a);
+// waitForFunction async işlevi BEKLEMEZ (söz verilen nesneyi doğru sayar): depo denetimleri bununla beklenir
+const bekle=async(p,f,ms=10000)=>{for(const t=Date.now();;){const v=await p.evaluate(f).catch(()=>null); if(v) return v; if(Date.now()-t>ms) throw new Error('bekleme doldu: '+String(f).slice(0,120)); await new Promise(r=>setTimeout(r,60));}};
 const stubs=async t=>{
   await t.route(/fonts\.|jsdelivr/,r=>r.fulfill({body:'',contentType:'text/css'}));
 };
@@ -203,7 +205,7 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   // 12. Service worker: ilk ziyaretten sonra gerçekten internetsiz açılış (telefon)
   const s=await b.newContext({...devices['iPhone 13'],defaultBrowserType:undefined}); await stubs(s); const q=await s.newPage(); q.errs=[]; q.on('pageerror',e=>q.errs.push(e.message));
   await q.goto(ROOT+'/'); await login(q,'ayse'); await ready(q); await G(q,()=>navigator.serviceWorker.ready);
-  await q.waitForFunction(async()=>(await caches.match('/icon-512.png'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')),null,{timeout:8000});
+  await bekle(q,async()=>(await caches.match('/icon-512.png'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')));
   const list=()=>G(q,async()=>{const o={};for(const n of await caches.keys())o[n]=(await (await caches.open(n)).keys()).map(r=>r.url);return o});
   let cs=await list(); const local=Object.entries(cs).find(([n])=>n.startsWith('kelime-ezber-cache-'))[1], cdn=cs['kelime-ezber-cdn']||[];
   ok(['/','/index.html','/manifest.json?v=3.0','/icon-192.png','/icon-512.png'].every(x=>local.includes(ROOT+x))&&local.some(x=>/\/app\.js\?v=/.test(x))&&['style.css','vendor/tailwind.css','vendor/ikonlar.js'].every(f=>local.some(x=>x.includes('/'+f+'?v='))),'yerel dosyalar ilk kurulumda saklanır',local);
@@ -229,12 +231,12 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   // Service worker'lı temiz context (her deneme kendi kaydıyla)
   const fresh=async()=>{const x=await b.newContext(); await stubs(x); const pg=await x.newPage(); return {x,pg};};
   const has=(pg,n,u)=>G(pg,async([n,u])=>(await caches.keys()).includes(n)&&!!(await (await caches.open(n)).match(u)),[n,u]);
-  const stored=pg=>pg.waitForFunction(async()=>!!(await caches.match('/index.html'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')),null,{timeout:8000});
+  const stored=pg=>bekle(pg,async()=>!!(await caches.match('/index.html'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')));
 
   // 15. Yeni sürüm etkinleşince eski sürüm deposu silinir, CDN deposu kalır
   const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg);
   await G(e.pg,async()=>{await (await caches.open('kelime-ezber-cache-eski')).put('/eski',new Response('x'));await (await caches.open('kelime-ezber-cdn')).put('/iz',new Response('x'));await navigator.serviceWorker.register('/sw.js?yeni=1')});
-  await e.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-eski')),null,{timeout:8000});
+  await bekle(e.pg,async()=>!(await caches.has('kelime-ezber-cache-eski')));
   ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez'); await e.x.close();
 
   // 15b. Uygulama açık kalmışken yeni sürüm çıkarsa: öne gelince kendiliğinden yenilenir; kullanıcı dokunduysa ya da oyundaysa beklenir
@@ -245,15 +247,19 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
     await one(); await g.pg.waitForFunction(()=>/v=99\.1/.test(document.querySelector('script[src*="app.js"]')?.src||''),null,{timeout:8000}).catch(()=>{}); await g.pg.waitForTimeout(2500); ok(await v()==='99.1'&&acilis===2,'öne gelince yeni sürüme bir kez geçer',[await v(),acilis]);
     await fetch(ROOT+'/__yeni'); await g.x.close(); }
 
+  // 15c. Metin dosyası kurulumda saklanır (hiç Atölye açılmadan): güncelleme arkada inip uygulama internetsiz açılırsa Atölye gelir
+  { const m=await fresh(); await m.pg.goto(ROOT+'/manifest.json'); await G(m.pg,async()=>{await navigator.serviceWorker.register('/sw.js');}); const url=await bekle(m.pg,async()=>{for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())if(/paragraf\.json/.test(r.url))return r.url;}).catch(()=>'');
+    ok(url.endsWith(require('fs').readFileSync(require('path').join(__dirname,'../../yds/yds.js'),'utf8').match(/TEXTS: '([^']+)'/)[1]),'metin dosyası kurulumda saklanır',url); await m.x.close(); }
+
   // 16. Yarım kurulum (app.js inmedi): eski depo durur ve açar; tamamlanınca temizlenir
   const h=await fresh(); await h.pg.goto(ROOT+'/manifest.json');
   await G(h.pg,async()=>{const c=await caches.open('kelime-ezber-cache-v0');for(const u of ['/','/index.html'])await c.put(u,new Response('<p id="eski">eski sürüm</p>',{headers:{'Content-Type':'text/html'}}))});
   await fetch(ROOT+'/__boz?f=/app.js'); await G(h.pg,async()=>{await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready});
-  await h.pg.waitForFunction(async()=>!!navigator.serviceWorker.controller,null,{timeout:8000});
+  await bekle(h.pg,async()=>!!navigator.serviceWorker.controller);
   const yeni=await G(h.pg,async()=>(await caches.keys()).find(k=>k.startsWith('kelime-ezber-cache-')&&k!=='kelime-ezber-cache-v0'));
   ok(await has(h.pg,'kelime-ezber-cache-v0','/index.html')&&!(await has(h.pg,yeni,'/index.html')),'yarım kurulum: eski depo durur, yeni sayfa yazılmaz',yeni);
   await fetch(ROOT+'/__boz?f=/'); await h.pg.goto(ROOT+'/'); ok(!!(await h.pg.$('#eski')),'sunucu hatasında eski depodaki sayfa açılır');
-  await fetch(ROOT+'/__boz'); await h.pg.goto(ROOT+'/'); await h.pg.waitForFunction(async()=>!(await caches.has('kelime-ezber-cache-v0')),null,{timeout:8000});
+  await fetch(ROOT+'/__boz'); await h.pg.goto(ROOT+'/'); await bekle(h.pg,async()=>!(await caches.has('kelime-ezber-cache-v0')));
   ok(await has(h.pg,yeni,'/index.html'),'sayfa ve dosyaları tamamlanınca eski depo silinir');
   // Güncelleme yarıda kalırsa uygulamanın kendi sürüm sorgusu sayfayı dosyasız saklamaz (internetsiz açılış boş kalırdı)
   { const sorgu=()=>G(h.pg,async(n)=>{const c=await caches.open(n), yds=(await c.keys()).find(r=>/yds\/yds\.js/.test(r.url)), var1=!!yds; for(const r of await c.keys()) if(/yds\/yds\.js|index\.html/.test(r.url))await c.delete(r); await fetch('/index.html').then(r=>r.text()); await new Promise(r=>setTimeout(r,700)); return [var1,!!(await c.match('/index.html')),(await c.keys()).some(r=>/yds\/yds\.js/.test(r.url))];},yeni);
@@ -268,9 +274,8 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   const d=await fresh(); await d.pg.goto(ROOT+'/'); await login(d.pg,'ayse'); await ready(d.pg); await G(d.pg,()=>navigator.serviceWorker.ready); await stored(d.pg);
   await d.pg.reload(); await ready(d.pg);
   let held=0; await d.x.unrouteAll(); await d.x.route(/cdn\.tailwindcss|unpkg\.com|fonts\./,r=>{ if(r.request().serviceWorker()) held++; });
-  // Hatırlama sırası gelmişse (saate bağlı) cümleler açılıştan 0,4 sn sonra inmeye başlar; HTTP/1.1'in 6 bağlantısından birini tutup kelime isteğini bekletmesin (canlıda HTTP/2)
-  await d.pg.waitForTimeout(500); await G(d.pg,async()=>{await SentenceBank.load();});
-  await fetch(ROOT+'/__bekle?v=60000'); const t1=Date.now(); await d.pg.reload(); await ready(d.pg); const took=Date.now()-t1;
+  // Yalnızca kopyadan açılış ölçülür: bekletilen altı dosya (sw.js dahil) HTTP/1.1'in altı bağlantısını doldurunca kelime isteği burada sıra bekler (canlıda HTTP/2)
+  await fetch(ROOT+'/__bekle?v=60000'); const t1=Date.now(); await d.pg.reload(); await d.pg.waitForFunction(()=>AuthStore.wordState==='hazir'&&WordStore.words.length>20,null,{timeout:8000}); const took=Date.now()-t1;
   console.log('INFO asılı ağda açılış '+took+' ms, bekletilen SW CDN isteği '+held);
   ok(held>0&&took>2500&&took<9000&&await G(d.pg,()=>!!window.lucide),'asılı ağ: sayfa saklı kopyadan kelimelerle açılır',[took,held]);
   await fetch(ROOT+'/__bekle'); await d.x.close();

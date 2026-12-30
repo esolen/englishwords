@@ -266,6 +266,6 @@ async function ekAnlam(b){
   await p.evaluate(()=>closeGame()); await ac(); ok(istek===2&&/lomur/.test(await satir()),'ikinci açılışta yeniden inmez',istek); ok(errs.length===0,'ek dosya: sayfa hatası yok',errs);
   // Gerçek dosya service worker'ın deposunda kalır: internet kesikken de okunur
   const {page:q}=await setup(b,{viewport:{width:390,height:780}}); await q.waitForFunction(()=>navigator.serviceWorker.controller);
-  await q.evaluate(()=>launchGame('flashcards')); await q.waitForFunction(async()=>ExtraMeanings.map&&!!(await caches.match('/'+ExtraMeanings.URL)));
+  await q.evaluate(()=>launchGame('flashcards')); for(let i=0;i<80&&!await q.evaluate(async()=>ExtraMeanings.map&&!!(await caches.match('/'+ExtraMeanings.URL)));i++) await q.waitForTimeout(100);
   await q.context().setOffline(true); ok(await q.evaluate(async()=>{ExtraMeanings.map=null; const m=await ExtraMeanings.load(); return !!m&&Object.keys(m).length>2000;}),'internet kesikken ek dosya depodan okunur'); await q.context().close();
 }

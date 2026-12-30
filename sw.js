@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4.2.8';
+const CACHE_VERSION = 'v4.2.9';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -70,6 +70,12 @@ async function precache() {
     const request = external ? new Request(url, { mode: 'no-cors' }) : new Request(url, { cache: 'reload' });
     await keep(external ? CDN_CACHE : CACHE_NAME, request, await fetch(request));
   }));
+  // Atölye metin dosyası olmadan açılmaz; adresi yds.js'te yazar. Güncelleme arkada inip uygulama internetsiz açılırsa hazır olsun ("reload" yok: az önce indiyse yeniden inmez)
+  try {
+    const code = await (await caches.open(CACHE_NAME)).match(urls.find(u => /yds\/yds\.js/.test(u)));
+    const text = '/' + (await code.text()).match(/yds\/paragraf\.json\?v=[\d.]+/)[0];
+    await keep(CACHE_NAME, text, await fetch(text));
+  } catch (e) { /* ilk açılışta iner */ }
   if (page) await savePage(page).catch(() => {});   // dosyalardan sonra: eksik varsa sayfa yazılmaz
 }
 

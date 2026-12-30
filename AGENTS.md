@@ -629,7 +629,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## İnternetsiz açılış (`sw.js` + `OfflineCopy`)
 
-- SW kurulumda yerel dosyaları ve yazı tiplerini saklar (adresler `index.html`'den okunur; biri inmezse kurulum bozulmaz). Ağ-önce sürer;
+- SW kurulumda yerel dosyaları ve yazı tiplerini saklar (adresler `index.html`'den, metin dosyasınınki `yds.js`'teki `TEXTS`'ten okunur; biri inmezse kurulum bozulmaz). Ağ-önce sürer;
   saklı kopyası olan istek `SLOW_MS` (3 sn) içinde yanıtlanmazsa kopya verilir, istek arkada sürüp depoyu günceller. Kopya yoksa beklenir.
   Yerel dosyada 500/404 gelirse de kopya verilir.
   **Sayfa, `app.js` ve `style.css` ile bir bütün saklanır** (`savePage`): dosyası eksik sayfa depoya yazılmaz. Eski sürüm deposu yalnızca yenisi
