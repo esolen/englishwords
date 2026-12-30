@@ -51,6 +51,7 @@ const Store = {
     this.items = obj(o.items); this.dirty = obj(o.dirty); this.since = Number(o.since) || 0; this.pulled = !!o.pulled;
     this.pullAt = 0; this.fresh = '';
   },
+  foreign: false,
   fresh: '',                       // hesaptaki kayıtların bu cihaza en son alındığı gün: kendiliğinden yazılanlar (replan) ondan önce yazılmaz
   write() {
     // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır)
@@ -95,7 +96,9 @@ const Store = {
     try { const r = await apiFetch(`/api/words?yds=1&since=${this.since}`); j = r.ok ? await r.json() : null; } catch (e) { /* bağlantı yok */ }
     if (this.uid !== uid) return null;
     if (!j || !j.success || !Array.isArray(j.items)) { this.again(); return null; }
+    const first = !this.since;
     j.items.forEach(([n, v, at]) => {
+      if (!first && /^[wd]:/.test(n) && (!this.items[n] || at > this.items[n].at)) this.foreign = true;   // öteki cihazda çalışılmış
       const mine = this.items[n], a = topOf(n, v), b = mine ? topOf(n, mine.v) : -1;
       if (mine && a >= 0 && b >= 0 && a !== b) {
         if (a > b) { this.items[n] = { v, at: Math.max(at, mine.at) }; delete this.dirty[n]; } else { mine.at = Math.max(at, mine.at); this.dirty[n] = 1; }
@@ -162,6 +165,8 @@ const YdsTab = {
     let version = null;
     try { version = await Store.pull(); await first; } finally { this.asking = false; }
     if (this.on) await this.load(version);
+    // Kararlar geldi ama hafıza kaydı eski: beklenirse öteki cihazda biten tekrar ve kartlar burada yeniden sorulurdu
+    if (Store.foreign) { Store.foreign = false; await WordProgress.refresh(true); }
     HomeScreen.render();
   },
   // Metinler bölümlerin iç sırasını da belirler: onlarsız açılırsa günün kelimeleri değişir, yarım gün "bitti" görünür. Bu yüzden cihazda kopyası durur;

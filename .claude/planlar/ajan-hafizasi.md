@@ -39,6 +39,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.15): iki cihazda biten tekrarın ve kartların öteki cihazda yeniden sorulması; favori ve Zorlu listesinin açık duran uygulamaya gelmemesi (tur 22). Bilerek bırakıldı: internetsiz yapılan favori/Zorlu işleminin sonradan yapılanı ezmesi (seyrek; sunucuda kelime başına zaman ister). Gerisi iki cihazda sağlam.
 - Dalda (v4.3.14; kullanıcı onayladı): son haftaya 30'dan az kelimeyle girene yeni kelime açık (`s:sonhafta`); eş anlamlı oyununda önce çalışılmış kelimeler; Şıklar ve İnfilak sonunda eş anlamlısı; limanda biten turun hatırlanması; "Kendi seçtiğim kelimeler"den açılan oyundan aynı pencereye dönüş (tur 20-21).
 - Canlıda (v4.3.13): eş anlamlı açıkken Boşluk'ta cümledeki anlama uymayan kelimenin doğru sayılması (6.773 kelimenin 397'sinde yalnızca uyanı sorulur, 611'i cümlesiz sorulur); oyun anlatımı eş anlamlıyı söyler (tur 21).
 - Canlıda (v4.3.12): eş anlamlı sorusunda cevabın edattan, kökten ya da kalıp oluşundan belli olması (edat %6,1 → %1,9; tek kalıp şık %1 → 0; 20.319 soru) ve Ağaç'ta karışan çiftler (tur 21). İki doğru şık yok denecek kadar az, yeniden ölçmeyin.

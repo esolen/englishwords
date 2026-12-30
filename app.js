@@ -801,10 +801,11 @@ const WordProgress = {
     if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(data ? 500 : 15000);
   },
 
-  // Uygulama uzun süre açık kaldıysa başka cihazdaki ilerlemeyi al (kelimeler yeniden indirilmez)
-  async refresh() {
+  // Uygulama uzun süre açık kaldıysa başka cihazdaki ilerlemeyi, favorileri ve Zorlu listesini al (kelimeler yeniden indirilmez).
+  // force: öteki cihazda çalışıldığı biliniyor (YdsTab.refresh), 10 dakika beklenmez
+  async refresh(force = false) {
     const uid = this._uid();
-    if (!uid || this.refreshing || Date.now() - this.loadedAt < this.REFRESH_MS) return;
+    if (!uid || this.refreshing || (!force && Date.now() - this.loadedAt < this.REFRESH_MS)) return;
     this.refreshing = true;
     const since = Date.now();
     try {
@@ -814,6 +815,7 @@ const WordProgress = {
         this.load(data.progress);
         StudyDays.load(uid, data.days);
         OfflineCopy.saveProgress(uid, data.progress, since);
+        AuthStore.takeLists(uid, data.wrong_words, data.study_list, since);
         updateHeaderBadges();
       }
     } catch (e) { /* bağlantı yok: sonraki görünür olmada yeniden denenir */ }
@@ -8850,6 +8852,32 @@ const AuthStore = {
     if (!data.progress && copy) WordProgress.seed(copy.progress);
     this._applyWords(uid, data.words, wrong, study, { level: data.lesson_level, ready: data.level_ready }, data.progress || null);
     OfflineCopy.save(uid, { words: data.words, wrong, study, level: data.lesson_level, ready: data.level_ready, at: Date.now() }, data.progress || null, since);
+  },
+
+  // Öteki cihazda değişen favori ve Zorlu işaretleri. Bekleyen ve bu arada onaylanan işlemler üstüne uygulanır; okunamayan liste (null) olduğu gibi kalır
+  takeLists(uid, wrong, study, since) {
+    if (WordStore.owner !== uid) return;
+    const notes = [], fresh = (list, kind) => {
+      const set = new Set(list.map(w => String(w || '').toLowerCase())), put = (w, on) => { if (on) set.add(w); else set.delete(w); };
+      ListSync.applyRecent(uid, kind, since, put);
+      ListSync.apply(kind, put);
+      return set;
+    };
+    if (Array.isArray(wrong)) {
+      const set = fresh(wrong, 'wrong');
+      WordStore.words.forEach(w => {
+        const k = w.en.toLowerCase(), on = set.has(k);
+        if (on === w.wrongCount > 0) return;
+        w.wrongCount = on ? 1 : 0;
+        notes.push(['wrong:' + k, { on }]);
+      });
+    }
+    if (Array.isArray(study)) {
+      const set = fresh(study, 'study'), old = WordStore.studyList;
+      new Set([...set, ...old]).forEach(k => { if (set.has(k) !== old.has(k)) notes.push(['study:' + k, { on: set.has(k) }]); });
+      WordStore.studyList = set;
+    }
+    OfflineCopy.note(uid, notes);
   },
 
   // Sunucuya ulaşılamadı: bellekte liste varsa o kalır, yoksa cihaz kopyasından açılır

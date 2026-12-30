@@ -59,7 +59,8 @@ module.exports = async function handler(req, res) {
 
     // Yalnızca ilerleme: uzun süre açık kalan uygulama başka cihazdaki çalışmayı buradan alır
     if (req.query && req.query.progress) {
-      return res.status(200).json({ success: true, progress: await fetchProgress(pool, userId), days: await fetchStudyDays(pool, userId).catch(() => null) });
+      const [progress, days, wrong_words, study_list] = await Promise.all([fetchProgress(pool, userId), ...[fetchStudyDays, fetchWrongWords, fetchStudyList].map(f => f(pool, userId).catch(() => null))]);
+      return res.status(200).json({ success: true, progress, days, wrong_words, study_list });
     }
 
     // Kelimeye özel cümleler (ayrı istek: kelime listesiyle birlikte yanıt çok büyür)
