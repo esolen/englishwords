@@ -517,8 +517,9 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## İnfilak (`time-attack`, `TimeAttackGame` + `BombRoom`, `.ta`, 2D)
 
 - Zamana Karşı'nın yerine geçti (kullanıcı kararı: "Kelime Bombası'nı elden ele olarak yeniden tasarla", adını da kullanıcı seçti). Kimliği `time-attack` kalır; eski puan kayıtları (`time_attack_best_v1` içinde `60`, `can15`…) SİLİNMEZ.
-- **Doğru cevap fitili SÖNDÜRMEZ:** bomba arkadaşa geçer (`_pass`, 0,42 sn, fitil o arada bekler), kaldığı yerden yanarak yeni kelimeyle geri gelir. Kablo / ip kesme eklemeyin (kullanıcı reddetti).
-- Son 4 saniyede (`PASS`) bilinirse bomba arkadaşta patlar: hak gitmez, yeni fitil %8 kısalır (en az 8 sn). Yanlışta ya da fitil bitince sizde patlar; üç bombada ya da 60 doğruda (`LIMIT`) tur biter.
+- **Bomba sırayla dolaşır (kullanıcı isteği):** siz → Defne → Kerem → Can → siz (`holder`: `null`, 0, 1, 2). Her doğruda (`_pass`, 0,42 sn, fitil o arada bekler) bir sonrakine geçer ve **orada kalır**; her seferinde ortaya, size DÖNMEZ. Soruyu hep siz bilirsiniz, kelime ve şıklar yerinde durur.
+  **Doğru cevap fitili SÖNDÜRMEZ.** Kablo / ip kesme eklemeyin (kullanıcı reddetti).
+- Yanlışta ya da fitil bitince bomba kimdeyse onun elinde patlar ve bir hak gider; yeni bomba sıradakinden başlar. Son 4 saniyede (`PASS`) bilinirse sıradakinde (o sizseniz Can'da) patlar: hak gitmez, yeni fitil %8 kısalır (en az 8 sn). Üç bombada ya da 60 doğruda (`LIMIT`) tur biter.
 - Fitil: Kısa 12 / Orta 20 / Uzun 30 sn / Sürpriz (12-28, sayı yalnızca son 5 sn'de), `time_attack_sec_v1.bomba`. Tür seçimi yoktur, Başla beklemeden açar. Skor = kaç kez elden ele; rekor `bomba20` gibi anahtarla.
 - Gerilim `data-p` ile (1 sakin, 2 tedirgin, 3 patlamak üzere): oda kararır, ışık alevi izler, bomba büyür ve çatlar, arkadaşlar korkar. **Kelime etiketi ve şıklar yerinden oynamaz, renkleri değişmez.** Ses yok, ekran sarsılmaz. Şık şeritlerinin rengi sıraya bağlı süstür.
 - Yanlışta fitil durur, 0,55 sn sonra `_explain()`: anlamların tamamı + seçilenin anlamı, **"Devam" beklenir**; kelime 3, sonra 8 soru sonra tekrar (`practice`, en çok 2, arka arkaya gelmez). Turda kelime başına bir `recordMistake`; fitil bitişi `Confused`'a yazılmaz.

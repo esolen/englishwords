@@ -6949,8 +6949,8 @@ class StubbornReviewGame extends ReviewCenterGame {
 
 // ============================================================================
 // MODÜL: İNFİLAK (2D, .mq + .ta; kimliği, eski kayıtlar yüzünden 'time-attack' kaldı)
-//  * Elden ele bomba: bilince arkadaşa geçer, yanmaya devam ederek yeni kelimeyle geri gelir. Doğru cevap fitili SÖNDÜRMEZ.
-//  * Son 4 saniyede bilinirse bomba arkadaşın elinde patlar (hak gitmez). Yanlışta ya da fitil bitince sizde patlar; 3 bombada tur biter.
+//  * Elden ele bomba: her doğruda sıradakine geçer (siz → Defne → Kerem → Can → siz) ve ORADA KALIR; soru hemen gelir. Doğru cevap fitili SÖNDÜRMEZ.
+//  * Yanlışta ya da fitil bitince bomba kimdeyse onun elinde patlar, hak gider; 3 bombada tur biter. Son 4 saniyede bilinirse patlar ama hak gitmez.
 //  * Yanlışta süre durur, anlamların tamamı "Devam" denene kadar kalır; kelime aynı turda yeniden sorulur.
 //  * Yanlış kelime turda 1 kez "Zorlu Kelimeler"e yazılır; süresi yetmeyen kelime (6 sn'den az) yanlış SAYILMAZ.
 // ============================================================================
@@ -7074,11 +7074,14 @@ const BombRoom = {
     path.setAttribute('stroke-dasharray', `${n} 999`);
     el.querySelector('.orgu').setAttribute('stroke-dasharray', `${'2 4 '.repeat(Math.floor(n / 6))}0 999`);
     el.querySelector('.alev').style.transform = `translate(${q.x}px, ${q.y}px)`;
-    const f = this.FRIENDS[this.holder], s = f ? .5 : [1, 1, 1.12, 1.3][el.dataset.p] || 1, x = f ? f.x : this.BX, y = f ? f.y + 108 : this.BY;
+    const f = this.FRIENDS[this.holder], s = ([1, 1, 1.12, 1.3][el.dataset.p] || 1) * (f ? .5 : 1), [x, y] = f ? this.seat(this.holder) : [this.BX, this.BY];
     el.style.setProperty('--ix', `${(x + q.x * s * (this.holder === 2 ? -1 : 1) - this.x0) * this.k}px`);
     el.style.setProperty('--iy', `${(y + q.y * s - this.y0) * this.k}px`);
-    el.style.setProperty('--ir', `${(f ? 175 : 285) * this.k}px`);
+    el.style.setProperty('--ir', `${(f ? 230 : 285) * this.k}px`);
   },
+
+  // Arkadaşın önündeki yer: yandakiler biraz dışta, kelime etiketi bombayı örtmesin
+  seat(i) { const f = this.FRIENDS[i]; return [f.x + (i - 1) * 5, f.y + 92]; },
 
   // Bomba kimde: null = sizde. blast: onun elinde patladı (yüzünde is kalır)
   give(i, blast = false) {
@@ -7089,7 +7092,7 @@ const BombRoom = {
     el.classList.toggle('gitti', !!f);
     el.classList.toggle('patladi', !!f && blast);
     el.classList.toggle('ters', i === 2);   // sağdaki arkadaşta fitil ekrandan taşmasın
-    if (f) { el.style.setProperty('--bx', `${f.x}px`); el.style.setProperty('--by', `${f.y + 108}px`); el.style.setProperty('--ten', f.ten); }
+    if (f) { const [x, y] = this.seat(i); el.style.setProperty('--bx', `${x}px`); el.style.setProperty('--by', `${y}px`); el.style.setProperty('--ten', f.ten); }
     el.querySelectorAll('.kisi').forEach(k => {
       const mine = Number(k.dataset.i) === i;
       k.classList.toggle('sira', !!f && mine);
@@ -7172,7 +7175,7 @@ class TimeAttackGame extends MqScreen {
       <div class="mq-up ta-kisa"><div class="mq-top">${this.exitHtml()}</div></div>
       <div class="mq-page">
         <h1 class="ta-ad">${TimeAttackGame.NAME}</h1>
-        <p class="mq-note">Kelimeyi bilin, bomba arkadaşınıza geçsin. Fitil sönmez, bomba geri gelir. Üç bomba elinizde patlarsa tur biter.</p>
+        <p class="mq-note">Bomba sırayla elden ele dolaşır. Kelimeyi bilin, sıradakine geçsin. Bilemezseniz kimdeyse onun elinde patlar. Üç bombada tur biter.</p>
         <h2>Fitil ne kadar uzun olsun?</h2>
         <div class="mq-modes ta-fuses">${TimeAttackGame.FUSES.map(([n, ad, not]) => `<button type="button" class="ta-dur ${n === this.fuse ? 'on' : ''}" aria-pressed="${n === this.fuse}" data-duration="${n}">${ad}<span>${not}</span></button>`).join('')}</div>
         ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
@@ -7208,7 +7211,7 @@ class TimeAttackGame extends MqScreen {
     this.tries = new Map();       // kelime → bu turdaki yanlış sayısı
     this.wasRetry = false;
     this.last = null;
-    this.friend = null;
+    this.holder = null;           // bomba kimde: null = sizde, 0-2 = arkadaş
     this.retryQueue = [];         // { word, dueAt } — birkaç soru sonra tekrar
     this.asked = 0;
     this.synMode = !!synonymModeWords(WordStore.getWords());
@@ -7247,7 +7250,7 @@ class TimeAttackGame extends MqScreen {
       if (lbl.textContent !== t) lbl.textContent = t;
       lbl.dataset.p = p;
     }
-    if (BombRoom.holder == null) BombRoom.phase(p);
+    BombRoom.phase(p);
     BombRoom.fuse(Math.min(1, left / (this.duration * 1000)));
     if (left <= 0 && this.pausedLeft == null) this._timeUp();
   }
@@ -7336,7 +7339,7 @@ class TimeAttackGame extends MqScreen {
         ${options.map((o, i) => `<button type="button" class="mq-opt" data-i="${i}"><em>${i + 1}</em><span ${dir === 'en-to-tr' ? '' : 'lang="en"'}>${trHtml(o.text)}</span></button>`).join('')}
       </div>`)) return;
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.i))));
-    BombRoom.give(null);
+    BombRoom.give(this.holder);
     BombRoom.state('oyun');
     this.updateClock();
     this.fit();
@@ -7395,17 +7398,23 @@ class TimeAttackGame extends MqScreen {
     this._pass(left <= TimeAttackGame.PASS);
   }
 
-  // Bomba arkadaşa geçer; fitil bitmek üzereyse onun elinde patlar ve yeni bomba yanar
+  // Oturma sırası: siz → Defne → Kerem → Can → siz
+  _next(i) { return i == null ? 0 : i < 2 ? i + 1 : null; }
+  _at(i) { return i == null ? 'Sizde' : BombRoom.FRIENDS[i].at; }
+
+  // Bomba sıradakine geçer ve orada kalır. Fitil bitmek üzereyse patlar: sıradaki sizseniz, size gelmeden Can'da
   _pass(blast) {
     this.pauseClock();
-    const next = [0, 1, 2].filter(i => i !== this.friend);
-    this.friend = next[Math.floor(Math.random() * next.length)];
-    const at = BombRoom.FRIENDS[this.friend].at, note = document.getElementById('ta-kimde');
-    if (blast) this.blasts++;
-    BombRoom.give(this.friend, blast);
-    this.root.querySelector('.mq-up').classList.add('gitti');
-    if (note) note.innerHTML = blast ? `${at} patladı` : `${this.icon('ok')}${at}`;
-    this.say(`Doğru. ${at}${blast ? ' patladı' : ''}`);
+    const to = this._next(this.holder), at = blast && to == null ? this.holder : to, note = document.getElementById('ta-kimde');
+    this.holder = at;
+    BombRoom.give(at, blast);
+    if (blast) {
+      this.blasts++;
+      this.root.querySelector('.mq-up').classList.add('gitti');
+      if (note) note.textContent = `${this._at(at)} patladı`;
+      this.holder = this._next(at);        // yeni bomba sıradakinden başlar
+    }
+    this.say(`Doğru. Bomba ${this._at(at).replace('S', 's')}${blast ? ' patladı' : ''}`);
     this._later(() => {
       if (this.phase !== 'play') return;
       if (this.correctCount >= TimeAttackGame.LIMIT) { this.finish(); return; }
@@ -7449,7 +7458,7 @@ class TimeAttackGame extends MqScreen {
   _explain(chosen) {
     if (!this.q || this.phase !== 'play') return;
     const { word, syn, short } = this.q, cw = chosen && chosen.word, last = this.lives <= 0;
-    const note = last ? 'Üç bomba da patladı.' : `${this.lives} bomba kaldı.`;
+    const at = this._at(this.holder), note = `${at} patladı. ${last ? 'Üç bomba da bitti.' : `${this.lives} bomba kaldı.`}`;
     this.awaitingContinue = true;
     this.frame(1, `
       <div class="mq-up"><div class="mq-top">${this.exitHtml()}${this._livesHtml()}</div>
@@ -7475,6 +7484,7 @@ class TimeAttackGame extends MqScreen {
     this.awaitingContinue = false;
     if (this.lives <= 0) { this.finish(); return; }
     BombRoom.phase(1);
+    this.holder = this._next(this.holder);
     this._light();
     this.nextQuestion();
   }
@@ -7528,7 +7538,7 @@ class TimeAttackGame extends MqScreen {
       <div class="mq-up ta-kisa"><div class="mq-top">${this.exitHtml()}</div></div>
       <div class="mq-page">
         <h1 class="ta-ad">${this.score ? `${this.score} kez elden ele` : 'Tur bitti'}</h1>
-        <p class="mq-note">${[record, this.blasts ? `${this.blasts} bomba arkadaşlarınızın elinde patladı.` : ''].filter(Boolean).join(' ')}</p>
+        <p class="mq-note">${[record, this.blasts ? `${this.blasts} kez son anda bildiniz.` : ''].filter(Boolean).join(' ')}</p>
         ${missed.length ? `<h2>Bir daha bakalım</h2>${missed.map(w => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}</b><span>${trHtml(w.tr)}</span>${this.fixed.has(WordProgress.key(w)) ? '<small>Sonra doğru bildiniz</small>' : ''}</div>
             <button type="button" class="mq-round ta-speak" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
