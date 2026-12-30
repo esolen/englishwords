@@ -6950,7 +6950,7 @@ class StubbornReviewGame extends ReviewCenterGame {
 // ============================================================================
 // MODÜL: İNFİLAK (2D, .mq + .ta; kimliği, eski kayıtlar yüzünden 'time-attack' kaldı)
 //  * Elden ele bomba: her doğruda sıradakine geçer (siz → Defne → Kerem → Can → siz) ve ORADA KALIR; soru hemen gelir. Doğru cevap fitili SÖNDÜRMEZ.
-//  * Yanlışta ya da fitil bitince bomba kimdeyse onun elinde patlar, hak gider; 3 bombada tur biter. Son 4 saniyede bilinirse patlar ama hak gitmez.
+//  * Yanlışta ya da fitil bitince bomba kimdeyse onun elinde patlar ve ekipten bir hak gider; 3 bombada tur biter. Son 4 saniyede bilinirse kimsenin elinde değil, masada boşta patlar: hak gitmez.
 //  * Yanlışta süre durur, anlamların tamamı "Devam" denene kadar kalır; kelime aynı turda yeniden sorulur.
 //  * Yanlış kelime turda 1 kez "Zorlu Kelimeler"e yazılır; süresi yetmeyen kelime (6 sn'den az) yanlış SAYILMAZ.
 // ============================================================================
@@ -6958,9 +6958,9 @@ class StubbornReviewGame extends ReviewCenterGame {
 // Karanlık oda: üç arkadaş, masa, bomba. Alt katman (oda) → karanlık (.ta-gece, ışık alevi izler) → üst katman (bomba, eller, lamba).
 const BombRoom = {
   FRIENDS: [
-    { at: 'Defne’de', x: 58, y: 206, ten: '#c98a5e', sac: '#3a2a2a', giysi: ['#9a89cc', '#7665ab'] },
-    { at: 'Kerem’de', x: 180, y: 176, ten: '#e0a67c', sac: '#1f1f2b', giysi: ['#f0b45c', '#cd9038'] },
-    { at: 'Can’da', x: 302, y: 206, ten: '#e0a67c', sac: '#7a4a2e', giysi: ['#5fb0a2', '#41897d'] }
+    { ad: 'Defne', at: 'Defne’de', x: 58, y: 206, ten: '#c98a5e', sac: '#3a2a2a', giysi: ['#9a89cc', '#7665ab'] },
+    { ad: 'Kerem', at: 'Kerem’de', x: 180, y: 176, ten: '#e0a67c', sac: '#1f1f2b', giysi: ['#f0b45c', '#cd9038'] },
+    { ad: 'Can', at: 'Can’da', x: 302, y: 206, ten: '#e0a67c', sac: '#7a4a2e', giysi: ['#5fb0a2', '#41897d'] }
   ],
   BX: 180, BY: 352, R: 72,          // sizdeki bombanın yeri ve boyu
   FUSE: 'M0-80C0-108 36-117 58-96S96-76 116-98 136-122 146-94',
@@ -6993,6 +6993,9 @@ const BombRoom = {
       <g class="el"><path d="M-52 88Q-78 44-42 4M52 88Q78 44 42 4" stroke="${Kd}" stroke-width="19" stroke-linecap="round" fill="none"/><ellipse cx="-37" cy="0" rx="11" ry="14" fill="${T}"/><ellipse cx="37" cy="0" rx="11" ry="14" fill="${T}"/></g></g></g>`;
   },
 
+  // Adlar karanlığın önündedir: baş ucunda, kim olduğu hep okunsun
+  names() { return `<g class="adlar">${this.FRIENDS.map((f, i) => `<text x="${f.x}" y="${f.y - 58}" data-i="${i}">${f.ad}</text>`).join('')}</g>`; },
+
   people() { return [0, 1, 2].map(i => this.person(i)).join(''); },
 
   room() {
@@ -7005,7 +7008,7 @@ const BombRoom = {
 
   bomb() {
     const r = this.R, crack = [['#ee7a4c', 7], ['#ffd98a', 2.8]].map(([c, w]) => `<path d="M-69-9l14 9 2-17 14 4M-40 58l6-17 14 3 4-16M68 19l-16 7-1 16-16 1M14-68l4 16 15 1 3 14M7 70l4-14 12-1 4-13" stroke="${c}" stroke-width="${w}"/>`).join('');
-    return `<g class="lamba"><path d="M180-600V72" stroke="#0d1b30" stroke-width="4"/><path d="M134 98Q140 68 180 68T226 98z" fill="#41897d"/><ellipse cx="180" cy="98" rx="46" ry="6" fill="#ffe9b5"/></g>
+    return `${this.names()}<g class="lamba"><path d="M180-600V72" stroke="#0d1b30" stroke-width="4"/><path d="M134 98Q140 68 180 68T226 98z" fill="#41897d"/><ellipse cx="180" cy="98" rx="46" ry="6" fill="#ffe9b5"/></g>
       <g class="kol"><g class="sol"><path d="M30 520Q30 430 58 386" stroke="#2f5f8c" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="62" cy="372" r="20" fill="#f2c7a2"/></g><g class="sag"><path d="M330 520Q330 430 302 386" stroke="#2f5f8c" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="298" cy="372" r="20" fill="#f2c7a2"/></g></g>
       <g class="bomba"><ellipse cx="0" cy="${r + 8}" rx="${r * .8}" ry="9" fill="#0c1a2b" opacity=".35"/>
         <path d="${this.FUSE}" stroke="#0c1a2b" stroke-opacity=".5" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="1 11"/>
@@ -7042,13 +7045,14 @@ const BombRoom = {
   get el() { return document.getElementById('ta-oda'); },
 
   // Sahne, ekrandaki yer tutucunun (.mq-up) tam arkasına oturur. alt: görünen en alt birim, en: en az bu kadar birim yükseklik görünsün
-  fit(box, alt = 466, en = 400) {
+  fit(box, alt = 466, en = 420) {
     const el = this.el;
     if (!el || !box) return;
     const p = el.parentNode.getBoundingClientRect(), r = box.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
     Object.assign(el.style, { left: `${r.left - p.left}px`, top: `${r.top - p.top}px`, width: `${w}px`, height: `${h}px` });
     const vh = Math.max(en, 360 * h / w), vw = vh * w / h, y = alt - vh;
     this.k = h / vh; this.y0 = y; this.x0 = 180 - vw / 2;
+    el.style.setProperty('--ad', `${Math.max(14, 13 / this.k)}px`);   // küçük ekranda ad 13 px'ten küçülmesin
     el.querySelectorAll('.ta-a, .ta-b').forEach(s => s.setAttribute('viewBox', `${this.x0} ${y} ${vw} ${vh}`));
     const ph = Math.max(300, 360 * h / w), pw = ph * w / h;
     this.pk = h / ph;
@@ -7083,25 +7087,22 @@ const BombRoom = {
   // Arkadaşın önündeki yer: yandakiler biraz dışta, kelime etiketi bombayı örtmesin
   seat(i) { const f = this.FRIENDS[i]; return [f.x + (i - 1) * 5, f.y + 92]; },
 
-  // Bomba kimde: null = sizde. blast: onun elinde patladı (yüzünde is kalır)
+  // Bomba kimde: null = sizde. blast: masanın ortasında, boşta patladı
   give(i, blast = false) {
     const el = this.el;
-    this.holder = i;
+    this.holder = blast ? null : i;
     if (!el) return;
-    const f = this.FRIENDS[i];
-    el.classList.toggle('gitti', !!f);
-    el.classList.toggle('patladi', !!f && blast);
+    const f = this.FRIENDS[this.holder];
+    el.classList.toggle('gitti', !!f || blast);
+    el.classList.toggle('patladi', blast);
     el.classList.toggle('ters', i === 2);   // sağdaki arkadaşta fitil ekrandan taşmasın
     if (f) { const [x, y] = this.seat(i); el.style.setProperty('--bx', `${x}px`); el.style.setProperty('--by', `${y}px`); el.style.setProperty('--ten', f.ten); }
-    el.querySelectorAll('.kisi').forEach(k => {
-      const mine = Number(k.dataset.i) === i;
-      k.classList.toggle('sira', !!f && mine);
-      if (blast && mine) k.classList.add('isli');
-    });
+    else if (blast) { el.style.setProperty('--bx', `${this.BX}px`); el.style.setProperty('--by', '334px'); }
+    el.querySelectorAll('.kisi, .adlar text').forEach(k => k.classList.toggle('sira', !!f && Number(k.dataset.i) === i));
     this.fuse(this.ratio == null ? 1 : this.ratio);
   },
 
-  reset() { this.holder = null; this.ratio = 1; const el = this.el; if (el) { el.className = 'ta-oda'; el.dataset.p = '1'; el.querySelectorAll('.kisi').forEach(k => k.classList.remove('sira', 'isli')); } }
+  reset() { this.holder = null; this.ratio = 1; const el = this.el; if (el) { el.className = 'ta-oda'; el.dataset.p = '1'; el.querySelectorAll('.sira').forEach(k => k.classList.remove('sira')); } }
 };
 
 class TimeAttackGame extends MqScreen {
@@ -7112,10 +7113,10 @@ class TimeAttackGame extends MqScreen {
   static LIVES = 3;
   static FUSES = [[12, 'Kısa', '12 saniye'], [20, 'Orta', '20 saniye'], [30, 'Uzun', '30 saniye'], [0, 'Sürpriz', 'Belli değil']];
   static SURPRISE = [12, 28];
-  static PASS = 4000;     // bu kadar ya da daha az kalmışken bilinirse bomba arkadaşta patlar
+  static PASS = 4000;     // bu kadar ya da daha az kalmışken bilinirse bomba boşta patlar
   static FAIR = 6000;     // kelime geldiğinde fitil bundan azsa süre dolması yanlış sayılmaz
   static SHOW = 5;        // sürpriz fitilde sayı son bu kadar saniyede görünür
-  static FASTER = .92;    // arkadaşta her patlamada yeni fitil biraz kısalır
+  static FASTER = .92;    // son anda bilinen her bombada yeni fitil biraz kısalır
   static MIN_FUSE = 8;
   static LIMIT = 60;      // tur en çok bu kadar doğruda biter
   static GO = 420;        // bomba arkadaşta görünme süresi (fitil bu arada bekler)
@@ -7175,7 +7176,7 @@ class TimeAttackGame extends MqScreen {
       <div class="mq-up ta-kisa"><div class="mq-top">${this.exitHtml()}</div></div>
       <div class="mq-page">
         <h1 class="ta-ad">${TimeAttackGame.NAME}</h1>
-        <p class="mq-note">Bomba sırayla elden ele dolaşır. Kelimeyi bilin, sıradakine geçsin. Bilemezseniz kimdeyse onun elinde patlar. Üç bombada tur biter.</p>
+        <p class="mq-note">Bomba sırayla elden ele dolaşır, cevabı hep siz verirsiniz. Bilemezseniz kimdeyse onun elinde patlar. Ekipçe üç hakkınız var.</p>
         <h2>Fitil ne kadar uzun olsun?</h2>
         <div class="mq-modes ta-fuses">${TimeAttackGame.FUSES.map(([n, ad, not]) => `<button type="button" class="ta-dur ${n === this.fuse ? 'on' : ''}" aria-pressed="${n === this.fuse}" data-duration="${n}">${ad}<span>${not}</span></button>`).join('')}</div>
         ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
@@ -7201,7 +7202,7 @@ class TimeAttackGame extends MqScreen {
     this.fuse = fuse;
     this.correctCount = 0;        // kaç kez elden ele: oyunun skoru budur
     this.wrongCount = 0;
-    this.blasts = 0;              // arkadaşların elinde patlayanlar
+    this.blasts = 0;              // son anda bilinip boşta patlayanlar
     this.lives = TimeAttackGame.LIVES;
     this.missed = new Map();      // kelime anahtarı → kelime (turda yanlış yapılanlar)
     this.fixed = new Set();       // kaçırılıp aynı turda doğru bilinenler
@@ -7226,7 +7227,7 @@ class TimeAttackGame extends MqScreen {
   get score() { return this.correctCount; }
 
   // ------------------------------------------------------------------- Fitil
-  // Yeni bomba. Arkadaşta patladıkça fitil kısalır: iyi oynayan için de tur gerilir
+  // Yeni bomba. Son anda bilindikçe fitil kısalır: iyi oynayan için de tur gerilir
   _light() {
     const [a, b] = TimeAttackGame.SURPRISE, base = this.fuse || a + Math.random() * (b - a);
     this.duration = Math.max(TimeAttackGame.MIN_FUSE, base * TimeAttackGame.FASTER ** this.blasts);
@@ -7318,7 +7319,7 @@ class TimeAttackGame extends MqScreen {
   }
 
   _livesHtml() {
-    return `<span class="ta-lives" id="ta-lives" role="img" aria-label="Kalan bomba hakkı: ${this.lives}">${Array.from({ length: TimeAttackGame.LIVES }, (_, i) => this.mini(i < this.lives)).join('')}</span>`;
+    return `<span class="ta-lives" id="ta-lives" role="img" aria-label="Ekibin kalan hakkı: ${this.lives}">${Array.from({ length: TimeAttackGame.LIVES }, (_, i) => this.mini(i < this.lives)).join('')}</span>`;
   }
 
   mini(full) {
@@ -7370,7 +7371,7 @@ class TimeAttackGame extends MqScreen {
       tag.style.bottom = `${Math.max(10, (466 - BombRoom.BY) * k - tag.offsetHeight / 2)}px`;
       BombRoom.hands(w);
       // Sayaç, ortadaki arkadaşın başının üstünde kalır
-      up.style.setProperty('--bas', `${Math.max(30, (126 - BombRoom.y0) * k - 8)}px`);
+      up.style.setProperty('--bas', `${Math.max(30, (104 - BombRoom.y0) * k - 6)}px`);
     }
     if (hole) {
       const w = 176 * BombRoom.pk;
@@ -7402,19 +7403,17 @@ class TimeAttackGame extends MqScreen {
   _next(i) { return i == null ? 0 : i < 2 ? i + 1 : null; }
   _at(i) { return i == null ? 'Sizde' : BombRoom.FRIENDS[i].at; }
 
-  // Bomba sıradakine geçer ve orada kalır. Fitil bitmek üzereyse patlar: sıradaki sizseniz, size gelmeden Can'da
+  // Bomba sıradakine geçer ve orada kalır. Fitil bitmek üzereyse kimseye varmadan masada, boşta patlar; yeni bomba sıradakinde yanar
   _pass(blast) {
     this.pauseClock();
-    const to = this._next(this.holder), at = blast && to == null ? this.holder : to, note = document.getElementById('ta-kimde');
-    this.holder = at;
-    BombRoom.give(at, blast);
+    const to = this.holder = this._next(this.holder), note = document.getElementById('ta-kimde');
+    BombRoom.give(to, blast);
     if (blast) {
       this.blasts++;
       this.root.querySelector('.mq-up').classList.add('gitti');
-      if (note) note.textContent = `${this._at(at)} patladı`;
-      this.holder = this._next(at);        // yeni bomba sıradakinden başlar
+      if (note) note.textContent = 'Son anda! Boşta patladı.';
     }
-    this.say(`Doğru. Bomba ${this._at(at).replace('S', 's')}${blast ? ' patladı' : ''}`);
+    this.say(blast ? 'Doğru. Son anda, bomba boşta patladı' : `Doğru. Bomba ${this._at(to).replace('S', 's')}`);
     this._later(() => {
       if (this.phase !== 'play') return;
       if (this.correctCount >= TimeAttackGame.LIMIT) { this.finish(); return; }
@@ -7458,7 +7457,7 @@ class TimeAttackGame extends MqScreen {
   _explain(chosen) {
     if (!this.q || this.phase !== 'play') return;
     const { word, syn, short } = this.q, cw = chosen && chosen.word, last = this.lives <= 0;
-    const at = this._at(this.holder), note = `${at} patladı. ${last ? 'Üç bomba da bitti.' : `${this.lives} bomba kaldı.`}`;
+    const at = this._at(this.holder), note = `${at} patladı. ${last ? 'Üç hak da bitti.' : `Ekibin ${this.lives} hakkı kaldı.`}`;
     this.awaitingContinue = true;
     this.frame(1, `
       <div class="mq-up"><div class="mq-top">${this.exitHtml()}${this._livesHtml()}</div>

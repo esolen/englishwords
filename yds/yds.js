@@ -720,7 +720,7 @@ const YdsTab = {
     ['multiple-choice', 'Çoktan Seçmeli', 'Kelimenin anlamını dört şıktan seçin.', 4, 'Şıklar', 'Anlamı tanımaya alıştırır.', 'Dört anlamdan doğrusunu seçin'],
     ['fill-blanks', 'Boşluk Doldurma', 'Cümledeki boşluğa uyan kelimeyi bulun.', 4, 'Boşluk', 'Kelimeyi cümle içinde kullanmayı öğretir; sınavda da böyle sorulur.', 'Cümleye uyan kelimeyi bulun'],
     ['matching', 'Kelime Ağacı', 'Önce kelimeye, sonra anlamına dokunun. Her doğru eşleşme ağaca bir yaprak ekler.', 6, 'Ağaç', 'Çok kelimeyi kısa sürede tekrar ettirir.', 'Kelimeyi anlamıyla eşleştirin'],
-    ['time-attack', 'İnfilak', 'Bomba patlamadan kelimenin anlamını seçin. Bilirseniz bomba sıradakine geçer.', 4, 'İnfilak', 'Kelimeyi çabuk hatırlamaya alıştırır.', 'Bomba patlamadan anlamı seçin']],
+    ['time-attack', 'İnfilak', 'Bomba patlamadan kelimenin anlamını seçin. Bilirseniz bomba sıradakine geçer; cevabı hep siz verirsiniz.', 4, 'İnfilak', 'Kelimeyi çabuk hatırlamaya alıştırır.', 'Bomba patlamadan anlamı seçin']],
   TESTS: { Quiz: ['Öğrendiğiniz kelimelerden 10 karışık soru. Dinleme de var.', 'Nerede zorlandığınızı gösterir.', '10 karışık soru, dinleme de var'],
     Deneme: ['20 soruyu 20 dakikada çözün. Doğrular ve yanlışlar en sonda gösterilir.', 'Sınav düzenine ve süreye alıştırır.', '20 dakikada 20 soru çözün'],
     Paragraf: ['Kısa bir metin okuyup 4 soru cevaplayın. Bilmediğiniz kelimeye dokununca anlamı çıkar.', 'Kelimeleri okurken tanımanızı sağlar.', 'Metni okuyun, 4 soruyu cevaplayın'] },
