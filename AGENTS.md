@@ -84,6 +84,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Oyun açıkken geri tuşu `closeGame()` çağırır (uygulamadan çıkmaz). `launchGame` geçmişe tek kayıt koyar, `closeGame` geri alır; oyunlar bununla ilgilenmez,
   `history`'ye doğrudan DOKUNMAYIN. `history.back()` gecikmeli çalışır: `own` bayrağı "kapat + hemen yeni oyun aç" durumunda yeni oyunun kapanmasını önler.
+- `own` en çok 3 sn bekler: tarayıcı bizim geri adımımızı bazen hiç yapmaz, süresiz beklenince kullanıcının ilk geri basışı boşa gidiyordu.
 - Yarıda çıkışı sorması gereken oyun `onBack()` yazar: `true` = geri tuşunu kendim karşıladım (oyun açık kalır, `BackButton` geçmiş kaydını yeniler), `false` = çıkılsın. Şu an yalnızca Mini Deneme'dedir.
 - Test: `tests/oyunlar/geri-tusu.js`.
 
@@ -256,7 +257,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   **Yalnızca düzeyini karşılamada seçen yeni üyelere uygulanır (kullanıcı kararı: kendi çalışması değişmesin).** Eski hesapta `s:kolay` yoktur; düzey ya da ölçüm değişse de sıra oynamaz. İsteyen Ben → Seviyem'deki "Çok kolay kelimeler sorulmasın" anahtarıyla açar (kapalı gelir). Eski hesaba kendiliğinden UYGULAMAYIN.
 - "Bildiklerimi kısaca sor" (`YdsAskGame`, kelime kelime yoklama) KALDIRILDI: kullanıcı "bunu biliyor musun" diye sorulmasını istemiyor. Geri eklemeyin.
 - Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). On günde / on durakta bir **liman** (`YdsHarbourPage`): en zorlanılan 30 kelime + 20 soruluk deneme, isteğe bağlı; tur ya da deneme bitmeden uğranmış sayılmaz.
-- Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
+- Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Sarı **yalnızca** ana düğme ve seçili menüde. Dokunma alanı en az 44px; yazı `rem`.
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
 - **Geri tuşu:** Ana Menü dışındaki bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Ana Menü'ye döner. Oyundan geri, açıldığı bölüme döner.
@@ -696,7 +697,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Kullanıcı: "Şıklar'da sürekli 5 kelime var, kalan kelimeleri göremiyorum"; "oyun yalnızca kartına bakılanı sorar" kuralına DÖNMEYİN. Oyunda ilk kez tanışılan kelime bilinirse `o`, bilinmezse `l` olur. Sarı düğme (`play(id, true)`) parçayı tamamlar; `MIN_DAY` (10) kelimeden azsa günün öteki kelimeleri araya girer. Bu oyunda az önce sorulan kelime sıranın sonuna geçer (`scope.asked`). Öğrenilmemiş kelime, az önce sorulmuş olsa da öğrenilmişlerin önündedir (`ScopeTour.sorted`). Bakılmamış kelime kalmayınca günün çalışılmış kelimeleri sorulur.
   **Kartlar kutusu ayrıdır (`dayCards`):** hangi durumda olunursa olsun (parça, oyun bekleyen parça, hatırlama) ayar ekranı ÇIKMADAN günün BÜTÜN kartlarını açar: önce bakılmayanlar (parçanınkiler başta), sonra bakılanlar, en sonda bilinenler
   (kullanıcı iki kez bildirdi: "sürekli 5 kartta döndürüyor", "kartlar gözükmüyor"). Anlamına bakılan yeni kelime `l` olur ve öteki oyunlara da girer. Yön ve ses deste sonundaki "Ayarlar"dadır. Sınav haftasında yeni kelime göstermez.
-  **Kendi seçtiğim kelimeler** (Ben; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler ya da istenen günler, beş oyunla. Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
+  **Kendi seçtiğim kelimeler** (Ben; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler, Favorilerim (`favWords`; favori yoksa çıkmaz) ya da istenen günler, beş oyunla. Sözlük → Favoriler → "Favorileri çalış" aynı pencereyi açar (`playFavs`). Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
   **YDS'den açılan oyunda mod ve soru/kart sayısı SORULMAZ (kullanıcı isteği), yön kalır.** Çoksa `ScopeTour` (`app.js`) en çok 60'lık eşit turlara böler; sorulanlar `scope.asked`'de durur.
   Kullanıcı istemedi, yapmayın: Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
 - **Metin dosyası olmadan bölümler AÇILMAZ** (`loadTexts`): günün kelimeleri metinlere göre dizilir; dosyasız açılınca 60 günlük hesapta günün 55 kelimesinden 4'ü kalıyordu. Kopyası cihazdadır (IndexedDB `yds_v1`, `metin`; adresi `TEXTS`), kopya da ağ da yoksa beklenir. Yalnızca 404'te metinsiz açılır.

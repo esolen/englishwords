@@ -698,6 +698,7 @@ const YdsTab = {
   // Kendi seçtiğim kelimeler: bugün öğrenilenler, bütün öğrenilenler ("öğrenildi" sayısıyla aynı) ya da seçilen bölümler
   playWords(pool = this.pool) {
     if (pool === 'gunler') return this.daysWords(this.myDays());
+    if (pool === 'favori') return this.favWords();
     const today = this.today();
     return this.all.filter(w => {
       if (this.state(w) === 'l' || this.isFree(w)) return false;
@@ -706,6 +707,11 @@ const YdsTab = {
     });
   },
   pool: 'bugun',
+  // Yıldızlı kelimeler; sınav haftasında yeni kelime açılmaz
+  favWords() {
+    const by = new Map(Dictionary.fav().map(w => [WordProgress.key(w), w]));
+    return [...by].map(([k, w]) => this.byKey.get(k) || w).filter(w => !(this.finalWeek() && this.isFree(w)));
+  },
   // Seçilen bölümler kelimeleriyle durur: numaralar boy değişince kayar, ilk kelimenin yeri kaymaz
   myDays() { const d = Store.get('s:gunler'); return (Array.isArray(d) ? d : []).filter(no => no >= 1 && no <= this.lastDay); },
   daysWords(days, all = !!Store.get('s:gunhepsi')) { return [...new Set(days.flatMap(no => this.dayWords(no)))].filter(w => (all || !['k', 'b'].includes(this.state(w))) && !(this.finalWeek() && this.isFree(w))); },   // sınav haftasında yeni kelime açılmaz
@@ -724,17 +730,24 @@ const YdsTab = {
   TESTS: { Quiz: ['Öğrendiğiniz kelimelerden 10 karışık soru. Dinleme de var.', 'Nerede zorlandığınızı gösterir.', '10 karışık soru, dinleme de var'],
     Deneme: ['20 soruyu 20 dakikada çözün. Doğrular ve yanlışlar en sonda gösterilir.', 'Sınav düzenine ve süreye alıştırır.', '20 dakikada 20 soru çözün'],
     Paragraf: ['Kısa bir metin okuyup 4 soru cevaplayın. Bilmediğiniz kelimeye dokununca anlamı çıkar.', 'Kelimeleri okurken tanımanızı sağlar.', 'Metni okuyun, 4 soruyu cevaplayın'] },
+  // Sözlük → Favoriler → "Favorileri çalış": aynı pencere, Favorilerim seçili açılır
+  playFavs() {
+    if (!this.ready) return showToast('Kelimeler hazırlanıyor, biraz sonra yeniden deneyin.', 'info');
+    this.pool = 'favori';
+    this.sheet('play');
+  },
   // Kelime seçerek oynama (Ben → Kendi seçtiğim kelimeler)
   gamesHtml() {
     this.build();
-    const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length };
+    const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length, favori: this.playWords('favori').length };
     // Bugün henüz kelime öğrenilmediyse önceki günlerin kelimeleri gelir
-    if (this.pool === 'gunler' && !n.gunler) this.pool = 'bugun';
+    if (['gunler', 'favori'].includes(this.pool) && !n[this.pool]) this.pool = 'bugun';
     const pool = this.pool === 'bugun' && n.bugun < 4 && n.hepsi > n.bugun ? 'hepsi' : this.pool, count = n[pool];
     const off = this.GAMES.filter(g => count < g[3]), tab = (id, name) => `<button type="button" data-yds="pool" data-pool="${id}" aria-pressed="${pool === id}" ${n[id] ? '' : 'disabled'}>${name}<b>${num(n[id])}</b></button>`;
     const hard = this.all.filter(w => WordProgress.isStubborn(WordProgress.get(w))).length, twins = TwinPairs.ready(WordStore.getWords());
     return `<section class="yds-play">
       ${n.hepsi ? `<div class="yds-pool" role="group" aria-label="Hangi kelimelerle?">${tab('bugun', 'Bugün öğrendiklerim')}${tab('hepsi', 'Bütün öğrendiklerim')}</div>` : ''}
+      ${n.favori ? `<div class="yds-pool"><button type="button" class="yds-gun fav" data-yds="pool" data-pool="favori" aria-pressed="${pool === 'favori'}"><span>Favorilerim</span><b>${num(n.favori)}</b></button></div>` : ''}
       <div class="yds-pool"><button type="button" class="yds-gun" data-yds="choose" aria-pressed="${pool === 'gunler'}"><span>${n.gunler ? `Seçtiklerim: ${this.daysText(days)}. ${this.W.ad}<b>${num(n.gunler)}</b>` : `İstediğim ${this.mode === 'gun' ? 'günleri' : 'durakları'} seç`}</span>${CHEV}</button></div>
       <div class="raf bes">${this.GAMES.map(([id, name, , min, ad]) => `<button type="button" data-yds="play" data-game="${id}" data-pool="${pool}" aria-label="${name}" ${count < min ? 'disabled' : ''}>${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
       ${off.length ? `<p class="hs-sub">${!count ? `İlk kelimelerinizi öğrenince ya da ${this.W.ad} seçince açılır.` : `${off.map(g => g[4]).join(', ')} için en az ${off[0][3]} kelime gerekiyor.`}</p>` : ''}
@@ -1063,7 +1076,7 @@ const YdsTab = {
     else if (act === 'play-mine') this.sheet('play');
     else if (act === 'stubborn') this.leave(() => { this.page('yds-inatci'); });
     else if (act === 'twins') this.leave(() => launchGame('twin-bridge'));
-    else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => this.open(game, this.playWords(pool), {}, pool === 'gunler')); }
+    else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => this.open(game, this.playWords(pool), {}, ['gunler', 'favori'].includes(pool))); }
     else if (act === 'choose') { this.picked = new Set(this.myDays()); this.sheet('pick'); }
     else if (act === 'pool') { this.pool = b.dataset.pool; this.sheet('play'); $('yds-sheet').querySelector(`[data-pool="${this.pool}"]`)?.focus({ preventScroll: true }); }
     else if (act === 'pick') { if (!this.picked.delete(day)) this.picked.add(day); this.drawPick(); }

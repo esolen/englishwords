@@ -1222,6 +1222,7 @@ const HomeScreen = {
     const on = (id, fn, type = 'click') => { const e = this.el(id); if (e) e.addEventListener(type, fn); };
     on('level-test-btn', () => YdsTab.page('yds-giris', { step: 'duzey' }));
     on('nav-difficult-btn', () => launchGame('difficult-words'));
+    on('nav-fav-btn', () => YdsTab.playFavs());
     Dictionary.init();
     if (window.lucide) window.lucide.createIcons();
     const st = history.state;
@@ -1567,6 +1568,7 @@ const Dictionary = {
     hint.innerHTML = note ? escapeHtml(note) + (all ? '<button type="button">Bütün kelimelerde ara</button>' : '') : '';
     hint.classList.toggle('soz', view === 'bos');
     this.el('nav-difficult-btn').hidden = !(HomeScreen.list === 'zorlu' && browse && words.length);
+    this.el('nav-fav-btn').hidden = !(HomeScreen.list === 'secilen' && browse && words.length);
     this.el('sz').classList.toggle('arama', !browse);
     this.el('sz-clear').hidden = !(this.searching || q);
     this.el('sz-say').textContent = view === 'ara' ? `${HomeScreen.num(words.length)} sonuç` : view === 'bos' || view === 'yakin' ? note : '';
@@ -2192,7 +2194,10 @@ document.addEventListener('close', (e) => {
 }, true);
 
 const BackButton = {
-  own: false,          // bekleyen popstate bizim history.back() çağrımızdan mı?
+  at: 0,               // bizim history.back() çağrımızın anı; popstate gelince sıfırlanır
+  // Bekleyen popstate bizimki mi? Tarayıcı geri adımı bazen hiç yapmaz: süresiz beklenirse kullanıcının ilk geri basışı boşa giderdi
+  get own() { return this.at > 0 && performance.now() - this.at < 3000; },
+  set own(on) { this.at = on ? performance.now() : 0; },
   armed() { return !!(history.state && history.state.oyun); },
   opened() { if (!this.armed()) history.pushState({ oyun: true }, ''); },
   sheetOpened() { const st = history.state || {}; if (!st.pencere) history.pushState({ ...st, pencere: true }, ''); },

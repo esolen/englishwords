@@ -41,6 +41,9 @@ async function setup(b,opts){const ctx=await b.newContext(opts); const page=awai
   ok(await p.evaluate(k=>WordProgress.map.has?WordProgress.map.get(k).seen>0:WordProgress.map[k].seen>0,k),'geri tuşuyla çıkınca verilen cevap durur');
   await p.reload(); await p.waitForTimeout(800); await p.evaluate(()=>launchGame('flashcards')); await p.waitForTimeout(200); await geri(); s=await st();
   ok(!s.oyun&&s.ana,'sayfa yenilendikten sonra da çalışır',s);
+  // tarayıcı uygulamanın geri adımını yapmazsa (yoğunken görüldü) kullanıcının ilk geri basışı yine çalışır
+  await p.evaluate(()=>{launchGame('flashcards'); history.back=()=>{}; closeGame(); delete history.back;}); await p.waitForTimeout(3100); await p.evaluate(()=>launchGame('flashcards')); await p.waitForTimeout(200); await geri(); s=await st();
+  ok(!s.oyun&&s.ana,'kaybolan geri adımından sonra ilk basış boşa gitmez',s);
   ok(!errs.length,'sayfa hatası yok',errs);
   await b.close(); console.log(fails?`${fails} HATA`:'TÜM TESTLER GEÇTİ'); process.exit(fails?1:0);
 })();
