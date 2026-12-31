@@ -450,7 +450,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kelime seçimi: oyunlar `WordProgress.order(pool, {gameType, limit, size})` kullanır (önce zamanı gelenler ≈%60,
   sonra yeniler ≈%40, en son yakın zamanda görülenler). Ayrıntı: "Günlük yeni kelime hedefi".
 - Kalıcılık: tablo `word_progress (user_id, word_key)`; `GET /api/words` → `progress`, `POST /api/words`
-  `{action:'progress', items}` (en fazla 300). İstemci son kayıttan 2,5 sn sonra / sekme gizlenince / çıkışta `flush()` eder.
+  `{action:'progress', items}` (en fazla 300). İstemci ilk bekleyen kayıttan 2,5 sn sonra (yeni cevap sayacı baştan başlatmaz) / sekme gizlenince / çıkışta `flush()` eder.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
 - **Kayıp koruması:** her cevap önce `progress_pending_v1_<uid>`'e yazılır, sunucu onaylayınca silinir; açılışta `load()` bekleyenleri geri alır.
   Yıldız/zorlu işaretleri `ListSync` kuyruğundan (`list_pending_v1_<uid>`, kelime başına son işlem) gider; bu uçlara doğrudan `apiFetch` YAZMAYIN.

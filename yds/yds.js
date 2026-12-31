@@ -44,7 +44,7 @@ const between = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 const topOf = (item, v) => (!/^s:(quiz|den|par|kilit):/.test(item) || typeof v !== 'number' ? -1 : item.startsWith('s:kilit:') && v === 1 ? 100 : v);
 
 const Store = {
-  uid: null, items: {}, dirty: {}, since: 0, pulled: false, timer: null, busy: false, pullAt: 0,
+  uid: null, items: {}, dirty: {}, since: 0, pulled: false, timer: null, sendAt: 0, busy: false, pullAt: 0,
   get key() { return 'yds_v1_' + this.uid; },
   open(uid) {
     this.uid = uid;
@@ -70,11 +70,13 @@ const Store = {
     if (from) this.items[item].weak = 1;   // eski kayıt varken tarih küçük kalmaz: zayıflık tarihten anlaşılmaz
     this.dirty[item] = 1;
     this.write();
+    if (this.sendAt > Date.now() - 1000 && this.sendAt <= Date.now() + 2500) return;   // kurulmuş gönderim ertelenmez (art arda karar)
     clearTimeout(this.timer);
+    this.sendAt = Date.now() + 2500;
     this.timer = setTimeout(() => this.push(), 2500);
   },
   async push(keepalive = false) {
-    clearTimeout(this.timer);
+    clearTimeout(this.timer); this.sendAt = 0;
     const uid = this.uid, hold = this.fresh !== YdsTab.today() && this.weakWeek(), names = Object.keys(this.dirty).filter(n => !hold || n !== 's:sonhafta').slice(0, keepalive ? 150 : 400);
     if (!uid || !names.length || (this.busy && !keepalive) || !AuthStore.user || AuthStore.user.id !== uid) return;
     const sent = names.map(n => [n, this.items[n].v, this.items[n].at]);
@@ -91,7 +93,7 @@ const Store = {
     this.write();
     if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 300);
   },
-  again() { clearTimeout(this.timer); if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 30000); },
+  again() { clearTimeout(this.timer); this.sendAt = 0; if (Object.keys(this.dirty).length) this.timer = setTimeout(() => this.push(), 30000); },
   async pull() {
     const uid = this.uid;
     if (!uid) return null;

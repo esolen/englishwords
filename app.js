@@ -483,7 +483,7 @@ const WordProgress = {
   busy: false,
   loadedAt: 0,
   REFRESH_MS: 10 * 60000,
-  flushTimer: null,
+  flushTimer: null, flushAt: 0,
 
   key(word) {
     return String((word && (word.en != null ? word.en : word.english)) || '').trim().toLowerCase();
@@ -561,7 +561,7 @@ const WordProgress = {
     this.sending.clear();
     this.busy = false;
     this.loadedAt = 0;
-    clearTimeout(this.flushTimer);
+    clearTimeout(this.flushTimer); this.flushAt = 0;
     LevelFocus.reset();
   },
 
@@ -750,8 +750,12 @@ const WordProgress = {
     return mixed;
   },
 
+  // Daha erken kurulmuş gönderim ertelenmez: art arda hızlı cevapta sayaç hep baştan başlayıp hiçbir şey gitmiyordu
   scheduleFlush(delay = 2500) {
+    const at = Date.now() + delay;
+    if (this.flushAt && this.flushAt <= at && this.flushAt > Date.now() - 1000) return;
     clearTimeout(this.flushTimer);
+    this.flushAt = at;
     this.flushTimer = setTimeout(() => this.flush(), delay);
   },
 
@@ -763,7 +767,7 @@ const WordProgress = {
   _stash(uid, change) { return LocalQueue.edit('progress_pending_v1_' + uid, change); },
 
   async flush(keepalive = false) {
-    clearTimeout(this.flushTimer);
+    clearTimeout(this.flushTimer); this.flushAt = 0;
     const uid = this._uid();
     const days = uid ? StudyDays.pending(uid) : [];
     if (!uid || (this.dirty.size === 0 && !days.length) || (this.busy && !keepalive)) return;
