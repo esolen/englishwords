@@ -218,6 +218,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Sınav:** bitene kadar doğru/yanlış, aşama, ipucu, çeviri, dinle, skor gösterilmez; DOM'da `data-correct` benzeri işaret OLMAZ.
   Seçim değiştirilebilir (aynı şık boşaltır), kendiliğinden ilerlemez. Soru haritası, "Sonra bak", ekran içi bitirme onayı. 1-4 / A-D, ←/→, M.
 - Süre `Date.now()` + `endTime`; **sekme arkadayken de akar**, dolunca kendiliğinden biter.
+- Süresi geçtikten sonra biten (arkada açık kalmış) denemenin cevapları sürenin bittiği anla yazılır (`at`): öteki cihazdaki sonraki çalışmayı geri almaz.
 - Kayıt yalnızca `_commit()` ile, bir kez: bitiş, yarıda çıkış (`destroy`; `handleLogout` da önce oyunu kapatır), `pagehide` (`persisted` değilse). Doğru `recordSuccess`, yanlış
   `recordMistake` (ikisi de `context`), boş kayıtsız; `Confused.add` yok. Denemeyi başlatan uid oturumda değilse HİÇBİR ŞEY yazılmaz.
   Skor (`recordStatToBackend`, doğru başına 15) yalnızca bitişte.

@@ -117,6 +117,16 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await G(()=>{closeGame(); STATS.length=0;}); await exam();
   r=await G(()=>{const g=currentGameInstance; Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'hidden'}); document.dispatchEvent(new Event('visibilitychange')); const e=g.endTime; OFF+=5*60000; const left=g.endTime-Date.now(); clearInterval(g.ticker); Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>'visible'}); document.dispatchEvent(new Event('visibilitychange')); const a=[e===g.endTime,left<=15*60000,g.phase,document.getElementById('me-timer').textContent]; OFF+=16*60000; document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; return [...a,g.phase];});
   ok(r[0]&&r[1]&&r[2]==='exam'&&/1[45]:\d\d/.test(r[3])&&r[4]==='done','arkadayken süre akar; dönünce süre geçmişse hemen biter',r);
+  // Yarım kalan deneme dün bitmeliydi, öteki cihaz aynı kelimeyi bir saat önce çalıştı: dünkü yanlış onu geri almaz
+  await G(()=>{closeGame(); LOG.length=0; STATS.length=0;}); await exam();
+  r=await G(async()=>{const g=currentGameInstance, D=864e5, ileri=OFF; clearInterval(g.ticker); OFF=0; const simdi=Date.now();   // gerçek saat: sunucu gelecekteki anı kabul etmez
+    await WordProgress.flush();
+    const kayitli=(await (await apiFetch('/api/words?progress=1')).json()).progress, q=g.questions.find(x=>!kayitli[WordProgress.key(x.word)]), k=WordProgress.key(q.word), yaz=rec=>apiFetch('/api/words',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'progress',items:[rec]})}).then(x=>x.json()), oku=async()=>(await (await apiFetch('/api/words?progress=1')).json()).progress[k];
+    const temel={stage:2,interval:3,due:simdi-D,streak:1,lapses:0,correct:2,wrong:0,seen:simdi-3*D,advDay:WordProgress.today(simdi-3*D)}; WordProgress.map.set(k,{...temel});
+    await yaz({word:k,base:null,...temel,stage:3,interval:7,due:simdi+7*D,streak:2,correct:3,seen:simdi-36e5,advDay:WordProgress.today(simdi-36e5)}); const once=await oku();
+    q.choice=q.options.findIndex(o=>o!==q.answer); g.startTime=Date.now()-D-20*60000; g.endTime=Date.now()-D; const dun=g.endTime; document.dispatchEvent(new Event('visibilitychange')); const cihaz=WordProgress.get(q.word).seen; for(let i=0;i<40&&(i<2||WordProgress.dirty.size||WordProgress.sending.size);i++){ await WordProgress.flush(); await new Promise(z=>setTimeout(z,100)); } const son=await oku(); OFF=ileri;
+    return {bitti:g.phase,once:once&&once.stage,son:son&&[son.stage,son.interval,son.streak],vade:son&&once&&son.due===once.due,an:cihaz===dun};});
+  ok(r.bitti==='done'&&r.once===3&&String(r.son)==='3,7,2'&&r.vade&&r.an,'yarım kalan denemenin eski yanlışı öteki cihazdaki sonraki çalışmayı geri almaz',r);
   await G(()=>{closeGame(); LOG.length=0; STATS.length=0;}); await exam();
   r=await G(()=>{const g=currentGameInstance; clearInterval(g.ticker); OFF+=21*60000; document.querySelector('#me-options button').click(); return [g.phase,g.questions.filter(q=>q.choice!==null).length,LOG.length];});
   ok(JSON.stringify(r)==='["done",0,0]','süre geçtikten sonraki dokunuş işlenmez',r);

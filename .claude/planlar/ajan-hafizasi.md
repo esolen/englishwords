@@ -32,6 +32,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - **Paragraf ve Deneme metin sorularının yanlış şıkları** (karar: önce 5 günün 20 sorusu denenip yan yana gösterilecek, hepsi birden değişmez) (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca ana fikir ve ayrıntının yanlış şıkları (452 soru) yeniden yazılsın; iki taktik de, "en kısa şık" da %35'i geçmesin. Tur 34 denemesi: 20 soru yazıldı (en uzun şık %59 → %21, en çok ortak sözcük %54 → %18 civarı), ama metni okumayan güçlü okur yeni şıklarda da 19/20 buluyor: biçim ipucu kalktı, anlam ipucu kalkmadı. Ana ajan kararı: 452 soru topluca YAZILMAZ; kural yalnızca yeni metinlerde.
 - Sınav başvurusu açıkken Ana Menü'de tek satır (bugün yalnızca sınav seçme sayfasında yazıyor).
 - **Açık, yinelenemedi:** 320 px'te Hatırlama'da bir kez 22 px kayma görüldü; 3.300 soruda ve 9 temiz karşılaştırmada çıkmadı. Bulan görüntü ve soruyla yazsın.
+- **Tur 36:** elendi: Deneme sonucunda "Kaçırdıklarımı çalış" (sarı "Cevapları incele" zaten o düğmenin durduğu sayfaya götürüyor; önce cevabını görmek daha öğretici). Quiz sonucu anlaşılıyor.
 - **Tur 35:** 360x640'ta Ağaç sonunda "En çok karıştırdıklarınız" listesi düğmelerin arkasında başlıyor, kaydırmayan anlam görmüyor (taslağı görüntüyle gösterilecek). Elendi: Şıklar'da tekrar sayacı, "20 öğrenildi" yazısı, Ağaç ile Şıklar'ın düğme farkı (bilinen kurallar).
 - **Tur 33 (elle, 1-2. gün):** parça bitince dört ara dokunuş (Şıklarla tamamla, yalnızca "Yön" soran boş ekran, albümde "Bitir", Ana Menü'de devam). Öneri: Yön bir kez seçilsin, sonra hatırlansın; albümün sarı düğmesi sıradaki parçayı açsın. Son 5 kelimelik parça öncekine katılsın (bugün 10'a tamamlanıp bilinenler yeniden soruluyor). Hatırlamada toplam baştan yazmıyor (30, 30, 5). Plan, günlük sayının ne kadar iş olduğunu söylemiyor. Yapılmaz: çevrilmeyen kartın sayılması, hatırlama bitmeden yeni kelime. Tur 34 itirazı: "Yön" ekranı yalnızca parçada ve seçim kayıtlıyken atlansın (`start()` da kaydetmeli); küçük kuyruk kuralı tek yerde `partSize`'da olsun; albümde sıradaki parça düğmesi yalnızca 4 dokunuş kazandırıyor ve kaçan kelimeyi ezebiliyor: önerilmez.
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
@@ -55,6 +56,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.27): arkada yarım kalan süreli Deneme öne gelince eski cevapları şimdiki anla yazıp öteki cihazın ilerlemesini geri alıyordu (`_commit`, `at`). Öne gelişte yazmayı topluca bekletmek GEREKMEZ (36. turda ölçüldü).
 - Dalda (v4.3.26): arka planda eski kalmış ikinci cihaz son haftada hesaba yeni kelime açamaz (`Store.weakWeek`; karar hesabın kaydı alınmadan gönderilmez).
 - Canlıda (v4.3.25): sarı düğmenin Şıklar'ında yön bir kez sorulur, sonra hatırlanır; sona 10'dan az kalan kelime son parçaya katılır (65 = 20+20+25).
 - Tur 34: v4.3.7'ye göre 440 cevapta ilerleme, gün ve Atölye kayıtları aynı; iki cihaz ve internetsiz çalışma gerçekten denendi, doğru.
@@ -88,6 +90,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 33 | ogrenci | ilk iki günde nerede oyalanılıyor | 0 | 3 | 2 |
 | 34 | denetci | kayıtlar, iki cihaz, internetsiz, son hafta | 1 | 0 | 0 |
 | 35 | ogrenci | yarısını yanlış yapanın günü | 0 | 1 | 3 |
+| 36 | denetci | eski kalmış cihaz öne gelince ne yazıyor | 1 | 0 | 1 |
+| 36 | ogrenci | kötü geçen Quiz ve Deneme'den sonra ne yapacağım | 0 | 0 | 3 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.

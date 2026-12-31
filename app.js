@@ -96,13 +96,13 @@ const WordStore = {
   // İlk tanışma: hiç görülmemiş kelimeyi bilememek hata sayılmaz. İlerlemesi yazılır (az sonra yine sorulur) ama Zorlu listesine
   // girmez; ikinci karşılaşmadaki yanlış girer. Önce öğretip sonra soran yerler (ders, İkizler) { taught: true } gönderir.
   firstMiss: '',
-  recordMistake(wordId, gameType = 'general', skill = '', { taught = false } = {}) {
+  recordMistake(wordId, gameType = 'general', skill = '', { taught = false, at } = {}) {   // at: cevap anı, şimdi değilse
     this.firstMiss = '';
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
     if (word) {
       const p = WordProgress.get(word), first = !taught && !(p && p.seen) && !(word.wrongCount > 0);
-      WordProgress.record(word, false, gameType, skill);
+      WordProgress.record(word, false, gameType, skill, at);
       if (first) { this.firstMiss = WordProgress.key(word); return; }
       word.wrongCount = (word.wrongCount || 0) + 1;
       this.notifyUpdate();
@@ -116,12 +116,12 @@ const WordStore = {
   // Zorlu listeden çıkış artık TEK şanslı doğruyla olmaz: şans payı yüksek oyunlar
   // (Doğru/Yanlış) ve Telaffuz zorlu kelimeyi çıkarmaz; diğer oyunlarda üst üste
   // 2 doğru cevap (WordProgress.streak) gerekir. "Bunu Öğrendim" butonu her zaman çıkarır.
-  recordSuccess(wordId, gameType = 'general', skill = '') {
+  recordSuccess(wordId, gameType = 'general', skill = '', { at } = {}) {
     const words = this.getDistractorPool();
     const word = words.find(w => String(w.id) === String(wordId) || w.en.toLowerCase() === String(wordId).toLowerCase());
     if (!word) return;
     if (this.scope && this.scope.skillOf) skill = this.scope.skillOf(word, skill);
-    WordProgress.record(word, true, gameType, skill);
+    WordProgress.record(word, true, gameType, skill, at);
     if (word.wrongCount > 0) {
       const s = WordProgress.skillFor(gameType, skill);
       const p = WordProgress.get(word);
@@ -5755,12 +5755,14 @@ class MiniExamGame extends MqScreen {
     if (!this._owner()) return;
     // Ekran sayaçları ve kelime tablosu her cevapta değil, sonda bir kez yenilenir
     const notify = WordStore.notifyUpdate;
+    // Yarım kalıp sonradan biten deneme: cevaplar sürenin bittiği anın cevabıdır, öteki cihazdaki sonraki çalışmayı geri almaz
+    const when = this.timed && this.endTime < Date.now() ? { at: this.endTime } : {};
     WordStore.notifyUpdate = () => {};
     try {
       this.questions.forEach(q => {
         if (q.choice === null) return;
-        if (this._right(q)) WordStore.recordSuccess(q.word.id, 'fill-blanks', 'context');
-        else WordStore.recordMistake(q.word.id, 'fill-blanks', 'context');
+        if (this._right(q)) WordStore.recordSuccess(q.word.id, 'fill-blanks', 'context', when);
+        else WordStore.recordMistake(q.word.id, 'fill-blanks', 'context', when);
       });
     } finally {
       WordStore.notifyUpdate = notify;
