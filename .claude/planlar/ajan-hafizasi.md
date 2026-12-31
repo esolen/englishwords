@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 31 Aralık 2026 (canlıda v4.3.22, dalda v4.3.23).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 31 Aralık 2026 (canlıda v4.3.23).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -29,7 +29,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
 - Tur 23: cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
-- **Paragraf ve Deneme metin sorularının yanlış şıkları** (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca ana fikir ve ayrıntının yanlış şıkları (452 soru) yeniden yazılsın; iki taktik de, "en kısa şık" da %35'i geçmesin.
+- **Paragraf ve Deneme metin sorularının yanlış şıkları** (karar: önce 5 günün 20 sorusu denenip yan yana gösterilecek, hepsi birden değişmez) (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca ana fikir ve ayrıntının yanlış şıkları (452 soru) yeniden yazılsın; iki taktik de, "en kısa şık" da %35'i geçmesin.
 - Sınav başvurusu açıkken Ana Menü'de tek satır (bugün yalnızca sınav seçme sayfasında yazıyor).
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
@@ -43,7 +43,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - İlk 30'luk hatırlamadan sonra yeni kelimeye geçmek (tur 24, benzetim, 88 gün, üç unutma modeli): kalan tekrar yapılmazsa bekleyen her gün ~60 artıp 4.000'i geçer; akılda kalan çoğu durumda belirgin az (iki modelde yarıdan az). Yalnızca kalanı gerçekten yapıp süresi yetende zararsız. Bugünkü sıra kalır.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
 
-## Onaylandı ve yapıldı (dalda, v4.3.23)
+## Onaylandı ve yapıldı (canlıda, v4.3.23)
 - Mini Deneme kalktı, Boşluk Doldurma doğrudan açılır; başlanmış durakta düzey değişince nerede başlayacağı söylenir; "Birbirine benzeyenler"; Seviyemi Bul'un giriş cümlesi; limanda "Şimdilik geç" bir şey yazmaz; Quiz cümlesinde seviye 1-2'ye "Türkçesini göster"; "Yeni başlıyorum" diyenin yalnızca ilk durağı 30; "Bu turda N kelime kaldı. Oyunla tamamlayın."
 
 ## Onaylandı ve yapıldı (canlıda, v4.3.7)
@@ -52,7 +52,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.23): bilgisayarda oyun listesinin yan boşluktan ve tuşlarla kaymaması, Deneme'de A-D (tur 31); çıkıştan sonra giriş formunun sıfırlanması (tur 32). Şıklar'da cevap verince pulların bir satır kayması (v4.3.22'nin gizli okuyucu yazısı şıkta yer kaplıyordu; bütün oyunlarda düzeldi).
+- Canlıda (v4.3.23): bilgisayarda oyun listesinin yan boşluktan ve tuşlarla kaymaması, Deneme'de A-D (tur 31); çıkıştan sonra giriş formunun sıfırlanması (tur 32). Şıklar'da cevap verince pulların bir satır kayması (v4.3.22'nin gizli okuyucu yazısı şıkta yer kaplıyordu; bütün oyunlarda düzeldi).
 - Canlıda (v4.3.22): ekran okuyucuda odağın kartta, tur başında ve oyundan dönüşte kaybolması; ✓ / ✗'in okunmaması; kilit penceresinde başlığın atlanması (tur 28, erişilebilirlik ağacıyla ölçüldü, gerçek TalkBack ile değil). Açık: Hatırlama'da yanlışın duyurusu 1,5 sn'de kesilebilir, gerçek telefonda denenmeden dokunulmaz.
 - Canlıda (v4.3.21): bağlaç, edat ve ekle başlayan anlamlarda yanlış şıklar cevabı ele veriyordu (862 kelime; biçimden bulma %78 → %25), kendi grubundan seçiliyor (tur 26).
 - Canlıda (v4.3.20): "Eş anlamlısını sor" hesapla gelir; yeni şifre penceresinde Göster ve Yeni bağlantı iste (kullanıcı onayı).
