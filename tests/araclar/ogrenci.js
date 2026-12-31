@@ -4,6 +4,7 @@
 // Komut: curl -s localhost:12390 -d '{"dokun":"Başla"}'   → ekrandaki yazı, düğmeler, ekran görüntüsünün yolu
 //   {"bak":1}  {"dokun":"yazı"}  {"dokunNo":3}  {"xy":[200,400]}  {"yaz":["#kutu","metin"]}  {"tus":"Enter"}  {"kaydir":400}
 //   {"geri":1}  {"bekle":1500}  {"gun":1} (takvimi ileri alır, sayfayı yeniler)  {"yenile":1}  {"olc":".secici"} (boy, yazı boyu)
+//   {"hazirGun":[40,300]} (düzeyi ve planı seçilmiş hesapta takvimi 40. güne alır, 1-39. günleri çalışılmış yapar, 300 kelimenin tekrarı bekler)
 //   {"internet":0} (keser; 1 = açar)
 //   {"boy":[360,640]}  Birden çok adım: {"adimlar":[{...},{...}]}
 // Yalnızca localhost açılır; canlı siteye ASLA bağlanmaz.
@@ -50,9 +51,29 @@ fs.mkdirSync(CIKTI, { recursive: true });
     if (k.kaydir) { await p.mouse.move(195, 400); await p.mouse.wheel(0, k.kaydir); }
     if (k.geri) await p.goBack().catch(() => 0);
     if (k.yenile) await p.reload();
+    if (k.hazirGun) return p.evaluate(HAZIR, k.hazirGun).then(async o => { await p.reload(); await p.waitForTimeout(1500); return o; });
     if (k.gun) { await p.evaluate(g => localStorage.setItem('__gun', Number(localStorage.getItem('__gun') || 0) + g), k.gun); await p.reload(); }
     await p.waitForTimeout(k.bekle || 700);
     if (k.olc) return p.evaluate(s => [...document.querySelectorAll(s)].slice(0, 20).map(e => { const r = e.getBoundingClientRect(), y = getComputedStyle(e); return { yazi: e.textContent.trim().slice(0, 50), en: Math.round(r.width), boy: Math.round(r.height), ust: Math.round(r.y), punto: y.fontSize, renk: y.color }; }), k.olc);
+  };
+  // Sayfanın içinde çalışır; kayıtlar sunucuya uygulamanın uçlarından gider
+  const HAZIR = async ([no, bekleyen]) => {
+    const T = YdsTab, G = 86400000, now = Date.now() + (no - 1) * G, dun = now - G;
+    if (!T.ready || no < 2 || no > T.packs.length) throw new Error('hazirGun: önce düzey ve plan seçilmeli; gün en az 2, en çok ' + T.packs.length);
+    const kelimeler = [...new Set(Array.from({ length: no - 1 }, (_, i) => T.dayWords(i + 1).map(w => WordProgress.key(w))).flat())], aralik = [0, 1, 3, 7, 21];
+    const ilerleme = kelimeler.map((word, i) => {
+      const stage = 1 + Math.min(3, Math.floor(i * 7919 % 100 / 30)), gec = i * 7919 % kelimeler.length < bekleyen, ara = aralik[stage];
+      return { word, stage, interval: ara, due: gec ? now - 3600000 : now + G * (1 + i % 7), streak: 2, lapses: 0, correct: stage + 1, wrong: 0, seen: gec ? now - G * (ara + 1) : dun, advDay: WordProgress.today(dun), base: 0, bad: false };
+    });
+    const karar = kelimeler.map(k => ['w:' + k, 'o', dun]);
+    for (let g = 1; g < no; g++) karar.push(['s:bitti:' + T.id(g), 1, dun], ['s:kilit:' + T.id(g), 1, dun]);
+    for (let b = 1; b * 10 < no; b++) karar.push(['s:bolumsonu:' + b, 1, dun]);
+    karar.push(['s:gun', no, dun]);
+    const yolla = async (liste, boy, govde) => { for (let i = 0; i < liste.length; i += boy) { const r = await apiFetch('/api/words', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde(liste.slice(i, i + boy))) }); if (!r.ok) throw new Error('hazirGun: sunucu ' + r.status + ' ' + (await r.text()).slice(0, 120)); } };
+    await yolla(ilerleme, 300, items => ({ action: 'progress', items, days: [] }));
+    await yolla(karar, 400, items => ({ action: 'yds', items }));
+    localStorage.setItem('__gun', Number(localStorage.getItem('__gun') || 0) + no - 1);
+    return { gun: no, calisilmis: kelimeler.length, bekleyen: Math.min(bekleyen, kelimeler.length) };
   };
   http.createServer((q, r) => {
     let raw = ''; q.on('data', d => { raw += d; }); q.on('end', async () => {

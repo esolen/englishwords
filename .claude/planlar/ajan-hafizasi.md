@@ -105,7 +105,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
-| 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | sürüyor | | |
+| 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
+| 50 | denetci | 80. gün: çok kelime çalışılmışken uygulama zayıf telefonda yavaşlıyor mu | sürüyor | | |
 | 47 | denetci | telefon uygulamayı birden kapatırsa son cevaplar kayboluyor mu | 1 | 0 | 1 |
 | 46 | ogrenci | uygulama ortada kapanınca işim duruyor mu | 0 | 1 | 2 |
 | 45 | denetci | karta bakmak günü gelen tekrarı düşürüyor mu | 1 | 0 | 1 |
@@ -148,3 +149,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - v4.4.6 son eklemesine (`more`) ikinci bakış: engel yok; 3000 rastgele sırada gönderilmeden kalan 0. Yayın kullanıcı onayı bekliyor.
 - Tur 48 (denetçi): yıl değişirken gün, plan, kayıt doğru (kayıp ve çift sayım yok; gece yarısını kesen Deneme çalıştırılmadı). Gece yarısından önce çalışılan kelime 00:00'da tekrar olur ve aynı gece ikinci aşamayı alabilir: her gece böyle, takvim günü kuralının sonucu; ölçülmeden değiştirilmez. Küçük kesin hata, sıradaki sürüme: ekranda açık kalan Ana Menü gece yarısı yeniden çizilmiyor, düğme yazandan başka iş açıyor (kayıt zararı yok).
 - 46-48 denetimi yapıldı (1 gerçek hata; PDF'ler kullanıcıya gitti). Denetçi soruyu gerçek kullanım anlarından alır; itiraz ajanı düzeltmenin son hâline bakar.
+- Tur 49 (öğrenci, 40. gün, 417 bekleyen): ne yapılacağı anlaşılıyor, "Şimdilik geç" ile yeni kelimeye ulaşılıyor, takılma yok. Sorulacak (sıradaki denetimde, ikisi de taslakla): İstatistik'te "Bugün 50+" yazarken yarın 482 yazıyor, çubuk gerçek boyda (öğrencinin "kısa" demesi yanlış) ama yazı yanıltıyor; bekleyen tekrar varken günün yeni kelimeleri bitince Ana Menü "N. gün bitti" demiyor (kural: yalnızca hatırlama kalmadıysa).
+- `ogrenci.js` komutu `{"hazirGun":[40,300]}`: 40. günü ve bekleyen 300 tekrarı tek istekte kurar (öğrencinin isteği; elle kurmak turun çoğunu yiyordu). Önce düzey ve plan seçilir. Ajan kendi açtığı telefonu kapatmadan bitiyor: tur sonunda `pgrep -af araclar/` ile bakılır.
