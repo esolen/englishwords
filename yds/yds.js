@@ -1051,8 +1051,8 @@ const YdsTab = {
     const g = this.GAMES.find(x => x[0] === id), t = this.TESTS[id];
     // "Eş anlamlısını sor" açıkken anlatım da onu söyler
     const ne = g && SynonymMode.on && id !== 'flashcards' ? (id === 'fill-blanks' ? 'Cümledeki kelimenin eş anlamlısını bulun.' : g[2].replace('anlamını', 'eş anlamlısını').replace('anlamına', 'eş anlamlısına')) : g && g[2];
-    return `<div class="bilgi">${g ? Art.game(id) : Art.exam(id)}<h2 id="yds-sheet-title">${g ? g[1] : id}</h2><p>${g ? ne : t[0]}</p><p class="soluk">${g ? g[5] : t[1]}</p>
-      <button type="button" class="hs-go" data-yds="intro" data-id="${id}" data-day="${no}">Başla</button></div>`;
+    return `<div class="bilgi">${g ? Art.game(id) : Art.exam(id)}<h2 id="yds-sheet-title">${g ? g[1] : id}</h2><p id="yds-anlat">${g ? ne : t[0]}</p><p class="soluk" id="yds-anlat-2">${g ? g[5] : t[1]}</p>
+      <button type="button" class="hs-go" aria-describedby="yds-anlat yds-anlat-2" data-yds="intro" data-id="${id}" data-day="${no}">Başla</button></div>`;
   },
   lockHtml(ad, no) {
     const last = this.finalWeek(), prev = last ? 0 : this.openExam(ad, no), o = this.dayStats(no), left = this.lockLeft(ad, no, o), done = Math.min(30, o.known + o.learned), W = 320, at = (n) => 14 + n / 30 * (W - 46);
@@ -1077,8 +1077,8 @@ const YdsTab = {
     if (again || view === 'oyun') TapGuard.arm(box);      // "Başla" dokunulan yere gelir: çift dokunuş anlatımı atlayıp oyunu açmasın
     Sheet.open(d);
     d.scrollTop = 0;
-    // Kilitli kutu ve oyun anlatımında önce açıklama okunsun: odak düğmede değil başlıkta
-    if (view === 'oyun' || view === 'kilit') focusText($('yds-sheet-title'));
+    // Kilitli kutuda önce açıklama okunsun: odak düğmede değil başlıkta (anlatımda "Başla"da kalır: Enter oyunu açar, açıklama ona bağlıdır)
+    if (view === 'kilit') focusText($('yds-sheet-title'));
     else if (again) d.querySelector('button')?.focus({ preventScroll: true });
     if (view === 'grid') { const at = d.querySelector(`.yds-grid [data-day="${no}"]`); if (at && no > 25) at.scrollIntoView({ block: 'center' }); }
   },

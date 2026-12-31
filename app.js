@@ -3792,7 +3792,7 @@ class MqScreen {
 
   // Aynı işaret ekran okuyucuya: yalnızca cevaptan sonra
   _markName(b, right, chosen) {
-    if (right || chosen) b.setAttribute('aria-label', `${b.querySelector('span').textContent.replace(/\u2060/g, '')}, ${right ? 'doğru cevap' : 'seçtiğiniz, yanlış'}`);
+    if (right || chosen) b.insertAdjacentHTML('beforeend', `<small class="mq-sr" lang="tr">, ${right ? 'doğru cevap' : 'seçtiğiniz, yanlış'}</small>`);   // aria-label İngilizce şıkkı Türkçe sesle okuturdu
   }
 
   // Tur sayacı: toplam, seçilen soru sayısında sabit kalır. Araya giren tekrarda "Tekrar", asıl sorular bitince kalan tekrarlar

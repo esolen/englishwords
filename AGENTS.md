@@ -106,8 +106,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Ekran okuyucu (`focusText`)
 
-- Ekran değişince odak boşa düşmez, yeni yazıya taşınır: oyunda başlık, kartta kelime, çevrilince anlamlar, oyundan dönünce bölümün başlığı, kilit ve oyun anlatımında başlık. Düğmeye verilmez (Boşluk / Enter kısayolu bozulur); çerçeve çizilmez (`[data-odak]`).
-- ✓ / ✗ cevaptan SONRA düğmenin adına da yazılır (`_markName`), önce hiçbir iz olmaz. Test: `coktan-secmeli` sonu.
+- Ekran değişince odak boşa düşmez, yeni yazıya taşınır: oyunda başlık, kartta kelime, çevrilince anlamlar, oyundan dönünce bölümün başlığı, kilit penceresinde başlık (oyun anlatımında "Başla": Enter açsın). Düğmeye verilmez (Boşluk / Enter kısayolu bozulur); çerçeve çizilmez (`[data-odak]`).
+- ✓ / ✗ cevaptan SONRA düğmeye gizli yazı olarak da eklenir (`_markName`; `aria-label` değil, İngilizce şık Türkçe sesle okunurdu), önce hiçbir iz olmaz. Test: `coktan-secmeli` sonu.
 
 ## Pencereler ve bildirimler
 
