@@ -913,11 +913,13 @@ const YdsTab = {
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     const off = this.restDay() && !p.n.o && !p.n.t ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '';   // o gün hiç çalışılmadıysa
+    // Gün sonu sayfasından "Ana Menü"ye dönünce yer sıradaki güne geçmiştir: başlanana kadar bugünün bittiği yazar
+    const last = Store.get('s:bugunbitti'), prev = s.kind === 'sec' && !s.day.begun && last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0, ended = prev && prev !== no && this.doneToday(prev, p) ? prev : 0;
     let body;
     if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
     else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>${no}. gün bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
-    else body = bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
+    else body = (ended ? `<h2>${ended}. gün bitti</h2><p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
       + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
     const rows = [
       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
