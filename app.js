@@ -3610,12 +3610,16 @@ function buildSynonymQuestion(word, count = 4, from = null) {
   for (const w of shuffleArray(all.slice())) {
     const k = normEn(w.en);
     if (!k || banned.has(k) || !String(w.tr || '').trim()) continue;
+    // Sırası dolmuş aday, ağır anlam karşılaştırmasından önce geçilir: edatı az bulunan kelimede bütün liste taranıp zayıf telefonda 0,6 sn'ye kadar takılıyordu
+    const far = edat.length && !(edat.some(x => k.includes(x)) && k.split(/[^a-z]+/).some(x => edat.includes(x)));
+    if (far && ranks[4].length >= 40) continue;
+    const r = (far ? 4 : 0) + (shape(w.en) === want ? 0 : 2) + (resolveWordPos(w) === wantPos ? 0 : 1);
+    if (ranks[r].length >= 40) continue;
     const ws = synonymsOf(w).map(normEn);
     if (ws.includes(normEn(word.en)) || ws.includes(normEn(correct)) || ws.some(x => own.has(x))) continue;   // ortak eş anlamlısı olan aday da doğru sayılabilir (maintain: preserve / purport)
     if (Array.isArray(w.antonyms) && w.antonyms.map(normEn).includes(normEn(word.en))) continue;
     if (meaningsOverlap(quizMeanings(w.tr), avoid)) continue;
     banned.add(k);
-    const r = (edat.length && !normEn(w.en).split(/[^a-z]+/).some(x => edat.includes(x)) ? 4 : 0) + (shape(w.en) === want ? 0 : 2) + (resolveWordPos(w) === wantPos ? 0 : 1);
     ranks[r].push(w);
     if (ranks[0].length >= 40) break;
   }

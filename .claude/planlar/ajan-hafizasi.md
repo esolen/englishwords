@@ -52,6 +52,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.24): eş anlamlı açıkken edatı az bulunan kelimede (478 kelime) soru zayıf telefonda takılıyordu (v4.3.12 bozmuştu; ortanca 109 → 37 ms, işlemci 6 kat yavaş). Tur 33: v4.3.7'den beri başka bozulma bulunmadı (kayma, taşma, klavye, geri tuşu, şık seçimi); iki cihaz, internetsiz ve son hafta yalnızca koddan okundu.
 - Canlıda (v4.3.23): bilgisayarda oyun listesinin yan boşluktan ve tuşlarla kaymaması, Deneme'de A-D (tur 31); çıkıştan sonra giriş formunun sıfırlanması (tur 32). Şıklar'da cevap verince pulların bir satır kayması (v4.3.22'nin gizli okuyucu yazısı şıkta yer kaplıyordu; bütün oyunlarda düzeldi).
 - Canlıda (v4.3.22): ekran okuyucuda odağın kartta, tur başında ve oyundan dönüşte kaybolması; ✓ / ✗'in okunmaması; kilit penceresinde başlığın atlanması (tur 28, erişilebilirlik ağacıyla ölçüldü, gerçek TalkBack ile değil). Açık: Hatırlama'da yanlışın duyurusu 1,5 sn'de kesilebilir, gerçek telefonda denenmeden dokunulmaz.
 - Canlıda (v4.3.21): bağlaç, edat ve ekle başlayan anlamlarda yanlış şıklar cevabı ele veriyordu (862 kelime; biçimden bulma %78 → %25), kendi grubundan seçiliyor (tur 26).
@@ -77,6 +78,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | Tur | Ajan | Soru | Düzelen | Sorulan | Elenen |
 |---|---|---|---|---|---|
 | 32 | ogrenci | aynı telefonda iki kişi | 1 | 0 | 0 |
+| 33 | denetci | düzeltmeler neyi bozdu (v4.3.7'den beri) | 1 | 0 | 0 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
