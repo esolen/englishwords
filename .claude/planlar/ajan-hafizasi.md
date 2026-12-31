@@ -107,7 +107,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
 | 55 | denetci | bekleyen birikmişken dün yanlış yapılanı öne almak ne kazandırır, ne götürür | 0 | 1 | 1 |
-| 56 | karsi-cikan | Deneme'nin kaldığı yerden sürmesi: plan neyi bozar (kod yok) | sürüyor | | |
+| 56 | karsi-cikan | Deneme'nin kaldığı yerden sürmesi: plan neyi bozar (kod yok) | 0 | 0 | 0 |
+| 57 | ogrenci | günde yalnızca birkaç kısa boşluğu olan biri iş bitirebiliyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -166,3 +167,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 54 (denetçi, son hafta, beş kurulum; dağılım varsayım): sıra yalnızca "en geciken önce". Bekleyen, yapılandan çoksa dün yanlış yapılan kelime sıranın sonuna düşüp hafta içinde hemen hiç dönmüyor (kural her gün geçerli, yalnızca son haftada değil). Bekleyen bitince "Öğrendiklerimi hatırla" haftada 30-37 farklı kelimeyi döndürüyor (`weakest`: `lapses+wrong` hiç azalmaz; `lastWeek`). "Hepsi zayıf önce" önerilmez: farklı kelime sayısı üçte bire iniyor. Karar tur 55 ölçümünden sonra kullanıcıya; 52-55 denetimi birlikte.
 - Tur 55 (denetçi, 88 gün, birkaç unutma modeli): dünkü yanlışları öne almak DEĞİŞTİRİLMEDİ. Pay 5 etkisiz, 10'da kazanç modele bağlı (bazılarında bilinen %1,5-6 azalıyor), 15 zararlı. Yeniden önermeyin, yeniden ölçmeyin. ONAY BEKLİYOR: "Öğrendiklerimi hatırla"da son 3 günde sorulanlar sona kalsın (haftada farklı kelime 30-37 → 180-210; bilinen kelimeye etkisi ölçülmedi).
 - 52-55 denetimi yapıldı. Öğrenme kuralı önerisi iki tur ister: önce sorun, sonra çözümün zararı.
+- Tur 56 (karşı çıkan, Deneme'nin sürmesi; kod yok, ONAY BEKLİYOR). Yazılırsa plan şöyle: taslak `den_yarim_v1_<uid>` anahtarında, metni ve soruları içinde, yalnızca cihazda; `pagehide` cevap yazmaz, yalnızca taslağı saklar; `_commit` önce taslağın kimliğini siler, sonra yazar (iki sekme); son seçimden sonra başka yerde çalışılmış kelime atlanır, `at = min(son seçim, süre sonu)`; kelimeler, YDS kaydı ve ilerleme gelmeden yazılmaz; süre dolduysa dokunuş beklenmeden bir kez yazılır. Atölye kutusunda "Yarım kaldı" yerine Ana Menü'de tek satır (kutu görülmeyebiliyor, limanın kutusu yok). 10 maddelik test listesi raporda.
