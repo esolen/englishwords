@@ -1590,7 +1590,7 @@ class YdsTextGame extends MqScreen {
     return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|\\p{L}+`, 'giu'), (m, at, all) => {
       const k = m.toLowerCase();
       if (m[0] === '&' || (k === 's' && /['’;]/.test(all[at - 1] || '')) || (/\d/.test(all[at - 1] || '') && k.length < 3)) return m;   // 19th, 1840s
-      const near = own.find(x => x.startsWith(`${k} [`) && all.slice(at + k.length + 1).toLowerCase().startsWith(x.slice(k.length + 2, -1)));
+      const next = all.slice(at + k.length + 1).toLowerCase(), near = own.find(x => { const c = x.slice(k.length + 2, -1); return x.startsWith(`${k} [`) && next.startsWith(c) && !/^[\p{L}\d]/u.test(next.slice(c.length)); });
       return `<span class="yp-w" data-k="${near || k}">${m}</span>`;
     });
   }

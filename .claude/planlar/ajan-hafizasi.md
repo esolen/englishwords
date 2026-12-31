@@ -118,7 +118,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 64 | ogrenci | ileri günlerin Paragraf metni (40. gün ve sonrası) okunuyor mu | 0 | 1 | 3 |
 | 65 | dogruluk-denetcisi | Paragraf'ta dokununca çıkan anlam o cümleye uyuyor mu (1-60. gün) | 97 satır | 0 | 0 |
 | 66 | dogruluk-denetcisi | aynı soru, 61-113. gün | 136 satır | 0 | 0 |
-| 67 | karsi-cikan | v4.4.8 (Paragraf anlamları, tekne yazısı) neyi bozar | sürüyor | | |
+| 67 | karsi-cikan | v4.4.8 (Paragraf anlamları, tekne yazısı) neyi bozar | 4 küçük | 0 | 0 |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -189,3 +189,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 63 (denetçi, ücretsiz sınırlar): v4.4.7 yayına engel değil; istek yalnızca cevap arası 2,5 sn'den kısaysa artıyor, tavan aynı. Kişi başı en yoğun ay: ~32 bin çağrı, ~115 MB veritabanı okuması (çoğu açılışta inen ilerleme). Resmî sınırlar (1 Ocak 2027'de okundu): Vercel Hobby 1 milyon çağrı, 4 saat işlemci; Neon Free 5 GB aktarım, 100 CU-saat, 1 GB. Kaba hesap: çağrı ~30, aktarım ~40 yoğun kullanıcıda dolar. Bugün sorun değil; mağazadan önce ele alınır (gönderim beklemesini 10 sn'ye çıkarmak, açılışta yalnızca değişen ilerlemeyi indirmek).
 - Tur 64 (öğrenci, 40-42. gün Paragraf): okunuyor, iki doğru gibi şık yok, takılma yok. Kodda doğrulanan iki şey: (1) deyim tek tek kelime sayılıyor ("for good" → good "iyi, güzel"); çözümü metin dosyasındaki öbek tablosu `f`, kelime listesine dokunmaz. (2) "Kelime" sorusunda sorulan kelimeye cevaptan önce dokununca anlamı çıkıyor (cevabı ele veriyor): sıradaki denetimde sorulacak. Paragraf aynı oturumda kaldığı sorudan sürer (`YdsTextGame.half`), uygulama kapanınca sürmez.
 - Tur 65-66 (doğruluk denetçisi, Paragraf'ta dokununca çıkan anlam, 226 metin): 245 yerde anlam cümleye uymuyordu (left side → ayrılmak, quite a few → oldukça az, Turkey → hindi). Ana ajan 233 satırın hepsini okudu; `paragraf.json`'da yeni `o` tablosu (yalnızca okuma ekranı bakar, gün sırası oynamaz). Kelime listesi değişmedi. Bütün metinlerde sınandı: 24.507 dokunuşun hepsinde anlam var, bütün satırlar yerini buluyor. v4.4.8'de, canlıda değil.
+- Tur 67 (karşı çıkan, v4.4.8): gün sırası ve metin dağılımı `o` ile ve `o`'suz aynı. Dört küçük itirazın hepsi düzeltildi (kalıbın yuttuğu "vigilant" ve komşu sözcükler köşeli biçime geçti; köşeli biçim artık sözcük sınırına bakar).
