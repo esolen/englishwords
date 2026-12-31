@@ -3,7 +3,8 @@
 **Ajanlar arka planda sürekli döner** (kullanıcı isteği; "yalnızca iş çıkınca çağrılsın" düzeninin yerine geçti). Bir tur bitince sıradaki başlar; "ajan gitsin" ya da "durdur" denince durur. Her görev yine **tek ve net bir sorudur**. Karar ana ajanındır.
 
 ## Bir tur
-1. `ogrenci` ve `denetci` aynı anda, birbirini görmeden, farklı birer soruyla çalışır. Konu sırası: yeni değişen yer → uzun süredir bakılmayan yer → kullanıcının en çok kullandığı akış.
+1. `ogrenci` ve `denetci` aynı anda, birbirini görmeden, farklı birer soruyla çalışır. Konu sırası: **kullanıcının bildirdiği şey → yeni değişen yer → öğrenme ve sınav puanı soruları → uzun süredir bakılmayan yer**. Mağaza hazırlığı taramaları (bilgisayar, tablet, büyük yazı) yalnızca o ekran değişince.
+   Görevde **"cevap şöyleyse şunu yaparım"** yazar; hiçbir cevabın kararı değiştirmeyeceği soru sorulmaz. Sorulacak yararlı soru yoksa o ajan dinlenir.
 2. Ana ajan her iddiayı kendisi doğrular: **düzelt / sor / reddet / sonraya**.
 3. Kesin hata düzeltilir, testi yazılır; önemliyse `karsi-cikan` bakar. Hafıza güncellenir, sıradaki tur başlar.
 
@@ -21,6 +22,8 @@ Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanl
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
 - Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konu kalmadıysa o ajan o tur dinlenir.
 - Görünümü ve kuralları değiştirmeyen iyileştirme dalda yapılır; değiştiren, taslak ya da ölçümüyle onaya sunulur.
+- **Onay bekleyen öneri 5'i geçerse** yeni öneri çıkaran görev verilmez; önce bekleyenler sorulur ya da elenir. Kesin hata arayan görev sürer.
+- Tur defteri (`ajan-hafizasi.md`) doldurulur: tur, ajan, soru, düzelen, sorulan, elenen.
 - Kullanıcıya bu denetimde tek kısa rapor gider: ne düzeldi, hangi iş çıkarıldı, sırada ne var, neyin onayı bekleniyor. Ara turlarda rapor yağdırılmaz.
 
 ## Kim, ne zaman?
@@ -31,7 +34,7 @@ Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanl
 | Büyük karar verilmeden önce; önemli her düzeltmeden sonra, **canlıya geçmeden** | `karsi-cikan` |
 | Kaynak isteyen tek soru | `arastirmaci` |
 | Yeni metin ya da kelime paketi | `dogruluk-denetcisi` |
-| Sınavın yapısı ya da hedef puan | `sinav-uzmani` |
+| Paragraf, Deneme ya da Quiz içeriği değişti; hedef puan | `sinav-uzmani` (içerik okumadan da biliniyor mu, ölçer) |
 | Büyük sürümden önce, kullanıcı isteyince | `ogrenci` + `denetci` ile genel tarama |
 
 Döngüdekiler `ogrenci` ve `denetci`dir; ötekiler tablodaki olay çıkınca katılır.
@@ -40,9 +43,10 @@ Döngüdekiler `ogrenci` ve `denetci`dir; ötekiler tablodaki olay çıkınca ka
 1. **Tek soru.** Görev bir soru cümlesiyle başlar, neyin cevap sayılacağı yazılır. "Uygulamayı incele" görev değildir.
 2. **Kanıt.** Her bulguda: nasıl yinelenir, görüntü ya da ölçüm, kimi etkiler, kesin hata mı karar mı. Kanıtsız olan "şüpheli" diye tek satır yazılır.
 3. **Ayrı göz.** Düzeltmeyi yapan, onu denetleyen olamaz. Kayıt, plan, soru seçimi, giriş ya da birden çok ekranı etkileyen düzeltme testlerden sonra `karsi-cikan`a gider: "Bu değişiklik neyi bozdu?" Düzeltmenin düzeltmesi de gider.
-4. **Ortak hafıza.** `ajan-hafizasi.md` işe başlamadan okunur; oradaki konu yeni kanıt olmadan yeniden yazılmaz. Dosyayı yalnızca ana ajan günceller, her karardan sonra. `ogrenci` okumaz (kullanıcının bilemeyeceğini bilirdi); onun bulgularını ana ajan hafızayla karşılaştırır.
+4. **Ortak hafıza.** `ajan-hafizasi.md` işe başlamadan okunur; oradaki konu yeni kanıt olmadan yeniden yazılmaz. Dosyayı yalnızca ana ajan günceller, **her karardan hemen sonra; yayın beklenmez** (`.claude/` siteye gitmez). Kullanıcının bulduğu hata "Kullanıcı buldu" bölümüne yazılır: hangi tur kaçırdı, neden. `ogrenci` okumaz (kullanıcının bilemeyeceğini bilirdi); onun bulgularını ana ajan hafızayla karşılaştırır.
 5. **Kısa rapor.** En çok 2 sayfa ve en önemli 5 bulgu; kalanlar tek satır. `dogruluk-denetcisi`nin hata tablosu bu sınırın dışındadır (tam olmalı), özeti 1 sayfadır. Kullanıcıya tek sayfalık karar + ek olarak ajan raporu gider.
-6. **Aynı işi yineleme.** Bir konu iki tur üst üste yeni ve doğru bulgu vermezse bırakılır, başka konuya geçilir.
+6. **Ajan insan değildir.** Kalıcılık, sıkılma, ertesi gün geri dönme ajanla ölçülmez; böyle bir sayı yazılmaz. Bunlar kullanıcıya sorulur ya da gerçek kişilerle denenir.
+7. **Aynı işi yineleme.** Bir konu iki tur üst üste yeni ve doğru bulgu vermezse bırakılır, başka konuya geçilir.
 
 ## Akış
 Konu → tek soru → ajan(lar) aynı anda → ana ajan iddiaları kendisi doğrular ve karar verir (**düzelt / sor / reddet / sonraya**) → kesin hata düzeltilir, test edilir, `karsi-cikan` bakar → hafıza güncellenir → kullanıcıya kısa karar.

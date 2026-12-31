@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 31 Aralık 2026 (v4.3.21).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 31 Aralık 2026 (canlıda v4.3.22, dalda v4.3.23).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -10,6 +10,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
 
 ## Tartıldı, yapılmayacak
+- Tur 29-31: başlanmış durağın kelimelerini düzeye göre değiştirmek; Seviyemi Bul'u kaldırmak; Zorlu kartlarıyla İnatçı turunu birleştirmek; İnatçı'yı ana ekrana taşımak; metinleri üst düzeyde yeniden dağıtmak; biten günü Ana Menü yolunda göstermek.
 - Yeni başlayana kelimeleri kolaydan zora dizmek (tur 27, ölçüldü): zorlar sonraki durakta yığılıyor (50'de 35), 10 durakta 1-3 metin kayboluyor. Yalnızca `dayLeft` sırasını değiştirmek de son parçayı kolaylaştırmıyor.
 - Bölüm sonundaki "yeni kelime öğrendiniz" yazısı; yarıda kalan liman turunun baştan başlaması (cevaplar kayıtlı); kayıtta "Sınava hazırlanıyorum"un seçili gelmesi; kartta görülen kelimenin ilk yanlışta Zorlu'ya girmesi (tur 26-27).
 - "Devam" düğmesinin bekleme süresini uzatmak (hızlı çalışanı yavaşlatır).
@@ -22,24 +23,27 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 ## Kullanıcının onayını bekliyor (yeniden bulgu yazma, yeni ölçüm varsa ekle)
 - Eş anlamlı açıkken eş anlamlısı olmayan kelimeler; gün listesinin kısalması; Deneme sonucunda "Kaçırdıklarımı çalış"; Paragraf sorusunun Türkçesi cevaptan sonra; Hatırlama sonunda kalan tekrar satırı.
 - Play Store hazırlık listesi `play-store-denetimi.md`'dedir; oradaki eksikleri yeni bulgu diye yazma, yeni kanıt varsa ekle.
-- İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması; çıkıştan sonra kayıt formunun gelmesi.
+- İnternetsiz (tur 16): çıkışta uyarı olmaması; açık uygulamada bağlantı kopunca işaret çıkmaması.
 - İlk gün (tur 14-15): az kelime kalınca turun bilinenlerle dolması; sınav listesinde "tarihim belli değil" olmaması. Denemeden kayıt istenmesi Play Store hazırlığında tartışılacak.
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
 - Tur 23: cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
-- Tur 26 (yeni başlayan, sınavsız; iki gün takılmadan bitti): Quiz cümle sorusunda seviye 1-2'ye "Türkçesini göster"; yeni başlayana 50 yerine 30'luk durak.
-- Tur 27: "Limana uğramadan devam et" limanı bir daha açmıyor (öneri: "Şimdilik geç", satır sıradaki limana kadar kalsın, bölüm sonu limanı anlatsın); parçada kalan "1 kelime kaldı"nın "19 / 30" ile tutmaması (öneri: "Bu turdan").
+- **Paragraf ve Deneme metin sorularının yanlış şıkları** (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca yanlış şıklar yeniden yazılsın, iki taktik de %35'i geçmesin.
+- Sınav başvurusu açıkken Ana Menü'de tek satır (bugün yalnızca sınav seçme sayfasında yazıyor).
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
 
 ## Ölçüldü (yeniden ölçme, üstüne ekle)
-- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara verende (tur 16: 7 ve 14 gün) takastır: iyi hatırlayan daha çok kelime hatırlar, zayıf hatırlayanda fark yok, ama 1.000-3.300 kelime hiç görülmez. **Karar: uygulanmıyor**, yeniden ölçmeyin.
+- Sınava kadarki 88-89 gün hızlandırılmış benzetimle denendi (dört öğrenci tipi, bellek modeli varsayım). Bugünkü kuralda bekleyen tekrar 300 sınırını 4-6. haftada aşıp erimiyor. "Bekleyen 300'ü aşınca yeni kelime yarıya insin" kuralı dört tipte de bugünkünden iyi çıktı, ama plan bitmiyor; öğrenme kuralı olduğu için uygulanmadı. Ara verende (tur 16: 7 ve 14 gün) takastır: iyi hatırlayan daha çok kelime hatırlar, zayıf hatırlayanda fark yok, ama 1.000-3.300 kelime hiç görülmez. **Karar: uygulanmıyor**, yeniden ölçmeyin. Ölçüm kapandı, sorun çözülmedi: gerçek kullanıcının bekleyen sayısı büyürse yeniden açılır.
 - İnfilak'ın süresi (tur 18, benzetim): 6 sn'den hızlı cevaplayanda bilinen kelime süre yüzünden yanlış yazılmaz (%1'den az); 3-9 sn'de cevaplayanda %2-7.
 - Çok kullanıcı (tur 15): ücretsiz sınırlar kabaca günde 40-175 kullanıcıda dolar; sırasıyla çağrı sayısı, ilerleme okuması, işlemci. Sıcak sunucuda 100 eşzamanlı açılışta hata yok.
 - Quiz/Deneme (tur 23, 3.600 cümle sorusu): cümle sorularının %96'sında yanlış şıkların hiçbiri o bölümün kelimesi değil; cümleyi anlamadan yalnızca bugünün kelimesini tanıyan çoğunu bilir. "En uzunu seç" %38-40. Anlam, İngilizce ve dinleme sorularında ipucu yok; şık yeri dengeli. Çözümü veri işi, kullanıcı kararı bekliyor.
 - İlk 30'luk hatırlamadan sonra yeni kelimeye geçmek (tur 24, benzetim, 88 gün, üç unutma modeli): kalan tekrar yapılmazsa bekleyen her gün ~60 artıp 4.000'i geçer; akılda kalan çoğu durumda belirgin az (iki modelde yarıdan az). Yalnızca kalanı gerçekten yapıp süresi yetende zararsız. Bugünkü sıra kalır.
 - Her sınav kelimesinin tek cümlesi var; yanlış şıkların seviye farkı en çok 1.
+
+## Onaylandı ve yapıldı (dalda, v4.3.23)
+- Mini Deneme kalktı, Boşluk Doldurma doğrudan açılır; başlanmış durakta düzey değişince nerede başlayacağı söylenir; "Birbirine benzeyenler"; Seviyemi Bul'un giriş cümlesi; limanda "Şimdilik geç" bir şey yazmaz; Quiz cümlesinde seviye 1-2'ye "Türkçesini göster"; "Yeni başlıyorum" diyenin yalnızca ilk durağı 30; "Bu turda N kelime kaldı. Oyunla tamamlayın."
 
 ## Onaylandı ve yapıldı (canlıda, v4.3.7)
 - İnfilak'ta bomba sırayla dolaşır (siz, Defne, Kerem, Can), kimdeyse orada kalır. Üç hak ekibindir; son anda bilinen bomba boşta patlar; adlar yazar. Yeni kelimenin İnfilak'ta sorulması kullanıcının kararıdır (oyunlar günün bütün kelimelerini sorar).
@@ -47,7 +51,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.22): ekran okuyucuda odağın kartta, tur başında ve oyundan dönüşte kaybolması; ✓ / ✗'in okunmaması; kilit penceresinde başlığın atlanması (tur 28, erişilebilirlik ağacıyla ölçüldü, gerçek TalkBack ile değil). Açık: Hatırlama'da yanlışın duyurusu 1,5 sn'de kesilebilir, gerçek telefonda denenmeden dokunulmaz.
+- Dalda (v4.3.23): bilgisayarda oyun listesinin yan boşluktan ve tuşlarla kaymaması, Deneme'de A-D (tur 31); çıkıştan sonra giriş formunun sıfırlanması (tur 32).
+- Canlıda (v4.3.22): ekran okuyucuda odağın kartta, tur başında ve oyundan dönüşte kaybolması; ✓ / ✗'in okunmaması; kilit penceresinde başlığın atlanması (tur 28, erişilebilirlik ağacıyla ölçüldü, gerçek TalkBack ile değil). Açık: Hatırlama'da yanlışın duyurusu 1,5 sn'de kesilebilir, gerçek telefonda denenmeden dokunulmaz.
 - Canlıda (v4.3.21): bağlaç, edat ve ekle başlayan anlamlarda yanlış şıklar cevabı ele veriyordu (862 kelime; biçimden bulma %78 → %25), kendi grubundan seçiliyor (tur 26).
 - Canlıda (v4.3.20): "Eş anlamlısını sor" hesapla gelir; yeni şifre penceresinde Göster ve Yeni bağlantı iste (kullanıcı onayı).
 - Canlıda (v4.3.19): Şıklar, İnfilak ve anlam soran öteki oyunlarda her soruda zayıf telefonda 0,4-0,9 sn donma (şık seçimi 419 → 13 ms, işlemci 6 kat yavaş); açılışta düğme çıktıktan sonraki takılma 0,65 → 0,39 sn (tur 25). Yeni telefona geçiş ve şifre yenileme sorunsuz.
@@ -64,7 +69,16 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Metin dosyası inmeyince günün değişmesi; düzey ya da sayı değişince çalışılmış günlerin dağılması; ikinci cihazın planı ezmesi; gönderilemeyen kararlar.
 - Şıkların biçiminden cevabın belli olması (`verbForm`, `isAdjTr`); sınav haftasında kilitli kutular; yan tutulan telefon; Quiz'de kaçanın yerine bütün kartların gelmesi; Atölye ve kaçanlar destesinin sonundaki "Ayarlar".
 
+## Kullanıcı buldu, ajanlar kaçırdı
+- İnfilak'ta bombanın her seferinde kullanıcıya dönmesi (30 Aralık). Neden kaçtı: yazılı kurala uyuyordu, "oyuncuya mantıklı mı" diye sorulmamıştı.
+
+## Tur defteri (31 Aralık'ta başladı; 1-31: yaklaşık 135 düzeltme, son 8 turda 17)
+| Tur | Ajan | Soru | Düzelen | Sorulan | Elenen |
+|---|---|---|---|---|---|
+| 32 | ogrenci | aynı telefonda iki kişi | 1 | 0 | 0 |
+
 ## Dersler
+- Benzetim "kaç kelime akılda kalır"ı söylemez, yalnızca iki kuralı karşılaştırır. Ajanın "%70 hatırladım" demesi ölçüm değildir.
 - Ölçülmemiş öğrenme kuralı kullanıcıya önerilmez; önce `denetci` ölçer. Yeni ajan ya da ölçüm önermeden önce eski raporlara bakılır.
 - Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.
 - Kelime kuralı bir türde ölçülüp ötekinde bozuldu (önce sıfatlar, sonra zarflar). Bütün türlerde, gerçek listeyle ölç.
