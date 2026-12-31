@@ -29,7 +29,7 @@ Bir düzeltme çalışan başka bir yeri bozmamalı. v4.3.22'nin ekran okuyucu y
 - Sıradaki sorular: 36 denetci: bir gün eski kalmış cihaz öne gelince dokunmadan ne yazıyor; 36 ogrenci: yarısını yanlış yapan, ilk Quiz ve Deneme sonucunda ne yapacağını anlıyor mu; 37 ogrenci: ilk Paragraf'ta metni ve soruyu anlıyor mu; 37 sinav-uzmani: eski raporlardan sonra 60+ için en büyük eksik; 38 denetci: aynı anda gelen istekler Zorlu listesinde kelime kaybettiriyor mu; 38 ogrenci: 3-4 gün ara verip dönen.
 Ana ajan son üç turun işine bakar: kaç bulgu doğru, kaçı yanlış, kaçı zaten biliniyordu, uygulamada ne değişti? Sonra ajanlara sorar: "Görevinde ne eksik, ne fazla, hangi soruyu sormalıydık?" Ajan yönlendirir, **karar ana ajanındır**; görev dosyaları ona göre düzeltilir.
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
-- Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konu kalmadıysa o ajan o tur dinlenir.
+- Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konusu kalmayan ajanın sırası o tur başka ajana ya da konuya geçer, döngü durmaz.
 - Görünümü ve kuralları değiştirmeyen iyileştirme dalda yapılır; değiştiren, taslak ya da ölçümüyle onaya sunulur.
 - Onay bekleyenler her denetimde elden geçer: yararı küçük olan elenir, kalanlar toplu sorulur. Yeni öneri ancak öğrenmeye ya da sınav puanına dokunuyorsa listeye girer.
 - Tur defteri (`ajan-hafizasi.md`) doldurulur: tur, ajan, soru, düzelen, sorulan, elenen.
