@@ -120,7 +120,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 66 | dogruluk-denetcisi | aynı soru, 61-113. gün | 136 satır | 0 | 0 |
 | 67 | karsi-cikan | v4.4.8 (Paragraf anlamları, tekne yazısı) neyi bozar | 4 küçük | 0 | 0 |
 | 68 | denetci | v4.4.5'ten v4.4.8'e geçen telefonda bir şey kaybolur mu | kayıp yok | 0 | 0 |
-| 69 | karsi-cikan | Paragraf'ta sorulan kelimenin anlamını cevaba kadar saklama planı neyi bozar | sürüyor | | |
+| 69 | karsi-cikan | Paragraf'ta sorulan kelimenin anlamını cevaba kadar saklama planı neyi bozar | iki küçük değişiklikle yapılsın | onay bekliyor | 0 |
+| 70 | dogruluk-denetcisi | Örnek cümlede boyanan Türkçe sözcük gerçekten o kelimenin karşılığı mı | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -194,3 +195,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 67 (karşı çıkan, v4.4.8): gün sırası ve metin dağılımı `o` ile ve `o`'suz aynı. Dört küçük itirazın hepsi düzeltildi (kalıbın yuttuğu "vigilant" ve komşu sözcükler köşeli biçime geçti; köşeli biçim artık sözcük sınırına bakar).
 - Denetim 62-67 (1 Ocak 2027): v4.4.8 yayına hazır (50/50 test; karşılaştırmada yeni kayma ya da taşma yok), onay bekliyor. Yeni soru: Paragraf'ın kelime sorusunda sorulan kelimenin anlamı cevaptan sonra açılsın mı (taslağı gönderildi). Oyunların ne zaman açılacağını yazmak: yapılmayacak.
 - Tur 68 (denetçi, v4.4.5 → v4.4.8 geçişi): yayımlanabilir; gün sırası, kayıtlar ve bekleyen cevaplar aynı, internetsiz ve ekran açıkken geçiş de temiz. Güncelleme anında metin inemezse yeni anlamlar sonraki açılışta gelir (dokunulmayacak). Denenmedi: gerçek telefon, durak düzeni, son hafta.
+- Tur 69 (karşı çıkan, sorulan kelimenin anlamını saklama planı): yapılsın; kelime ilk çift tırnaktan alınır, `data-k` yerine dokunulan yazıyla sözcük sınırlı iki yönlü eşlenir ("grapple with"), `say` da susturulur. Kullanıcı onayı bekliyor, v4.4.8'e karışmaz.
