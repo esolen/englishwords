@@ -119,7 +119,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 65 | dogruluk-denetcisi | Paragraf'ta dokununca çıkan anlam o cümleye uyuyor mu (1-60. gün) | 97 satır | 0 | 0 |
 | 66 | dogruluk-denetcisi | aynı soru, 61-113. gün | 136 satır | 0 | 0 |
 | 67 | karsi-cikan | v4.4.8 (Paragraf anlamları, tekne yazısı) neyi bozar | 4 küçük | 0 | 0 |
-| 68 | denetci | v4.4.5'ten v4.4.8'e geçen telefonda bir şey kaybolur mu | sürüyor | | |
+| 68 | denetci | v4.4.5'ten v4.4.8'e geçen telefonda bir şey kaybolur mu | kayıp yok | 0 | 0 |
+| 69 | karsi-cikan | Paragraf'ta sorulan kelimenin anlamını cevaba kadar saklama planı neyi bozar | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -192,3 +193,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 65-66 (doğruluk denetçisi, Paragraf'ta dokununca çıkan anlam, 226 metin): 245 yerde anlam cümleye uymuyordu (left side → ayrılmak, quite a few → oldukça az, Turkey → hindi). Ana ajan 233 satırın hepsini okudu; `paragraf.json`'da yeni `o` tablosu (yalnızca okuma ekranı bakar, gün sırası oynamaz). Kelime listesi değişmedi. Bütün metinlerde sınandı: 24.507 dokunuşun hepsinde anlam var, bütün satırlar yerini buluyor. v4.4.8'de, canlıda değil.
 - Tur 67 (karşı çıkan, v4.4.8): gün sırası ve metin dağılımı `o` ile ve `o`'suz aynı. Dört küçük itirazın hepsi düzeltildi (kalıbın yuttuğu "vigilant" ve komşu sözcükler köşeli biçime geçti; köşeli biçim artık sözcük sınırına bakar).
 - Denetim 62-67 (1 Ocak 2027): v4.4.8 yayına hazır (50/50 test; karşılaştırmada yeni kayma ya da taşma yok), onay bekliyor. Yeni soru: Paragraf'ın kelime sorusunda sorulan kelimenin anlamı cevaptan sonra açılsın mı (taslağı gönderildi). Oyunların ne zaman açılacağını yazmak: yapılmayacak.
+- Tur 68 (denetçi, v4.4.5 → v4.4.8 geçişi): yayımlanabilir; gün sırası, kayıtlar ve bekleyen cevaplar aynı, internetsiz ve ekran açıkken geçiş de temiz. Güncelleme anında metin inemezse yeni anlamlar sonraki açılışta gelir (dokunulmayacak). Denenmedi: gerçek telefon, durak düzeni, son hafta.
