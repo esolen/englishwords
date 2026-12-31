@@ -60,12 +60,13 @@ const Store = {
     try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
   get(item) { const x = this.items[item]; return x ? x.v : undefined; },
   // İnternetsiz verilen son hafta kararı: bu cihaz eski kalmış olabilir, hesabın kaydı alınmadan gönderilmez
-  weakWeek(n = 's:sonhafta') { const x = this.items[n]; return !!this.dirty[n] && !!x && x.at < 1e12; },
+  weakWeek(n = 's:sonhafta') { const x = this.items[n]; return !!this.dirty[n] && !!x && !!x.weak; },
   // from: zayıf kayıt (yalnızca karta bakıldı). Tarihi geriye yazılır, hesaptaki her gerçek karar onu yener
   set(item, v, from = 0) {
     if (!this.uid) return;
     const old = this.items[item];
     this.items[item] = { v, at: from ? (old ? old.at + 1 : from) : Math.max(Date.now(), old ? old.at + 1 : 0) };
+    if (from) this.items[item].weak = 1;   // eski kayıt varken tarih küçük kalmaz: zayıflık tarihten anlaşılmaz
     this.dirty[item] = 1;
     this.write();
     clearTimeout(this.timer);
