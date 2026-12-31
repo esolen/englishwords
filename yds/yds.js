@@ -46,19 +46,28 @@ const topOf = (item, v) => (!/^s:(quiz|den|par|kilit):/.test(item) || typeof v !
 const Store = {
   uid: null, items: {}, dirty: {}, since: 0, pulled: false, timer: null, sendAt: 0, more: false, busy: false, pullAt: 0,
   get key() { return 'yds_v1_' + this.uid; },
+  raw: null, late: false,          // raw: cihaza son yazılan metin; late: bu dokunuşun yazması sırada
   open(uid) {
-    this.uid = uid;
+    if (this.late) this.write();   // hesap değişmeden öncekinin kaydı yazılır
+    this.uid = uid; this.raw = null;
     const o = uid ? LocalQueue.read(this.key) : {}, obj = (x) => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
     this.items = obj(o.items); this.dirty = obj(o.dirty); this.since = Number(o.since) || 0; this.pulled = !!o.pulled;
     this.pullAt = 0; this.fresh = '';
   },
   foreign: false,
   fresh: '',                       // hesaptaki kayıtların bu cihaza en son alındığı gün: kendiliğinden yazılanlar (replan) ondan önce yazılmaz
+  // Bir cevap iki üç kayıt birden yazar; aylar sonra her yazma bütün kaydı çevirdiği için dokunuş ağırlaşıyordu.
+  // Mikro görev aynı dokunuşun sonunda, ekran çizilmeden çalışır: kayıp aralığı açılmaz.
+  soon() { if (!this.late) { this.late = true; queueMicrotask(() => { if (this.late) this.write(); }); } },
   write() {
-    // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır)
-    const o = this.uid ? LocalQueue.read(this.key) : {};
+    this.late = false;
+    if (!this.uid) return;
+    // Aynı hesap iki sekmede açıksa ötekinin gönderilmemiş kararları silinmesin (yenisi kazanır). Metin bizim yazdığımızsa bakmaya gerek yoktur
+    let raw = null;
+    try { raw = localStorage.getItem(this.key); } catch (e) { /* kapalı */ }
+    const o = raw !== null && raw === this.raw ? {} : LocalQueue.read(this.key);
     Object.keys(o.dirty || {}).forEach(n => { const x = (o.items || {})[n], mine = this.items[n]; if (x && (!mine || (topOf(n, x.v) < 0 || topOf(n, mine.v) < 0 ? x.at > mine.at : topOf(n, x.v) > topOf(n, mine.v)))) { this.items[n] = x; this.dirty[n] = 1; } });
-    try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
+    try { const text = JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled }); if (text !== raw) localStorage.setItem(this.key, text); this.raw = text; } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
   get(item) { const x = this.items[item]; return x ? x.v : undefined; },
   // İnternetsiz verilen son hafta kararı: bu cihaz eski kalmış olabilir, hesabın kaydı alınmadan gönderilmez
   weakWeek(n = 's:sonhafta') { const x = this.items[n]; return !!this.dirty[n] && !!x && !!x.weak; },
@@ -69,7 +78,7 @@ const Store = {
     this.items[item] = { v, at: from ? (old ? old.at + 1 : from) : Math.max(Date.now(), old ? old.at + 1 : 0) };
     if (from) this.items[item].weak = 1;   // eski kayıt varken tarih küçük kalmaz: zayıflık tarihten anlaşılmaz
     this.dirty[item] = 1;
-    this.write();
+    this.soon();
     if (this.sendAt > Date.now() - 1000 && this.sendAt <= Date.now() + 2500) return;   // kurulmuş gönderim ertelenmez (art arda karar)
     clearTimeout(this.timer);
     this.sendAt = Date.now() + 2500;
@@ -2151,6 +2160,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) Store.push(true);
   else if (Store.uid) { lookAgain(); HomeScreen.render(); }   // ekran beklemeden çizilir, gelenler sonradan eklenir
 });
+// Gece yarısı ekranda açık duran sayfa yeni günle çizilir; yoksa düğme yazandan başka işi açıyordu
+let drawnDay = YdsTab.today();
+setInterval(() => {
+  const day = YdsTab.today();
+  if (day === drawnDay || document.hidden || currentGameInstance || document.querySelector('dialog[open]')) return;
+  drawnDay = day;
+  if (Store.uid) { lookAgain(); HomeScreen.render(); }
+}, 30000);
 // Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir
 function lookAgain() {
   if (Store.uid && currentGameInstance && currentGameInstance.sync) currentGameInstance.sync();   // Fotoğraftan kelimeler: oyun değil, sayfadır
