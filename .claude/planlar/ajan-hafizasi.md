@@ -113,7 +113,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 59 | ogrenci | başka yerde gördüğü kelimeye bakıp sonra çalışabiliyor mu (Sözlük) | 0 | 1 | 3 |
 | 60 | karsi-cikan | yarım gün satırı ve "Öğrendiklerimi hatırla" planı neyi bozar (kod yok) | 0 | 0 | 0 |
 | 61 | denetci | canlıdaki v4.4.5'ten v4.4.7'ye geçerken yarım iş ve gönderilmemiş cevap kayboluyor mu | 0 | 0 | 0 |
-| 62 | ogrenci | Pekiştirin'deki beş oyundan hangisini ne zaman açacağım belli mi | sürüyor | | |
+| 62 | ogrenci | Pekiştirin'deki beş oyundan hangisini ne zaman açacağım belli mi | 0 | 0 | 4 |
+| 63 | denetci | v4.4.7 cevapları daha sık gönderiyor: ücretsiz sunucu sınırlarına yaklaşıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -180,3 +181,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 60 (karşı çıkan; iki plan, kod yok, ONAY BEKLİYOR). Yarım gün satırı: gün düzeni, `no < cur`, bitmemiş, kalan var, `known+learned > 0`, son haftada gizli; satırdan açılan günde çalışmak `s:gun` ve `s:bugunbitti`'yi YAZMASIN (yoksa kullanıcı bulunduğu günden çıkar). "Öğrendiklerimi hatırla": 3 gün bekletme yalnızca `streak > 0` kelimeye, bekletilenler kendi içinde en eski sorulan önce (yoksa az kelimede aynı tur arka arkaya gelir). 180-210 yalnızca günde 3 turda; günde 1 turda 38 → 99 (benzetim).
 - Tur 61 (denetçi, yayın öncesi): v4.4.5 → v4.4.7 geçişinde (hazır yükleme, `AppUpdate`, eski + yeni sekme, geri alma) kayıp ya da çift yok: yayımlanabilir. Bakılmayan: Deneme ortasında güncelleme, fotoğraf listeleri. Her yayından önce geçiş sınanır.
 - 59-61 denetimi yapıldı. "Öğrendiklerimi hatırla" yalnızca son haftada ya da bütün günler bitince çıkar (kullanıcıya düzeltildi). ONAY BEKLİYOR: "Kendi seçtiğim kelimeler" penceresine "Sırası gelmemiş kelimeler günü gelince yine sorulur." ("Günlük planınız değişmez" YAZILMAZ: bugünün kelimesi bilinince sayaç artar).
+- Tur 62 (öğrenci, Pekiştirin): beş oyunun ne yaptığı anlatımdan anlaşılıyor, takılma yok. Hangisinin ne zaman açılacağı yazmıyor: bırakıldı (sıradaki işi sarı düğme seçer, raf serbesttir; öneri yazısı ekranı kalabalıklaştırır). Puan ve süre oyunun kendi sonucudur, rozet değildir. Raftaki "beyaz çerçeve" artık yoktur; AGENTS.md'den çıkarıldı.
