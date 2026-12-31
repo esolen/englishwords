@@ -1,6 +1,6 @@
 # Ajanların ortak hafızası
 
-İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 30 Aralık 2026 (v4.3.7).
+İşe başlamadan okunur. Buradaki konu, **yeni kanıt yoksa** yeniden yazılmaz. Yalnızca ana ajan günceller. Son güncelleme: 31 Aralık 2026 (v4.3.21).
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
@@ -10,6 +10,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
 
 ## Tartıldı, yapılmayacak
+- Yeni başlayana kelimeleri kolaydan zora dizmek (tur 27, ölçüldü): zorlar sonraki durakta yığılıyor (50'de 35), 10 durakta 1-3 metin kayboluyor. Yalnızca `dayLeft` sırasını değiştirmek de son parçayı kolaylaştırmıyor.
+- Bölüm sonundaki "yeni kelime öğrendiniz" yazısı; yarıda kalan liman turunun baştan başlaması (cevaplar kayıtlı); kayıtta "Sınava hazırlanıyorum"un seçili gelmesi; kartta görülen kelimenin ilk yanlışta Zorlu'ya girmesi (tur 26-27).
 - "Devam" düğmesinin bekleme süresini uzatmak (hızlı çalışanı yavaşlatır).
 - Cümle sorularına daha zor yanlış şık (iki doğru cevap doğurabilir).
 - Oyunların yalnızca kartına bakılan kelimeyi sorması (kullanıcı tersini istedi).
@@ -25,7 +27,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 21 (eş anlamlı açıkken): Şıklar'da doğruda da "Devam" beklensin.
 - Tur 23: cümle sorularının yanlış şıklarını ilk 5 günde o günün kelimelerinden yeniden yazmayı denemek.
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
-- Tur 26 (yeni başlayan, sınavsız; iki gün takılmadan bitti): 1. durakta Seviye 2-3 kelimeler, 2. durakta en kolaylar (ölçüm tur 27'de); Quiz cümle sorusunda seviye 1-2'ye "Türkçesini göster"; yeni başlayana 50 yerine 30'luk durak. Kartta görülen kelimenin ilk yanlışta Zorlu'ya girmesi kurala uygun.
+- Tur 26 (yeni başlayan, sınavsız; iki gün takılmadan bitti): Quiz cümle sorusunda seviye 1-2'ye "Türkçesini göster"; yeni başlayana 50 yerine 30'luk durak.
+- Tur 27: "Limana uğramadan devam et" limanı bir daha açmıyor (öneri: "Şimdilik geç", satır sıradaki limana kadar kalsın, bölüm sonu limanı anlatsın); parçada kalan "1 kelime kaldı"nın "19 / 30" ile tutmaması (öneri: "Bu turdan").
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
