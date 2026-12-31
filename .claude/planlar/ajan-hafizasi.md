@@ -106,7 +106,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
-| 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | sürüyor | | |
+| 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | sürüyor | | |
+| 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
 | 51 | ogrenci | vakti bol bir günde iki günü üst üste bitirmek (12. gün) | 0 | 1 | 2 |
 | 50 | denetci | 80. gün: çok kelime çalışılmışken uygulama zayıf telefonda yavaşlıyor mu | 1 | 0 | 1 |
@@ -159,3 +160,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 51 (öğrenci): bir günde iki gün bitirilince ertesi gün doğru yerden sürüyor, takılma yok. "Ne kadar kaldı" sorusu üçüncü kez çıktı (39, 49, 51). Bırakılanlar: dünkü kelimelerin hatırlamada sona kalması (en geciken önce; sıra ölçülmeden değişmez), "Fenere N gün"ün takvim günü sanılması.
 - 49-51 denetimi yapıldı. Taslağı gösterildi, ONAY BEKLİYOR: (1) bir turdan fazla iş varken "Bugün 185 kelime bekliyor."; (2) İstatistik'te "50+" yerine gerçek sayı; (3) bekleyen tekrar varken "36. günün kelimeleri bitti".
 - Tur 52 (denetçi): iki gün internetsiz 600 cevap; bağlantı dönünce ilerleme, Atölye, gün kayıtları, favori ve Zorlu cihazla tek tek aynı, eksik ya da çift yok, dokunuş yavaşlamıyor. Favori/Zorlu kelime başına bir istekle gider (197 istek ~1 dk), bilerek bırakıldı.
+- Tur 53 (öğrenci, son hafta): takılma yok, hatırlama açık. Sıradaki denetimde taslakla sorulacak: son haftada Ana Menü Deneme'den söz etmiyor (Quiz, Deneme, Paragraf yalnızca Atölye'de, ekranın altında); yarım kalan günde Atölye "Kalan 35" ile "yeni kelime açılmıyor"u birlikte yazıyor. Küçük, bekler: "Şimdilik geç" sonrası iki benzer hatırlama düğmesi; sınav sabahı liman satırı; "21 gün sonra" yazısı.
