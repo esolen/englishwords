@@ -198,7 +198,7 @@ const YdsTab = {
   },
   // Metinler bölümlerin iç sırasını da belirler: onlarsız açılırsa günün kelimeleri değişir, yarım gün "bitti" görünür. Bu yüzden cihazda kopyası durur;
   // kopya da ağ da yoksa bölümler açılmaz, 10 sn sonra yeniden denenir. Yeni sürüm 5 sn'de inmezse eski kopya kullanılır
-  TEXTS: 'yds/paragraf.json?v=1.30',
+  TEXTS: 'yds/paragraf.json?v=1.31',
   loadTexts() {
     if (this.texts) return Promise.resolve();
     return this.textJob = this.textJob || (async () => {
@@ -1585,17 +1585,19 @@ class YdsTextGame extends MqScreen {
 
   // ---- Metin: her kelime (ya da öbek) dokunulabilir
   wordsHtml(s) {
-    const { w, f } = YdsTab.texts, phrases = Object.keys(f).sort((a, b) => b.length - a.length).join('|');
+    // o: yalnızca burada bakılan tablo (gün sırasını etkilemez). "left [side]": yalnızca "side"dan önceki "left"
+    const { f, o = {} } = YdsTab.texts, own = Object.keys(o), phrases = [...Object.keys(f), ...own].sort((a, b) => b.length - a.length).map(k => k.replace(/ \[(.+)\]$/, '(?= $1\\b)')).join('|');
     return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|\\p{L}+`, 'giu'), (m, at, all) => {
       const k = m.toLowerCase();
       if (m[0] === '&' || (k === 's' && /['’;]/.test(all[at - 1] || '')) || (/\d/.test(all[at - 1] || '') && k.length < 3)) return m;   // 19th, 1840s
-      return `<span class="yp-w" data-k="${k}">${m}</span>`;
+      const near = own.find(x => x.startsWith(`${k} [`) && all.slice(at + k.length + 1).toLowerCase().startsWith(x.slice(k.length + 2, -1)));
+      return `<span class="yp-w" data-k="${near || k}">${m}</span>`;
     });
   }
   meaning(k) {
-    const { w, f } = YdsTab.texts, h = [].concat(f[k] || w[k] || k);
+    const { w, f, o = {} } = YdsTab.texts, h = [].concat(o[k] || f[k] || w[k] || k);
     if (h[1]) return { en: h[0], tr: h[1] };
-    for (const low of YdsTab.lemmas(k)) { const hit = YdsTab.byKey.get(low) || WordStore.getDistractorPool().find(x => String(x.en || '').toLowerCase() === low); if (hit) return { en: hit.en, tr: hit.tr }; }
+    for (const low of o[k] ? [h[0].toLowerCase()] : YdsTab.lemmas(k)) { const hit = YdsTab.byKey.get(low) || WordStore.getDistractorPool().find(x => String(x.en || '').toLowerCase() === low); if (hit) return { en: hit.en, tr: hit.tr }; }
     return { en: h[0], tr: '' };
   }
   textHtml(hit = -1) {
