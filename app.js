@@ -3711,6 +3711,7 @@ const QuizSettings = {
   size: 15,
   mode: 'rastgele',         // FlashcardSettings.MODES'tan biri
   SIZES: [10, 15, 25, 60],   // 60 = bir günün yeni kelimeleri tek turda
+  get saved() { try { return !!localStorage.getItem(this.KEY); } catch (e) { return false; } },
   load() {
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -3988,7 +3989,9 @@ class MultipleChoiceGame extends MqScreen {
     setGameHeader('Çoktan Seçmeli', this.synMode ? 'Eş anlamlısını 4 şık arasından bulun' : '4 şık arasından doğru karşılığı seçin');
     // Açıklamadaki örnek cümle: inmezse oyun cümlesiz çalışır
     SentenceBank.load().then(() => this._fillSentence());
-    this.renderSetup();
+    // Günün parçasında yön bir kez sorulur; Atölye'deki Şıklar'dan açılınca her zaman seçilebilir
+    if (ScopeTour.part && (this.synMode || QuizSettings.saved)) this.start();
+    else this.renderSetup();
   }
 
   // EN→TR soruları tanıma, TR→EN soruları hatırlama becerisi sayılır (hafıza motoru); eş anlamlı = tanıma.
@@ -4048,7 +4051,8 @@ class MultipleChoiceGame extends MqScreen {
         <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>`}
         ${this.synMode ? '<p class="mq-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
         <h2>Yön</h2>
-        <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>`}
+        <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>
+        ${ScopeTour.part ? '<p class="mq-note">Seçiminiz hatırlanır. Atölye’deki Şıklar’dan değiştirebilirsiniz.</p>' : ''}`}
         ${ScopeTour.on ? '' : `<h2>Soru sayısı</h2>
         <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>`}
         ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
@@ -4066,6 +4070,7 @@ class MultipleChoiceGame extends MqScreen {
   }
 
   start() {
+    if (!this.synMode) this.settings.save();   // dokunulmayan yön de seçilmiş sayılır
     this.allWords = this.modeWords(this.activeMode());
     this._startNewTest();
   }

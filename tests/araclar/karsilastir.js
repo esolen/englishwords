@@ -47,6 +47,7 @@ async function sayfa(b, kok, w, h, grup) {
   let n = 0;
   for (const [ad, ac] of Object.entries(SAHNE)) {
     if (n++ % GRUP !== grup) continue;
+    if (process.env.SAHNE && !process.env.SAHNE.split(',').includes(ad)) continue;   // tek sahneyi yinelemek için: SAHNE='Hatırlama'
     const k = out[ad] = { kare: [], kayma: [], tasma: new Set() };
     try {
       await p.evaluate(() => { if (currentGameInstance) closeGame(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); }); await p.waitForTimeout(250);
@@ -74,12 +75,12 @@ async function sayfa(b, kok, w, h, grup) {
     const [w, h] = x.split('x').map(Number), [e, y] = await Promise.all([gez(b, ESKI, w, h), gez(b, YENI, w, h)]), R = [`== ${x}`];
     if (y.hata.length) { kotu++; R.push('SAYFA HATASI ' + [...new Set(y.hata)].join(' | ')); }
     for (const ad of Object.keys(SAHNE)) {
-      const E = e.out[ad], Y = y.out[ad], fark = [];
+      const E = e.out[ad], Y = y.out[ad], fark = []; if (!E || !Y) continue;
       Y.kare.forEach((k, i) => { const a = E.kare[i] || []; const eks = a.filter(s => !k.includes(s)), art = k.filter(s => !a.includes(s)); if (eks.length + art.length) fark.push([i, eks.slice(0, 3), art.slice(0, 3)]); });
       if (E.kare.length !== Y.kare.length) fark.push([`kare ${E.kare.length} → ${Y.kare.length}`, [], []]);
       const tas = [...Y.tasma].filter(t => !E.tasma.has(t)); if (Y.kayma.length > E.kayma.length || tas.length || (Y.hata && !E.hata)) kotu++;
       R.push(`${fark.length ? 'FARKLI' : 'AYNI  '} ${ad} (${Y.kare.length} kare) kayma ${E.kayma.length} → ${Y.kayma.length}, taşma ${E.tasma.size} → ${Y.tasma.size}${Y.hata ? ' HATA ' + Y.hata : ''}${E.hata ? ' (eskide hata ' + E.hata + ')' : ''}`);
-      if (Y.kayma.length) R.push('   kayan: ' + JSON.stringify(Y.kayma.slice(0, 3))); if (tas.length) R.push('   taşan: ' + tas.slice(0, 3).join(' | '));
+      if (Y.kayma.length || E.kayma.length) R.push('   kayan (yeni | eski): ' + JSON.stringify(Y.kayma.slice(0, 3)) + ' | ' + JSON.stringify(E.kayma.slice(0, 3))); if (tas.length) R.push('   taşan: ' + tas.slice(0, 3).join(' | '));
       if (fark.length) R.push('   ' + JSON.stringify(fark[0]).slice(0, 600));
     }
     console.log(R.join('\n'));

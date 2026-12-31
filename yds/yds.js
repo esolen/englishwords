@@ -556,10 +556,10 @@ const YdsTab = {
     const fresh = words.filter(w => this.isFree(w) || (this.state(w) === 'l' && WordProgress.stageOf(w) < 1)), ready = wait.filter(w => WordProgress.stageOf(w) >= 1);
     return { words, free, fresh, ready, learned: words.filter(w => this.state(w) === 'o').length, step: fresh.length ? 'kart' : ready.length ? 'oyun' : '' };
   },
-  start(no = this.no, n = this.size) {
+  start(no = this.no, n = this.partSize(this.dayLeft(no).length)) {
     const left = this.dayLeft(no);
     if (no === this.cur) Store.set('s:atla', this.today());      // yeni kelimeye başlayan, bugünkü hatırlamayı sonraya bırakmıştır
-    Store.set('s:parca:' + this.id(no), left.slice(0, n || left.length).map(w => WordProgress.key(w)));
+    Store.set('s:parca:' + this.id(no), left.slice(0, n).map(w => WordProgress.key(w)));
     this.go(no);
     if (!currentGameInstance) HomeScreen.render();
   },
@@ -927,7 +927,8 @@ const YdsTab = {
   askText(p) { const n = `${num(Math.min(p.reviews.length, TURN))} kelime`; return p.n.t ? `${n} daha hatırlayın` : `${n}yi hatırlayın`; },
   // Kartlarına bakılan kelime oyunla tamamlanır: sayaç 0'da durunca nedeni yazsın
   partText(q) { return q.fresh.length ? `Bakacağınız ${num(q.fresh.length)} kart kaldı.` : q.learned ? `Bu turda ${num(q.ready.length)} kelime kaldı. Oyunla tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`; },
-  partSize(left) { return this.size && this.size < left ? this.size : left; },
+  // Sona 10'dan az kelime kalacaksa bu parçaya katılır (65 = 20 + 20 + 25): az kelimelik parça bilinenlerle 10'a tamamlanıyor, aynı gün yeniden soruluyordu
+  partSize(left) { return this.size && left - this.size >= MIN_DAY ? this.size : left; },
 
   // Atölye
   panelHtml(s) {
@@ -941,7 +942,7 @@ const YdsTab = {
     else if (kind === 'kart') body = text(this.partText(q)) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
     else if (kind === 'oyun') body = text(this.partText(q)) + go('Şıklarla tamamla') + change;
     else {
-      const sizes = SIZES.filter(n => n < left), n = this.partSize(left), size = sizes.includes(n) ? n : 0, cards = this.dayLeft(no).slice(0, n).some(w => WordProgress.stageOf(w) < 1);
+      const sizes = SIZES.filter(n => left - n >= MIN_DAY), n = this.partSize(left), size = sizes.includes(n) ? n : 0, cards = this.dayLeft(no).slice(0, n).some(w => WordProgress.stageOf(w) < 1);
       body = `${sizes.length ? `<div class="yds-sizes" role="group" aria-label="Kaç kelime çalışalım?">${[...sizes, 0].map(k => `<button type="button" data-yds="size" data-size="${k}" aria-pressed="${k === size}">${k || 'Hepsi'}</button>`).join('')}</div>` : ''}${go(cards ? `${word(n)}ye başla` : `${word(n)}yi oyunla tamamla`)}`;
     }
     return `<div class="yds-panel">

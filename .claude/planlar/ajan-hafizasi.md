@@ -31,6 +31,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
 - **Paragraf ve Deneme metin sorularının yanlış şıkları** (karar: önce 5 günün 20 sorusu denenip yan yana gösterilecek, hepsi birden değişmez) (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca ana fikir ve ayrıntının yanlış şıkları (452 soru) yeniden yazılsın; iki taktik de, "en kısa şık" da %35'i geçmesin. Tur 34 denemesi: 20 soru yazıldı (en uzun şık %59 → %21, en çok ortak sözcük %54 → %18 civarı), ama metni okumayan güçlü okur yeni şıklarda da 19/20 buluyor: biçim ipucu kalktı, anlam ipucu kalkmadı. Ana ajan kararı: 452 soru topluca YAZILMAZ; kural yalnızca yeni metinlerde.
 - Sınav başvurusu açıkken Ana Menü'de tek satır (bugün yalnızca sınav seçme sayfasında yazıyor).
+- **Kesin hata, sırada (v4.3.26):** arka planda kalmış ikinci cihaz, sınavdan önceki son haftada eski kayıtla "yeni kelime açık" kararını yazıp bütün hesaba yeni kelime açıyor (`keepWeek`; v4.3.14'ten beri).
+- **Açık, yinelenemedi:** 320 px'te Hatırlama'da bir kez 22 px kayma görüldü; 3.300 soruda ve 9 temiz karşılaştırmada çıkmadı. Bulan görüntü ve soruyla yazsın.
 - **Tur 33 (elle, 1-2. gün):** parça bitince dört ara dokunuş (Şıklarla tamamla, yalnızca "Yön" soran boş ekran, albümde "Bitir", Ana Menü'de devam). Öneri: Yön bir kez seçilsin, sonra hatırlansın; albümün sarı düğmesi sıradaki parçayı açsın. Son 5 kelimelik parça öncekine katılsın (bugün 10'a tamamlanıp bilinenler yeniden soruluyor). Hatırlamada toplam baştan yazmıyor (30, 30, 5). Plan, günlük sayının ne kadar iş olduğunu söylemiyor. Yapılmaz: çevrilmeyen kartın sayılması, hatırlama bitmeden yeni kelime. Tur 34 itirazı: "Yön" ekranı yalnızca parçada ve seçim kayıtlıyken atlansın (`start()` da kaydetmeli); küçük kuyruk kuralı tek yerde `partSize`'da olsun; albümde sıradaki parça düğmesi yalnızca 4 dokunuş kazandırıyor ve kaçan kelimeyi ezebiliyor: önerilmez.
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
@@ -53,7 +55,9 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.24): eş anlamlı açıkken edatı az bulunan kelimede (478 kelime) soru zayıf telefonda takılıyordu (v4.3.12 bozmuştu; ortanca 109 → 37 ms, işlemci 6 kat yavaş). Tur 33: v4.3.7'den beri başka bozulma bulunmadı (kayma, taşma, klavye, geri tuşu, şık seçimi); iki cihaz, internetsiz ve son hafta yalnızca koddan okundu.
+- Onaylandı (v4.3.25): sarı düğmenin Şıklar'ında yön bir kez sorulur, sonra hatırlanır; sona 10'dan az kalan kelime son parçaya katılır (65 = 20+20+25).
+- Tur 34: v4.3.7'ye göre 440 cevapta ilerleme, gün ve Atölye kayıtları aynı; iki cihaz ve internetsiz çalışma gerçekten denendi, doğru.
+- Canlıda (v4.3.24): eş anlamlı açıkken edatı az bulunan kelimede (478 kelime) soru zayıf telefonda takılıyordu (v4.3.12 bozmuştu; ortanca 109 → 37 ms, işlemci 6 kat yavaş). Tur 33: v4.3.7'den beri başka bozulma bulunmadı (kayma, taşma, klavye, geri tuşu, şık seçimi); iki cihaz, internetsiz ve son hafta yalnızca koddan okundu.
 - Canlıda (v4.3.23): bilgisayarda oyun listesinin yan boşluktan ve tuşlarla kaymaması, Deneme'de A-D (tur 31); çıkıştan sonra giriş formunun sıfırlanması (tur 32). Şıklar'da cevap verince pulların bir satır kayması (v4.3.22'nin gizli okuyucu yazısı şıkta yer kaplıyordu; bütün oyunlarda düzeldi).
 - Canlıda (v4.3.22): ekran okuyucuda odağın kartta, tur başında ve oyundan dönüşte kaybolması; ✓ / ✗'in okunmaması; kilit penceresinde başlığın atlanması (tur 28, erişilebilirlik ağacıyla ölçüldü, gerçek TalkBack ile değil). Açık: Hatırlama'da yanlışın duyurusu 1,5 sn'de kesilebilir, gerçek telefonda denenmeden dokunulmaz.
 - Canlıda (v4.3.21): bağlaç, edat ve ekle başlayan anlamlarda yanlış şıklar cevabı ele veriyordu (862 kelime; biçimden bulma %78 → %25), kendi grubundan seçiliyor (tur 26).
@@ -81,6 +85,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 32 | ogrenci | aynı telefonda iki kişi | 1 | 0 | 0 |
 | 33 | denetci | düzeltmeler neyi bozdu (v4.3.7'den beri) | 1 | 0 | 0 |
 | 33 | ogrenci | ilk iki günde nerede oyalanılıyor | 0 | 3 | 2 |
+| 34 | denetci | kayıtlar, iki cihaz, internetsiz, son hafta | 1 | 0 | 0 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
