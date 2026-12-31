@@ -59,7 +59,12 @@ const Book = {
   },
   exact(s) { return this.map.get(low(s)) || null; },
   // Tek sözcük: önce kendisi, sonra çekimsiz hâli (düzensizlerde çekimsiz hâl önce: "saw" → see)
-  one(t) { for (const b of bases(low(t))) { const w = this.map.get(b); if (w) return w; } return null; },
+  one(t) {
+    const s = low(t), l = bases(s).map(b => this.map.get(b)).filter(Boolean), lv = (w) => Number(w.ydsLevel) || 3;
+    // "considered" hem ayrı kelime (iyice düşünülmüş) hem consider'ın hâli: daha kolay olanı kastedilmiştir
+    if (l.length > 1 && low(l[0].en) === s && /(ed|ing)$/.test(s) && lv(l[1]) < lv(l[0])) return l[1];
+    return l[0] || null;
+  },
   find(s) {
     const k = low(s).replace(/^(to|a|an|the) (?=\S)/, (m) => (this.map.has(low(s)) ? m : ''));
     return this.map.get(k) || (k.includes(' ') ? this.phrase(k.split(' ')) : this.one(k));
@@ -212,6 +217,24 @@ const Reader = {
     if (src.close) src.close();
     return c;
   },
+  spin(c, deg, max = 0) {
+    const k = max ? Math.min(1, max / Math.max(c.width, c.height)) : 1, w = Math.round(c.width * k), h = Math.round(c.height * k), o = document.createElement('canvas'), x = o.getContext('2d', { willReadFrequently: true });
+    o.width = deg % 180 ? h : w; o.height = deg % 180 ? w : h;
+    x.translate(o.width / 2, o.height / 2); x.rotate(deg * Math.PI / 180); x.imageSmoothingQuality = 'high'; x.drawImage(c, -w / 2, -h / 2, w, h);
+    return o;
+  },
+  // Yan ya da ters çekilmiş sayfa düzeltilir: küçük bir kopyada en çok tanıdık sözcük hangi yönde okunuyorsa o
+  async upright(c, eng) {
+    if (eng.mode !== '11') { await eng.setParameters({ tessedit_pageseg_mode: '11' }); eng.mode = '11'; }
+    const score = async (deg) => {
+      const { data } = await eng.recognize(this.spin(c, deg, 1700));
+      return data.text.split(/[^\p{L}']+/u).filter(t => t.length > 3 && (Book.isEn(low(t)) || Book.tr.has(fold(t)))).length;
+    };
+    let best = 0, n = await score(0);
+    if (n >= 12) return c;
+    for (const deg of [90, 270, 180]) { const m = await score(deg); if (m > n * 1.5 + 1) { n = m; best = deg; } if (n >= 12 && best) break; }
+    return best ? this.spin(c, best) : c;
+  },
   look(c) {
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
     return new Promise((ok, no) => {
@@ -245,10 +268,13 @@ const Reader = {
   // Dönen: { rows: [{ en, tr, w, sure, pic }], lost, kind: 'tablo' | 'metin' }
   async read(file, step, alive) {
     step('Fotoğraf hazırlanıyor', 0);
-    const c = await this.image(file), seen = await this.look(c);
+    let c = await this.image(file);
     if (!alive()) return null;
-    step('Okuyucu hazırlanıyor', .05);
+    step('Okuyucu hazırlanıyor', .03);
     const eng = this.eng = this.eng && this.live.includes(this.eng) ? this.eng : await this.worker('eng');
+    if (!alive()) return null;
+    c = await this.upright(c, eng);
+    const seen = await this.look(c);
     if (!alive()) return null;
     const pic = (b) => {   // emin olunmayan satırda fotoğraftaki hâli gösterilir
       const x = Math.max(0, b[0]), y = Math.max(0, b[1]), w = Math.min(c.width, b[2]) - x, h = Math.min(c.height, b[3]) - y, k = Math.min(1, 640 / w), o = document.createElement('canvas');
@@ -427,9 +453,10 @@ class FotoPage extends YolPage {
     Reader.stop();
     if (!alive()) return;
     if (!rows.length) return this.fail(bad);
-    FotoPage.draft = { uid: Store.uid, id: '', name: `Fotoğraf, ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}`, rows: this.merge(rows), lost: [...lost], part: bad ? files.length : 0 };
+    FotoPage.draft = { uid: Store.uid, id: '', name: this.freeName(), rows: this.merge(rows), lost: [...lost], part: bad ? files.length : 0 };
     this.check();
   }
+  freeName() { const n = `Fotoğraf, ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}`, has = new Set(Lists.all().map(l => l.n)); let i = 1; while (has.has(i > 1 ? `${n} (${i})` : n)) i++; return i > 1 ? `${n} (${i})` : n; }
   fail(bad) {
     this.step = 'fail';
     this.show({ title: bad === 'ag' ? 'Okuyucu açılamadı' : 'Kelime bulunamadı', body: `<p>${bad === 'ag' ? 'İlk kullanımda okuyucunun inmesi için internet gerekir. Bağlantınızı kontrol edip yeniden deneyin.' : bad === 'resim' ? 'Bu dosya açılamadı. Başka bir fotoğraf seçin.' : 'Yazılar bulanık ya da çok küçük olabilir. Sayfaya biraz yaklaşıp, düz tutarak yeniden çekin.'}</p>`, foot: this.main('home', 'Yeniden dene') });
