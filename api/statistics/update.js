@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, incrementWrongWords } = require('../_db');
+const { getPool, ensureTables, parseBody, incrementWrongWords, withUserLock } = require('../_db');
 const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
@@ -27,29 +27,31 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ success: false, error: 'user_id ve game_type zorunludur.' });
     }
 
-    // Yanlış cevaplanan kelimeleri Zorlu Kelimeler havuzuna +1 olarak işle
-    if (wrongWords.length > 0) {
-      await incrementWrongWords(pool, userId, wrongWords, 'difficult_words');
-    }
+    await withUserLock(pool, userId, async (db) => {
+      // Yanlış cevaplanan kelimeleri Zorlu Kelimeler havuzuna +1 olarak işle
+      if (wrongWords.length > 0) {
+        await incrementWrongWords(db, userId, wrongWords, 'difficult_words');
+      }
 
-    // Oyun tipi bazlı skor kaydı (en yüksek skor korunur)
-    const existing = await pool.query(
-      'SELECT id, score FROM user_statistics WHERE user_id = $1 AND game_type = $2',
-      [userId, gameType]
-    );
+      // Oyun tipi bazlı skor kaydı (en yüksek skor korunur)
+      const existing = await db.query(
+        'SELECT id, score FROM user_statistics WHERE user_id = $1 AND game_type = $2',
+        [userId, gameType]
+      );
 
-    if (existing.rows.length > 0) {
-      const newScore = Math.max(existing.rows[0].score || 0, score);
-      await pool.query(
-        'UPDATE user_statistics SET score = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-        [newScore, existing.rows[0].id]
-      );
-    } else {
-      await pool.query(
-        'INSERT INTO user_statistics (user_id, game_type, score, wrong_words) VALUES ($1, $2, $3, $4)',
-        [userId, gameType, score, JSON.stringify([])]
-      );
-    }
+      if (existing.rows.length > 0) {
+        const newScore = Math.max(existing.rows[0].score || 0, score);
+        await db.query(
+          'UPDATE user_statistics SET score = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+          [newScore, existing.rows[0].id]
+        );
+      } else {
+        await db.query(
+          'INSERT INTO user_statistics (user_id, game_type, score, wrong_words) VALUES ($1, $2, $3, $4)',
+          [userId, gameType, score, JSON.stringify([])]
+        );
+      }
+    });
 
     return res.status(200).json({ success: true, message: 'İstatistik güncellendi.' });
   } catch (err) {

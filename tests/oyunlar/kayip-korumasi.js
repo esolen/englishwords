@@ -28,6 +28,11 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   ok(!(await prog(Z)).w1,'başka kullanıcıya geçmez');
   await Promise.all(Array.from({length:12},(_,i)=>save(Array.from({length:50},(_,k)=>({word:'p'+(i%2?k:49-k),...R({seen:N+i,stage:i%5}),base:0}))))); ok(Object.keys(await prog()).filter(k=>/^p\d/.test(k)).length===50&&(await prog()).p3.stage===4,'eşzamanlı 12 kayıt: kilitlenme yok, en ileri aşama kalır');
   ok((await save([])).saved===0&&(await save('x')).saved===0&&(await save([{word:'q',stage:'z',seen:'a'}])).success,'bozuk veri çökertmez');
+  // --- Zorlu listesi: aynı anda gelen istekler kelime düşürmez, çift satır açmaz (Deneme sonunda yanlışlar topluca gider)
+  { const yolla=(u,b)=>fetch(U+u,{method:'POST',headers:H(Z),body:JSON.stringify(b)}), zorlu=async()=>(await get('words/wrong',Z)).wrongWords.map(w=>String(w.english||w.word||w).toLowerCase()); let eksik=0, geri=0;
+    for(let t=0;t<6;t++){ const ad=Array.from({length:15},(_,i)=>'z'+t+'k'+i); await Promise.all(ad.flatMap(w=>[yolla('words/wrong',{word:w,action:'add'}),yolla('statistics/update',{game_type:'fill-blanks',score:0,wrong_words:[w]})])); let l=await zorlu(); eksik+=ad.filter(w=>!l.includes(w)).length;
+      await Promise.all([...ad.slice(0,5).map(w=>yolla('statistics/remove-wrong',{word:w})),...Array.from({length:5},(_,i)=>yolla('words/wrong',{word:'y'+t+'k'+i,action:'add'}))]); l=await zorlu(); geri+=ad.slice(0,5).filter(w=>l.includes(w)).length; eksik+=Array.from({length:5},(_,i)=>'y'+t+'k'+i).filter(w=>!l.includes(w)).length; }
+    ok(!eksik&&!geri,'aynı anda gelen yanlışlar Zorlu listesinden kelime düşürmez, çıkarılan geri gelmez',{eksik,geri}); }
   // --- tarayıcı
   const G=(p,f,a)=>p.evaluate(f,a), ready=p=>p.waitForFunction(()=>WordStore.words.length>20&&WordProgress.loadedAt>0&&!WordProgress.busy,null,{timeout:9000}), idle=p=>p.waitForFunction(()=>!WordProgress.dirty.size&&!WordProgress.sending.size&&!Object.keys(ListSync.pending()).length,null,{timeout:9000});
   const store=p=>G(p,()=>Object.keys(localStorage).filter(k=>/pending/.test(k)&&!/lesson/.test(k)));

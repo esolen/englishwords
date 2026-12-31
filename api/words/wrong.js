@@ -1,4 +1,4 @@
-const { getPool, ensureTables, parseBody, fetchWrongWords } = require('../_db');
+const { getPool, ensureTables, parseBody, withUserLock, fetchWrongWords } = require('../_db');
 const { requireUser } = require('../_auth');
 
 module.exports = async function handler(req, res) {
@@ -40,31 +40,32 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ success: false, error: 'user_id ve word zorunludur.' });
       }
 
-      const existing = await pool.query(
-        'SELECT id, wrong_words FROM user_statistics WHERE user_id = $1 AND game_type = $2',
-        [userId, 'difficult_words']
-      );
+      await withUserLock(pool, userId, async (db) => {
+        const existing = await db.query(
+          'SELECT id, wrong_words FROM user_statistics WHERE user_id = $1 AND game_type = $2',
+          [userId, 'difficult_words']
+        );
 
-      if (existing.rows.length > 0) {
-        const current = existing.rows[0];
-        let currentList = Array.isArray(current.wrong_words) ? current.wrong_words : [];
-        if (action === 'remove') {
-          currentList = currentList.filter(w => String(w).toLowerCase() !== word);
-        } else if (currentList.length < 20000 && !currentList.map(w => String(w).toLowerCase()).includes(word)) {
-          currentList.push(word);
+        if (existing.rows.length > 0) {
+          const current = existing.rows[0];
+          let currentList = Array.isArray(current.wrong_words) ? current.wrong_words : [];
+          if (action === 'remove') {
+            currentList = currentList.filter(w => String(w).toLowerCase() !== word);
+          } else if (currentList.length < 20000 && !currentList.map(w => String(w).toLowerCase()).includes(word)) {
+            currentList.push(word);
+          }
+
+          await db.query(
+            'UPDATE user_statistics SET wrong_words = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+            [JSON.stringify(currentList), current.id]
+          );
+        } else if (action === 'add') {
+          await db.query(
+            'INSERT INTO user_statistics (user_id, game_type, score, wrong_words) VALUES ($1, $2, $3, $4)',
+            [userId, 'difficult_words', 0, JSON.stringify([word])]
+          );
         }
-
-        await pool.query(
-          'UPDATE user_statistics SET wrong_words = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-          [JSON.stringify(currentList), current.id]
-        );
-      } else if (action === 'add') {
-        await pool.query(
-          'INSERT INTO user_statistics (user_id, game_type, score, wrong_words) VALUES ($1, $2, $3, $4)',
-          [userId, 'difficult_words', 0, JSON.stringify([word])]
-        );
-      }
-
+      });
       return res.status(200).json({ success: true, action, word });
     }
 

@@ -353,6 +353,24 @@ async function ydsDistribution(pool, userId = null) {
   return { levels: dist, total };
 }
 
+// Zorlu listesi tek satırda durur ve okunup tamamı geri yazılır: aynı kişinin aynı anda gelen istekleri sıraya girmezse kelime düşer.
+// fn içinde yalnızca verilen bağlantı (db) kullanılmalı.
+async function withUserLock(pool, userId, fn) {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SELECT pg_advisory_xact_lock(7301, $1)', [userId]);
+    const r = await fn(c);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 /**
  * Yanlış cevaplanan kelimeleri kullanıcının "Zorlu Kelimeler" istatistiğine işler.
  * Her kelime için wrong_counts +1 artırılır ve wrong_words listesine eklenir.
@@ -671,6 +689,7 @@ module.exports = {
   ensureTables,
   parseBody,
   incrementWrongWords,
+  withUserLock,
   backfillYdsLevels,
   ydsDistribution,
   getLibraryOwnerId,

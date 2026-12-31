@@ -44,7 +44,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (kapsam açıksa onun kelimeleri). Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
 - "Zorlu Kelimeler" istatistiği **tek kaynak**: yanlış cevap anında `WordStore.recordMistake(id, game)`
   → `/api/words/wrong` + `AuthStore.recordStatToBackend()` → `/api/statistics/update`.
-  Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur).
+  Oyun sonunda tekrar kaydetmeyin (mükerrer sayım olur). Listeyi yazan üç uç `withUserLock` içindedir (aynı anda gelen istekler kelime düşürüyordu); yeni yazan uç da öyle olmalı.
 - **İlk tanışma hata sayılmaz:** hiç görülmemiş kelimede yanlış, ilerlemeye yazılır (10 dk sonra yine sorulur) ama Zorlu listesine, istatistiğe ve `Confused`'a yazılmaz
   (`recordMistake` → `firstMiss`); ikinci karşılaşmada yazılır. Önce öğretip sonra soran oyun `{ taught: true }` gönderir (İkizler). Test: `tests/oyunlar/ilk-tanisma.js`.
 - Kaldırılan oyunlar geri EKLENMEZ: **Kolaydan Zora** (`step-by-step-lessons`; yerini Atölye aldı), Oyunlar bölümü, Ekstra Oyunlar Odası, Düşen Kelimeler ve kullanıcının oyun sayısını azaltma kararıyla **Gece Kuryesi, Kelime Arenası, Kelime Bombası, Kelime Çarkı** (`word-wheel`)

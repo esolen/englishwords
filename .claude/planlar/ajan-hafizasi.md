@@ -57,6 +57,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
+- Dalda (v4.3.28): aynı anda gelen yanlışlar Zorlu listesinden kelime düşürüyordu (Deneme sonu); üç uç `withUserLock` ile sıraya girer.
 - Dalda (v4.3.27): arkada yarım kalan süreli Deneme öne gelince eski cevapları şimdiki anla yazıp öteki cihazın ilerlemesini geri alıyordu (`_commit`, `at`). Öne gelişte yazmayı topluca bekletmek GEREKMEZ (36. turda ölçüldü).
 - Dalda (v4.3.26): arka planda eski kalmış ikinci cihaz son haftada hesaba yeni kelime açamaz (`Store.weakWeek`; karar hesabın kaydı alınmadan gönderilmez).
 - Canlıda (v4.3.25): sarı düğmenin Şıklar'ında yön bir kez sorulur, sonra hatırlanır; sona 10'dan az kalan kelime son parçaya katılır (65 = 20+20+25).
@@ -95,6 +96,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 36 | ogrenci | kötü geçen Quiz ve Deneme'den sonra ne yapacağım | 0 | 0 | 3 |
 | 37 | sinav-uzmani | 60+ için en büyük eksik | 0 | 1 | 0 |
 | 37 | ogrenci | ilk Paragraf anlaşılıyor mu | 0 | 1 | 3 |
+| 38 | denetci | aynı anda gelen istekler Zorlu listesinde kelime kaybettiriyor mu | 1 | 0 | 0 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
