@@ -17,8 +17,15 @@ Uygulama **ileride** Play Store'a yüklenecek; başvuru şimdi yapılmaz, geliş
 - Yeni iş şimdiden mağazaya uygun yapılır; hazırlık listesi `play-store-denetimi.md`'dedir ve her ilgili işten sonra ana ajan günceller.
 - Paket, geliştirici hesabı, sunucu taşıma, ödeme ve mağaza görselleri kullanıcı isteyene kadar BAŞLAMAZ.
 
-## Her 2 turda bir denetim (kullanıcı isteği)
-Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanlış, kaçı zaten biliniyordu, uygulamada ne değişti?
+## Bozmadan ilerleme (kullanıcı isteği, 31 Aralık)
+Bir düzeltme çalışan başka bir yeri bozmamalı. v4.3.22'nin ekran okuyucu yazısı Şıklar'da pulları kaydırmıştı; bir daha olmasın diye:
+1. **Kodlamadan önce etki yazılır:** değişen sınıf, kural ya da işlevi kullanan bütün ekranlar aranıp sayılır (ortak CSS kuralı, `MqScreen`, `ScopeTour`, türeyen sınıflar). Etkisi geniş ve yararı küçük olan yapılmaz.
+2. **Yayından önce karşılaştırılır:** `tests/araclar/karsilastir.js` canlıdaki sürümle yeni sürümü aynı sorularla oynar (360x640, 390x844, 320x568). Açıklanamayan tek fark, yeni kayma ya da taşma varsa yayın YOK.
+3. **Önce mevcut hatalar, sonra yenilik.** İkisi aynı sürümde karışmaz; sürümler küçük tutulur.
+4. Ara sıra kalan test yeniden çalıştırılıp geçilmez, nedeni bulunur.
+
+## Her 3 turda bir denetim ve ajanlarla konuşma (kullanıcı isteği)
+Ana ajan son üç turun işine bakar: kaç bulgu doğru, kaçı yanlış, kaçı zaten biliniyordu, uygulamada ne değişti? Sonra ajanlara sorar: "Görevinde ne eksik, ne fazla, hangi soruyu sormalıydık?" Ajan yönlendirir, **karar ana ajanındır**; görev dosyaları ona göre düzeltilir.
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
 - Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konu kalmadıysa o ajan o tur dinlenir.
 - Görünümü ve kuralları değiştirmeyen iyileştirme dalda yapılır; değiştiren, taslak ya da ölçümüyle onaya sunulur.

@@ -4,6 +4,7 @@
 Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. Depo herkese açık: kişisel bilgi ve düzeltilmemiş güvenlik konusu buraya YAZILMAZ, ana ajana ayrıca söylenir.
 
 ## Reddedildi (yeniden önerme)
+- Ajanların yalnızca değişiklik olunca çalışması (31 Aralık): kullanıcının vakti yok, döngü sürsün istiyor.
 - "Geride olduğum söylensin" (tur 19): kaçan gün suçlanmaz. Zorlu kartlarına soru; her yanlışta "Zorlu'ya eklendi" yazısı (tur 18).
 - Kullanıcı reddetti: gün serisi, rozet, puan, sık bildirim, ses efekti, kendiliğinden okunuş, 3D, widget, tasarım ajanı, kaldırılan oyunlar, metinli yerleştirme, "bunu biliyor musun" yoklaması, toplam ya da kalan kelime sayısı, kartlardan önce ayırma ekranı, kartta soru/tahmin, adım listesi, sayı kutuları, küçük süzgeçler, iç içe kutular.
 - Atölye'den açılan oyunda mod ve soru sayısı sorulmaz. Ağaç ve Hatırlama'da yanlışta açıklama sayfası açılmaz.

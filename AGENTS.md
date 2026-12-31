@@ -72,7 +72,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   önce `.claude/agents/gelistirici.md` dosyasını okuyup ona uyması istenir.
 - `kelime-yazari` ajanı (Sonnet) yalnızca yeni kelime listesinin 50'lik paketlerini yazar; ana ajan her paketi denetler, bulduğu yeni hata türünü ajan dosyasındaki
   "dersler" bölümüne ekler. Plan: `.claude/planlar/kelime-yol-haritasi.md`. Kullanıcı liste bitene kadar turların sormadan sürmesini onayladı (kapsamı planda). Kelime verisi repoya KONMAZ (repo açık).
-- **Ajan düzeni (kullanıcı kararı):** `ogrenci` ve `denetci` arka planda **sürekli** döner, her turda **tek soruyla**. Ana ajan her 2 turda bir işlerine bakar: sonuç vermeyen işi çıkarır, uygulamaya yarayan işi uygun ajana yaptırır, kullanıcıya tek kısa rapor verir. Başvuru şimdi yapılmaz ama her iş ileride Play Store'a çıkacağı düşünülerek yapılır ve raporlanır (kullanıcı isteği). Büyük karardan önce ve **önemli her düzeltmeden sonra, canlıya geçmeden** `karsi-cikan`. Kanıtsız bulgu yazılmaz, rapor en çok 2 sayfa ve 5 bulgudur.
+- **Ajan düzeni (kullanıcı kararı):** `ogrenci` ve `denetci` arka planda **sürekli** döner, her turda **tek soruyla**. Ana ajan her 3 turda bir işlerine bakar, görevlerini ajanlarla konuşup düzeltir ("arada dursunlar" önerisini kullanıcı reddetti: vakti yok, arka planda gelişsin istiyor): sonuç vermeyen işi çıkarır, uygulamaya yarayan işi uygun ajana yaptırır, kullanıcıya tek kısa rapor verir. Başvuru şimdi yapılmaz ama her iş ileride Play Store'a çıkacağı düşünülerek yapılır ve raporlanır (kullanıcı isteği). Büyük karardan önce ve **önemli her düzeltmeden sonra, canlıya geçmeden** `karsi-cikan`. Kanıtsız bulgu yazılmaz, rapor en çok 2 sayfa ve 5 bulgudur.
   Hiçbiri kod YAZMAZ; ana ajan karar verir; sıradaki tur cevap beklemeden başlar. Sormadan yalnızca kesin hatalar düzeltilir; görünüm, oyun düzeni ve öğrenme kuralları sorulur. Kurallar: `.claude/planlar/iki-ajan-dongusu.md`. Reddedilen, bekleyen ve düzelen konular: `.claude/planlar/ajan-hafizasi.md` (her karardan sonra ana ajan günceller).
   Eski "hata arayan" ve "taslak hazırlayan" ajanların yerine geçti. **Oyunların bugünkü yapısı ve görünümü onaysız değişmez.**
 - **Doğruluk denetçisi (üçüncü ajan, kullanıcı isteği):** kelimelerin anlamını, cümlelerini, şıklarını ve Paragraf/Deneme metinlerini 5 günlük paketler hâlinde (500 kelime + metinleri) denetler: önce soruyu cevabı görmeden çözer, sonra karşılaştırır; şüpheliyi internette sözlükten doğrular. Aramaya yalnızca tek kelime ya da genel bilgi yazılır, liste topluca dışarı gönderilmez.
@@ -99,6 +99,11 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
   Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
 - Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar (Atölye parçasında yalnızca "Tekrar": kaçan yeniden kaçabilir, toplam büyürdü); çubuk yalnızca asıl soruları sayar ve geri gitmez.
+
+## Bozmadan ilerleme (kullanıcı isteği)
+
+- Kodlamadan önce değişikliğin etkilediği bütün ekranlar aranıp yazılır; önce mevcut hatalar, sonra yenilik, ikisi aynı sürümde karışmaz.
+- **Yayından önce** canlıdaki sürümle yeni sürüm yan yana oynatılır: `node tests/araclar/karsilastir.js http://localhost:ESKI http://localhost:YENI 360x640` (iki `gez-sunucusu`; eskisi `git worktree` ile canlıdaki commit'ten). Açıklanamayan fark, yeni kayma ya da taşma varsa yayımlanmaz.
 
 ## Çift dokunuş koruması (`TapGuard`, `TAP_GUARD_MS` 400)
 
