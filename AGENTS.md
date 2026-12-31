@@ -386,7 +386,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   en az 8 karakter, en az bir harf + bir rakam (`passwordPolicyError`, istemci ve sunucuda aynı).
 - Oturum: 90 gün; DB'de yalnızca anahtarın SHA-256 özeti. Şifre değişince kullanıcının tüm oturumları silinir.
 - Kaba kuvvet: kullanıcı adı başına 15 dk'da 8, IP başına 30 hatalı giriş; IP başına saatte 30 kayıt (okul, yurt ve telefon hatları tek adresi paylaşır).
-  Sınır `auth.reserveAttempt` ile konur: deneme şifreye bakılmadan ÖNCE yazılır (aynı anda gelen istekler sınırı aşmasın), doğru girişte `releaseAttempt`. Önce sayıp sonra yazmaya dönmeyin. Şifre değiştirme ve hesap silme de sınırlıdır (15 dk'da 8).
+  Sınır `auth.reserveAttempt` ile konur: deneme şifreye bakılmadan ÖNCE yazılır (aynı anda gelen istekler sınırı aşmasın), doğru girişte `releaseAttempt`. Önce sayıp sonra yazmaya dönmeyin. Hesap başına sınırda denemeler kilitle sıraya girer (kilitsiz aynı anda 13'e çıkıyordu); ağ başına (`_ip`) kilit yoktur, okul ağını bekletirdi. Şifre değiştirme ve hesap silme de sınırlıdır (15 dk'da 8).
 - **E-postayla giriş:** `@` varsa doğrulanmış, sonra bekleyen adreslerde aranır; en çok 3 hesapta şifre denenir, yalnızca tutan açılır. Hatalar hem yazılana hem bulunan kullanıcı adlarına işlenir;
   kilitli hesap SESSİZCE atlanır, hata metni her durumda aynıdır (adresin hesabı olduğu belli edilmez). Giriş ekranı `.gate*` stilleridir, Tailwind'e bağlı değildir.
 - Yanıtı yolda kaybolan kayıt aynı bilgilerle yinelenirse "alınmış" yerine o hesaba girilir (`_lostSignup`).

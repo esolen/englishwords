@@ -115,3 +115,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 
 - Tur 39 öğrenci: gün sonu sayfasından dönünce "N. gün bitti" yazmıyordu; v4.3.30'da düzeldi (dalda). Hatırlama'da kaçıncı turda olunduğu bilinmiyor: taslakla kullanıcıya sorulacak.
 - "Fotoğraftan kelimeler" (v4.4.0, dalda; kullanıcı isteği, yalnızca açılan hesapta). `karsi-cikan`: ciddi hata yok; çalışılmamış kelimenin yanlışı karıştırılanlara yazılıyordu ve güncellemede kodu cihazdan siliniyordu, ikisi düzeldi. Herkese açılırsa `gizlilik.html`'e eklenecek. Canlıya geçiş onayı bekliyor.
+- Giriş sınırı aynı anda gelen denemelerde aşılıyordu (ara sıra kalan `yonetim` testi yakaladı, canlıda da vardı); düzeltildi, `karsi-cikan`: engel yok, ağ başına kilit onun önerisiyle kaldırıldı.
