@@ -3421,9 +3421,10 @@ function resolveWordPos(word) {
 // Veritabanında bir kelimenin anlamları virgülle/noktalı virgülle girilir:
 // "doğru, kesin; tam" → {doğru, kesin, tam}. Ekranda HER ZAMAN tamamı gösterilir;
 // bu küme yalnızca karşılaştırma içindir (iki kelime ortak bir anlam taşıyor mu?).
-function meaningSet(tr) {
+// whole: parantez içindeki virgül bölmez, "(TV/radyoda) yayımlamak" → yayımlamak. Soru ve şıklar böyle okur; panelin tekrar ayıklaması eski hâlinde kalır.
+function meaningSet(tr, whole = false) {
   return new Set(String(tr == null ? '' : tr)
-    .split(/[,;\/]/)
+    .split(whole ? /[,;\/](?![^()]*\))/ : /[,;\/]/)
     .map(x => x.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr'))
     .filter(Boolean));
 }
@@ -3433,7 +3434,7 @@ const quizSets = new Map();   // her şıklı soruda bütün liste taranır: ayr
 function quizMeanings(tr) {
   const kept = quizSets.get(tr);
   if (kept) return kept;
-  const out = meaningSet(tr);
+  const out = meaningSet(tr, true);
   [...out].forEach(m => { const x = m.replace(/^(?:-\S+\s+|\.\.\.\s*)+/, ''); if (x) out.add(x); });
   quizSets.set(tr, out);
   return out;
@@ -3479,7 +3480,7 @@ const verbForms = new Map();   // liste her soruda yeniden taranmasın
 function verbForm(tr) {
   const kept = verbForms.get(tr);
   if (kept !== undefined) return kept;
-  const list = [...meaningSet(tr)], n = list.filter(m => /m[ae]k$/.test(m) && !NOT_VERB.test(m)).length;
+  const list = [...meaningSet(tr, true)], n = list.filter(m => /m[ae]k$/.test(m) && !NOT_VERB.test(m)).length;
   const form = !list.length || list.some(m => MAYBE_VERB.test(m)) ? -1 : n === list.length ? 1 : n ? -1 : 0;
   verbForms.set(tr, form);
   return form;
@@ -5913,7 +5914,7 @@ const TwinPairs = {
 
   // Türkçesi okununca iki cevap da doğru sayılabilecek çiftler elenir (ortak anlam, eş anlam, anlamda ortak sözcük)
   clash(a, b, trOf = (w) => w.tr) {
-    const ma = meaningSet(trOf(a)), mb = meaningSet(trOf(b));
+    const ma = meaningSet(trOf(a), true), mb = meaningSet(trOf(b), true);
     if (!ma.size || !mb.size || meaningsOverlap(ma, mb)) return true;
     const ka = normEn(a.en), kb = normEn(b.en);
     if (synonymsOf(a).some(s => normEn(s) === kb) || synonymsOf(b).some(s => normEn(s) === ka)) return true;

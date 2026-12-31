@@ -527,7 +527,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Soru ve şıklarda Türkçe metin `askTr(word)` ile basılır: "(çoğul: diagnoses) teşhis" gibi parantezlerde İngilizce kelimenin kendisi "…"
   olur (cevabı ele vermesin). Açıklama, liste ve kart arkasında her zaman `w.tr` (tamamı).
 - `meaningSet(tr)` anlamları yalnızca KARŞILAŞTIRMA için ayrıştırır (virgül, `;`, `/`, parantez içi yok sayılır).
-  Soru ve şık seçen kod `quizMeanings` kullanır: "önce" ile "-den önce" aynı anlam sayılır.
+  Soru ve şık seçen kod `quizMeanings` kullanır: "önce" ile "-den önce" aynı anlam sayılır. Parantez içindeki virgül ve `/` da orada anlamı bölmez (`whole`; "(TV/radyoda) yayımlamak" = "yayımlamak"); panelin tekrar ayıklaması bilerek eski `meaningSet`'te kalır.
 - Şık üretimi yalnızca `pickDistractorWords(pool, word, count, side)` ile yapılır. Çeldirici; aynı İngilizce
   kelime olamaz, doğru kelimenin kayıtlı eş anlamlısı olamaz (iki yönde) ve onunla **ortak bir Türkçe anlam** taşıyamaz (aksi halde iki doğru şık olur).
   Havuz yetmezse tüm kelimelerden tamamlar; şık sayısı eksik kalmaz. Liste karışık sırayla taranır, biçimi, türü ve seviyesi uyan yeterli şık bulununca durulur: her soruda bütün listeyi taramaya DÖNMEYİN (zayıf telefonda 0,4 sn donuyordu). Sunucudaki `_engine.js buildOptions`
