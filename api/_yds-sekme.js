@@ -133,4 +133,15 @@ async function fixMeaning(pool, english, before, turkish) {
   return r.rowCount;
 }
 
-module.exports = { get, save, admin, fixMeaning };
+// Fotoğraftan kelimeler bölümü hangi hesapta görünür (item 's:foto'); listeler 's:foto:<kimlik>' kayıtlarıdır
+async function setPhoto(pool, userId, on) {
+  await tables(pool);
+  await pool.query(`INSERT INTO yds_state (user_id, item, value, at, saved) VALUES ($1, 's:foto', $2::jsonb, $3, $3)
+    ON CONFLICT (user_id, item) DO UPDATE SET value = EXCLUDED.value, at = GREATEST(yds_state.at + 1, EXCLUDED.at), saved = EXCLUDED.saved`, [userId, on ? '1' : '0', Date.now()]);
+}
+async function hasPhoto(pool, userId) {
+  await tables(pool);
+  return (await pool.query("SELECT 1 FROM yds_state WHERE user_id = $1 AND item = 's:foto' AND value = '1'::jsonb", [userId])).rowCount > 0;
+}
+
+module.exports = { get, save, admin, fixMeaning, setPhoto, hasPhoto };

@@ -125,6 +125,7 @@ module.exports = async function handler(req, res) {
       await logAction(pool, admin, 'view_user', t.username, 'ilerleme görüntülendi');
       return ok({
         user: t,
+        photo: await ydsSekme.hasPhoto(pool, t.id),
         own_words: words.rows,
         study_list: study.rows.map(r => r.english),
         hard_words: Array.from(hard).sort(),
@@ -135,7 +136,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (['set_password', 'send_reset', 'logout_user', 'set_disabled', 'delete_user'].includes(action)) {
+    if (['set_password', 'send_reset', 'logout_user', 'set_disabled', 'set_photo', 'delete_user'].includes(action)) {
       const t = await loadTarget(pool, body);
       if (!t) return fail(404, 'Kullanıcı bulunamadı.');
       const self = t.id === admin.id;
@@ -179,6 +180,13 @@ module.exports = async function handler(req, res) {
         if (disabled) await pool.query('DELETE FROM user_sessions WHERE user_id = $1', [t.id]);
         await logAction(pool, admin, disabled ? 'disable_user' : 'enable_user', t.username, '');
         return ok({ message: disabled ? `${t.username} donduruldu; giriş yapamaz.` : `${t.username} yeniden açıldı.` });
+      }
+
+      // Yalnızca açılan hesapta görünen bölüm: Fotoğraftan kelimeler
+      if (action === 'set_photo') {
+        await ydsSekme.setPhoto(pool, t.id, !!body.on);
+        await logAction(pool, admin, body.on ? 'photo_on' : 'photo_off', t.username, '');
+        return ok({ message: `${t.username}: Fotoğraftan kelimeler ${body.on ? 'açıldı' : 'kapatıldı'}. Uygulamayı yeniden açınca görünür.` });
       }
 
       if (action === 'delete_user') {

@@ -3654,6 +3654,8 @@ const ScopeTour = {
   get on() { return !!WordStore.scope; },
   // Bitirilecek parça (scope.part): kaçan kelime aynı oyunun sonunda bilinene kadar yeniden sorulur. scope.left(): daha bilinmemiş kelimeler
   get part() { return this.on && !!WordStore.scope.part; },
+  // Listenin tamamı ağaç ağaç bitirilir (fotoğraftan gelen liste): sorulmayan kaldıkça "Sıradaki ağaç"
+  get whole() { return this.on && !!WordStore.scope.whole; },
   // scope.rank: günün bütün kelimeleri soruluyorsa sıra (küçük önce); aynı sıradakiler karışıktır
   get ranked() { return this.on && !!WordStore.scope.rank; },
   // Bu oyunda az önce sorulan kelime kendi sırasının en sonuna, bakılmamışların da arkasına geçer: her turda aynı kelimeler gelmez.
@@ -4669,6 +4671,7 @@ class MatchingGame extends MqScreen {
       p.means = rw ? quizMeanings(rw.tr) : new Set(); p.more = new Set(rw ? synonymsOf(rw).map(normEn) : []);
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
+    if (ScopeTour.whole && !ScopeTour.more) WordStore.scope.asked.clear();   // liste bitti: baştan
     if (ScopeTour.part) shuffleArray(WordStore.scope.left()).forEach(tryAdd);   // önce daha bilinmemiş kelimeler; kalan yapraklar parçanın gerisinden
     const first = ScopeTour.ranked ? ScopeTour.sorted(this.pool) : WordProgress.order(this.pool, { gameType: 'matching', limit: Math.min(this.pool.length, n * 4), size: n });
     first.forEach(tryAdd);
@@ -4956,14 +4959,14 @@ class MatchingGame extends MqScreen {
     clearInterval(this.timerId);
     const { time, prev, isRecord } = this.saved, T = MatchingGame.formatTime;
     const missed = Array.from(this.missed.values()).sort((a, b) => b.n - a.n), n = this.built.length;
-    const more = ScopeTour.part && WordStore.scope.left().length > 0;
+    const left = ScopeTour.part ? WordStore.scope.left().length : ScopeTour.whole ? ScopeTour.rest().length : 0, more = left > 0;
     const record = isRecord && T(prev || 0) !== T(time) ? (prev ? `Yeni rekorunuz, eskisi ${T(prev)}` : 'İlk rekorunuz') : prev ? `Rekorunuz ${T(isRecord ? time : prev)}` : '';
     if (!this.frame(1, `
       <div class="mq-top mt-top">${this.exitHtml()}</div>
       <div class="mq-page mt-end">
         <div class="mt-scene">${this.treeHtml(n, this.built.map(p => p.word.en))}</div>
         <h1>Ağacınız tamamlandı</h1>
-        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more ? `<br>${WordStore.scope.left().length} kelime kaldı` : ''}</p>
+        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more ? `<br>${left} kelime kaldı` : ''}</p>
         ${missed.length ? `<h2>${missed.length > 1 ? 'En çok karıştırdıklarınız' : 'Karıştırdığınız kelime'}</h2>${missed.map(({ pair: { word: w, right }, n: k }) => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}${this.synMode ? ` ≈ ${escapeHtml(right)}` : ''}</b><span>${trHtml(w.tr)}</span>${k > 1 ? `<small>${k} kez karıştırdınız</small>` : ''}</div>
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
@@ -9282,6 +9285,7 @@ const AdminPanel = {
             <button class="admin-btn" data-act="send_reset" ${u.email_verified && u.email ? '' : 'disabled title="Doğrulanmış e-postası yok"'}>✉️ Yenileme maili</button>
             <button class="admin-btn" data-act="logout_user">🚪 Oturumları kapat</button>
             ${meta.is_admin ? '' : `<button class="admin-btn warn" data-act="toggle">${u.disabled ? '✅ Hesabı aç' : '⛔ Dondur'}</button>`}
+            <button class="admin-btn" data-act="photo">📷 Fotoğraftan kelimeler: ${d.photo ? 'açık' : 'kapalı'}</button>
             ${meta.is_admin || meta.is_library_owner ? '' : '<button class="admin-btn danger" data-act="delete">🗑️ Sil</button>'}
           </div>
         </div>
@@ -9296,11 +9300,11 @@ const AdminPanel = {
           <div class="admin-chips">${d.own_words.length ? d.own_words.slice(0, 600).map(w => `<span class="admin-chip">${escapeHtml(w.english)} = ${escapeHtml(w.turkish)}</span>`).join('') : '<span class="text-slate-500 text-xs">yok</span>'}</div>
         </div>`;
       this.body().querySelector('#admin-back').addEventListener('click', () => this.renderUsers());
-      this.body().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => this.userAction(b.dataset.act, u, meta)));
+      this.body().querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => this.userAction(b.dataset.act, u, meta, d)));
     } catch (e) { this.error(e); }
   },
 
-  userAction(act, u, meta) {
+  userAction(act, u, meta, d = {}) {
     const name = escapeHtml(u.username);
     const done = (msg) => { showToast(msg, 'success'); this.renderUser(u.id); };
     if (act === 'set_password') {
@@ -9318,6 +9322,10 @@ const AdminPanel = {
       this.dialog('Oturumları kapat', `<b>${name}</b> tüm cihazlardan çıkış yapsın mı?`, async () => {
         done((await this.call('logout_user', { user_id: u.id })).message);
       }, 'Kapat');
+    } else if (act === 'photo') {
+      this.dialog('Fotoğraftan kelimeler', d.photo ? `<b>${name}</b> bu bölümü artık görmeyecek. Kaydettiği listeler silinmez.` : `Atölye'de "Fotoğraftan kelimeler" yalnızca <b>${name}</b> hesabında görünecek.`, async () => {
+        done((await this.call('set_photo', { user_id: u.id, on: !d.photo })).message);
+      }, d.photo ? 'Kapat' : 'Aç');
     } else if (act === 'toggle') {
       const dis = !u.disabled;
       this.dialog(dis ? 'Hesabı dondur' : 'Hesabı aç',
@@ -9878,7 +9886,7 @@ const AdminPanel = {
       if (this.tab !== 'log') return;
       const names = {
         view_user: 'İlerleme görüntülendi', set_password: 'Şifre belirlendi', send_reset: 'Yenileme maili',
-        logout_user: 'Oturumlar kapatıldı', disable_user: 'Hesap donduruldu', enable_user: 'Hesap açıldı',
+        logout_user: 'Oturumlar kapatıldı', disable_user: 'Hesap donduruldu', enable_user: 'Hesap açıldı', photo_on: 'Fotoğraftan kelimeler açıldı', photo_off: 'Fotoğraftan kelimeler kapatıldı',
         delete_user: 'Hesap silindi', library_add: 'Kütüphaneye eklendi', library_update: 'Kelime düzenlendi',
         library_delete: 'Kütüphaneden silindi', library_import: 'Sözlükten içe aktarıldı', report_close: 'Hata bildirimi kapatıldı'
       };

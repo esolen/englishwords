@@ -20,6 +20,7 @@ const num = (n) => Number(n).toLocaleString('tr-TR');
 const $ = (id) => document.getElementById(id);
 const svg = (d) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>',
   ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   chev: '<path d="M9 6l6 6-6 6"/>',
   left: '<path d="M15 6l-6 6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>',
@@ -977,7 +978,7 @@ const YdsTab = {
       <div class="yds-head"><h2>Pekiştirin</h2><button type="button" class="yds-link" data-yds="how">Nasıl çalışır?</button></div><p class="yds-ne">${this.W.In} kelimelerini oyunla tekrar edin</p>
       <div class="raf bes">${this.GAMES.map(([id, name, , , ad]) => `<button type="button" data-yds="game" data-game="${id}" aria-label="${name}">${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
       <div class="yds-head"><h2>Sınava hazırlanın</h2></div><p class="yds-ne">${p.final && left ? (left === LOCKS.length ? 'Sınav haftasında yeni kelime açılmıyor' : 'Açık olanlarla kendinizi deneyin') : left ? 'Kelime öğrendikçe sırayla açılır' : `${this.W.In} kelimeleriyle kendinizi deneyin`}</p>
-      ${this.shelf(s.no, o)}`, s.kind + s.no);
+      ${this.shelf(s.no, o)}${this.photoOn ? `<div class="yds-foto">${this.row('photo', 'photo', 'Fotoğraftan kelimeler', 'Kitaptaki tabloyu ya da metni çalışın')}</div>` : ''}`, s.kind + s.no);
   },
   // Ben: çalışma düzeni ve ayarlar
   me() {
@@ -1123,6 +1124,7 @@ const YdsTab = {
     }
     else if (act === 'easy') this.page('yds-kolay');
     else if (act === 'play-mine') this.sheet('play');
+    else if (act === 'photo') this.photo();
     else if (act === 'stubborn') this.leave(() => { this.page('yds-inatci'); this.backTo(); });
     else if (act === 'twins') this.leave(() => { launchGame('twin-bridge'); this.backTo(); });
     else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => { this.open(game, this.playWords(pool), {}, ['gunler', 'favori'].includes(pool)); this.backTo(); }); }
@@ -1154,10 +1156,22 @@ const YdsTab = {
     this.asked = true;
     this.page('yds-giris', { step: 'soru' });
   },
+  // Fotoğraftan kelimeler (yds/foto.js): yalnızca yöneticinin açtığı hesapta görünür; kodu ve okuyucusu dokununca iner
+  FOTO: 'yds/foto.js?v=1.0', FOTO_GOZ: 'yds/foto-goz.js?v=1.0',
+  get photoOn() { return Store.get('s:foto') === 1; },
+  photo(list = '') {
+    const open = () => { if (!currentGameInstance && this.photoOn) this.page('yds-foto', { list }); };
+    if (window.Foto) return open();
+    if (this.photoJob) return;
+    this.photoJob = new Promise((ok, no) => { const s = document.createElement('script'); s.src = this.FOTO; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.append(s); })
+      .then(open, () => showToast('Açılamadı. Bağlantınızı kontrol edip yeniden deneyin.', 'warning')).finally(() => { this.photoJob = null; });
+  },
+  backToFoto(id) { this.fromFoto = currentGameInstance ? id : ''; },
   // "Kendi seçtiğim kelimeler"den açılan oyun kapanınca aynı pencereye dönülür
   backTo() { this.from = currentGameInstance ? HomeScreen.page : ''; },
   reopen() {
-    const page = this.from, uid = Store.uid;
+    const page = this.from, uid = Store.uid, foto = this.fromFoto;
+    if (foto && !currentGameInstance) { this.fromFoto = ''; if (!this.justDone) setTimeout(() => { if (!currentGameInstance && !Sheet.anyOpen() && Store.uid === uid) this.photo(foto); }, 0); return; }
     if (!page || currentGameInstance) return;
     this.from = '';
     if (this.justDone) return;   // bölüm bitti: kutlama sayfası gelir
@@ -1478,11 +1492,15 @@ class YdsHowPage extends YolPage {
 // Öğrenme kartları: Kelime Kartları'nın kendisi; ayar ekranı atlanır, bitince YDS ekranında oyun seçilir
 class YdsCardsGame extends FlashcardsGame {
   constructor(words, opts) { super(words || [], opts || { skipSetup: true }); this.skipSetup = true; }
-  init(opts) { if (opts && opts.words) { this.sourceWords = opts.words.slice(); this.game = opts.game || 0; this.look = !!opts.look; } super.init(); }
+  init(opts) { if (opts && opts.words) { this.sourceWords = opts.words.slice(); this.game = opts.game || 0; this.look = opts.look || false; } super.init(); }
   pickDir(w) { return w && WordProgress.stageOf(w) < 1 ? 'en-tr' : super.pickDir(w); }           // ilk tanışma her zaman İngilizceden
   restart(words, opts) {
     if (opts && !opts.skipSetup) return this.renderSetup();   // sondaki "Ayarlar": yalnızca yön ve ses
     const { game, look } = this; this.destroy(); currentGameInstance = new YdsCardsGame(words || this.sourceWords); Object.assign(currentGameInstance, { game, look }); currentGameInstance.init();
+  }
+  renderFoot() {
+    super.renderFoot();
+    if (this.entry && this.entry.word.foto) $('fc-star-btn')?.remove();   // Sözlük'te olmayan kelime Favoriler'de de görünmezdi
   }
   renderComplete() {
     super.renderComplete();
@@ -1490,6 +1508,12 @@ class YdsCardsGame extends FlashcardsGame {
     const foot = document.querySelector('#wk .ls-foot');
     if (!foot) return;
     [...document.querySelectorAll('#wk .wk-end .wk-note')].filter(e => /^(Bakılmayan|Bütün kelimeler)/.test(e.textContent)).forEach(e => e.remove());   // tur sayacı bu destede tutulmaz
+    if (this.look === 'foto') {   // fotoğraftan gelen liste: plandan ayrıdır (yeni kelime sayılmaz), kapanınca listeye dönülür
+      [...document.querySelectorAll('#wk .wk-end *')].filter(e => !e.children.length && e.textContent.trim() === 'Yeni tanıştığınız').forEach(e => e.parentNode.remove());
+      foot.insertAdjacentHTML('beforeend', '<button type="button" class="wk-main" id="yds-next">Listeye dön</button>');
+      $('yds-next').addEventListener('click', () => closeGame());
+      return;
+    }
     if (this.look) {
       foot.insertAdjacentHTML('beforeend', '<button type="button" class="wk-main" id="yds-next">Kolay kelimelere dön</button>');
       $('yds-next').addEventListener('click', () => { closeGame(); setTimeout(() => YdsTab.page('yds-kolay'), 0); });
@@ -2132,6 +2156,6 @@ window.addEventListener('focus', () => { if (!document.hidden) lookAgain(); });
 window.addEventListener('online', () => { Store.push(); lookAgain(); });
 
 window.YdsTab = YdsTab;
-Object.assign(YdsTab, { Store, Exams, ListCopy });
+Object.assign(YdsTab, { Store, Exams, ListCopy, YolPage, Art });
 safe(() => YdsTab.setup());
 })();

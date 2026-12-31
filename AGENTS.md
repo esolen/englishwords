@@ -274,6 +274,16 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Geri tuşu:** Ana Menü dışındaki bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Ana Menü'ye döner. Oyundan geri, açıldığı bölüme döner.
 - Test: `ana-ekran`, `calisma-duzeni`, `yds-sekmesi`. Deneme sunucusu düzeni kendisi seçer (durak; `/__gun?v=1` → gün); giriş sorusu için `/__karsilama?v=1`.
 
+## Fotoğraftan kelimeler (`yds/foto.js`, `yds/foto-goz.js`, `vendor/oku-7/`, `.ft-*`)
+
+- **Yalnızca yöneticinin açtığı hesapta görünür (kullanıcı isteği):** panel → kullanıcı → "Fotoğraftan kelimeler" (`set_photo`, kayıt `s:foto` = 1). Kodda kullanıcı adı YAZMAZ. Kapalı hesapta iz yoktur, kodu inmez. Herkese açılırsa `gizlilik.html`'e eklenir.
+- Atölye'nin altındaki satır → fotoğraf çek / galeri (en çok 10) → "Kontrol edin" → liste sayfası → beş oyun. **Fotoğraf cihazdan çıkmaz:** okuyucu (Tesseract, Apache-2.0) cihazda çalışır, ilk kullanımda iner. Klasör adındaki sayı sürümüdür: dosya değişirse klasör adı da (`DIR`, `sw.js`) değişir.
+- `foto-goz.js` (işçi) tabloyu, sütunları, hücreleri bulur ve temizler; hücreler tek tek okunur (İngilizce `eng`, Türkçe `tur`). Tablo yoksa "kelime - anlam" satırları (`pairs`), o da yoksa düz metin (`textWords`: çekimli kelime ve deyim Sözlük'teki hâline döner, seviye 1 ayrılır).
+- Emin olunmayan satır fotoğraftaki hâliyle en üstte sorulur, tahmin sessizce listeye girmez. Sözlük'teki kelime kendi anlamıyla gelir; hocanın farklı anlamı yalnızca o listede sona eklenir. **Sözlük DEĞİŞMEZ.**
+- Liste `s:foto:<kimlik>` = `{n, t, w}` (silinince 0; en çok 300 kelime). **Günlük plandan ayrıdır:** başlanmamış kelimeye `foto:` kimliği verilir, ne doğru ne yanlış cevap yazılır; çalışılmış kelime kendi kaydıyla pekişir.
+- Oyun listenin hepsini sorar (`scope.rank`, `scope.whole`: Ağaç "Sıradaki ağaç" ile bitene kadar sürer), kapanınca listeye döner (`backToFoto`).
+- Ders kitabı fotoğrafı ya da tablosu repoya KONMAZ; test görüntüleri uydurma kelimelerle üretilir. Test: `tests/oyunlar/fotograftan.js`.
+
 ## Sözlük (`Dictionary`, `data-page="kelimeler"`, `.sz-*`, 2D)
 
 - **Harf Rafı** (kullanıcı seçti). Bölümün görünen adı "Sözlük", iç kimliği `kelimeler`dir (değiştirmeyin). Üstte Favoriler / Zorlu sayıları (yeniden dokununca hepsi), arama, yatay harf rafı, iki harfli sıra. Harfle başlamayanlar "#"ta. Sarı yalnızca menüdedir.

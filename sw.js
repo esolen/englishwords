@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4.3.30';
+const CACHE_VERSION = 'v4.4.0';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -41,7 +41,7 @@ async function carry(cache, keys) {
     const old = await caches.open(k);
     for (const r of await old.keys()) {
       const u = new URL(r.url);
-      if (/^\/(sentences|vendor\/ek-anlam)\.json$/.test(u.pathname) && code.includes((u.pathname + u.search).slice(1)) && !await cache.match(r)) await cache.put(r, await old.match(r));
+      if ((/^\/vendor\/oku-7\//.test(u.pathname) || /^\/(sentences|vendor\/ek-anlam)\.json$/.test(u.pathname) && code.includes((u.pathname + u.search).slice(1))) && !await cache.match(r)) await cache.put(r, await old.match(r));
     }
   }
 }
@@ -120,7 +120,8 @@ self.addEventListener('fetch', (event) => {
   if (external && !isCdn(url.href)) return;
   // yds/…?v= de sürümlüdür (asılı ağda bağlantı sayısını doldurmasın)
   // vendor/…?v= adresi sürümlüdür, içeriği değişmez: saklıysa ağa hiç gidilmez (zayıf bağlantıda bekletmez)
-  if (!external && /^\/(vendor|yds)\//.test(url.pathname) && url.search.startsWith('?v=')) {
+  // Fotoğraf okuyucusunun (vendor/oku-7) sürümü klasör adındadır
+  if (!external && (/^\/vendor\/oku-/.test(url.pathname) || /^\/(vendor|yds)\//.test(url.pathname) && url.search.startsWith('?v='))) {
     event.respondWith(fromCache(request, false, false).then(hit => hit || fetch(request).then((response) => {
       event.waitUntil(keep(CACHE_NAME, request, response.clone()));
       return response;
