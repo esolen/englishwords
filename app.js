@@ -2685,6 +2685,7 @@ const TrMark = {
       if (tok === k && kind !== '#' && kind !== '*') return true;
       if (!tok.startsWith(k)) continue;
       const rest = tok.slice(k.length);
+      if (verb && /^(?:g[ıiuüae]|k[ıiuü]n)/.test(rest)) continue;   // fiilden türemiş ad: silmek ≠ silgi, süpürmek ≠ süpürge
       if (kind === '#') { if (k.length > 1 && /^[ıiuü]yor/.test(rest)) return true; continue; }
       if (kind === '*') { if (/^[ıiuüae]/.test(rest) && rest.length <= 6) return true; continue; }
       if (kind === '~') { if (/^(lar|ler)/.test(rest) && rest.length <= 9) return true; continue; }
@@ -2706,7 +2707,8 @@ const TrMark = {
   phrases(tr) {
     const all = [];
     const push = (x) => { x = x.replace(/\.{2,}|…/g, ' ').replace(/(^|\s)-\S+/g, ' ').replace(/[!?"“”]/g, ' ').replace(/\s+/g, ' ').trim(); if (x) all.push(x); };
-    String(tr).split(/[;,/]/).forEach(g => { push(g.replace(/\([^)]*\)/g, ' ')); if (/\(/.test(g)) push(g.replace(/[()]/g, ' ')); });
+    // Parantez içindeki virgül anlamı bölmez: "(yılan, böcek) zehir" → zehir (yoksa cümlede "yılan" boyanıyordu)
+    String(tr).split(/[;,/](?![^()]*\))/).forEach(g => { push(g.replace(/\([^)]*\)/g, ' ')); if (/\(/.test(g)) push(g.replace(/[(),;/]/g, ' ')); });
     return all;
   },
   find(tr, text) {
@@ -2727,7 +2729,7 @@ const TrMark = {
         if (!used) continue;
         const exact = used.filter((k, j) => toks[k].t === ws[j]).length;
         const len = ws.reduce((n, w) => n + w.length, 0);
-        const score = len * 10 + exact * 3 - order;
+        const score = len * 10 + exact * 3 - order - (ws.length === 1 && this.LIGHT.has(ws[0]) ? 40 : 0);   // "hibe; vermek": yardımcı fiil, başka karşılık yoksa boyanır
         if (!best || score > best.score) best = { score, used };
       }
     });

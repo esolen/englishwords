@@ -568,7 +568,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Düğmeler:** üstte sarı ← → (kullanıcı kararı: iki yüzde de ikisi sarı), altta önde tek başına "Favorilere ekle"/"Favorilerde", arkada solunda
   "Cümlede gör"/"Cümleyi gizle" (dördü aynı boyda). "Biliyorum / Zorlandım", "Sıradaki" yazısı ve "Tekrar göster" **kaldırıldı**, geri getirmeyin. → her zaman ilerler; sola kaydırma = sıradaki, sağa = önceki.
 - **Cümle görünümü (arka yüz):** anlamların yerine iki dal ("İngilizce cümle" / "Türkçe karşılığı", aynı boyda Literata, OFL, `vendor/literata-*`; sığana kadar birlikte küçülür). Fosforlu kalem hem kelimenin hem **Türkçe karşılığının** üstünden geçer:
-  `TrMark` anlamları cümlede ekli hâliyle arar (listede ~%97); emin değilse hiçbir yer boyanmaz. Cümle yoksa düğme kapalı.
+  `TrMark` anlamları cümlede ekli hâliyle arar (listede ~%97); emin değilse hiçbir yer boyanmaz. Parantez içindeki virgül anlamı bölmez ("(yılan, böcek) zehir" → zehir); değiştirince gerçek listenin bütün cümlelerinde eski ve yeni boyamayı karşılaştırın. Cümle yoksa düğme kapalı.
 - **Sığdırma tek yerde: `fitCard`.** Kelime bölünmez, kendi yerine sığana kadar küçülür (en az 16); arka yüz uzunsa önce cümle yazısı, sonra kelimenin yeri daralır (`dar`), sığmayan Türkçe soru daha çok yer alır (`uzun`), yine olmazsa kart içi kayar ve alt kenar solar.
   Kart düzenine dokununca gerçek listeyle bütün kelimeleri birkaç ekran boyunda ölçün; örnek kelimeler yetmez.
 - **"Tahmin edeyim" KALDIRILDI** (kullanıcı: hızlı geçmek istiyor, kart boğulmasın). Karta soru, yazı kutusu, tekrar kuyruğu eklemeyin; tahmin istenirse ayrı bir bölüm olarak düşünülecek.
