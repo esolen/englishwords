@@ -23,6 +23,10 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   r=await save([{word:'w1',...R({stage:3,seen:N+10,correct:4,interval:7}),base:N}]); ok(!r.merged.length,'aynı istek tekrar gelirse etkisiz');
   r=await save([{word:'w1',...R({stage:2,seen:N+99,correct:2,interval:3}),base:N}]); ok(r.merged[0].stage===3&&r.merged[0].correct===4&&(await prog()).w1.stage===3&&(await prog()).w1.seen===N+99,'eski veriden doğru cevap ustalığı düşürmez',r);
   r=await save([{word:'w1',...R({stage:1,seen:N+199,streak:0,wrong:1,due:N+500}),base:N,bad:true}]); ok(r.merged[0].stage===2&&r.merged[0].due===N+500,'eski veriden yanlış, güncel aşamadan yalnız 1 düşürür',r);
+  // öteki cihazda yanlış yapıldıktan sonra eski kalmış cihazda karta bakmak o yanlışı silmez; doğru cevap ise sayılır
+  await save([{word:'w9',...R({stage:3,seen:N,correct:3,wrong:0,streak:2,interval:7}),base:0}]); await save([{word:'w9',...R({stage:2,seen:N+50,correct:3,wrong:1,streak:0,interval:3,due:N+600}),base:N,bad:true}]);
+  await save([{word:'w9',...R({stage:3,seen:N+90,correct:3,wrong:0,streak:2,interval:7,due:N+86400000}),base:N}]); let k9=(await prog()).w9; ok(k9.stage===2&&k9.due===N+600&&k9.streak===0&&k9.interval===3&&k9.seen===N+90,'eski cihazda karta bakmak öteki cihazdaki yanlışın tekrarını silmez',k9);
+  await save([{word:'w9',...R({stage:3,seen:N+95,correct:4,wrong:0,streak:3,interval:7,due:N+9e8}),base:N}]); k9=(await prog()).w9; ok(k9.due===N+9e8&&k9.stage===3,'eski cihazdaki doğru cevap sayılır',k9);
   await save([{word:'w2',...R({stage:4,seen:N+1000}),base:0}]); r=await save([{word:'w2',...R({stage:1,streak:0,seen:N+5}),base:0,bad:true}]); ok((await prog()).w2.stage===4,'geç ulaşan eski yanlış yeniyi bozmaz');
   r=await save([{word:'w2',...R({stage:0,seen:0,due:0,streak:0,correct:0})}]); ok((await prog()).w2.stage===4,'eski istemcinin boş kaydı ezmez'); r=await save([{word:'w2',...R({stage:2,seen:N+2000})}]); ok((await prog()).w2.stage===2,'eski istemci (base yok) yeni kaydı yazabilir');
   ok(!(await prog(Z)).w1,'başka kullanıcıya geçmez');

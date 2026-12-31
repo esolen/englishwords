@@ -543,6 +543,8 @@ function mergeProgress(cur, inc, base, bad) {
   if (bad) {
     // Son cevap bu ve arada yanlış var: güncel aşamadan bir düşer. Eski bir yanlış, sonraki çalışmayı bozmaz.
     if (newer) Object.assign(out, { stage: cur.stage > 0 ? max(1, cur.stage - 1) : inc.stage, interval: inc.interval, due: inc.due, streak: inc.streak, advDay: inc.advDay });
+  } else if (cur.stage > 0 && cur.wrong > inc.wrong && inc.correct <= cur.correct) {
+    // Öteki cihazda yanlış yapıldı, burada yalnızca karta bakıldı (doğru cevap yok): yanlışın birazdan sorulacak tekrarı silinmez
   } else if (newer || cur.streak > 0) {
     Object.assign(out, { stage: max(cur.stage, inc.stage), interval: max(cur.interval, inc.interval), due: max(cur.due, inc.due), streak: max(cur.streak, inc.streak),
       advDay: inc.advDay > cur.advDay ? inc.advDay : cur.advDay });

@@ -104,6 +104,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
+| 45 | denetci | karta bakmak günü gelen tekrarı düşürüyor mu | 1 | 0 | 1 |
 | 43 | ogrenci | fotoğraf listesi takılmadan kullanılıyor mu | 1 | 0 | 0 |
 | 44 | denetci | fotoğraf listesi öteki kayıtları bozuyor mu, liste kayboluyor mu | 1 | 2 | 1 |
 | 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
@@ -133,3 +134,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - 41-43. tur denetimi: 41 küçük yazı, 42 bir karar (yarım gün), 43 iki kesin hata. Yeni çıkan özelliği hemen denemek en verimli iş oldu; sıradaki (44) aynı bölümün kayıt yanı.
 - Tur 44 (denetçi): fotoğraf listesiyle çalışmak kütüphaneyi, favorileri ve günün yerini değiştirmiyor. Kesin hata: aynı hesap iki cihazdayken eski kalmış cihaz listenin yeni hâlini eziyor ya da silineni geri getiriyordu; v4.4.5'te düzeldi (dalda). Sorulacak: Zorlu'daki hiç bilinmemiş kelime fotoğraf oyununda bilinince Zorlu'dan çıkmıyor; "Yarım kalan listeler" sayfa yenilenince siliniyor.
 - v4.4.5'e `karsi-cikan` baktı: engel yok, ama kayıt yoldayken "düzenle"ye basılınca liste yine eziliyordu; bu ve üç küçük durum aynı sürümde kapandı (testi var). Bilinen sınır: bağlantı yoksa ya da yanıt 2,5 sn'yi aşarsa eldeki hâl yazılır.
+- Tur 45 (denetçi): günü gelen kelimenin kartı çevrilip geçilince o günkü hatırlamadan düşer, ertesi gün aynen gelir; aşama ve aralık değişmez (30 kelimenin 30'u döndü). Kural böyle, DEĞİŞTİRİLMEDİ: hemen sorulsa cevap az önce görülmüş olur. Kesin hata (seyrek): öteki cihazda yanlış yapılan kelimenin 10 dk'lık tekrarı, eski kalmış cihazda karta bakınca siliniyordu; `mergeProgress` düzeldi (dalda, v4.4.5'ten sonra).
