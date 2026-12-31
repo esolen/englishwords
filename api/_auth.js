@@ -172,23 +172,24 @@ async function cleanAttempts(pool) {
 // Denemeyi önce yazar, sonra sayar: aynı anda gelen istekler sınırı aşamaz (önce sayıp sonra yazınca hepsi "sınır dolmadı" görüyordu).
 // Sınır dolduysa null döner ve kendi kaydını siler (kilit uzamaz). Şifre doğru çıkarsa kayıt releaseAttempt ile geri alınır.
 async function reserveAttempt(pool, kind, key, max, windowMin) {
-  const c = await pool.connect();
+  // Ağ başına sınırda (…_ip) sıra beklenmez: aynı okuldan aynı anda girenler birbirini bekletirdi, orada birkaç deneme fazlası önemsizdir
+  const lock = !/_ip$/.test(kind), c = lock ? await pool.connect() : pool;
   let id, n;
   try {
-    await c.query('BEGIN');
+    if (lock) await c.query('BEGIN');
     // Aynı hesaba tam aynı anda gelen denemeler sıraya girer: kaydı bitmemiş deneme görülmeyince sınır bir ikisiyle aşılıyordu
-    await c.query('SELECT pg_advisory_xact_lock(7302, hashtext($1))', [`${kind}:${key}`]);
+    if (lock) await c.query('SELECT pg_advisory_xact_lock(7302, hashtext($1))', [`${kind}:${key}`]);
     id = (await c.query('INSERT INTO auth_attempts (kind, key) VALUES ($1, $2) RETURNING id', [kind, String(key)])).rows[0].id;
     // Yalnızca kendinden önceki denemeler sayılır: aynı anda doğru şifreyle girenler (aynı okul ağı) birbirini kilitlemesin
     n = (await c.query(
       `SELECT COUNT(*)::int AS c FROM auth_attempts
         WHERE kind = $1 AND key = $2 AND id <= $3 AND created_at > CURRENT_TIMESTAMP - ($4 || ' minutes')::interval`,
       [kind, String(key), id, String(windowMin)])).rows[0].c;
-    await c.query('COMMIT');
+    if (lock) await c.query('COMMIT');
   } catch (e) {
-    await c.query('ROLLBACK').catch(() => {});
+    if (lock) await c.query('ROLLBACK').catch(() => {});
     throw e;
-  } finally { c.release(); }
+  } finally { if (lock) c.release(); }
   if (n > max) { await releaseAttempt(pool, id); return null; }
   if (Math.random() < 0.05) await cleanAttempts(pool);
   return id;
