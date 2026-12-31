@@ -235,9 +235,11 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
 
   // 15. Yeni sürüm etkinleşince eski sürüm deposu silinir, CDN deposu kalır
   const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg);
-  await G(e.pg,async()=>{await (await caches.open('kelime-ezber-cache-eski')).put('/eski',new Response('x'));await (await caches.open('kelime-ezber-cdn')).put('/iz',new Response('x'));await navigator.serviceWorker.register('/sw.js?yeni=1')});
+  await G(e.pg,async()=>{await (await caches.open('kelime-ezber-cache-eski')).put('/eski',new Response('x'));for(const u of ['/sentences.json','/'+ExtraMeanings.URL,'/vendor/ek-anlam.json?v=0.1'])await (await caches.open('kelime-ezber-cache-eski')).put(u,new Response('{"iz":1}'));for(const k of (await caches.keys()).filter(k=>/^kelime-ezber-cache-v/.test(k)))for(const u of ['/sentences.json','/'+ExtraMeanings.URL])await (await caches.open(k)).delete(u);await (await caches.open('kelime-ezber-cdn')).put('/iz',new Response('x'));await navigator.serviceWorker.register('/sw.js?yeni=1')});
   await bekle(e.pg,async()=>!(await caches.has('kelime-ezber-cache-eski')));
-  ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez'); await e.x.close();
+  ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez');
+  { const d=await G(e.pg,async()=>{const k=(await caches.keys()).find(k=>/^kelime-ezber-cache-v/.test(k)),c=await caches.open(k); return (await Promise.all(['/yds/takvim.json','/sentences.json','/'+ExtraMeanings.URL,'/vendor/ek-anlam.json?v=0.1'].map(u=>c.match(u)))).map(x=>!!x).join();}); ok(d==='true,true,true,false','güncellemede sınav takvimi, cümleler ve ek anlamlar cihazda kalır, eski ek anlam sürümü kalmaz',d); }
+  await e.x.close();
 
   // 15b. Uygulama açık kalmışken yeni sürüm çıkarsa: öne gelince kendiliğinden yenilenir; kullanıcı dokunduysa ya da oyundaysa beklenir
   { const g=await fresh(); let acilis=0; g.pg.on('load',()=>acilis++); const v=()=>G(g.pg,()=>document.querySelector('script[src*="app.js"]').src.split('v=')[1]), one=()=>G(g.pg,()=>{AppUpdate.asked=0;document.dispatchEvent(new Event('visibilitychange'));});

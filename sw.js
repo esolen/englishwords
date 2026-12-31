@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v4.3.28';
+const CACHE_VERSION = 'v4.3.29';
 const CACHE_PREFIX = 'kelime-ezber-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -32,6 +32,20 @@ async function savePage(response) {
   await cache.put('/index.html', response);
 }
 
+// Yalnızca kullanılınca inen dosyalar (cümleler, ek anlamlar) kurulumda inmez: güncellemede silinmesin diye eski depodan taşınır.
+// ek-anlam'ın adresi sürümlüdür; app.js'in artık istemediği eski sürümü taşınmaz.
+async function carry(cache, keys) {
+  const app = (await cache.keys()).find(r => new URL(r.url).pathname === '/app.js');
+  const code = app ? await (await cache.match(app)).text() : '';
+  for (const k of keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).reverse()) {
+    const old = await caches.open(k);
+    for (const r of await old.keys()) {
+      const u = new URL(r.url);
+      if (/^\/(sentences|vendor\/ek-anlam)\.json$/.test(u.pathname) && code.includes((u.pathname + u.search).slice(1)) && !await cache.match(r)) await cache.put(r, await old.match(r));
+    }
+  }
+}
+
 // Eski sürüm depoları yalnızca yenisi açılabilecek durumdaysa silinir (yarım kurulumda dururlar)
 async function cleanup() {
   const cache = await caches.open(CACHE_NAME);
@@ -42,6 +56,7 @@ async function cleanup() {
   const cdn = await caches.open(CDN_CACHE);
   for (const r of await cdn.keys()) if (/cdn\.tailwindcss|unpkg\./.test(r.url)) await cdn.delete(r);
   const keys = await caches.keys();
+  await carry(cache, keys).catch(() => {});
   await Promise.all(keys.filter(k => k !== CACHE_NAME && k !== CDN_CACHE).map(k => caches.delete(k)));
 }
 
@@ -59,7 +74,7 @@ async function fromCache(request, external, page) {
 // İlk ziyaretten sonra internetsiz açılabilsin: adresler index.html'den okunur (sürümler hep uyumlu kalır).
 // Bir dosya inmezse kurulum bozulmaz.
 async function precache() {
-  const urls = ['/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/vendor/atkinson-latin.woff2', '/vendor/atkinson-latin-ext.woff2', '/vendor/literata-latin.woff2', '/vendor/literata-latin-ext.woff2'];
+  const urls = ['/yds/takvim.json', '/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/vendor/atkinson-latin.woff2', '/vendor/atkinson-latin-ext.woff2', '/vendor/literata-latin.woff2', '/vendor/literata-latin-ext.woff2'];
   let page = null;
   try {
     page = await fetch('/index.html', { cache: 'reload' });
