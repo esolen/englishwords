@@ -655,7 +655,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 @media (min-width: 640px) and (min-height: 841px) { .mq-in { max-height: 840px; position: relative; top: 50%; transform: translateY(-50%); } }
 .mq button:focus-visible, .mq input:focus-visible { outline: 3px solid var(--hs-odak); outline-offset: 2px; }
 .mq .mq-main:focus-visible { outline-offset: 3px; }
-.mq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mq-sr { position: absolute !important;   /* şıkkın içinde de yer kaplamaz (düğme çocuklarının konumu ezmesin) */ width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mq-up { flex: 1 1 auto; min-height: 0; color: var(--ink); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
 .mq-up.mq-head { flex: none; padding-bottom: 8px; }
 .mq-top { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 14px 4px; }

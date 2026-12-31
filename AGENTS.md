@@ -132,7 +132,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Öğrenci denemesi (`.claude/agents/ogrenci.md`)
 
-- Sıfır bilgili öğrenci gibi üye olup her şeyi deneyen, kodu okumayan Sonnet ajanı; rapor verir, kod yazmaz. Kararı ana ajan verir. Yalnızca yerelde: `OGRENCI=1 node tests/araclar/gez-sunucusu.js`
+- Görevde yazan düzeyde bir öğrenci gibi (yazmıyorsa İngilizcesi zayıf, küçük telefonlu) uygulamayı kullanan, kodu okumayan Sonnet ajanı; rapor verir, kod yazmaz. Kararı ana ajan verir. Yalnızca yerelde: `OGRENCI=1 node tests/araclar/gez-sunucusu.js`
   (istenirse `KELIME_LISTESI=dosya`) + `node tests/araclar/ogrenci.js` (telefon; `dokun`, `yaz`, `bak`, `boy`, `gun` komutları). Canlı sitede ASLA. Büyük ekran/öğrenme değişikliğinden sonra yeniden çalıştırılır.
 
 ## Ses (`AudioService.speak`)

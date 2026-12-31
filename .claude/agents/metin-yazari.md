@@ -26,6 +26,7 @@ Sen YDS'ye hazırlanan Türk öğrenciler için kısa İngilizce okuma metinleri
 - Biçim: `(tür, soru, [doğru, yanlış, yanlış, yanlış], dayanak cümlesinin numarası (0'dan, iki paragraf birlikte), kısa Türkçe açıklama)`. Doğru şık hep ilk yazılır (uygulama karıştırır).
 - Tek doğru şık olur: her yanlış şıkkı metne göre ayrıca sına; metinde doğru olan ya da doğru olabilecek yanlış şık yazma. Yanlışlar konuya yakın ama metinle çelişen ya da metinde olmayan şeylerdir.
 - Doğru şık en uzun ve en ayrıntılı şık olmasın; dördünün boyu ve dil bilgisi yapısı benzer olsun. Boşluklu soruda dört şık da cümleye dil bilgisi olarak uyar.
+- **Okumadan bilinmesin** (ölçüldü: ana fikirde en uzun şık %48, ayrıntıda metinle en çok ortak sözcüklü şık %56 doğru çıkıyordu; şans %25). Ana fikirde yanlış şıklardan en az biri doğrudan uzun olur. Ayrıntıda yanlış şıklar da metnin kendi sözcükleriyle kurulur (yanlış yere bağlanmış gerçek ayrıntılar). Doğru şık en kısa da olmaz. `denetle.py` paket genelinde sayar.
 - Çıkarım cevabı metinde aynen yazmaz ama metinden kesin çıkar. Kelime sorusunda günün bir kelimesi sorulur; cevap o cümledeki anlamının yakınıdır, öbür şıklar cümleye uysa da anlamca yanlıştır.
 - Soru ve şıklar kolay kelimelerle yazılır. Türkçe açıklama tek kısa cümledir, kullanıcıya "siz" denir.
 

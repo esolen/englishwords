@@ -22,7 +22,7 @@ Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanl
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
 - Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konu kalmadıysa o ajan o tur dinlenir.
 - Görünümü ve kuralları değiştirmeyen iyileştirme dalda yapılır; değiştiren, taslak ya da ölçümüyle onaya sunulur.
-- **Onay bekleyen öneri 5'i geçerse** yeni öneri çıkaran görev verilmez; önce bekleyenler sorulur ya da elenir. Kesin hata arayan görev sürer.
+- Onay bekleyenler her denetimde elden geçer: yararı küçük olan elenir, kalanlar toplu sorulur. Yeni öneri ancak öğrenmeye ya da sınav puanına dokunuyorsa listeye girer.
 - Tur defteri (`ajan-hafizasi.md`) doldurulur: tur, ajan, soru, düzelen, sorulan, elenen.
 - Kullanıcıya bu denetimde tek kısa rapor gider: ne düzeldi, hangi iş çıkarıldı, sırada ne var, neyin onayı bekleniyor. Ara turlarda rapor yağdırılmaz.
 
@@ -34,7 +34,7 @@ Ana ajan ajanların son iki turdaki işine bakar: kaç bulgu doğru, kaçı yanl
 | Büyük karar verilmeden önce; önemli her düzeltmeden sonra, **canlıya geçmeden** | `karsi-cikan` |
 | Kaynak isteyen tek soru | `arastirmaci` |
 | Yeni metin ya da kelime paketi | `dogruluk-denetcisi` |
-| Paragraf, Deneme ya da Quiz içeriği değişti; hedef puan | `sinav-uzmani` (içerik okumadan da biliniyor mu, ölçer) |
+| Paragraf, Deneme ya da Quiz'in yapısı değişti; hedef puan | `sinav-uzmani` (metin paketini `denetle.py` ölçer, ajan gerekmez) |
 | Büyük sürümden önce, kullanıcı isteyince | `ogrenci` + `denetci` ile genel tarama |
 
 Döngüdekiler `ogrenci` ve `denetci`dir; ötekiler tablodaki olay çıkınca katılır.

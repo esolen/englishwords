@@ -1363,8 +1363,9 @@ class YdsDonePage extends YolPage {
     this.next = next;
     const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
     if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line, no);
+    // İlk durağı 30 olan yeni başlayana sorulmaz: sıradaki zaten 50, "40 olsun mu, 50 kalsın" küçültme gibi görünüp büyütürdü.
     // Öneri yalnızca kendi hızında çalışana: çok kaçırdıysa küçülür, neredeyse hiç kaçırmadıysa büyür. Karar kullanıcınındır.
-    const share = words.length ? bad / words.length : 0, to = T.mode !== 'durak' || at < 0 || !next ? 0 : share >= .35 && at > 0 ? PACE[at - 1] : share <= .08 && o.learned >= 20 && at < PACE.length - 1 ? PACE[at + 1] : 0;
+    const share = words.length ? bad / words.length : 0, to = T.mode !== 'durak' || at < 0 || !next || words.length < size * .8 ? 0 : share >= .35 && at > 0 ? PACE[at - 1] : share <= .08 && o.learned >= 20 && at < PACE.length - 1 ? PACE[at + 1] : 0;
     this.to = to;
     const body = to && to < size ? line(words.length - bad, 'kelime aklınızda kaldı') + line(bad, 'kelime tekrar istiyor') : (o.known ? line(o.known, 'kelimeyi zaten biliyordunuz') : '') + (o.learned ? line(o.learned, 'yeni kelime öğrendiniz') : '');
     this.show({ art: Art.done(), cls: to ? 'buyuk sikisik' : 'buyuk', back: false, title: `${no}. ${W.ad}<br>tamamlandı`, body: `${body}${to ? `<h2>Sıradaki durak ${to} kelime olsun mu?</h2><p class="soluk">${to < size ? 'Tekrara daha çok yer kalır.' : 'Çok az kelime kaçırdınız, biraz daha hızlı gidebilirsiniz.'}</p>` : '<p class="soluk">Öğrendikleriniz yarından başlayarak yeniden sorulacak.</p>'}${this.examRow(no)}`,

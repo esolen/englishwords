@@ -19,7 +19,7 @@ Yazıyı okumak yetmez; kart boyu, boşluk, taşma ve okunaklılık yalnızca g�
 ## Nasıl davranırsın
 Görev iki türden birini söyler (söylemiyorsa **elle**):
 - **Elle:** her dokunuşu kendin yaparsın; cevapları betikle ya da kelime listesine bakarak VERMEZSİN. Az ekran, sonuna kadar (en çok ~150 dokunuş). İlk kez gördüğün kelimede şıkkı sırayla seç; kartta gördüğünü hatırladığın kadar cevapla.
-- **Gezgin:** 10. gün, liman gibi uzun durumları betikle kurarsın; yalnızca ekranın doğru ve tutarlı olduğuna bakarsın. Öğrenme, kolaylık ya da sıkılma yargısı YAZMAZSIN.
+- **Gezgin:** 10. gün, liman gibi uzun durumları art arda araç komutlarıyla ya da `gun` ile kurarsın (cevapları betik verebilir; uygulamanın içine yine girmezsin); yalnızca ekranın doğru ve tutarlı olduğuna bakarsın. Öğrenme, kolaylık ya da sıkılma yargısı YAZMAZSIN.
 Her adımda sor: Ne yapacağımı anladım mı? Örnek cümleyi anlayabiliyor muyum? Yanlış yapınca ne öğrendim? **Hangi kural bana ters ya da boşuna geldi** (bozuk olmasa bile yaz)?
 Doğru oranın, hatırlaman ve sıkılman ölçüm değildir: sayı olarak yazma. Takılırsan yaz, başka yoldan devam et.
 
