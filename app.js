@@ -2190,6 +2190,34 @@ function focusText(el) {
   el.focus({ preventScroll: true });
 }
 
+// Geniş ekranda oyun ortada dar bir sütundur: tekerlek iki yandaki boşlukta, ok ve PageDown tuşları hiçbir yer seçili değilken de listeyi kaydırır
+const StageScroll = {
+  can(el) { return el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY); },
+  // Dokunulan yer kendisi kayıyorsa tarayıcıya bırakılır (null)
+  find(from) {
+    const stage = document.getElementById('game-stage');
+    if (!stage || !currentGameInstance || Sheet.anyOpen()) return null;
+    for (let el = from; el && el !== document.body && el !== document.documentElement; el = el.parentElement) if (this.can(el)) return null;
+    return [...stage.querySelectorAll('div, ol, ul, section')].find(el => el.clientHeight > 40 && this.can(el)) || null;
+  },
+  start() {
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || !e.deltaY || !(e.target instanceof Element) || !e.target.closest('#game-stage')) return;
+      const box = this.find(e.target);
+      if (box) box.scrollTop += e.deltaMode === 1 ? e.deltaY * 20 : e.deltaMode === 2 ? e.deltaY * box.clientHeight : e.deltaY;
+    }, { passive: true });
+    document.addEventListener('keydown', (e) => {
+      const page = { PageDown: .9, PageUp: -.9, ArrowDown: 0, ArrowUp: 0, Home: -1e6, End: 1e6 }[e.key];
+      if (page === undefined || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof Element && e.target.closest('input, textarea, select, [role="radio"]'))) return;
+      const box = this.find(document.activeElement);
+      if (!box) return;
+      e.preventDefault();
+      box.scrollTop += page ? page * box.clientHeight : e.key === 'ArrowDown' ? 60 : -60;
+    });
+  }
+};
+StageScroll.start();
+
 // Telefonun / tarayıcının geri tuşu: oyundayken uygulamadan çıkmaz, ana ekrana döner.
 // Oyun açıkken geçmişte tek bir ek kayıt durur; oyun başka yoldan kapanınca o kayıt geri alınır.
 // Alttan açılan pencereler (<dialog class="hs-sheet">): açıkken geçmişte tek bir ek kayıt durur, geri tuşu yalnızca pencereyi kapatır.
@@ -5076,65 +5104,9 @@ class FillBlanksGame extends MqScreen {
     this.resizeHandler = () => { if (this.phase === 'play') { this.size = this.high = 0; this.fit(); } };   // telefon döndürülünce yeniden sığdırılır
   }
 
-  // Eş anlamlı modunda ve belirli kelimelerle açılışta seçim sorulmaz
-  init() {
-    if (this.retryWords || this.practice || SynonymMode.on) this._startPractice();
-    else this._renderMenu();
-  }
+  init() { this._startPractice(); }
 
   _headHtml(title) { return `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>${title}</h1></div></div>`; }
-
-  // Alıştırma / Mini deneme seçimi
-  _renderMenu() {
-    setGameHeader('Boşluk Doldurma', 'Alıştırma ya da mini deneme');
-    updateGameScore(0);
-    this.phase = 'menu';
-    this.timed = true;
-    if (!this.frame(2, `${this._headHtml('Boşluk doldurma')}
-      <div class="mq-page fb-menu">
-        <section>
-          <h2>Alıştırma</h2>
-          <p>Doğrusunu hemen görürsünüz; yanlışınız az sonra yeniden sorulur. ${ScopeTour.on ? ScopeTour.note('sorulacak') : 'Kaç soru olsun?'}</p>
-          ${ScopeTour.on ? '' : `<div class="mq-seg" role="group" aria-label="Soru sayısı">${QuizSettings.SIZES.map(n => `<button type="button" data-size="${n}" class="${n === FillBlanksGame.size() ? 'on' : ''}" aria-pressed="${n === FillBlanksGame.size()}">${n}</button>`).join('')}</div>`}
-          <button type="button" id="fb-practice-btn" class="mq-main">Alıştırmaya başla</button>
-        </section>
-        <section>
-          <h2>Mini deneme</h2>
-          <p>Sınav gibi: doğrular en sonda gösterilir.</p>
-          <div class="mq-seg" role="group" aria-label="Süre">
-            <button type="button" data-timed="1" class="on" aria-pressed="true">Süreli</button>
-            <button type="button" data-timed="0" aria-pressed="false">Süresiz</button>
-          </div>
-          <p id="fb-exam-why" class="fb-why">Cümleler hazırlanıyor…</p>
-          <button type="button" id="fb-exam-btn" class="mq-main two" disabled>Denemeye başla</button>
-        </section>
-      </div>`)) return;
-    this.on('fb-practice-btn', () => this._startPractice());
-    this.root.querySelectorAll('.mq-seg button').forEach(b => b.addEventListener('click', () => {
-      [...b.parentNode.children].forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-      if (b.dataset.size) { try { localStorage.setItem(FillBlanksGame.SIZE_KEY, b.dataset.size); } catch (e) { /* yoksay */ } return; }
-      this.timed = b.dataset.timed === '1';
-      this._menuNote();
-    }));
-    this.on('fb-exam-btn', () => {
-      this.destroy();
-      currentGameInstance = new MiniExamGame(this.timed);
-      currentGameInstance.init();
-    });
-    SentenceBank.load().then(() => { if (this.phase === 'menu') this._menuNote(); });
-  }
-
-  // Mini deneme kaç soruluk olacak; açılamıyorsa nedeni
-  _menuNote() {
-    const why = document.getElementById('fb-exam-why');
-    const btn = document.getElementById('fb-exam-btn');
-    if (!why || !btn || !SentenceBank.map && SentenceBank.loading) return;
-    const n = SentenceBank.map ? Math.min(MiniExamGame.SIZE, MiniExamGame.pool().length) : 0;
-    btn.disabled = n < MiniExamGame.MIN;
-    why.textContent = !SentenceBank.map ? 'Cümle dosyası indirilemedi. Bağlantınızı kontrol edip bu oyunu yeniden açın.'
-      : n < MiniExamGame.MIN ? `Seçili kelimelerinizde cümlesi olan en az ${MiniExamGame.MIN} kelime gerekiyor (şu an ${n}).`
-      : `${n} soru · ${this.timed ? `${n} dakika` : 'süre sınırı yok'}`;
-  }
 
   _startPractice() {
     setGameHeader('Boşluk Doldurma', 'Cümledeki boşluğa uyan kelimeyi yerleştir');
@@ -5756,7 +5728,8 @@ class MiniExamGame extends MqScreen {
       if (key === 'escape') { e.preventDefault(); this._closeAsk(); }
       return;
     }
-    if (['1', '2', '3', '4'].includes(key)) { e.preventDefault(); this._choose(Number(key) - 1); }
+    const i = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 }[key];
+    if (i !== undefined) { e.preventDefault(); this._choose(i); }
     else if (key === 'arrowleft') { e.preventDefault(); this._go(this.index - 1); }
     else if (key === 'arrowright') { e.preventDefault(); this._go(this.index + 1); }
     else if (key === 'm') { e.preventDefault(); this._flag(); }
@@ -6015,7 +5988,7 @@ class TwinBridgeGame extends MqScreen {
   _later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); }
 
   init() {
-    setGameHeader('İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırın');
+    setGameHeader('Birbirine benzeyenler', 'Yazımı yakın kelimeleri ayırın');
     updateGameScore(0);
     this.pairs = this.given || TwinPairs.find(WordStore.getWords(), TwinBridgeGame.PAIRS);
     if (this.pairs.length < (this.given ? 1 : TwinBridgeGame.MIN_PAIRS)) { this._renderEmpty(); return; }
@@ -6028,7 +6001,7 @@ class TwinBridgeGame extends MqScreen {
       this._next();
     };
     if (SentenceBank.map) { start(); return; }
-    this.frame(2, `${this._headHtml('İkizler Köprüsü')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
+    this.frame(2, `${this._headHtml('Birbirine benzeyenler')}<div class="ls-state"><p>Kartlar hazırlanıyor…</p></div>`);
     Promise.race([SentenceBank.load(), new Promise(r => this._later(r, TwinBridgeGame.BANK_WAIT))]).then(start);
   }
 
@@ -6036,7 +6009,7 @@ class TwinBridgeGame extends MqScreen {
 
   _renderEmpty() {
     this.phase = 'empty';
-    if (!this.frame(2, `${this._headHtml('İkizler Köprüsü')}
+    if (!this.frame(2, `${this._headHtml('Birbirine benzeyenler')}
       <div class="ls-state"><h2>Henüz yeterli ikiz kelime yok</h2><p>Bu oyun daha önce gördüğünüz kelimelerin benzerlerini sorar. Biraz daha çalıştıktan sonra buraya gelebilirsiniz.</p></div>
       <div class="ls-foot">
         <button type="button" class="wk-main" id="tb-home">Geri dön</button>
@@ -6501,7 +6474,7 @@ class ReviewCenterGame extends MqScreen {
       <button type="button" class="mq-main" id="review-start-btn">Başla</button>
       <div class="rv-more">
         ${stubborn ? row('review-stubborn-btn', `İnatçı kelimeler (${stubborn})`, 'Sık unuttuklarınız: önce hatırlatılır, sonra sorulur.') : ''}
-        ${SynonymMode.on || WordStore.scope || !this._twinReady() ? '' : row('review-twin-btn', 'İkizler Köprüsü', 'Birbirine benzeyen kelimeleri ayırma oyunu.')}
+        ${SynonymMode.on || WordStore.scope || !this._twinReady() ? '' : row('review-twin-btn', 'Birbirine benzeyenler', 'Yazımı yakın kelimeleri ayırın.')}
       </div>`)) return;
     this._paintIntro();
     this.root.querySelectorAll('.rv-size').forEach(b => b.addEventListener('click', () => {
@@ -7856,7 +7829,7 @@ class LevelTestGame extends MqScreen {
       <div class="ls-state">
         <p>En fazla ${LevelEstimator.MAX} soru.</p>
         <p>Bilmiyorsanız “Bilmiyorum” deyin, tahmin etmeyin.</p>
-        <p>Sonuç kelime ilerlemenizi değiştirmez.</p>
+        <p>Düzeyiniz sonuca göre ayarlanır, öğrendikleriniz aynı kalır.</p>
         ${last ? `<p class="lt-last">Son sonucunuz: Seviye ${last.level} · ${LevelTestGame.LEVELS[last.level - 1]} (${new Date(last.at).toLocaleDateString('tr-TR')})</p>` : ''}
       </div>
       <div class="ls-foot">
@@ -8397,6 +8370,7 @@ const AuthStore = {
     localStorage.removeItem(this.USER_STORAGE_KEY);
     if (typeof closeGame === 'function' && currentGameInstance) { try { closeGame(); } catch (e) { /* yoksay */ } }
     WordStore.setWords([]);
+    this.clearGate();
     this.showGate();
     this.showGateError('Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.');
   },
@@ -8515,7 +8489,7 @@ const AuthStore = {
     delete ListSync.mem[uid];
     Object.keys(localStorage).filter(k => k.endsWith('_' + uid)).forEach(k => localStorage.removeItem(k));
     WordStore.setWords([]);
-    ['gate-username', 'gate-email', 'gate-password'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    this.clearGate();
     this.showGate();
     showToast('Hesabınız ve çalışmalarınız silindi.', 'info');
   },
@@ -8614,6 +8588,15 @@ const AuthStore = {
         if (errorBox) errorBox.classList.add('hidden');
       });
     }
+
+    // Oturum kapanınca form sıfırlanır: telefonu alan sıradaki kişi öncekinin adını, e-postasını, şifresini görmesin
+    this.clearGate = () => {
+      if (isRegisterMode && toggleBtn) toggleBtn.click();
+      const pw = document.getElementById('gate-password'), eye = document.getElementById('gate-eye');
+      if (pw && eye && pw.type === 'text') eye.click();
+      ['gate-username', 'gate-email', 'gate-password'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      this._lostSignup = '';
+    };
 
     const forgotBtn = document.getElementById('gate-forgot-btn');
     if (forgotBtn) forgotBtn.addEventListener('click', () => this.openForgotModal());
@@ -8726,6 +8709,7 @@ const AuthStore = {
       localStorage.removeItem(this.USER_STORAGE_KEY);
       this._forget(leftUid);
       WordStore.setWords([]);
+      this.clearGate();
       this.showGate();
       if (waiting) showToast('Oturum kapatıldı. Gönderilemeyen çalışmalarınız bu cihazda saklandı; tekrar giriş yapınca gönderilecek.', 'warning');
       else showToast('Oturum kapatıldı.', 'info');

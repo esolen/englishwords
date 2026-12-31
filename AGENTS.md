@@ -85,12 +85,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Oyun açıkken geri tuşu `closeGame()` çağırır (uygulamadan çıkmaz). `launchGame` geçmişe tek kayıt koyar, `closeGame` geri alır; oyunlar bununla ilgilenmez,
   `history`'ye doğrudan DOKUNMAYIN. `history.back()` gecikmeli çalışır: `own` bayrağı "kapat + hemen yeni oyun aç" durumunda yeni oyunun kapanmasını önler.
 - `own` en çok 3 sn bekler: tarayıcı bizim geri adımımızı bazen hiç yapmaz, süresiz beklenince kullanıcının ilk geri basışı boşa gidiyordu.
-- Yarıda çıkışı sorması gereken oyun `onBack()` yazar: `true` = geri tuşunu kendim karşıladım (oyun açık kalır, `BackButton` geçmiş kaydını yeniler), `false` = çıkılsın. Şu an yalnızca Mini Deneme'dedir.
+- Yarıda çıkışı sorması gereken oyun `onBack()` yazar: `true` = geri tuşunu kendim karşıladım (oyun açık kalır, `BackButton` geçmiş kaydını yeniler), `false` = çıkılsın. Şu an yalnızca Deneme'dedir.
 - Test: `tests/oyunlar/geri-tusu.js`.
 
 ## Yan tutulan telefon
 
 - Uygulama dik telefon içindir (`manifest` dik kilitler) ama tarayıcıda yan çevrilebilir. En çok 480 px boyda soru solda, şıklar sağdadır (Hatırlama'da biletler iki sütun); alt alta kalınca soru hiç görünmüyordu. Dik görünüm değişmez.
+- Bilgisayarda oyun ortada dar sütundur: tekerlek yan boşlukta, ok / PageDown tuşları odak boştayken de listeyi kaydırır (`StageScroll`, tek yerde).
 - Döndürülünce yazı yeniden sığdırılır (`MqScreen`'in üstündeki `resize` dinleyicisi; kendi `resizeHandler`'ı olan oyun hariç). Yeni soru ekranı eklenince `yatay-ekran` testine girer.
 
 ## Oyun sonu düğmeleri ve sayaç
@@ -184,11 +185,10 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## Boşluk Doldurma (`fill-blanks`, `.mq.fb`, 2D) ve cümle bankası
 
-- Açılışta seçim ekranı: **Alıştırma** / **Mini Deneme** (aşağıda). Belirli kelimelerle açılış (`new FillBlanksGame(missed)`), "Yeni Tur"
-  (`{practice:true}`) ve Eş Anlamlılarla Çalış modu ekranı atlayıp doğrudan alıştırmaya girer.
+- **Seçim ekranı yoktur, doğrudan açılır** (kullanıcı onayı: Mini Deneme, Atölye'deki Deneme'nin küçüğüydü, kaldırıldı; geri EKLENMEZ).
 - **Defter sayfası ve yapışkan notlar** (kullanıcı seçti; `.fb-page`, `.fb-note`, `.fb-card`): cümle çizgili defterde (Literata), boşluk yazının içinde, dört şık dört renkli not (2x2). Not rengi sıraya bağlı süstür, seviye ya da ipucu DEĞİLDİR; DOM'da cevaptan önce doğru şık işareti YOKTUR.
   Doğru not boşluğa **beklemeden** yapışır (uçma hareketi eklemeyin: kullanıcı bekletici ve yorucu hareket istemiyor). Cümle yerinden oynamaz: boşluk dört şıkkın en uzunu kadardır (`_gapWidth`, `--bos`), doğru not aynı yere oturur; altında aynı boyda Türkçesi (karşılığı `TrMark` ile boyalı) ve aynı renkte büyük notta kelime + anlamların tamamı (`_answerPage`; doğru ve yanlış aynı sayfadır, yanlışta "Seçtiğiniz" satırı eklenir). Tur sonunda bilinenler renkli not, kaçanlar kesik çizgili boş yer.
-  Sığdırma `fit()`: not boyu → defter yazısı (`--s`; çizgi aralığı `--r` onunla daralır) → alt metin. Kelime bölünmez. Düzene dokununca gerçek listenin tamamıyla ölçün. Seçim ekranı ve Mini Deneme bu görünümde değildir.
+  Sığdırma `fit()`: not boyu → defter yazısı (`--s`; çizgi aralığı `--r` onunla daralır) → alt metin. Kelime bölünmez. Düzene dokununca gerçek listenin tamamıyla ölçün.
 - `sentences.json`: `{kelime: [[cümle, çeviri, [3 çeldirici], cevap?], …]}`, boşluk `_`. Özgün cümleler
   (Claude yazdı; sözlükteki/PDF'teki örnekler KULLANILMAZ — telif). `SentenceBank.load()` yalnızca oyun açılınca indirir.
   Bu dosya kelime listesi değildir: sorulacak kelimeler her zaman `WordStore`'dan gelir.
@@ -204,14 +204,14 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Cümle (ve eş anlamlı) sorusunda doğruda da "Devam" beklenir; anlamdan sorulan doğru 1,3 sn sonra ilerler. Yanlışta 0,65 sn sonra açıklama + "Devam"; ilk tanışmada "Yeni bir kelime".
   Yanlış kelime 4 soru sonra tekrar (`practice`). Eş anlamlı modunda cümledeki altı çizili kelimenin eş anlamlısı sorulur. Sonuç ekranı Günlük Tekrar'ınki gibidir. `destroy()` zamanlayıcıları temizler.
 
-## YDS Mini Deneme (`MiniExamGame`, Boşluk Doldurma seçim ekranından)
+## Denemenin temeli (`MiniExamGame`)
 
-- Ayrı kart yok. `.mq.me`: üstte çıkış, kalan süre, "Bitir"; altında yatay kayan soru haritası; son soruda "Sonraki"nin yerini "Denemeyi bitir" alır. Onay ekran içi paneldir (arkası `inert`).
+- **Kendi ekranı yoktur, hiçbir yerden açılmaz;** Atölye'deki `YdsExamGame` bundan türer: seçim, süre, onay, çıkışta sorma ve tek kez yazma buradadır. `mini-deneme` testi bu davranışları doğrudan açarak sınar. `.mq.me`: üstte çıkış, kalan süre, "Bitir"; altında yatay kayan soru haritası; son soruda "Sonraki"nin yerini "Denemeyi bitir" alır. Onay ekran içi paneldir (arkası `inert`).
   Çerçeve deneme boyunca bir kez kurulur (hızlı gezinmeyi çift dokunuş koruması engellemesin). Çıkış oku ve telefonun geri tuşu cevap verildiyse aynı panelle sorar (`leave`, `onBack`; panel açıkken geri = Vazgeç); art arda iki denemede yeterli kelime varsa aynı kelime gelmez (`last`). Sonuçta önce yanlış ve boşlar. En çok 20 soru, yalnızca cümlesi olan kelimeler (aktif havuz + `WordProgress.order`, `context`); süreli (soru başına
   1 dk) ya da süresiz. 5'ten az cümleli kelime ya da cümle dosyası yoksa düğme pasif, nedeni yazılı.
 - 4 şık = cevap + elle yazılmış 3 çeldirici; 5. şık eklemeyin, `pickDistractorWords` KULLANMAYIN (iki doğru şık). Cümle ve şık sırası soru başına bir kez.
 - **Sınav:** bitene kadar doğru/yanlış, aşama, ipucu, çeviri, dinle, skor gösterilmez; DOM'da `data-correct` benzeri işaret OLMAZ.
-  Seçim değiştirilebilir (aynı şık boşaltır), kendiliğinden ilerlemez. Soru haritası, "Sonra bak", ekran içi bitirme onayı. 1-4, ←/→, M.
+  Seçim değiştirilebilir (aynı şık boşaltır), kendiliğinden ilerlemez. Soru haritası, "Sonra bak", ekran içi bitirme onayı. 1-4 / A-D, ←/→, M.
 - Süre `Date.now()` + `endTime`; **sekme arkadayken de akar**, dolunca kendiliğinden biter.
 - Kayıt yalnızca `_commit()` ile, bir kez: bitiş, yarıda çıkış (`destroy`; `handleLogout` da önce oyunu kapatır), `pagehide` (`persisted` değilse). Doğru `recordSuccess`, yanlış
   `recordMistake` (ikisi de `context`), boş kayıtsız; `Confused.add` yok. Denemeyi başlatan uid oturumda değilse HİÇBİR ŞEY yazılmaz.
@@ -255,13 +255,13 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
 - **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`). Sınav haftasında kilit açılamayacağı için üçü en son açık olan günden gelir (`examDay`).
 - **Sınav bağlantısı (kullanıcı onayı), ekran başına tek:** gün sonunda satır, Quiz ve Deneme sonucunda altta "Sırada Deneme var, 20 soru" (`nextExam`: açık ve çözülmemiş ilk sınav); kilitli kutuda önceki bölümün açık ve çözülmemiş sınavı (`openExam`). Durakta tempo sorusuyla birlikte de çıkar; sınavdan dönünce o sayfa yeniden açılır, soru cevapsız kalmaz (`again`). Hepsi çözüldüyse, liman denemesinde ve bölüm sonunda liman varken çıkmaz.
-- Kartlarına bakılıp oyunla tamamlanmayan parçada Ana Menü de Atölye'nin cümlesini yazar (`partText`: "20 kelimeye baktınız. Bir oyunla tamamlayın.", kartlar yarımsa "Bakacağınız 12 kart kaldı."): sayaç 0'da durunca nedeni görünsün.
+- Kartlarına bakılıp oyunla tamamlanmayan parçada Ana Menü de Atölye'nin cümlesini yazar (`partText`: "20 kelimeye baktınız. Bir oyunla tamamlayın.", kartlar yarımsa "Bakacağınız 12 kart kaldı.", bir kısmı bilindiyse "Bu turda 2 kelime kaldı. Oyunla tamamlayın."): sayaç 0'da durunca nedeni görünsün.
 - Oyuna ilk dokunuşta kısa anlatım (`introHtml`, `s:bilgi:<oyun>`), sonra doğrudan açılır. "Nasıl çalışır?" sayfası `YdsHowPage`.
 - **Bölümler, 10 gün / 10 durak (kullanıcı onayı):** Ana Menü yalnızca bulunulan bölümü gösterir (`chapter`, deniz adları `NAMES`; `CHAPTER` 10): fener = bölümün sonu, altında "Fenere 7 gün kaldı. Sınavınız 28 Mart'ta." Gün numarası bölüm değişince baştan başlamaz. Sınava 30 gün kalınca (`COUNTDOWN`) büyük yazı "N gün kaldı" olur. Bölüm bitince bir kez bölüm sonu sayfası (`YdsDonePage.chapterEnd`, `s:bolumsonu:<k>`).
 - **Düzeye göre çok kolay kelimeler sorulmaz** (`cut`, `setEasy`, `s:kolay` = `[[yer, düzey], …]`): seçilen düzeyin en az İKİ basamak altı atlanır; hemen alttaki basamak sorulur (içinde "identify, claim" gibi sınav kelimeleri var). Atlanan kelime silinmez: Ben → "Kolay kelimeler" (`YdsEasyPage`; ara, "Ekle", kartlarla göz at; toplam yazılmaz, ilerleme yazmaz). Düzey düşünce atlananlar sonraki günlere en çok yarı yarıya karışarak döner; başlanmış gün değişmez.
   **Yalnızca düzeyini karşılamada seçen yeni üyelere uygulanır (kullanıcı kararı: kendi çalışması değişmesin).** Eski hesapta `s:kolay` yoktur; düzey ya da ölçüm değişse de sıra oynamaz. İsteyen Ben → Seviyem'deki "Çok kolay kelimeler sorulmasın" anahtarıyla açar (kapalı gelir). Eski hesaba kendiliğinden UYGULAMAYIN.
 - "Bildiklerimi kısaca sor" (`YdsAskGame`, kelime kelime yoklama) KALDIRILDI: kullanıcı "bunu biliyor musun" diye sorulmasını istemiyor. Geri eklemeyin.
-- Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). On günde / on durakta bir **liman** (`YdsHarbourPage`): en zorlanılan 30 kelime + 20 soruluk deneme, isteğe bağlı; tur ya da deneme bitmeden uğranmış sayılmaz. Biten kelime turu `s:limantur`'da durur: yenileyince deneme sırada kalır.
+- Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). On günde / on durakta bir **liman** (`YdsHarbourPage`): en zorlanılan 30 kelime + 20 soruluk deneme, isteğe bağlı; tur ya da deneme bitmeden uğranmış sayılmaz. "Şimdilik geç" hiçbir şey yazmaz: satır sıradaki limana kadar Ana Menü'de durur; kelime turundan sonra "Denemeyi çözmeden bitir" kapatır. Biten kelime turu `s:limantur`'da durur: yenileyince deneme sırada kalır.
 - Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Sarı **yalnızca** ana düğme ve seçili menüde. Dokunma alanı en az 44px; yazı `rem`.
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
@@ -330,6 +330,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Karşılama (`Welcome`, `#welcome-view`, `.wl-*`)
 
 - **Soru sorulmaz, kişi düzeyini kendisi seçer (kullanıcı kararı):** "Kendi hızımda" → `Welcome.begin` → "Merhaba! Nereden başlayalım?" (`LEVELS`, beş düzey, Türkçe açıklama) → "Orta düzeyden başlıyoruz" → Ana Menü (sınava hazırlananda sınav seçimi). Metinli yerleştirme (`Placement`) KALDIRILDI, geri EKLENMEZ. İngilizce cümle, sayı, yüzde, "Seviye N" yazılmaz.
+- "Kendi hızımda" + "Yeni başlıyorum" seçen yeni üyenin **yalnızca ilk durağı 30** kelimedir, sonrakiler 50 (`choose(…, {start})`). Hepsini 30 yapmayın: ölçüldü, ilk 12 durağın 5'inde Paragraf kalmıyor.
+- Başlanmış bölümde düzey değişince o bölüm eski kelimeleriyle kalır (değiştirmek metinleri başka durağa kaydırıyordu); bildirim yeni kelimelerin nerede başlayacağını yazar. Kolayları ayırmayan hesapta yazılmaz.
 - Yanlış seçim pahalı değildir: yalnızca çok kolay kelimeler atlanır, bölüm sonunda "Zor geldi, düzeyimi düşüreyim" vardır, düzey Ben'den her zaman değişir.
 - Düzen (`s:duzen`) seçimle birlikte yazılır: seçmeden kapanırsa sonraki açılışta baştan sorulur; ayrı durum kaydı ve sunucuda yeni hesap sorgusu yoktur. En az 40 kelime ister; yönetici görmez.
 - Seviye `LessonQueue` ile gider (`Welcome.setLevel`; bağlantı yoksa bekler), kelime ilerlemesi yazılmaz. Sonradan: Ben → Seviyem (`YdsSetupPage.duzey`), orada "Sorularla ölçmek istiyorum" Seviyemi Bul'u açar.
@@ -441,7 +443,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Skor/istatistik (`/api/statistics/update`) bu kuyruğun dışındadır; toplam arttırdığı için tekrar gönderilmez.
 - **Aralık büyümesi:** Kelime, sorulan becerinin tavanındaysa (ör. "Biliyor" + tanıma) zamanında yapılan her doğruda aralık ikiye
   katlanır (3→6→12→…→120). "Zamanında" saate değil güne göredir: akşam çalışılan kelime üç gün sonra sabah bilinince de uzar. Bu olmadan "Biliyor" kelimeler sonsuza dek 3 günde bir gelir. `context` becerisini ipucusuz cümle soruları
-  gönderir: Boşluk Doldurma (Alıştırma, Mini Deneme) ve Günlük Tekrar; "Bağlamda"/"Usta" aşamaları oradan dolar.
+  gönderir: Boşluk Doldurma ve Atölye'nin Quiz ile Denemesi, Günlük Tekrar; "Bağlamda"/"Usta" aşamaları oradan dolar.
 - Günlük Tekrar (`ReviewCenterGame`, `.rv`, 2D, `MqScreen`): giriş ekranı (sayı + tek satır içerik, 10/20/30 `review_session_size_v1`, "Başla",
   altında İnatçı ve İkizler satırları; raf ve grafik YOK); zamanı gelen → zorlu (en çok %30, son 30 dk'da sorulanlar hariç) → order.
   "Biliyor"+ ve bankada cümlesi olan kelime boşluklu cümleyle sorulur (bankanın 3 çeldiricisi, ipucu yok, `context`, doğruda da "Devam",
@@ -484,7 +486,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Yeni şıklı oyun `Confused.add` çağırmalı. En az 2 kez karıştırılan çift öğretme kartında gösterilir ve (ortak Türkçe anlam yoksa) şıklara girer.
 - Test: `tests/oyunlar/inatci.js`.
 
-## İkizler Köprüsü (`twin-bridge`, `TwinPairs` + `TwinBridgeGame`, `.tb`, 2D)
+## Birbirine benzeyenler (`twin-bridge`, eski adı İkizler Köprüsü; ekranda yalnızca bu ad yazar, `TwinPairs` + `TwinBridgeGame`, `.tb`, 2D)
 
 - Yazımı benzeyen kelimeleri ayırma. Oyunlar'da kendi satırı YOKTUR (kullanıcı kararı: oyun sayısı azaltıldı); yalnızca Günlük Tekrar giriş ekranındaki `#review-twin-btn` açar (`TwinPairs.ready`: benzer çift yoksa düğme çıkmaz). 20'den az kelime görülmüşken ve eş anlamlı modunda düğme çıkmaz.
 - 8 çift, 4'erli grup: tanıtım kartları (kayıt YAZMAZ) → 8 kelime karışık, Türkçe anlam → iki köprü. Aynı çift arka arkaya gelmez.
@@ -696,7 +698,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - **Deneme** (`YdsExamGame`, `MiniExamGame`'den türer; `.de-*`): bölümün öğrenilmiş kelimelerinden 16 cümle sorusu (listenin kendi çeldiricileri) + bölümün ikinci metninden 4 soru (Paragraf'ın metni kullanılmaz, cevapları önceden bilinirdi; metin yoksa 20 soru da kelimedir), 20 dakika. Soru → optik form (boşlar görünür, dokununca o soruya gider) → sonuç (bölümlere göre) → cevaplar.
   Bitene kadar doğru/yanlış, anlam, çeviri gösterilmez. Boş varsa bitirmeden sorar. Yalnızca kelime soruları, bir kez, sonda yazılır; metin soruları ilerleme YAZMAZ. En iyi sonuç `s:den:<id>` (yarıda çıkılırsa yazılmaz). Yeni denemede önce o oturumda sorulmamış kelimeler gelir (`asked`). Quiz'de az önce sorulanlar sona kalır. Quiz ve Deneme'de kaçanların destesi (`sourceWords`) günün öteki kartlarına geçmez: "Yeniden bak" / "Bitir".
 - **Quiz** (`YdsQuizGame`, `.qz-*`): metin istemez. Bölümün öğrenilmiş kelimelerinden 10 karışık soru: 3 anlam, 2 İngilizce, 3 cümle (`context`), 2 dinleme; tür dolmazsa yerini anlam alır. Üstte numaralı kutular (✓ / kesik çizgili ✗).
-  Doğru anlam ve İngilizce sorusu 1 sn sonra ilerler; yanlışta, cümlede ve dinlemede cevap kartta açılır, "Devam" beklenir. "Şu an dinleyemiyorum" o quizin dinleme sorularını aynı şıklarla yazılı yapar. Okunuşu başka kelimeyle aynı olanlar (`SAME`: see / sea) dinleyerek sorulmaz.
+  Doğru anlam ve İngilizce sorusu 1 sn sonra ilerler; yanlışta, cümlede ve dinlemede cevap kartta açılır, "Devam" beklenir. "Şu an dinleyemiyorum" o quizin dinleme sorularını aynı şıklarla yazılı yapar. Seviye 1-2'de cümle sorusunda "Türkçesini göster" vardır (`hint`, H); açılan soru `recall` yazılır. Okunuşu başka kelimeyle aynı olanlar (`SAME`: see / sea) dinleyerek sorulmaz.
   Her cevap o anda, bir kez yazılır; en iyi sonuç `s:quiz:<id>` (yarıda çıkılırsa yazılmaz). Sonda türlere göre sonuç ve kaçan kelimeler.
 - **Eski kelimeler:** günün başında sarı düğme önce hatırlamadır; "Şimdilik geç" o gün için atlar (`s:atla`), Ana Menü'de satır olarak durur. Düğmede yazan sayı gerçekten sorulandır (en çok `TURN`, 30); o gün başlanmışsa "30 kelime daha hatırlayın" (`askText`). İlk turdan sonra düğme yeni kelimeye GEÇMEZ (ölçüldü: tekrar birikiyor).
 - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).

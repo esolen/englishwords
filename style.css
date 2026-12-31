@@ -1190,13 +1190,6 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .fb .mq-top .mq-no, .me-finish { margin-right: 0; }
 .fb .mq-top .mq-no { padding-right: 12px; }
 .fb .mq-opts { flex-shrink: 0; }   /* uzun cümlede yalnızca cümle alanı kayar */
-.fb-menu section { padding: 14px 0 18px; }
-.fb-menu section + section { border-top: 1px solid var(--ln); }
-.fb-menu h2 { padding: 0 0 4px; font-size: 20px; }
-.fb-menu p { font-size: 16px; line-height: 1.45; }
-.fb-menu .mq-main { display: block; width: 100%; margin: 14px 0 0; }
-.fb-menu .mq-seg { margin-top: 12px; }
-.fb-menu .fb-why { padding-top: 10px; font-weight: 600; }
 .mq .fb-help { padding: 12px 0 0; color: var(--hs-yazi); font-weight: 400; }
 .fb-tr { font-size: 17px; line-height: 1.45; }
 /* Defter sayfası + yapışkan notlar. Not rengi sıraya bağlı süstür; doğru/yanlış işaret + yazıyla anlatılır. Çizgi aralığı --r, yazı --s (fit) */
@@ -1316,10 +1309,6 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .me-res-tr { color: var(--hs-soluk); }
 .me-res-mean, .me-res-mine { padding-top: 6px; }
 @media (max-height: 640px) {
-  .fb-menu section { padding: 6px 0 10px; }
-  .fb-menu .mq-main { margin-top: 8px; min-height: 48px; }
-  .fb-menu .mq-seg { margin-top: 8px; }
-  .fb-menu .fb-why { padding-top: 6px; }
   .me-map { padding-top: 6px; padding-bottom: 6px; }
   .me .mq-word { padding-top: 4px; padding-bottom: 4px; }
   .me .mq-opts { gap: 6px; padding-top: 2px; padding-bottom: 6px; }

@@ -445,9 +445,9 @@ const YdsTab = {
     if (moved || (late && !p.late)) Store.set('s:yenisayi', [today, this.packSize, late && !p.late ? 1 : 0, moved ? 1 : 0]);   // o gün Ana Menü'de bir satırla söylenir
   },
   restDay() { return this.mode === 'gun' && (this.plan0.off || []).includes(new Date().getDay()); },
-  choose(mode, { exam, size, auto = false, off = [] } = {}) {
+  choose(mode, { exam, size, start = 0, auto = false, off = [] } = {}) {
     const first = !Store.get('s:duzen') && !Store.get('s:gun') && !this.all.some(w => this.state(w));
-    if (first) Store.set('s:bolum', [[0, size || 50]]);
+    if (first) Store.set('s:bolum', start ? [[0, start], [start, size || 50]] : [[0, size || 50]]);   // start: yalnızca ilk bölümün boyu
     if (!Store.get('s:bolum')) Store.set('s:bolum', this.runs);
     // Durağın boyu, araya giren sınav planının günlük sayısıyla değişmesin: dönünce kendi seçtiği boy geri gelir
     if (mode === 'gun' && !first && this.mode === 'durak') Store.set('s:durakboy', this.packSize);
@@ -926,7 +926,7 @@ const YdsTab = {
   // Bugün hatırlamaya başlanmışsa "daha": biten tur sayılmamış gibi görünmesin. Bekleyenin toplamı yazılmaz
   askText(p) { const n = `${num(Math.min(p.reviews.length, TURN))} kelime`; return p.n.t ? `${n} daha hatırlayın` : `${n}yi hatırlayın`; },
   // Kartlarına bakılan kelime oyunla tamamlanır: sayaç 0'da durunca nedeni yazsın
-  partText(q) { return q.fresh.length ? `Bakacağınız ${num(q.fresh.length)} kart kaldı.` : q.learned ? `${num(q.ready.length)} kelime kaldı. Kısa bir turla tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`; },
+  partText(q) { return q.fresh.length ? `Bakacağınız ${num(q.fresh.length)} kart kaldı.` : q.learned ? `Bu turda ${num(q.ready.length)} kelime kaldı. Oyunla tamamlayın.` : `${num(q.ready.length)} kelimeye baktınız. Bir oyunla tamamlayın.`; },
   partSize(left) { return this.size && this.size < left ? this.size : left; },
 
   // Atölye
@@ -1314,7 +1314,7 @@ class YdsSetupPage extends YolPage {
     const gun = this.mode === 'gun';
     closeGame();
     Welcome.begin(Store.uid, {
-      onPick: (level) => { YdsTab.setEasy(level); if (!gun) YdsTab.choose('durak', { size: 50 }); },
+      onPick: (level) => { YdsTab.setEasy(level); if (!gun) YdsTab.choose('durak', { size: 50, start: level === 1 ? 30 : 0 }); },   // yeni başlayanın ertesi günkü tekrarı ağır olmasın
       onBack: () => YdsTab.page('yds-giris', { step: 'soru' }),
       onDone: gun ? () => YdsTab.page('yds-giris', { step: 'sinav' }) : null
     });
@@ -1331,8 +1331,11 @@ class YdsSetupPage extends YolPage {
       const on = !!YdsTab.easy.length || !!$('ys-kolaysiz')?.checked;
       if (this.pickLevel === YdsTab.level && on === !!YdsTab.easy.length) { this.done(); return; }
       Welcome.setLevel(Store.uid, this.pickLevel);
+      const d = YdsTab.dayStats(YdsTab.cur), begun = d.wait || d.known || d.learned;
       if (on) YdsTab.setEasy(this.pickLevel);
-      this.done('Düzeyiniz kaydedildi.');
+      // Başlanmış bölüm eski düzeyinde kalır: yenisinin nerede başlayacağı yazsın. Kolayları ayırmayan hesapta sıra değişmez, yazılmaz
+      const no = on && begun ? YdsTab.packs.findIndex((p, i) => i >= YdsTab.cur && p.easy === this.pickLevel - 1) + 1 : 0;
+      this.done(no ? `Düzeyiniz kaydedildi. Yeni kelimeler ${no}. ${YdsTab.mode === 'gun' ? 'günde' : 'durakta'} başlar.` : 'Düzeyiniz kaydedildi.');
     }
     else if (a === 'olc') { closeGame(); launchGame('level-test'); }
     else if (a === 'more') { this.more = true; this.sinav(); }
@@ -1376,7 +1379,7 @@ class YdsDonePage extends YolPage {
     const T = YdsTab, sum = (f) => days.reduce((n, d) => n + d[f], 0), next = this.next ? T.chapter(this.next) : null, on = next && next.k !== c.k, port = c.to === c.k * CHAPTER && T.harbour();
     Store.set('s:bolumsonu:' + c.k, 1);
     this.show({ art: Art.done(), cls: 'buyuk bolum', back: false, title: `${c.k}. bölüm<br>tamamlandı`, body: `<div class="${sum('learned') > 999 ? 'ys-genis' : ''}">${sum('learned') ? line(sum('learned'), 'yeni kelime öğrendiniz') : line(sum('known'), 'kelimeyi zaten biliyordunuz')}${line(days.length, `${T.W.ad} tamamladınız`)}</div>
-      <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ' İsterseniz Ana Menü\'den limana uğrayıp toparlanın.' : ''}</p>${port ? '' : this.examRow(no)}`,
+      <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ` İsterseniz Ana Menü'den limana uğrayın: en çok zorlandığınız ${Math.min(30, T.learnedIn(port).length)} kelime ve 20 soruluk deneme.` : ''}</p>${port ? '' : this.examRow(no)}`,
       foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port && this.next ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
   act(a) {
@@ -1395,13 +1398,13 @@ class YdsHarbourPage extends YolPage {
     this.words = T.weakest(pool, 30);
     const li = (icon, t, ok) => `<li>${svg(ICON[ok ? 'ok' : icon])}<span>${t}</span></li>`;
     this.show({ art: Art.harbour(), cls: 'buyuk', title: `${k}. liman`, over: `${h.from}. - ${h.to}. ${W.ad}`, body: `<h2>Yeni kelime yok, toparlanma var</h2><ul class="ys-madde">${li('repeat', `Bu bölümde en çok zorlandığınız ${this.words.length} kelime`, s > 0)}${li('form', 'Bu bölümün kelimelerinden 20 soruluk deneme')}</ul>`,
-      foot: (s ? this.main('exam', 'Denemeye başla') : this.main('words', `${this.words.length} kelimeye başla`)) + this.link('skip', s ? 'Denemeyi çözmeden bitir' : 'Limana uğramadan devam et') });
+      foot: (s ? this.main('exam', 'Denemeye başla') : this.main('words', `${this.words.length} kelimeye başla`)) + this.link('skip', s ? 'Denemeyi çözmeden bitir' : 'Şimdilik geç') });
   }
   act(a) {
     const T = YdsTab, h = this.h;
     if (a === 'words') { closeGame(); setTimeout(() => T.open('yds-tekrar', this.words, { title: `${h.k}. liman`, done: () => { Store.set('s:limantur', h.id); Store.push(); }, then: () => T.page('yds-liman', { k: h.k }) }), 0); }
     else if (a === 'exam') { closeGame(); setTimeout(() => T.open('yds-deneme', this.pool, { no: h.to, id: 'liman-' + h.id, done: () => Store.set('s:liman:' + h.id, 1), title: `${h.k}. liman`, pool: this.pool, text: null }, true), 0); }
-    else { Store.set('s:liman:' + h.id, 1); Store.push(); closeGame(); }
+    else { if (Store.get('s:limantur') === h.id) { Store.set('s:liman:' + h.id, 1); Store.push(); } closeGame(); }   // "Şimdilik geç" bir şey yazmaz: satır sıradaki limana kadar durur
   }
 }
 
@@ -1837,6 +1840,7 @@ class YdsQuizGame extends MqScreen {
       const k = String(e.key).toLowerCase(), i = k.length !== 1 ? -1 : '1234'.includes(k) ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
       if (k === 'enter' && !(document.activeElement && document.activeElement.matches('button'))) this.root.querySelector('.mq-main, .wk-main')?.click();
       else if (k === 'r') $('qz-say')?.click();
+      else if (k === 'h') this.hint();
       else if (this.asking && i >= 0) this.answer(i);
       else return;
       e.preventDefault();
@@ -1882,17 +1886,27 @@ class YdsQuizGame extends MqScreen {
     const q = this.items[this.i], { kind, word } = q, tr = kind === 'anlam' || kind === 'ses';
     this.asking = true;
     const body = kind === 'ses' ? `<button type="button" class="qz-dinle" id="qz-say" data-tap-free aria-label="Dinle">${this.icon('sound')}</button><p class="qz-ip">Dinlemek için dokunun</p><button type="button" class="qz-yok" id="qz-mute">Şu an dinleyemiyorum</button>`
-      : kind === 'cumle' ? `<p class="qz-cum" lang="en">${gapHtml(q.s.text, '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>`
+      : kind === 'cumle' ? `<p class="qz-cum" lang="en">${gapHtml(q.s.text, '<span class="yp-gap" role="img" aria-label="boşluk"></span>')}</p>${q.s.tr && LevelFocus.rung() < 3 ? '<button type="button" class="qz-yok" id="qz-hint">Türkçesini göster</button>' : ''}`
         : `<p class="qz-soz"${kind === 'anlam' ? ' lang="en"' : ''}>${kind === 'anlam' ? escapeHtml(word.en) : trHtml(askTr(word))}</p>`;
     if (!this.frame(2, `${this.topHtml('Quiz')}${this.stripHtml()}
       <div class="qz-kart" id="qz-card"><h2>${YdsQuizGame.KINDS[kind][1]}</h2><div class="qz-orta">${body}</div></div>
       <div class="mq-opts" id="qz-opts"${tr ? '' : ' lang="en"'}>${q.options.map((o, k) => `<button type="button" class="mq-opt" data-k="${k}"><em aria-hidden="true">${'ABCD'[k]}</em><span>${tr ? trHtml(o.text) : escapeHtml(o.text)}</span></button>`).join('')}</div>`)) return;
     this.root.querySelectorAll('.mq-opt').forEach(b => b.addEventListener('click', () => this.answer(Number(b.dataset.k))));
+    this.on('qz-hint', () => this.hint());
     this.fitCard();
     if (kind === 'ses') {
       this.on('qz-say', () => AudioService.speak(word.en));
       this.on('qz-mute', () => this.mute());   // ses kendiliğinden çalmaz (kullanıcı isteği)
     }
+  }
+  // Başlangıç düzeyinde cümlenin Türkçesi istenince açılır; açılan soru "hatırlama" sayılır (Hatırlama ve Boşluk Doldurma'daki gibi)
+  hint() {
+    const q = this.items && this.items[this.i], b = $('qz-hint');
+    if (!b || !this.asking) return;
+    q.hinted = true;
+    b.outerHTML = `<p class="qz-tr" id="qz-hint-tr">${trHtml(q.s.tr)}</p>`;
+    focusText($('qz-hint-tr'));
+    this.fitCard();
   }
   // Dinleme soruları bu quizde yazılı sorulur; şıklar aynı kalır
   mute() {
@@ -1907,7 +1921,7 @@ class YdsQuizGame extends MqScreen {
     if (!this.asking || !o) return;
     this.asking = false;
     q.right = !!o.ok;
-    const [game, skill] = q.kind === 'cumle' ? ['fill-blanks', 'context'] : ['multiple-choice', q.kind === 'ing' ? 'recall' : 'recognition'];
+    const [game, skill] = q.kind === 'cumle' ? ['fill-blanks', q.hinted ? 'recall' : 'context'] : ['multiple-choice', q.kind === 'ing' ? 'recall' : 'recognition'];
     if (q.right) WordStore.recordSuccess(q.word.id, game, skill);
     else { WordStore.recordMistake(q.word.id, game, skill); if (o.word && q.kind !== 'cumle') Confused.add(q.word, o.word); }
     this._mark('qz-opts', q.options, k);

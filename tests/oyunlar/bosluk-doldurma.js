@@ -19,7 +19,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   p.setDefaultTimeout(6000); const G=f=>p.evaluate(f);
 
   // yeni ekranda çift dokunuş koruması: gerçek tıklama 400 ms bekler
-  await G(()=>launchGame('fill-blanks')); await p.waitForTimeout(450); await p.click('#fb-practice-btn'); await p.waitForTimeout(900);
+  await G(()=>launchGame('fill-blanks')); await p.waitForTimeout(900);
   // DOM'da doğru şık işareti yoktur: test doğrusunu oyunun kendi verisinden bulur
   const pick=(ok,pg=p)=>pg.evaluate(ok=>document.querySelector('#blank-options-container [data-i="'+currentGameInstance.q.options.findIndex(o=>!!o.correct===ok)+'"]').click(),ok);
   const a=await G(()=>{const g=currentGameInstance; return {n:g.queue.length,phase:g.phase,sent:g.words.filter(w=>SentenceBank.get(w)).length,cov:WordStore.getWords().filter(w=>SentenceBank.get(w)).length,bank:SentenceBank.map.size};});
@@ -60,16 +60,15 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   await pick(false); await p.waitForTimeout(80); await G(()=>{closeGame(); launchGame('matching');}); await p.waitForTimeout(1200);
   ok(await G(()=>!document.querySelector('.fb, #fb-why')),'açıklama beklerken çıkınca başka oyunun üstüne yazmaz'); await G(()=>closeGame());
   // cümle dosyası yüklenemezse
-  const n=await page(b,{viewport:{width:1000,height:900},serviceWorkers:'block'}); await n.route('**/sentences.json',r=>r.abort()); await login(n,'ayse','Ayse12345'); await n.waitForTimeout(1000); await n.evaluate(()=>launchGame('fill-blanks')); await n.waitForTimeout(450); await n.click('#fb-practice-btn'); await n.waitForTimeout(600);
+  const n=await page(b,{viewport:{width:1000,height:900},serviceWorkers:'block'}); await n.route('**/sentences.json',r=>r.abort()); await login(n,'ayse','Ayse12345'); await n.waitForTimeout(1000); await n.evaluate(()=>launchGame('fill-blanks')); await n.waitForTimeout(600);
   ok(await n.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.kind==='meaning'&&currentGameInstance.queue.length===15),'cümleler yüklenemezse anlamdan sorar'); await n.screenshot({path:OUT+'fb_mean.png'});
   { const yer=()=>n.evaluate(()=>[...document.querySelectorAll('.mq-opt')].map(b=>b.offsetTop+','+b.offsetHeight).join()), y0=await yer(); await pick(true,n); await n.waitForTimeout(100);
     ok(await n.evaluate(()=>document.querySelector('.fb-row .fb-note').textContent===currentGameInstance.q.word.en&&!document.querySelector('.ls-gap'))&&y0===await yer(),'anlam sorusu: not boşluğa yapışır, öteki notlar yerinden oynamaz'); await n.waitForFunction(()=>currentGameInstance.index===1); } await n.close();
   // telefon
   const m=await page(b,{...devices['iPhone 13']}); await login(m,'ayse','Ayse12345'); await m.waitForTimeout(1000);
-  await m.evaluate(()=>launchGame('fill-blanks')); await m.waitForTimeout(450); await m.setViewportSize({width:360,height:640}); await m.click('[data-size="60"]'); await m.screenshot({path:OUT+'fb-soru-sayisi.png'});
-  ok(await m.evaluate(()=>{const s=document.querySelector('[data-size="60"]'),t=document.querySelector('[data-timed="1"]');return s.getAttribute('aria-pressed')==='true'&&t.getAttribute('aria-pressed')==='true'&&document.documentElement.scrollWidth<=innerWidth;}),'soru sayısı seçilir, süre seçimi bozulmaz'); await m.click('#fb-practice-btn'); await m.waitForSelector('#blank-options-container');
+  await m.evaluate(()=>{localStorage.setItem('fb_size_v1','60'); launchGame('fill-blanks');}); await m.waitForSelector('#blank-options-container');
   ok(await m.evaluate(()=>currentGameInstance.queue.length===60&&new Set(currentGameInstance.queue.map(e=>e.word.id)).size===60),'60 soruluk alıştırma, hepsi ayrı kelime'); await m.evaluate(()=>{closeGame();localStorage.removeItem('fb_size_v1');}); await m.waitForTimeout(500); await m.setViewportSize({width:390,height:664});
-  await m.evaluate(()=>launchGame('fill-blanks')); await m.waitForTimeout(450); await m.click('#fb-practice-btn'); await m.waitForTimeout(800);
+  await m.evaluate(()=>launchGame('fill-blanks')); await m.waitForTimeout(800);
   await m.evaluate(()=>{const g=currentGameInstance; g.queue[0]={word:WordStore.getWords().find(x=>x.en==='moderate'),repeat:0}; g.render(); window.scrollTo(0,0);}); await m.waitForTimeout(700); await m.screenshot({path:OUT+'fb_ph.png'});
   const bt=await m.evaluate(()=>Math.round([...document.querySelectorAll('#blank-options-container button')].pop().getBoundingClientRect().bottom)); ok(bt<=664,'telefonda uzun cümle + 4 şık sığar',bt);
   // çift dokunuş: şıkka art arda dokunmak açıklamayı atlatmaz
@@ -106,8 +105,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
     await pick(true,m); await m.waitForTimeout(400); r=await olc(m); ok(!r.length,ad+' doğru',r);
     await soru(); await pick(false,m); await m.waitForSelector('#fb-why'); await m.waitForTimeout(400); r=await olc(m); ok(!r.length,ad+' yanlış',r);
     await m.evaluate(()=>currentGameInstance.renderComplete()); r=await olc(m); ok(!r.length,ad+' alıştırma sonucu',r);
-    await m.evaluate(()=>{closeGame(); launchGame('fill-blanks');}); await m.waitForSelector('#fb-exam-btn:not([disabled])'); await boyutla(m,s); r=await olc(m); ok(!r.length,ad+' seçim ekranı',r);
-    await m.evaluate(()=>document.getElementById('fb-practice-btn').click()); await m.waitForSelector('#blank-options-container'); }
+    await m.evaluate(()=>{closeGame(); launchGame('fill-blanks');}); await m.waitForSelector('#blank-options-container'); await boyutla(m,s); }
   // telefon döndürülünce yazılar yeniden sığdırılır (cevaptan önce ve sonra); oyun kapanınca dinlenmez
   { await m.evaluate(()=>{document.documentElement.style.fontSize='';}); const dondu=[];
     for(const an of ['soru','yanlış']){ await m.setViewportSize({width:390,height:780}); await m.evaluate(()=>{const g=currentGameInstance; g._clearTimers(); g.phase='play'; g.index=0; g.queue[0]={word:WordStore.getWords().find(x=>x.en==='moderate'),repeat:0}; g.render();});

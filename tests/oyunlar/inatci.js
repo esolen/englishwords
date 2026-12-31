@@ -83,9 +83,9 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{currentGameInstance._timeUp(); return 1;}); a=await got(); ok(!a.length,'İnfilak: fitil bitince karıştırma yazmaz',a); 
   await G(()=>{closeGame(); launchGame('time-attack');}); await p.waitForTimeout(450); await p.click('.ta-dur[data-duration="20"]'); await p.click('#ta-start'); await p.waitForFunction(()=>currentGameInstance.phase==='play'&&currentGameInstance.q,null,{timeout:15000});
   r=await G(()=>{const g=currentGameInstance,q=g.q,i=q.options.findIndex(o=>!o.correct); g.answer(i); return [q.word.en,q.options[i].word.en];}); a=await got(); ok(good(a,...r),'İnfilak yazar',[a,r]);
-  await G(()=>{closeGame(); launchGame('fill-blanks');}); await p.waitForTimeout(450); await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .mq-opt');
+  await G(()=>{closeGame(); launchGame('fill-blanks');}); await p.waitForSelector('#blank-options-container .mq-opt');
   r=await G(()=>{const g=currentGameInstance,i=g.q.options.findIndex(o=>!o.correct); document.querySelector(`#blank-options-container [data-i="${i}"]`).click(); return [g.q.word.en,g.q.options[i].text,g.q.kind];}); a=await got(); ok(r[2]==='meaning'&&good(a,r[0],r[1]),'Boşluk Doldurma anlam sorusu yazar',[a,r]);
-  await G(()=>{closeGame(); bank(U()); launchGame('fill-blanks');}); await p.waitForTimeout(450); await p.click('#fb-practice-btn'); await p.waitForSelector('#blank-options-container .mq-opt');
+  await G(()=>{closeGame(); bank(U()); launchGame('fill-blanks');}); await p.waitForSelector('#blank-options-container .mq-opt');
   r=await G(()=>{const g=currentGameInstance; document.querySelector(`#blank-options-container [data-i="${g.q.options.findIndex(o=>!o.correct)}"]`).click(); return g.q.kind;}); a=await got(); ok(r==='sentence'&&!a.length,'cümle sorusu yazmaz',[a,r]);
   r=await G(()=>{closeGame(); SynonymMode.on=true; (launchGame('multiple-choice'),currentGameInstance.start()); const q=currentGameInstance.currentQuestion; document.querySelector('#quiz-options-container [data-correct="false"]').click(); SynonymMode.on=false; return !!q.syn;}); a=await got(); ok(r&&!a.length,'eş anlamlı sorusu yazmaz',[a,r]);
   await G(()=>{closeGame(); Confused.add=_A;});
