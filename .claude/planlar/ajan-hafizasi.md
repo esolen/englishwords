@@ -104,6 +104,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
+| 43 | ogrenci | fotoğraf listesi takılmadan kullanılıyor mu | 1 | 0 | 0 |
 | 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
 | - | karsi-cikan | fotoğraf sürümü ve giriş sınırı neyi bozar | 3 | 0 | 0 |
 
@@ -125,3 +126,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 41: liman anlaşılıyor, takılma yok. Bekleyen küçük yazılar (denetim özetinde sorulacak): limanda denemenin süreli olduğu yazmıyor; bölüm sonundan limana düğme yok; Ana Menü satırı 30 kelime ve denemeyi söylemiyor. v4.4.2 (liste adı, liste birleştirme) CANLIDA. Sırası gelmemiş gün çözülünce Ana Menü cümlesi: tur 42.
 - Tur 42 (denetçi): ileri gün çözülünce Ana Menü'nün yazısı doğru. Ama yarım bırakılıp ileri geçilen gün, listenin sonuna kadar yeniden önerilmiyor ve 1. limanı da kapatıyor, nedeni hiçbir ekranda yazmıyor. Kullanıcıya sorulacak: bir satırla hatırlatılsın mı.
 - Fotoğraf (v4.4.3): kullanıcı kolay kelimelerin ayrılmasını istemedi, kalktı. Uzaktan ve eğik çekimde tablo bulunamıyordu, sayfa yaklaştırılıp düzeltiliyor. Bulanık fotoğrafta kelime kaçıyor.
+- Tur 43 (öğrenci, fotoğraf bölümü): bölüm takılmadan kullanılıyor. Kesin hata: yeni fotoğraf (ve kayıtlı listeyi düzenlemek) kaydedilmemiş listeyi siliyordu, fotoğraf kesiti okunmuyordu; ikisi v4.4.4'te düzeldi. Yapılmadı: birleştirmede ✓, listenin içinde kalem, satırın Atölye'de yukarı alınması (küçük, kullanıcı isterse).
+- KULLANICI KURALI: kütüphanedeki kelimeler asla silinmez. Silen, ayıklayan ya da listeyi değiştiren hiçbir işlem önerilmez.

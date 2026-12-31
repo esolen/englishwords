@@ -366,7 +366,9 @@
 .ft-ekle { min-height: 48px; padding: 0 22px; border-radius: 24px; background: #fff; color: var(--hs-zemin); font-weight: 700; }
 .ft-form .ft-ekle { align-self: flex-start; margin-top: 6px; }
 .ft-sat > .ft-yazi { flex: 1 1 auto; min-width: 0; min-height: 50px; padding: 0; border-radius: 8px; box-shadow: none; text-align: left; font-weight: 400; overflow-wrap: break-word; }
-.ft-sat .ft-yazi img, .ft-duzelt img { display: block; max-width: 100%; max-height: 84px; margin-top: 8px; border-radius: 6px; }
+.ft-sat:has(> img) { flex-wrap: wrap; }
+.ft-sat:has(> img) > .ft-yazi { flex: 1 1 0; }
+.ft-sat > img, .ft-duzelt img { display: block; width: 100%; max-height: 84px; object-fit: contain; object-position: left; border-radius: 6px; }
 .ft-duzelt img { max-height: 120px; margin: 0 0 4px; }
 .ft-sat.yok .ft-yazi { opacity: .72; }
 .ft-sat.sor { margin: 8px 0; padding: 10px 12px; border: 0; border-radius: 14px; background: #f6efdc; color: #17324d; }

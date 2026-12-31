@@ -349,7 +349,21 @@ const Reader = {
     const pic = (b) => {   // emin olunmayan satırda fotoğraftaki hâli gösterilir
       const x = Math.max(0, b[0]), y = Math.max(0, b[1]), w = Math.min(c.width, b[2]) - x, h = Math.min(c.height, b[3]) - y, k = Math.min(1, 640 / w), o = document.createElement('canvas');
       o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(h * k));
-      o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, o.width, o.height);
+      const g = o.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, x, y, w, h, 0, 0, o.width, o.height);
+      // Sütunların arasındaki boşluk kısaltılır: kesit karta sığarken yazısı okunacak boyda kalsın
+      const W = o.width, H = o.height, p = g.getImageData(0, 0, W, H).data, keep = [], gap = Math.max(6, Math.round(H * .6));
+      for (let i = 0, run = 0; i < W; i++) {
+        let lo = 255, hi = 0;
+        for (let j = Math.round(H * .15); j < H * .85; j++) { const v = p[(j * W + i) * 4 + 1]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        run = hi - lo < 45 ? run + 1 : 0;
+        if (run <= gap) keep.push(i);
+      }
+      if (keep.length < W && keep.length > H) {
+        const n = document.createElement('canvas'), q = n.getContext('2d'); n.width = keep.length; n.height = H;
+        for (let a = 0; a < keep.length;) { let e = a + 1; while (e < keep.length && keep[e] === keep[e - 1] + 1) e++; q.drawImage(o, keep[a], 0, e - a, H, a, 0, e - a, H); a = e; }
+        return n.toDataURL('image/jpeg', .8);
+      }
       return o.toDataURL('image/jpeg', .8);
     };
     if (!alive()) return null;
@@ -503,7 +517,9 @@ const TOO_LONG = 11000;   // sunucudaki tek kayıt sınırının altında
 class FotoPage extends YolPage {
   static asked = {};
   static draft = null;      // yarım kalan kontrol: sayfa kapansa da oturum boyunca durur
-  open({ list = '' }) { Book.open(); if (FotoPage.draft && FotoPage.draft.uid !== Store.uid) FotoPage.draft = null; if (list && Lists.get(list)) this.list(list); else this.home(); }
+  static kept = [];         // kaydedilmeden yenisine geçilen listeler: silinmez, ilk sayfada durur
+  static hold() { if (FotoPage.draft) FotoPage.kept.unshift(FotoPage.draft); FotoPage.draft = null; }
+  open({ list = '' }) { Book.open(); if (FotoPage.draft && FotoPage.draft.uid !== Store.uid) FotoPage.draft = null; FotoPage.kept = FotoPage.kept.filter(d => d.uid === Store.uid); if (list && Lists.get(list)) this.list(list); else this.home(); }
   leave() { if (!this.onBack()) closeGame(); }
   onBack() {
     if (this.step === 'home') { if (!this.naming) return false; this.home(); return true; }
@@ -517,10 +533,12 @@ class FotoPage extends YolPage {
 
   home(naming = '') {
     this.step = 'home'; this.naming = naming;
-    const all = Lists.all(), d = FotoPage.draft;
+    const all = Lists.all();
+    FotoPage.hold();
+    const wait = FotoPage.kept;
     this.show({ title: 'Fotoğraftan kelimeler', body: `<p>Tablo ya da İngilizce metin olabilir. Yazılar net ve düz dursun.</p>
       <p class="soluk">Fotoğraf telefonunuzdan çıkmaz.</p>
-      ${d ? this.item('draft', 'Yarım kalan liste', 'Kontrol edip kaydedin') : ''}
+      ${wait.length ? `<h2>${wait.length > 1 ? 'Yarım kalan listeler' : 'Yarım kalan liste'}</h2>${wait.map((d, i) => this.item('draft', esc(d.name.trim() || 'Fotoğraf'), `${num(d.rows.filter(r => !r.gone && r.on && r.en).length)} kelime. Kontrol edip kaydedin.`, i)).join('')}` : ''}
       ${all.length ? `<h2>Listelerim</h2>${all.map(l => (l.id === naming ? this.nameForm(l) : `<div class="ft-liste">${this.item('list', esc(l.n), `${num(l.w.length)} kelime`, l.id)}<button type="button" class="ft-kalem" data-do="name" data-id="${esc(l.id)}" aria-label="${esc(l.n)}, adını değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3.5 3.5"/></svg></button></div>`)).join('')}${all.length > 1 && !naming ? `<div class="ft-son">${this.link('merge', 'Listeleri birleştir')}</div>` : ''}` : ''}
       <input type="file" id="ft-cam" accept="image/*" capture="environment" hidden><input type="file" id="ft-pick" accept="image/*" multiple hidden>`,
       foot: this.main('cam', 'Fotoğraf çek') + this.link('pick', 'Galeriden seç') });
@@ -573,10 +591,11 @@ class FotoPage extends YolPage {
     Reader.stop();
     if (!alive()) return;
     if (!rows.length) return this.fail(bad);
+    FotoPage.hold();
     FotoPage.draft = { uid: Store.uid, id: '', name: this.freeName(), rows: this.merge(rows), lost: [...lost], part: bad ? files.length : 0 };
     this.check();
   }
-  freeName() { const n = `Fotoğraf, ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}`, has = new Set(Lists.all().map(l => l.n)); let i = 1; while (has.has(i > 1 ? `${n} (${i})` : n)) i++; return i > 1 ? `${n} (${i})` : n; }
+  freeName() { const n = `Fotoğraf, ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}`, has = new Set([...Lists.all().map(l => l.n), ...FotoPage.kept.map(d => d.name)]); let i = 1; while (has.has(i > 1 ? `${n} (${i})` : n)) i++; return i > 1 ? `${n} (${i})` : n; }
   fail(bad) {
     this.step = 'fail';
     this.show({ title: bad === 'ag' ? 'Okuyucu açılamadı' : 'Kelime bulunamadı', body: `<p>${bad === 'ag' ? 'İlk kullanımda okuyucunun inmesi için internet gerekir. Bağlantınızı kontrol edip yeniden deneyin.' : bad === 'resim' ? 'Bu dosya açılamadı. Başka bir fotoğraf seçin.' : 'Yazılar bulanık ya da çok küçük olabilir. Sayfaya biraz yaklaşıp, düz tutarak yeniden çekin.'}</p>`, foot: this.main('home', 'Yeniden dene') });
@@ -596,9 +615,9 @@ class FotoPage extends YolPage {
   // ------------------------------------------------------------------------------------------ Kontrol
   check() {
     const d = FotoPage.draft;
-    this.step = 'check'; this.edit = null;
+    this.step = 'check'; this.edit = null; this.sure = false;
     this.show({ title: d.id ? 'Listeyi düzenleyin' : 'Kontrol edin', cls: 'uzun', body: `<label class="ft-ad" for="ft-name">Listenin adı</label><input type="text" class="ys-ara" id="ft-name" maxlength="60" autocomplete="off" value="${esc(d.name)}"><div id="ft-list"></div>
-      <h2>Eksik kelime var mı?</h2><form id="ft-add" class="ft-form"><input type="text" class="ys-ara" id="ft-en" placeholder="İngilizcesi" aria-label="Eklenecek kelimenin İngilizcesi" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"><input type="text" class="ys-ara" id="ft-tr" placeholder="Türkçesi (Sözlük'te yoksa)" aria-label="Eklenecek kelimenin Türkçesi" autocomplete="off" maxlength="200"><button type="submit" class="ft-ekle">Ekle</button></form><p id="ft-lost" class="soluk"></p>`,
+      <h2>Eksik kelime var mı?</h2><form id="ft-add" class="ft-form"><input type="text" class="ys-ara" id="ft-en" placeholder="İngilizcesi" aria-label="Eklenecek kelimenin İngilizcesi" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"><input type="text" class="ys-ara" id="ft-tr" placeholder="Türkçesi (Sözlük'te yoksa)" aria-label="Eklenecek kelimenin Türkçesi" autocomplete="off" maxlength="200"><button type="submit" class="ft-ekle">Ekle</button></form><p id="ft-lost" class="soluk"></p>${d.id ? '' : `<div class="ft-son">${this.link('toss', 'Kaydetmeden sil')}</div>`}`,
       foot: this.main('save', 'Listeyi kaydet') });
     const box = $('ft-list');
     if (!box) return;
@@ -614,7 +633,7 @@ class FotoPage extends YolPage {
   rowHtml(r, i) {
     if (this.edit === i) return `<form class="ft-duzelt">${r.pic ? `<img src="${r.pic}" alt="Fotoğraftaki satır">` : ''}<input type="text" class="ys-ara" id="ft-e" value="${esc(r.en)}" lang="en" placeholder="İngilizcesi" aria-label="İngilizcesi" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"><input type="text" class="ys-ara" id="ft-t" value="${esc(r.tr)}" placeholder="Türkçesi" aria-label="Türkçesi" autocomplete="off" maxlength="200"><div><button type="submit" class="ft-ekle">Tamam</button><button type="button" class="wk-link" data-ft="cancel" data-no="${i}">Vazgeç</button></div></form>`;
     const t = r.on ? 'Çıkar' : 'Ekle', ask = !r.sure && r.on !== false || !r.en;
-    return `<div class="ys-kolay ft-sat${ask ? ' sor' : ''}${r.on || ask ? '' : ' yok'}"><button type="button" class="ft-yazi" data-ft="edit" data-no="${i}" aria-label="${esc(r.en || 'Okunamayan satır')}, düzelt"><b lang="en">${esc(r.en) || 'Okunamadı'}</b><span>${trHtml(this.meaning(r))}</span>${r.pic ? `<img src="${r.pic}" alt="">` : ''}</button><div class="ft-dug">${ask && r.en ? `<button type="button" data-ft="ok" data-no="${i}" aria-label="${esc(r.en)}: doğru">Doğru</button>` : ''}<button type="button" data-ft="flip" data-no="${i}" aria-label="${esc(r.en || 'Okunamayan satır')}: ${r.en ? t : 'Sil'}">${r.en ? t : 'Sil'}</button></div></div>`;
+    return `<div class="ys-kolay ft-sat${ask ? ' sor' : ''}${r.on || ask ? '' : ' yok'}">${r.pic ? `<img src="${r.pic}" alt="">` : ''}<button type="button" class="ft-yazi" data-ft="edit" data-no="${i}" aria-label="${esc(r.en || 'Okunamayan satır')}, düzelt"><b lang="en">${esc(r.en) || 'Okunamadı'}</b><span>${trHtml(this.meaning(r))}</span></button><div class="ft-dug">${ask && r.en ? `<button type="button" data-ft="ok" data-no="${i}" aria-label="${esc(r.en)}: doğru">Doğru</button>` : ''}<button type="button" data-ft="flip" data-no="${i}" aria-label="${esc(r.en || 'Okunamayan satır')}: ${r.en ? t : 'Sil'}">${r.en ? t : 'Sil'}</button></div></div>`;
   }
   draw() {
     const d = FotoPage.draft, box = $('ft-list');
@@ -693,7 +712,11 @@ class FotoPage extends YolPage {
     if (a === 'cam') $('ft-cam').click();
     else if (a === 'pick') $('ft-pick').click();
     else if (a === 'home' || a === 'stop') { this.job = 0; Reader.stop(); this.home(); }
-    else if (a === 'draft') this.check();
+    else if (a === 'draft') { const d = FotoPage.kept.splice(Number(b.dataset.id), 1)[0]; if (!d) return this.home(); FotoPage.hold(); FotoPage.draft = d; this.check(); }
+    else if (a === 'toss') {
+      if (!this.sure) { this.sure = true; b.textContent = 'Silmek için yeniden dokunun'; TapGuard.arm(b); return; }
+      FotoPage.draft = null; this.home();
+    }
     else if (a === 'list') this.list(b.dataset.id);
     else if (a === 'name') this.rename(b.dataset.id);
     else if (a === 'merge') this.merging();
@@ -706,6 +729,7 @@ class FotoPage extends YolPage {
     else if (a === 'play') this.play(b.dataset.id || 'flashcards');
     else if (a === 'edit') {
       const l = this.now;
+      FotoPage.hold();
       FotoPage.draft = { uid: Store.uid, id: l.id, name: l.n, lost: [], rows: l.w.map(([en, tr, own]) => ({ en, tr: tr || '', w: own ? null : Book.exact(en), sure: true, clear: true, on: true, typed: true })).filter(r => r.w || r.tr) };
       this.check();
     } else if (a === 'drop') {
