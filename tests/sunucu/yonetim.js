@@ -66,6 +66,8 @@ const adm=(b,t)=>post('admin',b,t);
   // Sınırlar: aynı anda gelen denemeler de sayılır; kelime ucu sınırsız değildir
   [s,d]=await post('auth/register',{username:'veli',password:'Veli12345x',email:'v@x.com'}); const V=d.token;
   r=await Promise.all([...Array(25)].map((_,i)=>post('auth/login',{username:'veli',password:'Yanlis123'+i}))); ok(r.filter(x=>x[0]===401).length<=8&&r.some(x=>x[0]===429),'aynı anda 25 yanlış giriş: en çok 8 şifre denenir',r.map(x=>x[0]));
+  // Gerçekten aynı anda (ayrı bağlantılarla) gelen denemeler: kilit olmadan 200 turun 41'inde sınır aşılıyordu
+  { const {Pool}=require('pg'), auth=require('../../api/_auth'), pool=new Pool({connectionString:process.env.DATABASE_URL,max:25}); let en=0; for(let i=0;i<60;i++) en=Math.max(en,(await Promise.all([...Array(25)].map(()=>auth.reserveAttempt(pool,'login_user','yaris'+i,8,15)))).filter(Boolean).length); await pool.end(); ok(en===8,'25 ayrı bağlantıdan aynı anda gelen denemelerde de sınır 8',en); }
   r=await Promise.all([...Array(20)].map((_,i)=>post('auth/login',{action:'change_password',current_password:'Yanlis123'+i,new_password:'YeniSifre9'},V))); ok(r.filter(x=>x[0]===401).length<=8&&r.some(x=>x[0]===429),'şifre değiştirmede mevcut şifre sınırsız denenemez',r.map(x=>x[0]));
   await post('auth/register',{username:'can',password:'Can12345x',email:'c@x.com'}); r=await Promise.all([...Array(8)].map(()=>post('auth/login',{username:'can',password:'Can12345x'}))); ok(r.every(x=>x[0]===200),'aynı anda doğru girişler birbirini kilitlemez',r.map(x=>x[0]));
   [s,d]=await post('words/add',{words:[...Array(201)].map((_,i)=>({english:'w'+i,turkish:'t'}))},V); ok(s===400,'bir seferde en çok 200 kelime',d);
