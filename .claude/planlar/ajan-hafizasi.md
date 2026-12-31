@@ -102,6 +102,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 38 | ogrenci | dört gün ara verip dönen | 0 | 1 | 2 |
 | 39 | denetci | eski hesap yeni sürüme geçince kayıt değişiyor mu | 1 | 0 | 0 |
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
+| 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
 | - | karsi-cikan | fotoğraf sürümü ve giriş sınırı neyi bozar | 3 | 0 | 0 |
 
@@ -119,3 +120,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "Fotoğraftan kelimeler" (v4.4.0, dalda; kullanıcı isteği, yalnızca açılan hesapta). `karsi-cikan`: ciddi hata yok; çalışılmamış kelimenin yanlışı karıştırılanlara yazılıyordu ve güncellemede kodu cihazdan siliniyordu, ikisi düzeldi. Herkese açılırsa `gizlilik.html`'e eklenecek. CANLIDA (v4.3.30 ve giriş sınırı düzeltmesiyle, 31 Aralık).
 - Giriş sınırı aynı anda gelen denemelerde aşılıyordu (ara sıra kalan `yonetim` testi yakaladı, canlıda da vardı); düzeltildi, `karsi-cikan`: engel yok, ağ başına kilit onun önerisiyle kaldırıldı.
 - Fotoğraf okuma hızlandı (v4.4.1, CANLIDA): satırlar eski sürümle aynı; yan ya da ters, az yazılı sayfa ~1 sn yavaşladı (`karsi-cikan`, engel değil). `yds-sekmesi` ara sıra kalıyordu: gün sonu sayfası açılmadan kapatılıyordu, test düzeldi.
+- "Fotoğraftan okuma" (metin fotoğrafında kelimeye dokununca anlam, isteyince cümle çevirisi; Lens benzeri istek): taslağı gösterildi, kullanıcı "kalsın" dedi. Kendiliğinden yeniden önerilmez.
+- Tur 41: liman anlaşılıyor, takılma yok. Bekleyen küçük yazılar (denetim özetinde sorulacak): limanda denemenin süreli olduğu yazmıyor; bölüm sonundan limana düğme yok; Ana Menü satırı 30 kelime ve denemeyi söylemiyor. v4.4.2 (liste adı, liste birleştirme) CANLIDA. Sırası gelmemiş gün çözülünce Ana Menü cümlesi: tur 42.
