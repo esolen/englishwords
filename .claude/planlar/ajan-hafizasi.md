@@ -104,6 +104,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
+| 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | sürüyor | | |
 | 47 | denetci | telefon uygulamayı birden kapatırsa son cevaplar kayboluyor mu | 1 | 0 | 1 |
 | 46 | ogrenci | uygulama ortada kapanınca işim duruyor mu | 0 | 1 | 2 |
 | 45 | denetci | karta bakmak günü gelen tekrarı düşürüyor mu | 1 | 0 | 1 |
@@ -143,3 +144,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 47 (denetçi): arkaya atılınca kayıp yok (Deneme hariç). Hiçbir olay çalışmadan ölürse: art arda hızlı cevapta 2,5 sn'lik sayaç hep baştan başlıyor, sunucuya hiçbir şey gitmiyordu (15 karttan 0'ı kalıyordu); v4.4.6'da düzeldi (dalda; `scheduleFlush`, `Store.set`: kurulmuş gönderim ertelenmez). Cihaz deposunun diske geç yazılması tarayıcının davranışı, dokunulmadı. Gerçek Android'de ölçülmedi.
 - v4.4.6 `karsi-cikan`: engel yok; önerisiyle yanıttan sonraki yeniden gönderim 2,5 sn oldu (hızlı cevapta istek yarıya indi).
 - v4.4.6 dersi: `calisma-duzeni` ikinci cihazı ilkinin kayıtları gitmeden açıyordu; ilk açıklama eksikti, hesaptaki kayıt yazdırılınca bulundu. "Hemen gönder" (`Store.push` istek yoldayken) `more` ile 0,3 sn kalır.
+- v4.4.6 son eklemesine (`more`) ikinci bakış: engel yok; 3000 rastgele sırada gönderilmeden kalan 0. Yayın kullanıcı onayı bekliyor.
