@@ -1157,7 +1157,7 @@ const YdsTab = {
     this.page('yds-giris', { step: 'soru' });
   },
   // Fotoğraftan kelimeler (yds/foto.js): yalnızca yöneticinin açtığı hesapta görünür; kodu ve okuyucusu dokununca iner
-  FOTO: 'yds/foto.js?v=1.1', FOTO_GOZ: 'yds/foto-goz.js?v=1.1',
+  FOTO: 'yds/foto.js?v=1.2', FOTO_GOZ: 'yds/foto-goz.js?v=1.1',
   get photoOn() { return Store.get('s:foto') === 1; },
   photo(list = '') {
     const open = () => { if (!currentGameInstance && this.photoOn) this.page('yds-foto', { list }); };

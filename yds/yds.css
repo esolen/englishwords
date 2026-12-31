@@ -355,6 +355,10 @@
 
 /* Fotoğraftan kelimeler (yds/foto.js) */
 .yds-foto { margin-top: 14px; }
+.ft-liste { display: flex; align-items: center; border-bottom: 1px solid var(--hs-cizgi); }
+.ys .ft-liste button.hs-item { flex: 1 1 auto; width: auto; min-width: 0; border-bottom: 0; }
+.ys button.ft-kalem { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin-right: -12px; padding: 0; border-radius: 24px; background: none; box-shadow: none; color: var(--hs-soluk); }
+.ft-kalem svg { width: 22px; height: 22px; }
 .ft-ad { display: block; margin-top: 4px; font-weight: 700; }
 .ft-ad + .ys-ara { margin-top: 6px; }
 .ft-form { display: flex; flex-direction: column; align-items: stretch; }

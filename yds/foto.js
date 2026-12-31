@@ -453,7 +453,7 @@ const Reader = {
 const Lists = {
   all() { return Object.keys(Store.items).filter(k => /^s:foto:./.test(k) && Store.items[k].v && Store.items[k].v.w).map(k => ({ id: k.slice(7), ...Store.items[k].v })).sort((a, b) => (a.id < b.id ? 1 : -1)); },
   get(id) { const v = Store.get('s:foto:' + id); return v && v.w ? { id, ...v } : null; },
-  save(id, n, w) { Store.set('s:foto:' + id, { n, t: T.today(), w }); Store.push(); },
+  save(id, n, w, t = T.today()) { Store.set('s:foto:' + id, { n, t, w }); Store.push(); },
   drop(id) { Store.set('s:foto:' + id, 0); Store.push(); },
   // Oyunlara giden kelimeler. Sözlük'teki kelime kendi anlamıyla gelir, hocanın farklı anlamı sonuna eklenir (Sözlük değişmez).
   // Henüz çalışılmamış kelimeye geçici kimlik verilir: ne bilmek ne bilememek günlük planı değiştirir.
@@ -479,7 +479,7 @@ class FotoPage extends YolPage {
   open({ list = '' }) { Book.open(); if (FotoPage.draft && FotoPage.draft.uid !== Store.uid) FotoPage.draft = null; if (list && Lists.get(list)) this.list(list); else this.home(); }
   leave() { if (!this.onBack()) closeGame(); }
   onBack() {
-    if (this.step === 'home') return false;
+    if (this.step === 'home') { if (!this.naming) return false; this.home(); return true; }
     if (this.step === 'read') { this.job = 0; Reader.stop(); }
     if (this.step === 'check' && this.edit) { this.edit = null; this.draw(); return true; }
     if (this.step === 'check' && FotoPage.draft && FotoPage.draft.id) { const id = FotoPage.draft.id; FotoPage.draft = null; this.list(id); return true; }
@@ -488,16 +488,26 @@ class FotoPage extends YolPage {
   }
   destroy() { this.job = 0; Reader.stop(); }
 
-  home() {
-    this.step = 'home';
+  home(naming = '') {
+    this.step = 'home'; this.naming = naming;
     const all = Lists.all(), d = FotoPage.draft;
     this.show({ title: 'Fotoğraftan kelimeler', body: `<p>Tablo ya da İngilizce metin olabilir. Yazılar net ve düz dursun.</p>
       <p class="soluk">Fotoğraf telefonunuzdan çıkmaz.</p>
       ${d ? this.item('draft', 'Yarım kalan liste', 'Kontrol edip kaydedin') : ''}
-      ${all.length ? `<h2>Listelerim</h2>${all.map(l => this.item('list', esc(l.n), `${num(l.w.length)} kelime`, l.id)).join('')}` : ''}
+      ${all.length ? `<h2>Listelerim</h2>${all.map(l => (l.id === naming ? this.nameForm(l) : `<div class="ft-liste">${this.item('list', esc(l.n), `${num(l.w.length)} kelime`, l.id)}<button type="button" class="ft-kalem" data-do="name" data-id="${esc(l.id)}" aria-label="${esc(l.n)}, adını değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3.5 3.5"/></svg></button></div>`)).join('')}` : ''}
       <input type="file" id="ft-cam" accept="image/*" capture="environment" hidden><input type="file" id="ft-pick" accept="image/*" multiple hidden>`,
       foot: this.main('cam', 'Fotoğraf çek') + this.link('pick', 'Galeriden seç') });
     ['ft-cam', 'ft-pick'].forEach(id => $(id)?.addEventListener('change', (e) => { const f = [...e.target.files].slice(0, 10); e.target.value = ''; if (f.length) this.read(f); }));
+  }
+  nameForm(l) { return `<form class="ft-duzelt" id="ft-adform"><label class="ft-ad" for="ft-name">Listenin adı</label><input type="text" class="ys-ara" id="ft-name" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(l.n)}"><div><button type="submit" class="ft-ekle">Kaydet</button>${this.link('home', 'Vazgeç')}</div></form>`; }
+  // Kutu boş bırakılırsa eski ad kalır
+  rename(id) {
+    this.home(id);
+    const f = $('ft-adform'), i = $('ft-name'), l = Lists.get(id);
+    if (!f || !l) return;
+    TapGuard.arm(f);
+    f.addEventListener('submit', (e) => { e.preventDefault(); const n = i.value.replace(/\s+/g, ' ').trim(); if (n && n !== l.n) { Lists.save(id, n, l.w, l.t); showToast('Ad değiştirildi.', 'success'); } this.home(); });
+    i.focus(); i.select(); f.scrollIntoView({ block: 'nearest' });
   }
   item(act, t, s, id = '') { return `<button type="button" class="hs-item" data-do="${act}" data-id="${esc(id)}"><span class="hs-t"><b>${t}</b><small>${s}</small></span></button>`; }
 
@@ -642,6 +652,7 @@ class FotoPage extends YolPage {
     else if (a === 'home' || a === 'stop') { this.job = 0; Reader.stop(); this.home(); }
     else if (a === 'draft') this.check();
     else if (a === 'list') this.list(b.dataset.id);
+    else if (a === 'name') this.rename(b.dataset.id);
     else if (a === 'save') this.save();
     else if (a === 'play') this.play(b.dataset.id || 'flashcards');
     else if (a === 'edit') {
