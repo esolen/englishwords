@@ -104,7 +104,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
-| 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | sürüyor | | |
+| 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
+| 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | sürüyor | | |
 | 47 | denetci | telefon uygulamayı birden kapatırsa son cevaplar kayboluyor mu | 1 | 0 | 1 |
 | 46 | ogrenci | uygulama ortada kapanınca işim duruyor mu | 0 | 1 | 2 |
 | 45 | denetci | karta bakmak günü gelen tekrarı düşürüyor mu | 1 | 0 | 1 |
@@ -145,3 +146,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - v4.4.6 `karsi-cikan`: engel yok; önerisiyle yanıttan sonraki yeniden gönderim 2,5 sn oldu (hızlı cevapta istek yarıya indi).
 - v4.4.6 dersi: `calisma-duzeni` ikinci cihazı ilkinin kayıtları gitmeden açıyordu; ilk açıklama eksikti, hesaptaki kayıt yazdırılınca bulundu. "Hemen gönder" (`Store.push` istek yoldayken) `more` ile 0,3 sn kalır.
 - v4.4.6 son eklemesine (`more`) ikinci bakış: engel yok; 3000 rastgele sırada gönderilmeden kalan 0. Yayın kullanıcı onayı bekliyor.
+- Tur 48 (denetçi): yıl değişirken gün, plan, kayıt doğru (kayıp ve çift sayım yok; gece yarısını kesen Deneme çalıştırılmadı). Gece yarısından önce çalışılan kelime 00:00'da tekrar olur ve aynı gece ikinci aşamayı alabilir: her gece böyle, takvim günü kuralının sonucu; ölçülmeden değiştirilmez. Küçük kesin hata, sıradaki sürüme: ekranda açık kalan Ana Menü gece yarısı yeniden çizilmiyor, düğme yazandan başka iş açıyor (kayıt zararı yok).
+- 46-48 denetimi yapıldı (1 gerçek hata; PDF'ler kullanıcıya gitti). Denetçi soruyu gerçek kullanım anlarından alır; itiraz ajanı düzeltmenin son hâline bakar.
