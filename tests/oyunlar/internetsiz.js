@@ -234,8 +234,8 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   const stored=pg=>bekle(pg,async()=>!!(await caches.match('/index.html'))&&[...await (await caches.open('kelime-ezber-cdn')).keys()].some(r=>r.url.includes('fonts.googleapis.com/css2')));
 
   // 15. Yeni sürüm etkinleşince eski sürüm deposu silinir, CDN deposu kalır
-  // (Yeni depodaki kopyalar ÖNCE silinir: taşıma sürerken silinirse "zaten var" deyip geçilen dosya kaybolmuş görünür)
-  const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg);
+  // (İlk açılışın kendi temizliği bitmeden, controller gelmeden eski depo kurulmaz: yarım depoyu görüp siliyordu)
+  const e=await fresh(); await e.pg.goto(ROOT+'/'); await G(e.pg,()=>navigator.serviceWorker.ready); await stored(e.pg); await e.pg.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await G(e.pg,async()=>{for(const k of (await caches.keys()).filter(k=>/^kelime-ezber-cache-v/.test(k)))for(const u of ['/sentences.json','/'+ExtraMeanings.URL])await (await caches.open(k)).delete(u);await (await caches.open('kelime-ezber-cache-eski')).put('/eski',new Response('x'));for(const u of ['/sentences.json','/'+ExtraMeanings.URL,'/vendor/ek-anlam.json?v=0.1','/'+YdsTab.FOTO,'/'+YdsTab.FOTO_GOZ,'/yds/foto.js?v=0.1'])await (await caches.open('kelime-ezber-cache-eski')).put(u,new Response('{"iz":1}'));await (await caches.open('kelime-ezber-cdn')).put('/iz',new Response('x'));await navigator.serviceWorker.register('/sw.js?yeni=1')});
   await bekle(e.pg,async()=>!(await caches.has('kelime-ezber-cache-eski')));
   ok(await has(e.pg,'kelime-ezber-cdn','/iz'),'activate eski sürümü siler, CDN deposunu silmez');
