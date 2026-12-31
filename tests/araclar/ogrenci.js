@@ -43,7 +43,7 @@ fs.mkdirSync(CIKTI, { recursive: true });
     if (k.boy) await p.setViewportSize({ width: k.boy[0], height: k.boy[1] });
     if (k.internet !== undefined) await c.setOffline(!Number(k.internet));
     if (k.yaz) await p.fill(k.yaz[0], k.yaz[1]);
-    if (k.dokun) { const l = p.locator(SEC).filter({ hasText: k.dokun }).filter({ visible: true }); const tam = p.getByRole('button', { name: k.dokun, exact: true }).filter({ visible: true }); await ((await tam.count()) ? tam : l).first().tap(); }
+    if (k.dokun) { const l = p.locator(SEC).filter({ hasText: k.dokun }).filter({ visible: true }); const tam = p.getByRole('button', { name: k.dokun, exact: true }).filter({ visible: true }); const e = ((await tam.count()) ? tam : l).first(); await e.tap({ timeout: 5000 }).catch(async h => { const r = await e.boundingBox({ timeout: 2000 }); if (!r) throw h; await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2); console.log('dokun: ortasına basıldı:', k.dokun); }); }
     if (k.dokunNo) await p.locator(`[data-ogr="${k.dokunNo}"]`).tap();
     if (k.xy) await p.touchscreen.tap(...k.xy);
     if (k.tus) await p.keyboard.press(k.tus);

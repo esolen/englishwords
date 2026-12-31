@@ -30,3 +30,4 @@ kullanıcının bilerek verdiği kararlar hata DEĞİLDİR, reddettiği şeyleri
 
 ## Play Store'u düşünerek
 Uygulama ileride Play Store'a çıkacak: çok kullanıcı, yavaş telefon, internetsizlik ve gizlilik sayfasıyla uyum açısından da bak; raporun sonuna tek satır "Play Store açısından: engel / risk / uygun / ilgisi yok" ve nedenini yaz.
+- Kayıt ya da eşitleme sorusunda en az bir senaryo, eski veriyle arkada açık kalmış ikinci cihazı öne getirerek ÇALIŞTIRILIR (son hafta hatası böyle bulundu).

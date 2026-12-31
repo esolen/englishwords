@@ -25,6 +25,8 @@ Bir düzeltme çalışan başka bir yeri bozmamalı. v4.3.22'nin ekran okuyucu y
 4. Ara sıra kalan test yeniden çalıştırılıp geçilmez, nedeni bulunur.
 
 ## Her 3 turda bir denetim ve ajanlarla konuşma (kullanıcı isteği)
+- **35. tur konuşmasının kararları:** (1) Küçük düzeltmeler dalda birikir, karşılaştırmadan geçmiş tek paket olarak günde en çok bir kez önerilir; kayıt kaybı ya da çalışmayı engelleyen hata beklemez. (2) Öğrenciye "kaç kez, nerede" değil "anladı mı, ne yapacağını bildi mi" sorulur; sayım `denetci`nin işidir. Görev bir oyun ve ertesi gün kadardır. (3) Seyrek köşe durumları azalır, sınav başarısını ve öğrenmeyi yanıltan şeyler öne geçer. (4) Ajan durmaz (kullanıcı kararı); sorusu tükenen ajan dinlenmez, sırası başka ajana ya da konuya geçer.
+- Sıradaki sorular: 36 denetci: bir gün eski kalmış cihaz öne gelince dokunmadan ne yazıyor; 36 ogrenci: yarısını yanlış yapan, ilk Quiz ve Deneme sonucunda ne yapacağını anlıyor mu; 37 ogrenci: ilk Paragraf'ta metni ve soruyu anlıyor mu; 37 sinav-uzmani: eski raporlardan sonra 60+ için en büyük eksik; 38 denetci: aynı anda gelen istekler Zorlu listesinde kelime kaybettiriyor mu; 38 ogrenci: 3-4 gün ara verip dönen.
 Ana ajan son üç turun işine bakar: kaç bulgu doğru, kaçı yanlış, kaçı zaten biliniyordu, uygulamada ne değişti? Sonra ajanlara sorar: "Görevinde ne eksik, ne fazla, hangi soruyu sormalıydık?" Ajan yönlendirir, **karar ana ajanındır**; görev dosyaları ona göre düzeltilir.
 - Kesin ya da işe yarar sonuç vermeyen iş **çıkarılır**; aynı konu yeni bir neden olmadan yeniden verilmez.
 - Yerine uygulamaya en çok yarayacak iş, ona en uygun ajana verilir ve yaptırılır. Ajan boş kalmasın diye iş uydurulmaz: konu kalmadıysa o ajan o tur dinlenir.
