@@ -2178,6 +2178,16 @@ function closeGame() {
   AppUpdate.apply();
   if (HomeScreen.page === 'kelimeler') Dictionary.enter(); else window.scrollTo({ top: 0, behavior: 'smooth' });
   BackButton.closed();
+  // Ekran okuyucu dönülen bölümün başlığından sürsün (oyunun düğmesi silindi, odak boşa düşerdi)
+  if (!dashboard.contains(document.activeElement)) focusText([...dashboard.querySelectorAll('.hs-page:not([hidden]) h1')].find(h => h.getClientRects().length));
+}
+
+// Odak yalnızca okunması için yazıya taşınır: düğmeye verilmez (Boşluk / Enter kısayolları bozulmasın), çerçeve çizilmez
+function focusText(el) {
+  if (!el) return;
+  el.tabIndex = -1;
+  el.dataset.odak = '';
+  el.focus({ preventScroll: true });
 }
 
 // Telefonun / tarayıcının geri tuşu: oyundayken uygulamadan çıkmaz, ana ekrana döner.
@@ -2784,6 +2794,7 @@ class FlashcardsGame {
         <div class="wk-foot" id="wk-foot">${foot}</div>
       </div></div>`;
     TapGuard.arm(this.root);
+    focusText(this.root.querySelector('h1'));
     this.on('wk-exit', () => closeGame());
     return true;
   }
@@ -2942,12 +2953,16 @@ class FlashcardsGame {
     this.fillSentence();
     this.size();
     this.draw();
+    this.readCard();
     this.bindCard();
     this.barAt = this.currentIndex / this.queue.length;
     const fill = this.root.querySelector('.wk-bar b');
     if (fill) { fill.style.width = `${bar * 100}%`; void fill.offsetWidth; fill.style.width = `${this.barAt * 100}%`; }
     if (this.settings.autoSpeak && this.toTr) this.speakSoon(word);
   }
+
+  // Ekran okuyucu: yeni kartta kelime, çevrilince anlamlar okunur
+  readCard() { focusText(this.isFlipped ? document.querySelector('#kd-area .kd-list') : document.querySelector('#kd-head > *')); }
 
   // Kartın boyu: genişliğin 1,618 katı (altın oran), ekrana sığmıyorsa sığdığı kadar
   size() {
@@ -3100,6 +3115,7 @@ class FlashcardsGame {
       this.view = 'mean';
       if (back) this.peeked.add(String(this.entry.word.id));
       this.draw(true);
+      this.readCard();
       this.guard('fc-sent-btn');
       this.softFoot();
       // Türkçeden İngilizceye: cevap açılınca seslendir
@@ -3730,8 +3746,7 @@ class MqScreen {
     root.innerHTML = html;
     TapGuard.arm(root);
     // Sayfa değişince basılan düğme silinir, odak boşa düşerdi: ekran okuyucu yeni sorudan sürsün, Tab baştan başlamasın
-    const h = root.querySelector('h1');
-    if (h && (document.activeElement === document.body || !document.activeElement)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+    focusText(root.querySelector('h1'));
     this.on('mq-exit', () => (this.leave ? this.leave() : closeGame()));
     return true;
   }
@@ -3771,7 +3786,13 @@ class MqScreen {
       b.disabled = true;
       b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
       if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+      this._markName(b, right, k === i);
     });
+  }
+
+  // Aynı işaret ekran okuyucuya: yalnızca cevaptan sonra
+  _markName(b, right, chosen) {
+    if (right || chosen) b.setAttribute('aria-label', `${b.querySelector('span').textContent.replace(/\u2060/g, '')}, ${right ? 'doğru cevap' : 'seçtiğiniz, yanlış'}`);
   }
 
   // Tur sayacı: toplam, seçilen soru sayısında sabit kalır. Araya giren tekrarda "Tekrar", asıl sorular bitince kalan tekrarlar
@@ -4173,6 +4194,7 @@ class MultipleChoiceGame extends MqScreen {
       const right = q.options[i].isCorrect;
       b.classList.add(right ? 'correct' : i === index ? 'wrong' : 'dim');
       if (right || i === index) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+      this._markName(b, right, i === index);
     });
     this.say(isCorrect ? 'Doğru' : `Yanlış. Doğrusu: ${q.syn ? q.syn.correct : q.isEnToTr ? word.tr : word.en}`);
 
@@ -7517,6 +7539,7 @@ class TimeAttackGame extends MqScreen {
       const right = this.q.options[k].correct;
       b.classList.add(right ? 'correct' : k === i ? 'wrong' : 'dim');
       if (right || k === i) b.querySelector('em').innerHTML = this.icon(right ? 'ok' : 'x');
+      this._markName(b, right, k === i);
     });
   }
 

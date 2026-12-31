@@ -1693,6 +1693,7 @@ a.gate-switch { margin-top: 0; font-weight: 400; color: var(--hs-soluk); }
 .wl button.wl-go { background: var(--hs-vurgu); color: var(--hs-zemin); }
 #welcome-view :focus-visible { outline: 3px solid var(--hs-odak); outline-offset: 2px; }
 #welcome-view h1:focus-visible, .mq h1:focus-visible { outline: none; }
+[data-odak]:focus-visible { outline: none !important; }   /* odak yalnızca okunması için yazıya taşınır (focusText) */
 @media (max-height: 640px) { .wl-say img { width: 76px; } .wl-say.big img { width: 150px; } .wl-say.big h1 { font-size: 1.625rem; } .wl button.wl-opt { min-height: 52px; padding: 7px 14px; } }
 
 /* Anlamlar (Meanings): beyaz kart, her anlamın başında renkli çizgi. Üstte kelime, seviyesinin rengindeki şeritte. */

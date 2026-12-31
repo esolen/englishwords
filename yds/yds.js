@@ -876,6 +876,7 @@ const YdsTab = {
     const f = box.contains(document.activeElement) ? document.activeElement.dataset : null, same = f && f.yds ? `[data-yds="${f.yds}"]${f.by ? `[data-by="${f.by}"]` : ''}${f.size ? `[data-size="${f.size}"]` : ''}` : '';
     box.innerHTML = box.lastHtml = html;
     if (same) box.querySelector(same)?.focus({ preventScroll: true });
+    else if (f && f.odak !== undefined) focusText(box.querySelector('h1'));
     if (box.shown && box.shown !== step && !(f && (f.by || f.size))) TapGuard.arm(box);
     box.shown = step;
   },
@@ -1076,7 +1077,9 @@ const YdsTab = {
     if (again || view === 'oyun') TapGuard.arm(box);      // "Başla" dokunulan yere gelir: çift dokunuş anlatımı atlayıp oyunu açmasın
     Sheet.open(d);
     d.scrollTop = 0;
-    if (again) d.querySelector('button')?.focus({ preventScroll: true });
+    // Kilitli kutu ve oyun anlatımında önce açıklama okunsun: odak düğmede değil başlıkta
+    if (view === 'oyun' || view === 'kilit') focusText($('yds-sheet-title'));
+    else if (again) d.querySelector('button')?.focus({ preventScroll: true });
     if (view === 'grid') { const at = d.querySelector(`.yds-grid [data-day="${no}"]`); if (at && no > 25) at.scrollIntoView({ block: 'center' }); }
   },
 
