@@ -59,6 +59,8 @@ const Store = {
     Object.keys(o.dirty || {}).forEach(n => { const x = (o.items || {})[n], mine = this.items[n]; if (x && (!mine || (topOf(n, x.v) < 0 || topOf(n, mine.v) < 0 ? x.at > mine.at : topOf(n, x.v) > topOf(n, mine.v)))) { this.items[n] = x; this.dirty[n] = 1; } });
     try { localStorage.setItem(this.key, JSON.stringify({ items: this.items, dirty: this.dirty, since: this.since, pulled: this.pulled })); } catch (e) { /* depolama dolu: bellek + sunucu çalışır */ } },
   get(item) { const x = this.items[item]; return x ? x.v : undefined; },
+  // İnternetsiz verilen son hafta kararı: bu cihaz eski kalmış olabilir, hesabın kaydı alınmadan gönderilmez
+  weakWeek(n = 's:sonhafta') { const x = this.items[n]; return !!this.dirty[n] && !!x && x.at < 1e12; },
   // from: zayıf kayıt (yalnızca karta bakıldı). Tarihi geriye yazılır, hesaptaki her gerçek karar onu yener
   set(item, v, from = 0) {
     if (!this.uid) return;
@@ -71,7 +73,7 @@ const Store = {
   },
   async push(keepalive = false) {
     clearTimeout(this.timer);
-    const uid = this.uid, names = Object.keys(this.dirty).slice(0, keepalive ? 150 : 400);
+    const uid = this.uid, hold = this.fresh !== YdsTab.today() && this.weakWeek(), names = Object.keys(this.dirty).filter(n => !hold || n !== 's:sonhafta').slice(0, keepalive ? 150 : 400);
     if (!uid || !names.length || (this.busy && !keepalive) || !AuthStore.user || AuthStore.user.id !== uid) return;
     const sent = names.map(n => [n, this.items[n].v, this.items[n].at]);
     this.busy = true;
@@ -104,6 +106,7 @@ const Store = {
         if (a > b) { this.items[n] = { v, at: Math.max(at, mine.at) }; delete this.dirty[n]; } else { mine.at = Math.max(at, mine.at); this.dirty[n] = 1; }
       } else if (!mine || at > mine.at) { this.items[n] = { v, at }; delete this.dirty[n]; }
     });
+    if (this.foreign && this.weakWeek()) { this.items['s:sonhafta'] = { v: null, at: this.items['s:sonhafta'].at + 1 }; delete this.dirty['s:sonhafta']; }   // öteki cihazda çalışılmış: karar tam kayıtla yeniden verilir (silinirse write() cihazdaki kopyadan geri alır)
     this.fresh = YdsTab.today();
     this.since = j.since; this.pulled = true; YdsTab.cutBy = null;
     this.write();
