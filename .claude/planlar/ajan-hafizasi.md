@@ -106,6 +106,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
+| 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | sürüyor | | |
+| 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
 | 51 | ogrenci | vakti bol bir günde iki günü üst üste bitirmek (12. gün) | 0 | 1 | 2 |
 | 50 | denetci | 80. gün: çok kelime çalışılmışken uygulama zayıf telefonda yavaşlıyor mu | 1 | 0 | 1 |
 | 47 | denetci | telefon uygulamayı birden kapatırsa son cevaplar kayboluyor mu | 1 | 0 | 1 |
@@ -156,3 +158,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - v4.4.7 HAZIR, yayın onayı bekliyor (v4.4.6'yı içerir): takım 50/50, canlıyla karşılaştırma aynı (360x640'ta bir karede fark çıktı, iki yinelemede yok: kendiliğinden geçiş anına denk gelen görüntü). Aynı düzenekle ölçüldü, 80. gün: Hatırlama 88-99 → 43-45 ms, Şıklar 86-88 → 43-45 ms. `karsi-cikan`: engel yok; iki sekmede günün sayacının eksik sayması onun bulgusuyla düzeldi.
 - Tur 51 (öğrenci): bir günde iki gün bitirilince ertesi gün doğru yerden sürüyor, takılma yok. "Ne kadar kaldı" sorusu üçüncü kez çıktı (39, 49, 51). Bırakılanlar: dünkü kelimelerin hatırlamada sona kalması (en geciken önce; sıra ölçülmeden değişmez), "Fenere N gün"ün takvim günü sanılması.
 - 49-51 denetimi yapıldı. Taslağı gösterildi, ONAY BEKLİYOR: (1) bir turdan fazla iş varken "Bugün 185 kelime bekliyor."; (2) İstatistik'te "50+" yerine gerçek sayı; (3) bekleyen tekrar varken "36. günün kelimeleri bitti".
+- Tur 52 (denetçi): iki gün internetsiz 600 cevap; bağlantı dönünce ilerleme, Atölye, gün kayıtları, favori ve Zorlu cihazla tek tek aynı, eksik ya da çift yok, dokunuş yavaşlamıyor. Favori/Zorlu kelime başına bir istekle gider (197 istek ~1 dk), bilerek bırakıldı.
