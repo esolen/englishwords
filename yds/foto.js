@@ -519,7 +519,18 @@ class FotoPage extends YolPage {
   static draft = null;      // yarım kalan kontrol: sayfa kapansa da oturum boyunca durur
   static kept = [];         // kaydedilmeden yenisine geçilen listeler: silinmez, ilk sayfada durur
   static hold() { if (FotoPage.draft) FotoPage.kept.unshift(FotoPage.draft); FotoPage.draft = null; }
-  open({ list = '' }) { Book.open(); if (FotoPage.draft && FotoPage.draft.uid !== Store.uid) FotoPage.draft = null; FotoPage.kept = FotoPage.kept.filter(d => d.uid === Store.uid); if (list && Lists.get(list)) this.list(list); else this.home(); }
+  open({ list = '' }) { Book.open(); if (FotoPage.draft && FotoPage.draft.uid !== Store.uid) FotoPage.draft = null; FotoPage.kept = FotoPage.kept.filter(d => d.uid === Store.uid); if (list && Lists.get(list)) this.list(list); else this.home(); this.sync(); }
+  // Öteki cihazda değişen listeler alınır: sayfa açılınca ve uygulamaya dönünce, en çok dakikada bir. Açık olan liste değiştiyse yeniden çizilir
+  async sync() {
+    if (Date.now() - Store.pullAt < 60000) return;
+    const at = (id) => (Store.items['s:foto:' + id] || {}).at, all = () => Lists.all().map(l => l.id + at(l.id)).join(), old = all(), id = this.step === 'list' && this.now.id, was = id && at(id);
+    await Store.pull();
+    if (currentGameInstance !== this || all() === old) return;
+    if (this.step === 'home' && !this.naming) this.home();
+    else if (id && this.step === 'list' && this.now.id === id && at(id) !== was) this.list(id);
+  }
+  // Yazmadan önce hesaptaki son hâli alınır (bağlantı yavaşsa en çok 2,5 sn): eski kalmış cihaz listenin yeni hâlini ezmesin
+  async latest() { if (Date.now() - Store.pullAt > 3000) await Promise.race([Store.pull(), new Promise(ok => setTimeout(ok, 2500))]); }
   leave() { if (!this.onBack()) closeGame(); }
   onBack() {
     if (this.step === 'home') { if (!this.naming) return false; this.home(); return true; }
@@ -529,7 +540,7 @@ class FotoPage extends YolPage {
     this.home();
     return true;
   }
-  destroy() { this.job = 0; Reader.stop(); }
+  destroy() { this.job = 0; Reader.stop(); if (Store.foreign) Store.pullAt = 0; }   // öteki cihazda çalışılmış: bölüm çizilirken ilerleme de alınır
 
   home(naming = '') {
     this.step = 'home'; this.naming = naming;
@@ -569,7 +580,18 @@ class FotoPage extends YolPage {
     const f = $('ft-adform'), i = $('ft-name'), l = Lists.get(id);
     if (!f || !l) return;
     TapGuard.arm(f);
-    f.addEventListener('submit', (e) => { e.preventDefault(); const n = i.value.replace(/\s+/g, ' ').trim(); if (n && n !== l.n) { Lists.save(id, n, l.w, l.t); showToast('Ad değiştirildi.', 'success'); } this.home(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const n = i.value.replace(/\s+/g, ' ').trim();
+      if (this.saving) return;
+      if (n && n !== l.n) {
+        this.saving = true; await this.latest(); this.saving = false;
+        const now = Lists.get(id);
+        if (now) { Lists.save(id, n, now.w, now.t); showToast('Ad değiştirildi.', 'success'); } else showToast('Bu liste öteki cihazda silinmiş.', 'info');
+        if (currentGameInstance !== this || this.naming !== id) return;
+      }
+      this.home();
+    });
     i.focus(); i.select(); f.scrollIntoView({ block: 'nearest' });
   }
   item(act, t, s, id = '') { return `<button type="button" class="hs-item" data-do="${act}" data-id="${esc(id)}"><span class="hs-t"><b>${t}</b><small>${s}</small></span></button>`; }
@@ -677,13 +699,20 @@ class FotoPage extends YolPage {
     this.draw();
     showToast(`${w ? w.en : en}: ${old ? 'zaten listede' : 'eklendi'}.`, 'success');
   }
-  save() {
+  async save() {
     const d = FotoPage.draft, rows = d.rows.filter(r => !r.gone && r.on && r.en), w = rows.map(r => (r.w ? [r.w.en, r.clear === false ? '' : extras(r.w, r.tr, r.typed)] : [r.en, r.tr, 1])).filter(x => !x[2] || x[1]), left = rows.length - w.length;
     if (left) return showToast(`${num(left)} kelimenin Türkçesi yok. Yazıya dokunup ekleyin ya da listeden çıkarın.`, 'info');
     if (!w.length) return;
     if (w.length > MAX || JSON.stringify(w).length > TOO_LONG) return showToast('Liste çok uzun. Bir kısmını çıkarıp kaydedin, kalanı için yeni liste açın.', 'info');
-    const id = d.id || Date.now().toString(36);
-    Lists.save(id, d.name.trim() || 'Fotoğraf', w);
+    if (this.saving) return;
+    let id = d.id || Date.now().toString(36), name = d.name.trim() || 'Fotoğraf';
+    if (d.id) {
+      this.saving = true; await this.latest(); this.saving = false;
+      if (FotoPage.draft !== d) return;   // beklerken geri dönüldü
+      // Düzenlerken öteki cihazda değişen ya da silinen listenin üstüne yazılmaz: bu hâli ayrı liste olur
+      if ((Store.items['s:foto:' + id] || {}).at !== d.at) { id = Date.now().toString(36); if (Lists.all().some(l => l.n === name)) name = `${name.slice(0, 50)} (düzenlenen)`; showToast('Liste öteki cihazda değişmiş. Sizinki ayrı liste olarak kaydedildi.', 'info'); }
+    }
+    Lists.save(id, name, w);
     FotoPage.draft = null;
     this.list(id);
   }
@@ -730,7 +759,7 @@ class FotoPage extends YolPage {
     else if (a === 'edit') {
       const l = this.now;
       FotoPage.hold();
-      FotoPage.draft = { uid: Store.uid, id: l.id, name: l.n, lost: [], rows: l.w.map(([en, tr, own]) => ({ en, tr: tr || '', w: own ? null : Book.exact(en), sure: true, clear: true, on: true, typed: true })).filter(r => r.w || r.tr) };
+      FotoPage.draft = { uid: Store.uid, id: l.id, at: (Store.items['s:foto:' + l.id] || {}).at, name: l.n, lost: [], rows: l.w.map(([en, tr, own]) => ({ en, tr: tr || '', w: own ? null : Book.exact(en), sure: true, clear: true, on: true, typed: true })).filter(r => r.w || r.tr) };
       this.check();
     } else if (a === 'drop') {
       if (!this.sure) { this.sure = true; b.textContent = 'Silmek için yeniden dokunun'; TapGuard.arm(b); return; }

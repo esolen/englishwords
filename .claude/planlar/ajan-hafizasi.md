@@ -105,6 +105,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 43 | ogrenci | fotoğraf listesi takılmadan kullanılıyor mu | 1 | 0 | 0 |
+| 44 | denetci | fotoğraf listesi öteki kayıtları bozuyor mu, liste kayboluyor mu | 1 | 2 | 1 |
 | 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
 | - | karsi-cikan | fotoğraf sürümü ve giriş sınırı neyi bozar | 3 | 0 | 0 |
 
@@ -130,3 +131,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - KULLANICI KURALI: kütüphanedeki kelimeler asla silinmez. Silen, ayıklayan ya da listeyi değiştiren hiçbir işlem önerilmez.
 - Ara sıra kalan `internetsiz` testi: uygulamada hata yok. İlk açılışın temizliği (`activate`) sürerken test eski depoyu kuruyordu; `controller` beklenerek düzeldi. İlk iki açıklama yanlış çıktı, neden ancak yük altında adım kaydıyla bulundu: yarış aranırken boş makinede yineleme yetmez.
 - 41-43. tur denetimi: 41 küçük yazı, 42 bir karar (yarım gün), 43 iki kesin hata. Yeni çıkan özelliği hemen denemek en verimli iş oldu; sıradaki (44) aynı bölümün kayıt yanı.
+- Tur 44 (denetçi): fotoğraf listesiyle çalışmak kütüphaneyi, favorileri ve günün yerini değiştirmiyor. Kesin hata: aynı hesap iki cihazdayken eski kalmış cihaz listenin yeni hâlini eziyor ya da silineni geri getiriyordu; v4.4.5'te düzeldi (dalda). Sorulacak: Zorlu'daki hiç bilinmemiş kelime fotoğraf oyununda bilinince Zorlu'dan çıkmıyor; "Yarım kalan listeler" sayfa yenilenince siliniyor.

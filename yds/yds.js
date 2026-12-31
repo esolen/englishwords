@@ -1157,7 +1157,7 @@ const YdsTab = {
     this.page('yds-giris', { step: 'soru' });
   },
   // Fotoğraftan kelimeler (yds/foto.js): yalnızca yöneticinin açtığı hesapta görünür; kodu ve okuyucusu dokununca iner
-  FOTO: 'yds/foto.js?v=1.4', FOTO_GOZ: 'yds/foto-goz.js?v=1.2',
+  FOTO: 'yds/foto.js?v=1.5', FOTO_GOZ: 'yds/foto-goz.js?v=1.2',
   get photoOn() { return Store.get('s:foto') === 1; },
   photo(list = '') {
     const open = () => { if (!currentGameInstance && this.photoOn) this.page('yds-foto', { list }); };
@@ -2148,6 +2148,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir
 function lookAgain() {
+  if (Store.uid && currentGameInstance && currentGameInstance.sync) currentGameInstance.sync();   // Fotoğraftan kelimeler: oyun değil, sayfadır
   if (!Store.uid || currentGameInstance || YdsTab.asking || Date.now() - Store.pullAt < 60000) return false;
   YdsTab.refresh();
   return true;
