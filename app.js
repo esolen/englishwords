@@ -411,6 +411,7 @@ const Confused = {
   },
 
   add(asked, chosen, now = Date.now()) {
+    if (asked && String(asked.id).startsWith('foto:')) return;   // fotoğraf listesindeki çalışılmamış kelime: hiçbir kayda girmez
     const a = WordProgress.key(asked), b = WordProgress.key(chosen);
     if (!this._key() || !a || !b || a === b || WordStore.firstMiss === a) return;   // ilk tanışmadaki tahmin karıştırma sayılmaz
     const o = this._read(), id = JSON.stringify([a, b].sort());

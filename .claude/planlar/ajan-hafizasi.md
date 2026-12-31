@@ -112,3 +112,6 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Kelime kuralı bir türde ölçülüp ötekinde bozuldu (önce sıfatlar, sonra zarflar). Bütün türlerde, gerçek listeyle ölç.
 - Yarıda kesilen testin sunucusu açık kalır ve sonraki koşuda aynı kapıyı tutar: testi durdurunca `node sunucu.js` artıklarını da kapat.
 - `waitForFunction(async …)` beklemez; test sessizce yanlış geçer ya da kalır.
+
+- Tur 39 öğrenci: gün sonu sayfasından dönünce "N. gün bitti" yazmıyordu; v4.3.30'da düzeldi (dalda). Hatırlama'da kaçıncı turda olunduğu bilinmiyor: taslakla kullanıcıya sorulacak.
+- "Fotoğraftan kelimeler" (v4.4.0, dalda; kullanıcı isteği, yalnızca açılan hesapta). `karsi-cikan`: ciddi hata yok; çalışılmamış kelimenin yanlışı karıştırılanlara yazılıyordu ve güncellemede kodu cihazdan siliniyordu, ikisi düzeldi. Herkese açılırsa `gizlilik.html`'e eklenecek. Canlıya geçiş onayı bekliyor.

@@ -35,13 +35,13 @@ async function savePage(response) {
 // Yalnızca kullanılınca inen dosyalar (cümleler, ek anlamlar) kurulumda inmez: güncellemede silinmesin diye eski depodan taşınır.
 // ek-anlam'ın adresi sürümlüdür; app.js'in artık istemediği eski sürümü taşınmaz.
 async function carry(cache, keys) {
-  const app = (await cache.keys()).find(r => new URL(r.url).pathname === '/app.js');
-  const code = app ? await (await cache.match(app)).text() : '';
+  const own = (await cache.keys()).filter(r => /^\/(app|yds\/yds)\.js$/.test(new URL(r.url).pathname));
+  const code = (await Promise.all(own.map(async r => (await cache.match(r)).text()))).join('\n');
   for (const k of keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).reverse()) {
     const old = await caches.open(k);
     for (const r of await old.keys()) {
       const u = new URL(r.url);
-      if ((/^\/vendor\/oku-7\//.test(u.pathname) || /^\/(sentences|vendor\/ek-anlam)\.json$/.test(u.pathname) && code.includes((u.pathname + u.search).slice(1))) && !await cache.match(r)) await cache.put(r, await old.match(r));
+      if ((/^\/vendor\/oku-7\//.test(u.pathname) || /^\/(sentences\.json|vendor\/ek-anlam\.json|yds\/foto(-goz)?\.js)$/.test(u.pathname) && code.includes((u.pathname + u.search).slice(1))) && !await cache.match(r)) await cache.put(r, await old.match(r));
     }
   }
 }
