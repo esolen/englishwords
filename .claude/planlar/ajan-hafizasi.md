@@ -58,9 +58,10 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - "1. gün bitti" satırı (yalnızca gün düzeninde, o gün); gün sonu, sonuç ve kilitli kutudan sıradaki sınava tek bağlantı; seviye 1-2'de Hatırlama cümlesinde "Türkçesini göster". 360x600'den küçük ekranda uzun cümlenin kartı kendi içinde kayar.
 
 ## Düzeltildi (yeniden bozulursa yaz)
-- Dalda (v4.3.28): aynı anda gelen yanlışlar Zorlu listesinden kelime düşürüyordu (Deneme sonu); üç uç `withUserLock` ile sıraya girer.
-- Dalda (v4.3.27): arkada yarım kalan süreli Deneme öne gelince eski cevapları şimdiki anla yazıp öteki cihazın ilerlemesini geri alıyordu (`_commit`, `at`). Öne gelişte yazmayı topluca bekletmek GEREKMEZ (36. turda ölçüldü).
-- Dalda (v4.3.26): arka planda eski kalmış ikinci cihaz son haftada hesaba yeni kelime açamaz (`Store.weakWeek`; karar hesabın kaydı alınmadan gönderilmez).
+- Dalda (v4.3.29): güncellemede sınav takvimi, cümleler ve ek anlamlar cihazdan silinmez (`sw.js` `carry`).
+- Canlıda (v4.3.28): aynı anda gelen yanlışlar Zorlu listesinden kelime düşürüyordu (Deneme sonu); üç uç `withUserLock` ile sıraya girer.
+- Canlıda (v4.3.27): arkada yarım kalan süreli Deneme öne gelince eski cevapları şimdiki anla yazıp öteki cihazın ilerlemesini geri alıyordu (`_commit`, `at`). Öne gelişte yazmayı topluca bekletmek GEREKMEZ (36. turda ölçüldü).
+- Canlıda (v4.3.26): arka planda eski kalmış ikinci cihaz son haftada hesaba yeni kelime açamaz (`Store.weakWeek`; karar hesabın kaydı alınmadan gönderilmez).
 - Canlıda (v4.3.25): sarı düğmenin Şıklar'ında yön bir kez sorulur, sonra hatırlanır; sona 10'dan az kalan kelime son parçaya katılır (65 = 20+20+25).
 - Tur 34: v4.3.7'ye göre 440 cevapta ilerleme, gün ve Atölye kayıtları aynı; iki cihaz ve internetsiz çalışma gerçekten denendi, doğru.
 - Canlıda (v4.3.24): eş anlamlı açıkken edatı az bulunan kelimede (478 kelime) soru zayıf telefonda takılıyordu (v4.3.12 bozmuştu; ortanca 109 → 37 ms, işlemci 6 kat yavaş). Tur 33: v4.3.7'den beri başka bozulma bulunmadı (kayma, taşma, klavye, geri tuşu, şık seçimi); iki cihaz, internetsiz ve son hafta yalnızca koddan okundu.
@@ -99,9 +100,12 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 37 | ogrenci | ilk Paragraf anlaşılıyor mu | 0 | 1 | 3 |
 | 38 | denetci | aynı anda gelen istekler Zorlu listesinde kelime kaybettiriyor mu | 1 | 0 | 0 |
 | 38 | ogrenci | dört gün ara verip dönen | 0 | 1 | 2 |
+| 39 | denetci | eski hesap yeni sürüme geçince kayıt değişiyor mu | 1 | 0 | 0 |
+| 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
+- Tur 40: "günlük sayı düşerse cümlede bilinen kelime artar" sonucu varsayıma bağlı çıktı (`karsi-cikan`), kullanıcıya öneri yapılmadı. Bekleyen 300'ü aşınca "Biliyor" önce sırası, kullanıcının bekleyen tekrar sayısını bilince yeniden bakılacak.
 - Benzetim "kaç kelime akılda kalır"ı söylemez, yalnızca iki kuralı karşılaştırır. Ajanın "%70 hatırladım" demesi ölçüm değildir.
 - Ölçülmemiş öğrenme kuralı kullanıcıya önerilmez; önce `denetci` ölçer. Yeni ajan ya da ölçüm önermeden önce eski raporlara bakılır.
 - Bir düzeltmenin yan etkisi aynı sınıftan türeyen ekranda çıktı: `FlashcardsGame` değişikliği `YdsCardsGame`'i ("Ayarlar") bozdu. Türeyen sınıflara da bak.
