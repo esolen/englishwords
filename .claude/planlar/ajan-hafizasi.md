@@ -106,6 +106,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
+| 51 | ogrenci | vakti bol bir günde iki günü üst üste bitirmek (12. gün) | sürüyor | | |
 | 50 | denetci | 80. gün: çok kelime çalışılmışken uygulama zayıf telefonda yavaşlıyor mu | 1 | 0 | 1 |
 | 47 | denetci | telefon uygulamayı birden kapatırsa son cevaplar kayboluyor mu | 1 | 0 | 1 |
 | 46 | ogrenci | uygulama ortada kapanınca işim duruyor mu | 0 | 1 | 2 |
@@ -152,3 +153,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 49 (öğrenci, 40. gün, 417 bekleyen): ne yapılacağı anlaşılıyor, "Şimdilik geç" ile yeni kelimeye ulaşılıyor, takılma yok. Sorulacak (sıradaki denetimde, ikisi de taslakla): İstatistik'te "Bugün 50+" yazarken yarın 482 yazıyor, çubuk gerçek boyda (öğrencinin "kısa" demesi yanlış) ama yazı yanıltıyor; bekleyen tekrar varken günün yeni kelimeleri bitince Ana Menü "N. gün bitti" demiyor (kural: yalnızca hatırlama kalmadıysa).
 - `ogrenci.js` komutu `{"hazirGun":[40,300]}`: 40. günü ve bekleyen 300 tekrarı tek istekte kurar (öğrencinin isteği; elle kurmak turun çoğunu yiyordu). Önce düzey ve plan seçilir. Ajan kendi açtığı telefonu kapatmadan bitiyor: tur sonunda `pgrep -af araclar/` ile bakılır.
 - Tur 50 (denetçi): 80. günde (5.135 kelime) cevaba dokunuş zayıf telefonda ~2,5 kat ağır (34-44 → 92-98 ms, işlemci 6 kat yavaş); açılış ve çizimler aynı, depo sınırın %5'i. Neden: her cevapta Atölye kaydının tamamı 2-3 kez yazılıyordu; v4.4.7'de bir kez (dalda). Açılışta bütün ilerlemenin inmesi (45 KB) bilerek bırakıldı. Aynı sürümde gece yarısı açık duran Ana Menü de düzeldi.
+- v4.4.7 HAZIR, yayın onayı bekliyor (v4.4.6'yı içerir): takım 50/50, canlıyla karşılaştırma aynı (360x640'ta bir karede fark çıktı, iki yinelemede yok: kendiliğinden geçiş anına denk gelen görüntü). Aynı düzenekle ölçüldü, 80. gün: Hatırlama 88-99 → 43-45 ms, Şıklar 86-88 → 43-45 ms. `karsi-cikan`: engel yok; iki sekmede günün sayacının eksik sayması onun bulgusuyla düzeldi.
