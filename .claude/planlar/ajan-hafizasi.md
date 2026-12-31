@@ -110,7 +110,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 56 | karsi-cikan | Deneme'nin kaldığı yerden sürmesi: plan neyi bozar (kod yok) | 0 | 0 | 0 |
 | 57 | ogrenci | günde yalnızca birkaç kısa boşluğu olan biri iş bitirebiliyor mu | 0 | 0 | 2 |
 | 58 | denetci | Ana Menü'ye önerilen yeni satırlar küçük ekranda ve büyük yazıda neyi sıkıştırıyor | 0 | 0 | 0 |
-| 59 | ogrenci | başka yerde gördüğü kelimeye bakıp sonra çalışabiliyor mu (Sözlük) | sürüyor | | |
+| 59 | ogrenci | başka yerde gördüğü kelimeye bakıp sonra çalışabiliyor mu (Sözlük) | 0 | 1 | 3 |
+| 60 | karsi-cikan | yarım gün satırı ve "Öğrendiklerimi hatırla" planı neyi bozar (kod yok) | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -173,3 +174,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 57 (öğrenci, kısa boşluklar): her açılışta 1 dokunuşla işe başlanıyor, yarıda kesilen sayılıyor, cevaplanan baştan sorulmuyor. Doğrulanan küçük görüntü hatası: 360x640'ta alt panel uzunken (bölümün ilk günleri) teknenin "12. gün" etiketinin alt yarısı panelin arkasında (`.yol-ust` 200 px, panel 20 px biner). v4.4.7 sınanmış olduğu için ona EKLENMEDİ; sıradaki küçük sürümde düzeltilir. İki oturumda biten destenin sonunda yalnızca son oturumun kelimeleri: bırakıldı.
 - Tur 58 (denetçi, onay bekleyen Ana Menü yazıları): %130 yazıya kadar sığıyor. Etiket düzeltmesi: `.yol-ust .yol-cizim { height: calc(100% - 20px); }` (9.360 durumda ölçüldü). Yazılırsa: en çok iki satır, sıra yarım Deneme (süre > 0) > eski kelimeler > liman > yarım gün (yalnızca başka satır yoksa) > sınav planı; hatırlama sayısı yalnızca > 30 iken ve dinlenme günü yazısı yokken, `p.reviews.length` (en çok 300); İstatistik aynı sayı, fazlası "300+" (iki ekran çelişmesin); "N. günün kelimeleri bitti" durakta ve sıradaki güne başlanınca çıkmaz; %200 yazıda düğmeyi iten yazı gösterilmez.
 - 56-58 denetimi yapıldı. Onay bekleyen iş varken ajanlar önce onun planını sınar.
+- Tur 59 (öğrenci, Sözlük): 8 aramanın 7'sinde 2 dokunuşta anlam, favoriler duruyor, yalnız favorileri çalışmak 5 dokunuş, takılma yok. Sıradaki denetimde sorulacak tek küçük yazı: "Kendi seçtiğim kelimeler" penceresinde "Günlük planınız değişmez". Bırakılanlar: favorileri güne göre ayırmak, Sözlük satırına "Öğreniliyor" etiketi, aşama yazısı.
