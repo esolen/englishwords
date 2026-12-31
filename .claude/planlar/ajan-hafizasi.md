@@ -114,7 +114,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 60 | karsi-cikan | yarım gün satırı ve "Öğrendiklerimi hatırla" planı neyi bozar (kod yok) | 0 | 0 | 0 |
 | 61 | denetci | canlıdaki v4.4.5'ten v4.4.7'ye geçerken yarım iş ve gönderilmemiş cevap kayboluyor mu | 0 | 0 | 0 |
 | 62 | ogrenci | Pekiştirin'deki beş oyundan hangisini ne zaman açacağım belli mi | 0 | 0 | 4 |
-| 63 | denetci | v4.4.7 cevapları daha sık gönderiyor: ücretsiz sunucu sınırlarına yaklaşıyor mu | sürüyor | | |
+| 63 | denetci | v4.4.7 cevapları daha sık gönderiyor: ücretsiz sunucu sınırlarına yaklaşıyor mu | 0 | 0 | 0 |
+| 64 | ogrenci | ileri günlerin Paragraf metni (40. gün ve sonrası) okunuyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -182,3 +183,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 61 (denetçi, yayın öncesi): v4.4.5 → v4.4.7 geçişinde (hazır yükleme, `AppUpdate`, eski + yeni sekme, geri alma) kayıp ya da çift yok: yayımlanabilir. Bakılmayan: Deneme ortasında güncelleme, fotoğraf listeleri. Her yayından önce geçiş sınanır.
 - 59-61 denetimi yapıldı. "Öğrendiklerimi hatırla" yalnızca son haftada ya da bütün günler bitince çıkar (kullanıcıya düzeltildi). ONAY BEKLİYOR: "Kendi seçtiğim kelimeler" penceresine "Sırası gelmemiş kelimeler günü gelince yine sorulur." ("Günlük planınız değişmez" YAZILMAZ: bugünün kelimesi bilinince sayaç artar).
 - Tur 62 (öğrenci, Pekiştirin): beş oyunun ne yaptığı anlatımdan anlaşılıyor, takılma yok. Hangisinin ne zaman açılacağı yazmıyor: bırakıldı (sıradaki işi sarı düğme seçer, raf serbesttir; öneri yazısı ekranı kalabalıklaştırır). Puan ve süre oyunun kendi sonucudur, rozet değildir. Raftaki "beyaz çerçeve" artık yoktur; AGENTS.md'den çıkarıldı.
+- Tur 63 (denetçi, ücretsiz sınırlar): v4.4.7 yayına engel değil; istek yalnızca cevap arası 2,5 sn'den kısaysa artıyor, tavan aynı. Kişi başı en yoğun ay: ~32 bin çağrı, ~115 MB veritabanı okuması (çoğu açılışta inen ilerleme). Resmî sınırlar (1 Ocak 2027'de okundu): Vercel Hobby 1 milyon çağrı, 4 saat işlemci; Neon Free 5 GB aktarım, 100 CU-saat, 1 GB. Kaba hesap: çağrı ~30, aktarım ~40 yoğun kullanıcıda dolar. Bugün sorun değil; mağazadan önce ele alınır (gönderim beklemesini 10 sn'ye çıkarmak, açılışta yalnızca değişen ilerlemeyi indirmek).
