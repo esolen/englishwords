@@ -102,6 +102,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 38 | ogrenci | dört gün ara verip dönen | 0 | 1 | 2 |
 | 39 | denetci | eski hesap yeni sürüme geçince kayıt değişiyor mu | 1 | 0 | 0 |
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
+| 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
+| - | karsi-cikan | fotoğraf sürümü ve giriş sınırı neyi bozar | 3 | 0 | 0 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
@@ -114,5 +116,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - `waitForFunction(async …)` beklemez; test sessizce yanlış geçer ya da kalır.
 
 - Tur 39 öğrenci: gün sonu sayfasından dönünce "N. gün bitti" yazmıyordu; v4.3.30'da düzeldi (dalda). Hatırlama'da kaçıncı turda olunduğu bilinmiyor: taslakla kullanıcıya sorulacak.
-- "Fotoğraftan kelimeler" (v4.4.0, dalda; kullanıcı isteği, yalnızca açılan hesapta). `karsi-cikan`: ciddi hata yok; çalışılmamış kelimenin yanlışı karıştırılanlara yazılıyordu ve güncellemede kodu cihazdan siliniyordu, ikisi düzeldi. Herkese açılırsa `gizlilik.html`'e eklenecek. Canlıya geçiş onayı bekliyor.
+- "Fotoğraftan kelimeler" (v4.4.0, dalda; kullanıcı isteği, yalnızca açılan hesapta). `karsi-cikan`: ciddi hata yok; çalışılmamış kelimenin yanlışı karıştırılanlara yazılıyordu ve güncellemede kodu cihazdan siliniyordu, ikisi düzeldi. Herkese açılırsa `gizlilik.html`'e eklenecek. CANLIDA (v4.3.30 ve giriş sınırı düzeltmesiyle, 31 Aralık).
 - Giriş sınırı aynı anda gelen denemelerde aşılıyordu (ara sıra kalan `yonetim` testi yakaladı, canlıda da vardı); düzeltildi, `karsi-cikan`: engel yok, ağ başına kilit onun önerisiyle kaldırıldı.
