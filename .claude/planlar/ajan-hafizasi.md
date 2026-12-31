@@ -106,7 +106,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 48 | denetci | yılbaşı gece yarısı gün, plan, kayıt yanlış oluyor mu | 0 | 0 | 1 |
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
-| 55 | denetci | bekleyen birikmişken dün yanlış yapılanı öne almak ne kazandırır, ne götürür | sürüyor | | |
+| 55 | denetci | bekleyen birikmişken dün yanlış yapılanı öne almak ne kazandırır, ne götürür | 0 | 1 | 1 |
+| 56 | karsi-cikan | Deneme'nin kaldığı yerden sürmesi: plan neyi bozar (kod yok) | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -163,3 +164,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 52 (denetçi): iki gün internetsiz 600 cevap; bağlantı dönünce ilerleme, Atölye, gün kayıtları, favori ve Zorlu cihazla tek tek aynı, eksik ya da çift yok, dokunuş yavaşlamıyor. Favori/Zorlu kelime başına bir istekle gider (197 istek ~1 dk), bilerek bırakıldı.
 - Tur 53 (öğrenci, son hafta): takılma yok, hatırlama açık. Sıradaki denetimde taslakla sorulacak: son haftada Ana Menü Deneme'den söz etmiyor (Quiz, Deneme, Paragraf yalnızca Atölye'de, ekranın altında); yarım kalan günde Atölye "Kalan 35" ile "yeni kelime açılmıyor"u birlikte yazıyor. Küçük, bekler: "Şimdilik geç" sonrası iki benzer hatırlama düğmesi; sınav sabahı liman satırı; "21 gün sonra" yazısı.
 - Tur 54 (denetçi, son hafta, beş kurulum; dağılım varsayım): sıra yalnızca "en geciken önce". Bekleyen, yapılandan çoksa dün yanlış yapılan kelime sıranın sonuna düşüp hafta içinde hemen hiç dönmüyor (kural her gün geçerli, yalnızca son haftada değil). Bekleyen bitince "Öğrendiklerimi hatırla" haftada 30-37 farklı kelimeyi döndürüyor (`weakest`: `lapses+wrong` hiç azalmaz; `lastWeek`). "Hepsi zayıf önce" önerilmez: farklı kelime sayısı üçte bire iniyor. Karar tur 55 ölçümünden sonra kullanıcıya; 52-55 denetimi birlikte.
+- Tur 55 (denetçi, 88 gün, birkaç unutma modeli): dünkü yanlışları öne almak DEĞİŞTİRİLMEDİ. Pay 5 etkisiz, 10'da kazanç modele bağlı (bazılarında bilinen %1,5-6 azalıyor), 15 zararlı. Yeniden önermeyin, yeniden ölçmeyin. ONAY BEKLİYOR: "Öğrendiklerimi hatırla"da son 3 günde sorulanlar sona kalsın (haftada farklı kelime 30-37 → 180-210; bilinen kelimeye etkisi ölçülmedi).
+- 52-55 denetimi yapıldı. Öğrenme kuralı önerisi iki tur ister: önce sorun, sonra çözümün zararı.
