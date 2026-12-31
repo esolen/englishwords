@@ -186,7 +186,7 @@ function textWords(lines) {
 
 // ---------------------------------------------------------------------------------------------- Fotoğrafı okuma (hepsi cihazda)
 const Reader = {
-  lib: null, live: [],
+  lib: null, live: [], pool: {}, gen: 0,
   script() {
     return this.lib = this.lib || new Promise((ok, no) => {
       const s = document.createElement('script'); s.src = DIR + 'tesseract.min.js';
@@ -196,14 +196,46 @@ const Reader = {
   },
   simd() { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) { return false; } },
   async worker(lang) {
+    const gen = this.gen;
     await this.script();
     const url = new URL(DIR, document.baseURI).href;
     let bad; const failed = new Promise((_, no) => { bad = no; });
     const w = await Promise.race([Tesseract.createWorker(lang, 1, { workerPath: url + 'worker.min.js', corePath: `${url}tesseract-core${this.simd() ? '-simd' : ''}-lstm.wasm.js`, langPath: url.slice(0, -1), workerBlobURL: false, cacheMethod: 'none', gzip: true, errorHandler: () => bad(new Error('ag')) }), failed]);
+    if (gen !== this.gen) { w.terminate().catch(() => {}); throw new Error('dur'); }   // bu arada sayfadan çıkıldı
     this.live.push(w);
     return w;
   },
-  stop() { this.live.splice(0).forEach(w => w.terminate().catch(() => {})); if (this.eye) { this.eye.terminate(); this.eye = null; } },
+  // Dilin okuyucusu; güçlü telefonda ikincisi arkadan katılır (dosyası inmiş olduğundan yeniden indirilmez, gelmezse biri yeter)
+  reader(lang) {
+    const p = this.pool, gen = this.gen;
+    if (!p[lang]) {
+      const o = p[lang] = { all: [], add: null };
+      o.first = this.worker(lang).then(w => {
+        o.all.push(w);
+        if ((navigator.hardwareConcurrency || 1) >= 6 && (navigator.deviceMemory || 0) >= 4) this.worker(lang).then(x => { o.all.push(x); if (o.add) o.add(x); }, () => {});
+        return w;
+      });
+      o.first.catch(() => { if (this.gen === gen) delete p[lang]; });
+    }
+    return p[lang].first;
+  },
+  // İşler boşta olan okuyucuya sırayla verilir
+  async each(lang, items, alive, fn) {
+    await this.reader(lang);
+    const o = this.pool[lang]; let i = 0, open = 0;
+    if (!o || !items.length) return;
+    await new Promise((ok, no) => {
+      const go = async (w) => {
+        if (i >= items.length) return;
+        open++;
+        try { while (i < items.length && alive()) await fn(w, items[i++]); } catch (e) { no(e); }
+        if (!--open) ok();
+      };
+      o.add = go; o.all.forEach(go);
+    });
+    o.add = null;
+  },
+  stop() { this.gen++; this.pool = {}; this.live.splice(0).forEach(w => w.terminate().catch(() => {})); if (this.eye) { this.eye.terminate(); this.eye = null; } },
   async image(file) {
     let src;
     try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {
@@ -223,25 +255,39 @@ const Reader = {
     x.translate(o.width / 2, o.height / 2); x.rotate(deg * Math.PI / 180); x.imageSmoothingQuality = 'high'; x.drawImage(c, -w / 2, -h / 2, w, h);
     return o;
   },
+  known(text, all = text.split(/[^\p{L}']+/u).filter(t => t.length > 3)) { const n = all.filter(t => Book.isEn(low(t)) || Book.tr.has(fold(t))).length; return { n, part: all.length ? n / all.length : 0 }; },
+  // Tablo düz mü: sayfaya yayılmış on iki hücrede tanıdık sözcük aranır
+  async probe(tables, alive) {
+    const all = tables.flatMap(t => t.rows.flat()).filter(c => c && c.img), pick = all.filter((_, i) => i % Math.max(1, Math.floor(all.length / 12)) === 0).slice(0, 12), got = [];
+    await this.each('eng', pick, alive, async (w, c) => {
+      if (w.mode !== '6') { await w.setParameters({ tessedit_pageseg_mode: '6' }); w.mode = '6'; }
+      const { data } = await w.recognize(this.paint(c.img)), t = data.text.replace(/\s+/g, ' ').trim();
+      if (data.confidence >= 60 && /\p{L}/u.test(t)) { c.read = [t, Math.round(data.confidence)]; got.push(t); }
+    });
+    return got.filter(t => this.known(t).n).length >= Math.max(1, pick.length * .3);
+  },
   // Yan ya da ters çekilmiş sayfa düzeltilir: küçük bir kopyada en çok tanıdık sözcük hangi yönde okunuyorsa o
   async upright(c, eng) {
     if (eng.mode !== '11') { await eng.setParameters({ tessedit_pageseg_mode: '11' }); eng.mode = '11'; }
-    const score = async (deg) => {
-      const { data } = await eng.recognize(this.spin(c, deg, 1700));
-      return data.text.split(/[^\p{L}']+/u).filter(t => t.length > 3 && (Book.isEn(low(t)) || Book.tr.has(fold(t)))).length;
-    };
-    let best = 0, n = await score(0);
+    // Önce yalnızca sayfanın ortası okunur (hızlı); orada karar çıkmazsa tamamı
+    const k = Math.min(1, 1700 / Math.max(c.width, c.height)), mid = document.createElement('canvas');
+    mid.width = Math.round(c.width * k * .6); mid.height = Math.round(c.height * k * .5);
+    mid.getContext('2d').drawImage(c, c.width * .2, c.height * .25, c.width * .6, c.height * .5, 0, 0, mid.width, mid.height);
+    const score = async (deg, s = c) => this.known((await eng.recognize(this.spin(s, deg, 1700))).data.text);
+    // Doğru yönde sözcüklerin en az üçte biri tanıdık çıkıyor, yanlış yönde yedide birini geçmiyor
+    for (const deg of [0, 180, 90, 270]) { const m = await score(deg, mid); if (m.n >= 4 && m.part >= .3) return deg ? this.spin(c, deg) : c; }
+    let best = 0, n = (await score(0)).n;
     if (n >= 12) return c;
-    for (const deg of [90, 270, 180]) { const m = await score(deg); if (m > n * 1.5 + 1) { n = m; best = deg; } if (n >= 12 && best) break; }
+    for (const deg of [90, 270, 180]) { const m = (await score(deg)).n; if (m > n * 1.5 + 1) { n = m; best = deg; } if (n >= 12 && best) break; }
     return best ? this.spin(c, best) : c;
   },
-  look(c) {
+  look(c, whole) {
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
     return new Promise((ok, no) => {
       const w = this.eye = this.eye || new Worker(T.FOTO_GOZ);
       w.onmessage = (e) => (e.data.error ? no(new Error(e.data.error)) : ok(e.data));
       w.onerror = () => { this.eye = null; no(new Error('ag')); };
-      w.postMessage({ data: d.data.buffer, w: c.width, h: c.height }, [d.data.buffer]);
+      w.postMessage({ data: d.data.buffer, w: c.width, h: c.height, whole }, [d.data.buffer]);
     });
   },
   paint({ w, h, d }) {
@@ -271,26 +317,34 @@ const Reader = {
     let c = await this.image(file);
     if (!alive()) return null;
     step('Okuyucu hazırlanıyor', .03);
-    const eng = this.eng = this.eng && this.live.includes(this.eng) ? this.eng : await this.worker('eng');
+    // Okuyucu açılırken fotoğraftaki tablo aranır
+    const ready = this.reader('eng'); ready.catch(() => {});
+    let seen = await this.look(c);
+    if (seen.tables.length) this.reader('tur').catch(() => {});
+    const eng = await ready;
     if (!alive()) return null;
-    c = await this.upright(c, eng);
-    const seen = await this.look(c);
+    // Tablonun örnek hücrelerinde tanıdık sözcük çıkıyorsa sayfa düzdür; yoksa yönüne ayrıca bakılır
+    if (!await this.probe(seen.tables, alive)) {
+      if (!alive()) return null;
+      const t = await this.upright(c, eng);
+      if (!alive()) return null;
+      if (t !== c) { c = t; seen = await this.look(c); }
+    }
     if (!alive()) return null;
+    const pairs = await this.columns(seen.tables, alive);
     const pic = (b) => {   // emin olunmayan satırda fotoğraftaki hâli gösterilir
       const x = Math.max(0, b[0]), y = Math.max(0, b[1]), w = Math.min(c.width, b[2]) - x, h = Math.min(c.height, b[3]) - y, k = Math.min(1, 640 / w), o = document.createElement('canvas');
       o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(h * k));
       o.getContext('2d').drawImage(c, x, y, w, h, 0, 0, o.width, o.height);
       return o.toDataURL('image/jpeg', .8);
     };
-    const pairs = await this.columns(seen.tables, eng);
     if (!alive()) return null;
     const rows = [], jobs = pairs.flatMap(p => p.rows);
     if (jobs.length) {
       let n = 0; const tick = () => step('Kelimeler okunuyor', .1 + .9 * ++n / (jobs.length * 2));
-      const tur = pairs.some(p => p.tr) ? (this.tur = this.tur && this.live.includes(this.tur) ? this.tur : await this.worker('tur')) : null;
       await Promise.all([
-        (async () => { for (const r of jobs) { if (!alive()) return; r.en = r.e.read || await this.cell(eng, r.e.img); tick(); } })(),
-        (async () => { for (const r of jobs) { if (!alive()) return; r.tr = tur && r.t ? await this.cell(tur, r.t.img) : ['', 0]; tick(); } })()]);
+        this.each('eng', jobs, alive, async (w, r) => { r.en = r.e.read || await this.cell(w, r.e.img); tick(); }),
+        pairs.some(p => p.tr) ? this.each('tur', jobs, alive, async (w, r) => { r.tr = r.t ? await this.cell(w, r.t.img) : ['', 0]; tick(); }) : jobs.forEach(r => { r.tr = ['', 0]; tick(); })]);
       if (!alive()) return null;
       jobs.forEach(r => {
         const guess = r.e.cell.guess && (!r.t || r.t.cell.guess);
@@ -304,29 +358,36 @@ const Reader = {
     }
     // Tablo yok: sayfadaki İngilizce metin
     step('Metin okunuyor', .15);
-    if (eng.mode !== '3') { await eng.setParameters({ tessedit_pageseg_mode: '3' }); eng.mode = '3'; }
-    const { data } = await eng.recognize(this.paint({ w: c.width, h: c.height, d: seen.page }), { rotateAuto: true }, { blocks: true, text: false });
+    if (!seen.page) seen = await this.look(c, true);
+    const data = await this.whole(eng, c, seen);
     if (!alive()) return null;
     let para = 0;
     const lines = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => { para++; return p.lines.map(l => ({ para, words: l.words.map(w => ({ t: w.text, c: w.confidence, box: [w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1] })) })); }));
     // Çizgisiz iki sütunlu liste ya da "kelime - anlam" satırları: Türkçesi de alınır
     const list = this.pairs(lines);
     if (list.length) {
-      const tur = this.tur = this.tur && this.live.includes(this.tur) ? this.tur : await this.worker('tur'), page = this.paint({ w: c.width, h: c.height, d: seen.page }), out = [];
-      for (const [i, l] of list.entries()) {
+      const page = this.paint({ w: c.width, h: c.height, d: seen.page }), got = []; let n = 0;
+      await this.each('tur', list.map((l, i) => ({ l, i })), alive, async (w, { l, i }) => {
         const cut = document.createElement('canvas'), b = [l.tr[0] - 14, l.tr[1] - 10, l.tr[2] + 14, l.tr[3] + 10];
         cut.width = b[2] - b[0]; cut.height = b[3] - b[1];
         const x = cut.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cut.width, cut.height); x.drawImage(page, b[0], b[1], cut.width, cut.height, 0, 0, cut.width, cut.height);
-        const m = await this.cell(tur, cut);
-        if (!alive()) return null;
-        step('Kelimeler okunuyor', .4 + .6 * (i + 1) / list.length);
-        if (Book.lang(l.en) < 0 && !Book.find(fixEn(l.en))) continue;
-        rowWords(l.en, m[0], l.c, m[1]).forEach(x => out.push({ ...x, pic: x.sure || Math.abs(data.rotateRadians || 0) > .002 ? '' : pic([l.box[0] - 10, l.box[1] - 8, l.box[2] + 10, l.box[3] + 8]) }));
-      }
+        const m = await this.cell(w, cut);
+        if (!alive()) return;
+        step('Kelimeler okunuyor', .4 + .6 * ++n / list.length);
+        if (Book.lang(l.en) < 0 && !Book.find(fixEn(l.en))) return;
+        got[i] = []; rowWords(l.en, m[0], l.c, m[1]).forEach(x => got[i].push({ ...x, pic: x.sure || Math.abs(data.rotateRadians || 0) > .002 ? '' : pic([l.box[0] - 10, l.box[1] - 8, l.box[2] + 10, l.box[3] + 8]) }));
+      });
+      if (!alive()) return null;
+      const out = got.flat();
       if (out.length) return { rows: out, lost: [], kind: 'liste' };
     }
     const r = textWords(lines);
     return { rows: r.words.map(x => ({ ...x, pic: x.sure || Math.abs(data.rotateRadians || 0) > .002 ? '' : pic([x.box[0] - 60, x.box[1] - 12, x.box[2] + 60, x.box[3] + 12]) })), lost: r.lost, kind: 'metin' };
+  },
+  // Sayfanın tamamı
+  async whole(eng, c, seen) {
+    if (eng.mode !== '3') { await eng.setParameters({ tessedit_pageseg_mode: '3' }); eng.mode = '3'; }
+    return (await eng.recognize(this.paint({ w: c.width, h: c.height, d: seen.page }), { rotateAuto: true }, { blocks: true, text: true })).data;
   },
   // Satırların çoğu "İngilizce | Türkçe" ise o çiftler: [{ en, c, tr: kutu, box }]
   pairs(lines) {
@@ -361,14 +422,17 @@ const Reader = {
     return out.length >= 3 && out.length >= full * .55 ? out : [];
   },
   // Hangi sütun İngilizce, hangisi Türkçe: birkaç hücresi okunup bakılır; sütunun yeri önemli değildir
-  async columns(tables, eng) {
-    const out = [];
+  async columns(tables, alive) {
+    const out = [], six = (t, k) => { const full = t.rows.map(r => r[k]).filter(c => c && c.img); return { full, pick: full.filter((_, i) => i % Math.max(1, Math.floor(full.length / 6)) === 0).slice(0, 7) }; };
+    const all = tables.flatMap(t => Array.from({ length: t.cols }, (_, k) => six(t, k).pick)).flat();
+    await this.each('eng', all, alive, async (w, c) => { c.read = c.read || await this.cell(w, c.img); });
+    if (!alive()) return out;
     for (const t of tables) {
       const kind = [];
       for (let k = 0; k < t.cols; k++) {
-        const full = t.rows.map(r => r[k]).filter(c => c && c.img), pick = full.filter((_, i) => i % Math.max(1, Math.floor(full.length / 6)) === 0).slice(0, 7);
+        const { full, pick } = six(t, k);
         let e = 0, r = 0, n = 0;
-        for (const c of pick) { c.read = await this.cell(eng, c.img); const x = c.read[0], l = rowWords(x, '')[0].w ? 1.2 : Book.lang(x); n += x.split(' ').length; if (l > 0) e += l; else if (l < 0) r++; }
+        for (const c of pick) { const x = c.read[0], l = rowWords(x, '')[0].w ? 1.2 : Book.lang(x); n += x.split(' ').length; if (l > 0) e += l; else if (l < 0) r++; }
         kind[k] = !pick.length ? '' : n / pick.length > 7 ? 'uzun' : e > r && e >= pick.length * .4 ? 'en' : r ? 'tr' : '';
         if (kind[k] !== 'en') full.forEach(c => { c.read = null; });
       }

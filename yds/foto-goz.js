@@ -3,30 +3,27 @@
 (function (root) {
 'use strict';
 
-// Kutu toplamı tablosu: her büyüklükte ortalama aynı hızda alınır
-function integral(g, W, H) {
-  const s = new Float64Array((W + 1) * (H + 1));
-  for (let y = 0, i = 0; y < H; y++) {
-    let row = 0;
-    for (let x = 0; x < W; x++, i++) { row += g[i]; s[(y + 1) * (W + 1) + x + 1] = s[y * (W + 1) + x + 1] + row; }
-  }
-  return s;
-}
-function boxMean(s, W, H, r, out) {
+// Her noktanın çevresinin (2r+1 kare) ortalaması: sütun toplamları satır satır kayar, süre r'ye bağlı değildir
+function blur(g, W, H, r) {
+  const out = new Float32Array(W * H), col = new Float64Array(W);
+  for (let y = 0; y < Math.min(r, H); y++) for (let x = 0, i = y * W; x < W; x++, i++) col[x] += g[i];
   for (let y = 0; y < H; y++) {
-    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
-    for (let x = 0; x < W; x++) {
-      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
-      out[y * W + x] = (s[y1 * (W + 1) + x1] - s[y0 * (W + 1) + x1] - s[y1 * (W + 1) + x0] + s[y0 * (W + 1) + x0]) / ((y1 - y0) * (x1 - x0));
+    if (y + r < H) for (let x = 0, i = (y + r) * W; x < W; x++, i++) col[x] += g[i];
+    if (y - r - 1 >= 0) for (let x = 0, i = (y - r - 1) * W; x < W; x++, i++) col[x] -= g[i];
+    const h = Math.min(H, y + r + 1) - Math.max(0, y - r); let sum = 0;
+    for (let x = 0; x < Math.min(r, W); x++) sum += col[x];
+    for (let x = 0, i = y * W; x < W; x++, i++) {
+      if (x + r < W) sum += col[x + r];
+      if (x - r - 1 >= 0) sum -= col[x - r - 1];
+      out[i] = sum / (h * (Math.min(W, x + r + 1) - Math.max(0, x - r)));
     }
   }
   return out;
 }
-const blur = (g, W, H, r) => boxMean(integral(g, W, H), W, H, r, new Float32Array(W * H));
 
 // Çevresinden koyu olan noktalar (gölgeli ve eğik fotoğrafta da çalışır)
 function dark(g, W, H, r, gap) {
-  const b = blur(g, W, H, 1), m = boxMean(integral(b, W, H), W, H, r, new Float32Array(W * H)), out = new Uint8Array(W * H);
+  const b = blur(g, W, H, 1), m = blur(b, W, H, r), out = new Uint8Array(W * H);
   for (let i = 0; i < out.length; i++) out[i] = b[i] < m[i] - gap ? 1 : 0;
   return out;
 }
@@ -178,18 +175,18 @@ function flat(g, W, H) {
 function gray(rgba) { const g = new Uint8Array(rgba.length >> 2); for (let i = 0, k = 0; k < g.length; i += 4, k++) g[k] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8; return g; }
 
 // Fotoğrafın tamamı → { tables: [{ rows: [[{ cell, img }]] }], page }
-function look(rgba, W, H) {
+function look(rgba, W, H, whole) {
   let g = gray(rgba);
   const m = median(Array.from({ length: 4000 }, (_, i) => g[Math.floor(i * g.length / 4000)]));
   if (m < 95) g = g.map(v => 255 - v);                              // koyu ekran: açık zemine çevrilir
   const t = tables(findCells(g, W, H), W, H).map(o => ({ cols: o.cols, rows: o.rows.map(r => r.map(c => ({ cell: c, img: clean(g, W, H, c) }))) }));
-  return { tables: t, page: flat(g, W, H) };
+  return { tables: t, page: t.length && !whole ? null : flat(g, W, H) };   // sayfanın tamamı yalnızca tablo yokken okunur
 }
 
 const api = { look, findCells, tables, clean, flat, gray };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) root.onmessage = (e) => {
-  try { const r = look(new Uint8ClampedArray(e.data.data), e.data.w, e.data.h), buf = [r.page.buffer]; r.tables.forEach(t => t.rows.forEach(x => x.forEach(c => c.img && buf.push(c.img.d.buffer)))); root.postMessage(r, buf); } catch (err) { root.postMessage({ error: String(err && err.message || err) }); }
+  try { const r = look(new Uint8ClampedArray(e.data.data), e.data.w, e.data.h, e.data.whole), buf = r.page ? [r.page.buffer] : []; r.tables.forEach(t => t.rows.forEach(x => x.forEach(c => c.img && buf.push(c.img.d.buffer)))); root.postMessage(r, buf); } catch (err) { root.postMessage({ error: String(err && err.message || err) }); }
 };
 else root.FotoGoz = api;
 })(typeof self !== 'undefined' ? self : globalThis);
