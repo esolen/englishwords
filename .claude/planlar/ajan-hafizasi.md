@@ -31,6 +31,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 23, bekletildi: küçük telefonda Deneme metninin kutuda kayması ve sonuç listesinin dar olması (yer açmak şıkları küçültür; düzen değişikliği taslakla sorulur). Yapılmaz: kelime anlamı şeridinin metnin altını örtmesi, durakta "bugünlük yeter".
 - **Paragraf ve Deneme metin sorularının yanlış şıkları** (karar: önce 5 günün 20 sorusu denenip yan yana gösterilecek, hepsi birden değişmez) (31 Aralık, 226 metin, 904 soru, ana ajan yineledi): ana fikirde "en uzun şık" %48, ayrıntıda "metinle en çok ortak sözcüklü şık" %56-58 tutuyor (şans %25). Öneri: yalnızca ana fikir ve ayrıntının yanlış şıkları (452 soru) yeniden yazılsın; iki taktik de, "en kısa şık" da %35'i geçmesin.
 - Sınav başvurusu açıkken Ana Menü'de tek satır (bugün yalnızca sınav seçme sayfasında yazıyor).
+- **Tur 33 (elle, 1-2. gün):** parça bitince dört ara dokunuş (Şıklarla tamamla, yalnızca "Yön" soran boş ekran, albümde "Bitir", Ana Menü'de devam). Öneri: Yön bir kez seçilsin, sonra hatırlansın; albümün sarı düğmesi sıradaki parçayı açsın. Son 5 kelimelik parça öncekine katılsın (bugün 10'a tamamlanıp bilinenler yeniden soruluyor). Hatırlamada toplam baştan yazmıyor (30, 30, 5). Plan, günlük sayının ne kadar iş olduğunu söylemiyor. Yapılmaz: çevrilmeyen kartın sayılması, hatırlama bitmeden yeni kelime.
 - Tur 20: sınav geçince günlük sayının 100'de kalması.
 - Tur 18-19: aramada ekli hâl (books → book); İnfilak'ta süre dolunca aşama düşmesi ve Zorlu'ya yazma; İstatistik çubuğunun birimi, "Biliyor"un ertesi gün geldiği, "Bugün" tekrar sayısının Ana Menü'de sorulmayanı da sayması; favoriden çıkarmada "Geri al"; ara dönüşünde planın yenilendiğinin geç söylenmesi.
 - Küçük yazılar: "Şıklar" / "Çoktan Seçmeli"; biten günde "sonra bir oyun oynayın"; sınav haftasında "Kalan 30". Kelime önerileri listesi.
@@ -79,6 +80,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 |---|---|---|---|---|---|
 | 32 | ogrenci | aynı telefonda iki kişi | 1 | 0 | 0 |
 | 33 | denetci | düzeltmeler neyi bozdu (v4.3.7'den beri) | 1 | 0 | 0 |
+| 33 | ogrenci | ilk iki günde nerede oyalanılıyor | 0 | 3 | 2 |
 
 ## Dersler
 - "Ara sıra kalan" test yeniden çalıştırılıp geçilmez: biri gerçek bir kaymaydı ve canlıdaydı (31 Aralık). Görünmeyen öğe de yer kaplar mı, ölç.
