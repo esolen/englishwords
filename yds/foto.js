@@ -236,22 +236,25 @@ const Reader = {
     o.add = null;
   },
   stop() { this.gen++; this.pool = {}; this.live.splice(0).forEach(w => w.terminate().catch(() => {})); if (this.eye) { this.eye.terminate(); this.eye = null; } },
-  async image(file) {
+  async image(file, box) {
     let src;
     try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) {
       src = await new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(file); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); no(new Error('resim')); }; i.src = u; });
     }
-    const w0 = src.width, h0 = src.height, k = Math.min(3, BIG / Math.max(w0, h0)), c = document.createElement('canvas');
+    // box: fotoğrafın yalnızca bu bölümü (0-1 arası)
+    const [x0, y0, x1, y1] = box || [0, 0, 1, 1], w0 = src.width * (x1 - x0), h0 = src.height * (y1 - y0), k = Math.min(3, BIG / Math.max(w0, h0)), c = document.createElement('canvas');
     if (!w0 || !h0) throw new Error('resim');
     c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
     const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(src, src.width * x0, src.height * y0, w0, h0, 0, 0, c.width, c.height);
     if (src.close) src.close();
     return c;
   },
   spin(c, deg, max = 0) {
     const k = max ? Math.min(1, max / Math.max(c.width, c.height)) : 1, w = Math.round(c.width * k), h = Math.round(c.height * k), o = document.createElement('canvas'), x = o.getContext('2d', { willReadFrequently: true });
-    o.width = deg % 180 ? h : w; o.height = deg % 180 ? w : h;
+    const a = Math.abs(deg % 180) * Math.PI / 180, si = Math.sin(a), co = Math.abs(Math.cos(a));
+    o.width = Math.round(w * co + h * si); o.height = Math.round(w * si + h * co);
+    if (deg % 90) { x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); }
     x.translate(o.width / 2, o.height / 2); x.rotate(deg * Math.PI / 180); x.imageSmoothingQuality = 'high'; x.drawImage(c, -w / 2, -h / 2, w, h);
     return o;
   },
@@ -265,6 +268,17 @@ const Reader = {
       if (data.confidence >= 60 && /\p{L}/u.test(t)) { c.read = [t, Math.round(data.confidence)]; got.push(t); }
     });
     return got.filter(t => this.known(t).n).length >= Math.max(1, pick.length * .3);
+  },
+  // Tabloyu arar. Uzaktan çekilen sayfa yaklaştırılır, eğik duran düzeltilir: hücreler ancak o zaman bulunuyor
+  async settle(c, file) {
+    let seen = await this.look(c);
+    const b = seen.box, room = b && [Math.max(0, b[0] - .02), Math.max(0, b[1] - .02), Math.min(1, b[2] + .02), Math.min(1, b[3] + .02)];
+    if (file && !seen.tables.length && room && Math.max(room[2] - room[0], room[3] - room[1]) < .8 && (room[2] - room[0]) * (room[3] - room[1]) > .03) { const t = await this.image(file, room), s = await this.look(t); if (s.tables.length || s.skew) { c = t; seen = s; } }
+    if (Math.abs(seen.skew) >= 2.5 || seen.skew && !seen.tables.length && Math.abs(seen.skew) >= 1) {
+      const t = this.spin(c, -seen.skew), s = await this.look(t), n = (x) => x.tables.reduce((a, t) => a + t.rows.length, 0);
+      if (n(s) && n(s) >= n(seen)) { c = t; seen = s; }
+    }
+    return { c, seen };
   },
   // Yan ya da ters çekilmiş sayfa düzeltilir: küçük bir kopyada en çok tanıdık sözcük hangi yönde okunuyorsa o
   async upright(c, eng) {
@@ -319,7 +333,7 @@ const Reader = {
     step('Okuyucu hazırlanıyor', .03);
     // Okuyucu açılırken fotoğraftaki tablo aranır
     const ready = this.reader('eng'); ready.catch(() => {});
-    let seen = await this.look(c);
+    let { c: page, seen } = await this.settle(c, file); c = page;
     if (seen.tables.length) this.reader('tur').catch(() => {});
     const eng = await ready;
     if (!alive()) return null;
@@ -328,7 +342,7 @@ const Reader = {
       if (!alive()) return null;
       const t = await this.upright(c, eng);
       if (!alive()) return null;
-      if (t !== c) { c = t; seen = await this.look(c); }
+      if (t !== c) ({ c, seen } = await this.settle(t));
     }
     if (!alive()) return null;
     const pairs = await this.columns(seen.tables, alive);
@@ -545,14 +559,15 @@ class FotoPage extends YolPage {
   async read(files) {
     const job = this.job = Date.now() + Math.random(), alive = () => this.job === job;
     this.step = 'read';
-    this.show({ title: 'Fotoğraf okunuyor', body: '<p id="ft-step">Fotoğraf hazırlanıyor</p><div class="yds-bar" aria-hidden="true"><b id="ft-bar" style="width:0"></b></div><p class="soluk">İlk kullanımda okuyucu bir kez iner.</p>', foot: this.link('stop', 'Vazgeç') });
+    this.show({ title: 'Fotoğraf okunuyor', body: '<p id="ft-step">Fotoğraf hazırlanıyor</p><div class="yds-bar" aria-hidden="true"><b id="ft-bar" style="width:0"></b></div><p class="soluk" id="ft-ilk"></p>', foot: this.link('stop', 'Vazgeç') });
+    // Okuyucu bu telefonda yoksa söylenir; indiyse "iner" yazmaz
+    if (window.caches) caches.match(DIR + 'eng.traineddata.gz').then(x => { const e = $('ft-ilk'); if (e && !x) e.textContent = 'Okuyucu bu telefona bir kez iner. Sonraki fotoğraflarda beklemezsiniz.'; }, () => {});
     const rows = [], lost = new Set(); let bad = '';
     for (let i = 0; i < files.length; i++) {
       try {
         const r = await Reader.read(files[i], (t, p) => { if (!alive() || !$('ft-step')) return; const s = files.length > 1 ? `${i + 1}. fotoğraf: ${t.toLocaleLowerCase('tr')}` : t; if ($('ft-step').textContent !== s) $('ft-step').textContent = s; $('ft-bar').style.width = `${(i + p) / files.length * 100}%`; }, alive);
         if (!alive()) return;
         rows.push(...r.rows); r.lost.forEach(x => lost.add(x)); this.kind = r.kind;
-        if (r.kind === 'metin') r.rows.forEach(x => { x.easy = this.easy(x.w); });
       } catch (e) { console.warn('Fotoğraf okunamadı:', e); if (!alive()) return; bad = e.message === 'resim' ? 'resim' : 'ag'; }
     }
     Reader.stop();
@@ -566,8 +581,6 @@ class FotoPage extends YolPage {
     this.step = 'fail';
     this.show({ title: bad === 'ag' ? 'Okuyucu açılamadı' : 'Kelime bulunamadı', body: `<p>${bad === 'ag' ? 'İlk kullanımda okuyucunun inmesi için internet gerekir. Bağlantınızı kontrol edip yeniden deneyin.' : bad === 'resim' ? 'Bu dosya açılamadı. Başka bir fotoğraf seçin.' : 'Yazılar bulanık ya da çok küçük olabilir. Sayfaya biraz yaklaşıp, düz tutarak yeniden çekin.'}</p>`, foot: this.main('home', 'Yeniden dene') });
   }
-  // Metinde çok kolay kelimeler ayrılır; tablodakileri hoca seçmiştir, hepsi alınır
-  easy(w) { return (Number(w.ydsLevel) || 3) <= 1; }
   // Aynı kelime iki kez geçtiyse tek satır; anlamları birleşir
   merge(rows) {
     const by = new Map(), out = [];
@@ -577,7 +590,7 @@ class FotoPage extends YolPage {
       if (r.sure) o.sure = true;
       if (r.tr && !(o.tr && [...quizMeanings(r.tr)].every(m => quizMeanings(o.tr).has(m)))) o.tr = o.tr ? `${o.tr}; ${r.tr}` : r.tr;
     });
-    return out.map(r => ({ ...r, on: !r.easy && !!r.en }));
+    return out.map(r => ({ ...r, on: !!r.en }));
   }
 
   // ------------------------------------------------------------------------------------------ Kontrol
@@ -607,11 +620,10 @@ class FotoPage extends YolPage {
     const d = FotoPage.draft, box = $('ft-list');
     if (!box) return;
     const at = (f) => d.rows.map((r, i) => [r, i]).filter(([r]) => !r.gone && f(r)), html = (l) => l.map(([r, i]) => this.rowHtml(r, i)).join('');
-    const ask = at(r => !r.en || !r.sure && r.on), good = at(r => r.en && r.sure && !(r.easy && !r.on)), easy = at(r => r.en && r.sure && r.easy && !r.on), off = at(r => r.en && !r.sure && !r.on);
+    const ask = at(r => !r.en || !r.sure && r.on), good = at(r => r.en && r.sure), off = at(r => r.en && !r.sure && !r.on);
     const n = at(r => r.en && r.on).length;
     box.innerHTML = `${ask.length ? `<h2>Emin olamadıklarım</h2><p class="soluk">Fotoğraftaki hâline bakın. Doğruysa "Doğru"ya, değilse yazıya dokunup düzeltin.</p>${html(ask)}` : ''}
-      ${good.length ? `<h2>${ask.length ? 'Okunanlar' : 'Kelimeler'}</h2><p class="soluk">Yanlış olan varsa yazıya dokunup düzeltin.</p>${html(good)}` : ''}${off.length ? html(off) : ''}
-      ${easy.length ? `<h2>Çok kolay olduğu için ayrılanlar</h2>${html(easy)}` : ''}`;
+      ${good.length ? `<h2>${ask.length ? 'Okunanlar' : 'Kelimeler'}</h2><p class="soluk">Yanlış olan varsa yazıya dokunup düzeltin.</p>${html(good)}` : ''}${off.length ? html(off) : ''}`;
     const save = this.root.querySelector('[data-do="save"]');
     if (save) { save.disabled = !n; save.textContent = n ? `${num(n)} kelimeyi kaydet` : 'Kelime seçin'; }
     if (this.edit !== null && this.edit !== undefined) { const e = $('ft-e'); if (e) { e.focus(); e.scrollIntoView({ block: 'center' }); } }

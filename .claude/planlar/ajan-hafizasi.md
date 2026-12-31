@@ -103,6 +103,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 39 | denetci | eski hesap yeni sürüme geçince kayıt değişiyor mu | 1 | 0 | 0 |
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
+| 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
 | 39 | ogrenci | ara verip dönünce Hatırlama ve gün sonu | 1 | 1 | 0 |
 | - | karsi-cikan | fotoğraf sürümü ve giriş sınırı neyi bozar | 3 | 0 | 0 |
 
@@ -122,3 +123,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Fotoğraf okuma hızlandı (v4.4.1, CANLIDA): satırlar eski sürümle aynı; yan ya da ters, az yazılı sayfa ~1 sn yavaşladı (`karsi-cikan`, engel değil). `yds-sekmesi` ara sıra kalıyordu: gün sonu sayfası açılmadan kapatılıyordu, test düzeldi.
 - "Fotoğraftan okuma" (metin fotoğrafında kelimeye dokununca anlam, isteyince cümle çevirisi; Lens benzeri istek): taslağı gösterildi, kullanıcı "kalsın" dedi. Kendiliğinden yeniden önerilmez.
 - Tur 41: liman anlaşılıyor, takılma yok. Bekleyen küçük yazılar (denetim özetinde sorulacak): limanda denemenin süreli olduğu yazmıyor; bölüm sonundan limana düğme yok; Ana Menü satırı 30 kelime ve denemeyi söylemiyor. v4.4.2 (liste adı, liste birleştirme) CANLIDA. Sırası gelmemiş gün çözülünce Ana Menü cümlesi: tur 42.
+- Tur 42 (denetçi): ileri gün çözülünce Ana Menü'nün yazısı doğru. Ama yarım bırakılıp ileri geçilen gün, listenin sonuna kadar yeniden önerilmiyor ve 1. limanı da kapatıyor, nedeni hiçbir ekranda yazmıyor. Kullanıcıya sorulacak: bir satırla hatırlatılsın mı.
+- Fotoğraf (v4.4.3): kullanıcı kolay kelimelerin ayrılmasını istemedi, kalktı. Uzaktan ve eğik çekimde tablo bulunamıyordu, sayfa yaklaştırılıp düzeltiliyor. Bulanık fotoğrafta kelime kaçıyor.

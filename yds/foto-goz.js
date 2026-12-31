@@ -174,16 +174,33 @@ function flat(g, W, H) {
 }
 function gray(rgba) { const g = new Uint8Array(rgba.length >> 2); for (let i = 0, k = 0; k < g.length; i += 4, k++) g[k] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8; return g; }
 
-// Fotoğrafın tamamı → { tables: [{ rows: [[{ cell, img }]] }], page }
+// Sayfanın duruşu, küçük bir kopyada: { skew: kaç derece eğik, box: yazının durduğu yer (0-1 arası [sol, üst, sağ, alt]) ya da null }
+function pose(g, W, H) {
+  const k = Math.max(1, Math.round(Math.max(W, H) / 900)), w = Math.floor(W / k), h = Math.floor(H / k), s = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) n += g[(y * k + j) * W + x * k + i]; s[y * w + x] = n / (k * k); }
+  const m = blur(s, w, h, 9), xs = [], ys = [], T = 24, tw = Math.ceil(w / T), th = Math.ceil(h / T), tile = new Float32Array(tw * th);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) if (s[i] < m[i] - 14) { xs.push(x); ys.push(y); tile[Math.floor(y / T) * tw + Math.floor(x / T)]++; }
+  if (xs.length < 400) return { skew: 0, box: null };
+  // Satırlar ve çizgiler yatayken noktalar aynı sıralarda toplanır: en çok toplandığı açı sayfanın eğimidir
+  const score = (deg) => { const t = Math.tan(deg * Math.PI / 180), n = new Float64Array(h + 2 * w + 2); for (let i = 0; i < xs.length; i++) n[Math.round(ys[i] - xs[i] * t) + w]++; let q = 0; for (const v of n) q += v * v; return q; };
+  let best = 0, top = score(0); const flat = top;
+  for (let a = -15; a <= 15; a++) { const q = score(a); if (q > top) { top = q; best = a; } }
+  for (let a = best - .75, e = best + .75; a <= e; a += .25) { const q = score(a); if (q > top) { top = q; best = a; } }
+  // Yazılı karelerin durduğu yer (yan yana duran sütunların hepsi; tek tük lekeler değil)
+  const on = new Uint8Array(tw * th).map((_, i) => (tile[i] > T * T * .04 ? 1 : 0)), r = regions(grow(on, tw, th, 1, 1), tw, th).list.sort((a, b) => b.a - a.a).filter((x, i, l) => x.a >= l[0].a * .1).reduce((a, b) => (a ? { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) } : b), null);
+  return { skew: top > flat * 1.2 ? best : 0, box: r ? [r.x / tw, r.y / th, (r.x1 + 1) / tw, (r.y1 + 1) / th] : null };
+}
+
+// Fotoğrafın tamamı → { tables: [{ rows: [[{ cell, img }]] }], page, skew, box }
 function look(rgba, W, H, whole) {
   let g = gray(rgba);
   const m = median(Array.from({ length: 4000 }, (_, i) => g[Math.floor(i * g.length / 4000)]));
   if (m < 95) g = g.map(v => 255 - v);                              // koyu ekran: açık zemine çevrilir
   const t = tables(findCells(g, W, H), W, H).map(o => ({ cols: o.cols, rows: o.rows.map(r => r.map(c => ({ cell: c, img: clean(g, W, H, c) }))) }));
-  return { tables: t, page: t.length && !whole ? null : flat(g, W, H) };   // sayfanın tamamı yalnızca tablo yokken okunur
+  return { ...pose(g, W, H), tables: t, page: t.length && !whole ? null : flat(g, W, H) };   // sayfanın tamamı yalnızca tablo yokken okunur
 }
 
-const api = { look, findCells, tables, clean, flat, gray };
+const api = { look, pose, findCells, tables, clean, flat, gray };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) root.onmessage = (e) => {
   try { const r = look(new Uint8ClampedArray(e.data.data), e.data.w, e.data.h, e.data.whole), buf = r.page ? [r.page.buffer] : []; r.tables.forEach(t => t.rows.forEach(x => x.forEach(c => c.img && buf.push(c.img.d.buffer)))); root.postMessage(r, buf); } catch (err) { root.postMessage({ error: String(err && err.message || err) }); }
