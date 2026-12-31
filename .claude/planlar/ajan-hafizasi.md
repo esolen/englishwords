@@ -108,7 +108,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 49 | ogrenci | 40. gün: tekrar çok birikmişken günün işi anlaşılıyor mu | 0 | 2 | 1 |
 | 55 | denetci | bekleyen birikmişken dün yanlış yapılanı öne almak ne kazandırır, ne götürür | 0 | 1 | 1 |
 | 56 | karsi-cikan | Deneme'nin kaldığı yerden sürmesi: plan neyi bozar (kod yok) | 0 | 0 | 0 |
-| 57 | ogrenci | günde yalnızca birkaç kısa boşluğu olan biri iş bitirebiliyor mu | sürüyor | | |
+| 57 | ogrenci | günde yalnızca birkaç kısa boşluğu olan biri iş bitirebiliyor mu | 0 | 0 | 2 |
+| 58 | denetci | Ana Menü'ye önerilen yeni satırlar küçük ekranda ve büyük yazıda neyi sıkıştırıyor | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -168,3 +169,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 55 (denetçi, 88 gün, birkaç unutma modeli): dünkü yanlışları öne almak DEĞİŞTİRİLMEDİ. Pay 5 etkisiz, 10'da kazanç modele bağlı (bazılarında bilinen %1,5-6 azalıyor), 15 zararlı. Yeniden önermeyin, yeniden ölçmeyin. ONAY BEKLİYOR: "Öğrendiklerimi hatırla"da son 3 günde sorulanlar sona kalsın (haftada farklı kelime 30-37 → 180-210; bilinen kelimeye etkisi ölçülmedi).
 - 52-55 denetimi yapıldı. Öğrenme kuralı önerisi iki tur ister: önce sorun, sonra çözümün zararı.
 - Tur 56 (karşı çıkan, Deneme'nin sürmesi; kod yok, ONAY BEKLİYOR). Yazılırsa plan şöyle: taslak `den_yarim_v1_<uid>` anahtarında, metni ve soruları içinde, yalnızca cihazda; `pagehide` cevap yazmaz, yalnızca taslağı saklar; `_commit` önce taslağın kimliğini siler, sonra yazar (iki sekme); son seçimden sonra başka yerde çalışılmış kelime atlanır, `at = min(son seçim, süre sonu)`; kelimeler, YDS kaydı ve ilerleme gelmeden yazılmaz; süre dolduysa dokunuş beklenmeden bir kez yazılır. Atölye kutusunda "Yarım kaldı" yerine Ana Menü'de tek satır (kutu görülmeyebiliyor, limanın kutusu yok). 10 maddelik test listesi raporda.
+- Tur 57 (öğrenci, kısa boşluklar): her açılışta 1 dokunuşla işe başlanıyor, yarıda kesilen sayılıyor, cevaplanan baştan sorulmuyor. Doğrulanan küçük görüntü hatası: 360x640'ta alt panel uzunken (bölümün ilk günleri) teknenin "12. gün" etiketinin alt yarısı panelin arkasında (`.yol-ust` 200 px, panel 20 px biner). v4.4.7 sınanmış olduğu için ona EKLENMEDİ; sıradaki küçük sürümde düzeltilir. İki oturumda biten destenin sonunda yalnızca son oturumun kelimeleri: bırakıldı.
