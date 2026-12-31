@@ -104,6 +104,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 40 | denetci | kelimeler sınava kadar cümle aşamasına çıkıyor mu | 0 | 1 | 1 |
 | 41 | ogrenci | bölüm sonu ve liman anlaşılıyor mu | 0 | 2 | 3 |
 | 42 | denetci | sırası gelmemiş gün çözülünce doğru gün yazıyor mu | 0 | 1 | 1 |
+| 46 | ogrenci | uygulama ortada kapanınca işim duruyor mu | 0 | 1 | 2 |
 | 45 | denetci | karta bakmak günü gelen tekrarı düşürüyor mu | 1 | 0 | 1 |
 | 43 | ogrenci | fotoğraf listesi takılmadan kullanılıyor mu | 1 | 0 | 0 |
 | 44 | denetci | fotoğraf listesi öteki kayıtları bozuyor mu, liste kayboluyor mu | 1 | 2 | 1 |
@@ -137,3 +138,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 45 (denetçi): günü gelen kelimenin kartı çevrilip geçilince o günkü hatırlamadan düşer, ertesi gün aynen gelir; aşama ve aralık değişmez (30 kelimenin 30'u döndü). Kural böyle, DEĞİŞTİRİLMEDİ: hemen sorulsa cevap az önce görülmüş olur. Kesin hata (seyrek): öteki cihazda yanlış yapılan kelimenin 10 dk'lık tekrarı, eski kalmış cihazda karta bakınca siliniyordu; `mergeProgress` düzeldi (dalda, v4.4.5'ten sonra).
 - 41-45 denetimi yapıldı (4 gerçek hata, hepsi düzeldi; PDF'ler kullanıcıya gitti). `mergeProgress` düzeltmesine `karsi-cikan`: engel yok; yanıt kaybolup aynı istek yinelenirse koruma aşılabiliyor (çok seyrek, eskiden de vardı, bırakıldı). Sırada tur 46: yeni üye ilk gün bitince ertesi gün ne yapacağını biliyor mu DEĞİL (33'te soruldu); konu yeni özellik ya da kullanıcının bildirdiği yer olmalı.
 - v4.4.5 ve `mergeProgress` düzeltmesi CANLIDA (31 Aralık). Yarım gün satırı ("3. gün yarım kaldı", Ana Menü, tek satır, dokununca Atölye o günü açar; başka satır varken çıkmaz) taslağı kullanıcıya gösterildi, onay bekliyor.
+- Tur 46 (öğrenci): uygulama ortada kapanınca kartlar, Şıklar ve Hatırlama kaldığı yerden tek dokunuşla sürüyor. Quiz, Deneme ve Paragraf baştan başlıyor, yarım kaldığı yazmıyor. Kullanıcıya sorulacak: Deneme kaldığı yerden sürsün mü. Yapılmadı: sayaçların 1'den başlaması ve "Bu turda 8 kelime kaldı" / Şıklar 1/10 (10'a tamamlama kuralı) küçük; Quiz (cevaplar o anda yazılır) ve Paragraf (kısa) için gerek yok.
