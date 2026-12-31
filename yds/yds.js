@@ -74,6 +74,8 @@ const Store = {
   // from: zayıf kayıt (yalnızca karta bakıldı). Tarihi geriye yazılır, hesaptaki her gerçek karar onu yener
   set(item, v, from = 0) {
     if (!this.uid) return;
+    // Öteki sekme bu arada yazdıysa önce onunkiler alınır (günün sayacı eksik saymasın)
+    if (!this.late) { let other = false; try { other = localStorage.getItem(this.key) !== this.raw; } catch (e) { /* kapalı */ } if (other) this.write(); }
     const old = this.items[item];
     this.items[item] = { v, at: from ? (old ? old.at + 1 : from) : Math.max(Date.now(), old ? old.at + 1 : 0) };
     if (from) this.items[item].weak = 1;   // eski kayıt varken tarih küçük kalmaz: zayıflık tarihten anlaşılmaz
