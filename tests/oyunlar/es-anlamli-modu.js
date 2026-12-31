@@ -65,15 +65,19 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   ok(await p.evaluate(()=>currentGameInstance.q&&currentGameInstance.q.dir==='syn'&&/EŞ ANLAMLISI|Eş anlamlısı/.test(document.getElementById('game-stage').innerText)),'İnfilak eş anlamlı sorar');
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(300);
   // Günlük Tekrar
+  // Önceki oyunlarda görülmüş kelime rastlarsa açıklama hemen değil tur sonunda gelir (kasıtlı): burada hepsi ilk karşılaşma olsun
+  await p.evaluate(()=>{WordProgress.map.clear();});
   await p.evaluate(()=>launchGame('review-center')); await p.waitForTimeout(450); await p.click('#review-start-btn'); await p.waitForTimeout(500);
   ok(await p.evaluate(()=>currentGameInstance.q.dir==='syn'&&currentGameInstance.words.every(w=>synonymsOf(w).length)),'Günlük Tekrar eş anlamlı sorar');
   await p.evaluate(()=>document.querySelector(`#review-options [data-i="${currentGameInstance.q.options.findIndex(o=>!o.correct)}"]`).click()); await p.waitForTimeout(1000); await p.screenshot({path:OUT+'rv_syn.png'});
-  ok(await p.evaluate(()=>{const g=currentGameInstance,t=document.getElementById('mq').textContent; return t.includes(synonymExplainText(g.q.syn).split(' ≈ ')[0])&&t.includes('≈')&&!!document.getElementById('review-continue');}),'Günlük Tekrar eş anlamlı açıklaması');
+  ok(await p.evaluate(()=>{const g=currentGameInstance,t=document.getElementById('mq').textContent; return t.includes(synonymExplainText(g.q.syn).split(' ≈ ')[0])&&t.includes('≈')&&!!document.getElementById('review-continue');}),'Günlük Tekrar eş anlamlı açıklaması',await p.evaluate(()=>{const g=currentGameInstance,w=g.q.word||g.words[0],r=WordProgress.get(w);return {met:g.q.met,kelime:w.en,kayit:r,metin:document.getElementById('mq').textContent.slice(0,300)};}));
   await p.evaluate(()=>closeGame()); await p.waitForTimeout(200);
   // Tur rastgele bir kelimeyle açılır; cümledeki anlama uyan eş anlamlısı olmayan kelime cümlesiz sorulur: cümleli bir soru gelene dek yeniden açılır
   let cumlesiz=true; for(let i=0;i<8;i++){ await p.evaluate(()=>{closeGame(); launchGame('fill-blanks');}); await p.waitForFunction(()=>currentGameInstance.q); await p.waitForTimeout(300); const x=await p.evaluate(()=>{const q=currentGameInstance.q, s=SentenceBank.get(q.word); return [!!q.sentence,!!s&&synonymsFor(q.word,s.tr).length>0];}); if(x[0]!==x[1]) cumlesiz=x; if(x[0]) break; }
   ok(cumlesiz===true,'cümle yalnızca eş anlamlı ona uyunca gösterilir',cumlesiz);
-  ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar');
+  // Sekiz açılışta cümleli soru hiç gelmeyebilir: son denetim cümlesi uyan belirli bir kelimeyle yapılır
+  await p.evaluate(()=>{ closeGame(); const w=WordStore.getWords().find(x=>{const s=synonymsOf(x).length&&SentenceBank.get(x); return s&&synonymsFor(x,s.tr).length;}); launchGame('fill-blanks'); window.__w=w; }); await p.waitForFunction(()=>currentGameInstance.q); await p.evaluate(()=>{const g=currentGameInstance; for(let i=0;i<40;i++){ g.q=g._buildQuestion({word:window.__w,repeat:0}); if(g.q.sentence&&g.q.kind==='syn')break; }   /* kelimenin cümlesi her seferinde rastgele seçilir */ g.render();}); await p.waitForTimeout(300);
+  ok(await p.evaluate(()=>{const q=currentGameInstance.q; return q.kind==='syn'&&!!q.sentence&&synonymsOf(q.word).includes(q.answer);}),'Boşluk Doldurma cümledeki kelimenin eş anlamlısını sorar',await p.evaluate(()=>{const q=currentGameInstance.q;return {kelime:q.word.en,tur:q.kind,cumle:q.sentence&&q.sentence.tr,es:synonymsOf(q.word)};}));
   await p.screenshot({path:OUT+'fb_syn.png'});
   // cümledeki anlama uymayan eş anlamlı doğru sayılmaz; uyanı yoksa kelime cümlesiz sorulur
   const uy=await p.evaluate(()=>{const all=WordStore.getAllWords(), sakla=all.slice(0,3).map(w=>[w,w.en,w.tr,w.synonyms,w.antonyms]), get=SentenceBank.get, kur=(i,en,tr,syn)=>Object.assign(all[i],{en,tr,synonyms:syn||[],antonyms:[]});
