@@ -804,7 +804,7 @@ const WordProgress = {
         else if (merged.has(k)) this.map.set(k, this._clean(merged.get(k)));   // başka cihazla birleştirildi
       } else if (!newer) this.dirty.set(k, q);
     });
-    if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(data ? 500 : 15000);
+    if (this.dirty.size > 0 && !keepalive) this.scheduleFlush(data ? (batch.length >= 300 ? 500 : 2500) : 15000);
   },
 
   // Uygulama uzun süre açık kaldıysa başka cihazdaki ilerlemeyi, favorileri ve Zorlu listesini al (kelimeler yeniden indirilmez).
