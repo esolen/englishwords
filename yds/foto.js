@@ -455,6 +455,19 @@ const Lists = {
   get(id) { const v = Store.get('s:foto:' + id); return v && v.w ? { id, ...v } : null; },
   save(id, n, w, t = T.today()) { Store.set('s:foto:' + id, { n, t, w }); Store.push(); },
   drop(id) { Store.set('s:foto:' + id, 0); Store.push(); },
+  // Seçilen listelerin kelimeleri, çekildikleri sırayla. Aynı kelime bir kez yazılır, yalnızca birinde olan farklı anlam da kalır: { w, same }
+  join(ids) {
+    const by = new Map(); let same = 0;
+    [...ids].sort().map(id => this.get(id)).filter(Boolean).forEach(l => l.w.forEach(([en, tr = '', own]) => {
+      const k = low(en), o = by.get(k);
+      if (!o) { by.set(k, own ? [en, tr, 1] : [en, tr]); return; }
+      same++;
+      if (o[2] && !own) { by.set(k, [en, extras(Book.exact(en) || { tr: '' }, [o[1], tr].filter(Boolean).join('; '), true)]); return; }
+      const add = String(tr).split(/\s*;\s*/).filter(m => m && [...quizMeanings(m)].some(x => !quizMeanings(o[1]).has(x)));
+      if (add.length) o[1] = [o[1], ...add].filter(Boolean).join('; ');
+    }));
+    return { w: [...by.values()], same };
+  },
   // Oyunlara giden kelimeler. Sözlük'teki kelime kendi anlamıyla gelir, hocanın farklı anlamı sonuna eklenir (Sözlük değişmez).
   // Henüz çalışılmamış kelimeye geçici kimlik verilir: ne bilmek ne bilememek günlük planı değiştirir.
   words(list) {
@@ -494,10 +507,28 @@ class FotoPage extends YolPage {
     this.show({ title: 'Fotoğraftan kelimeler', body: `<p>Tablo ya da İngilizce metin olabilir. Yazılar net ve düz dursun.</p>
       <p class="soluk">Fotoğraf telefonunuzdan çıkmaz.</p>
       ${d ? this.item('draft', 'Yarım kalan liste', 'Kontrol edip kaydedin') : ''}
-      ${all.length ? `<h2>Listelerim</h2>${all.map(l => (l.id === naming ? this.nameForm(l) : `<div class="ft-liste">${this.item('list', esc(l.n), `${num(l.w.length)} kelime`, l.id)}<button type="button" class="ft-kalem" data-do="name" data-id="${esc(l.id)}" aria-label="${esc(l.n)}, adını değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3.5 3.5"/></svg></button></div>`)).join('')}` : ''}
+      ${all.length ? `<h2>Listelerim</h2>${all.map(l => (l.id === naming ? this.nameForm(l) : `<div class="ft-liste">${this.item('list', esc(l.n), `${num(l.w.length)} kelime`, l.id)}<button type="button" class="ft-kalem" data-do="name" data-id="${esc(l.id)}" aria-label="${esc(l.n)}, adını değiştir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M14.5 6l3.5 3.5"/></svg></button></div>`)).join('')}${all.length > 1 && !naming ? `<div class="ft-son">${this.link('merge', 'Listeleri birleştir')}</div>` : ''}` : ''}
       <input type="file" id="ft-cam" accept="image/*" capture="environment" hidden><input type="file" id="ft-pick" accept="image/*" multiple hidden>`,
       foot: this.main('cam', 'Fotoğraf çek') + this.link('pick', 'Galeriden seç') });
     ['ft-cam', 'ft-pick'].forEach(id => $(id)?.addEventListener('change', (e) => { const f = [...e.target.files].slice(0, 10); e.target.value = ''; if (f.length) this.read(f); }));
+  }
+  // Birleştirme: listeler seçilir, ortak kelimeler bir kez yazılır; eski listeler durur
+  merging() {
+    this.step = 'merge'; this.picked = new Set(); this.typed = false;
+    this.show({ title: 'Listeleri birleştirin', cls: 'uzun', body: `<p>Birleştireceğiniz listelere dokunun.</p>
+      <div role="group" aria-label="Listeler">${Lists.all().map(l => `<button type="button" role="checkbox" class="ys-kutu" data-do="join" data-tap-fast data-id="${esc(l.id)}" aria-checked="false"><b>${esc(l.n)}</b><span>${num(l.w.length)} kelime</span></button>`).join('')}</div>
+      <label class="ft-ad" for="ft-name">Yeni listenin adı</label><input type="text" class="ys-ara" id="ft-name" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <p id="ft-ozet" aria-live="polite"></p><p class="soluk">Eski listeleriniz silinmez.</p>`, foot: this.main('merged', 'En az iki liste seçin') });
+    $('ft-name')?.addEventListener('input', () => { this.typed = true; });
+    this.sum();
+  }
+  sum() {
+    const n = this.picked.size, r = this.joined = Lists.join(this.picked), long = r.w.length > MAX || JSON.stringify(r.w).length > TOO_LONG, b = this.root.querySelector('[data-do="merged"]'), i = $('ft-name');
+    this.root.querySelectorAll('[data-do="join"]').forEach(x => x.setAttribute('aria-checked', this.picked.has(x.dataset.id)));
+    if (i && !this.typed) i.value = [...this.picked].sort().map(id => Lists.get(id).n).join(' + ').slice(0, 60);
+    b.disabled = n < 2 || long;
+    b.textContent = n < 2 ? 'En az iki liste seçin' : long ? 'Liste çok uzun' : `${num(n)} listeyi birleştir`;
+    $('ft-ozet').textContent = n < 2 ? '' : long ? `Bir listede en çok ${MAX} kelime olur. Daha az liste seçin.` : `Yeni liste ${num(r.w.length)} kelime olur.${r.same ? ` Ortak ${num(r.same)} kelime bir kez yazılır.` : ''}`;
   }
   nameForm(l) { return `<form class="ft-duzelt" id="ft-adform"><label class="ft-ad" for="ft-name">Listenin adı</label><input type="text" class="ys-ara" id="ft-name" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(l.n)}"><div><button type="submit" class="ft-ekle">Kaydet</button>${this.link('home', 'Vazgeç')}</div></form>`; }
   // Kutu boş bırakılırsa eski ad kalır
@@ -653,6 +684,12 @@ class FotoPage extends YolPage {
     else if (a === 'draft') this.check();
     else if (a === 'list') this.list(b.dataset.id);
     else if (a === 'name') this.rename(b.dataset.id);
+    else if (a === 'merge') this.merging();
+    else if (a === 'join') { const id = b.dataset.id; if (!this.picked.delete(id)) this.picked.add(id); this.sum(); }
+    else if (a === 'merged') {
+      const id = Date.now().toString(36), n = $('ft-name').value.replace(/\s+/g, ' ').trim() || 'Birleşik liste';
+      Lists.save(id, n, this.joined.w); showToast('Listeler birleşti.', 'success'); this.list(id);
+    }
     else if (a === 'save') this.save();
     else if (a === 'play') this.play(b.dataset.id || 'flashcards');
     else if (a === 'edit') {
