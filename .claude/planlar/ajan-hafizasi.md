@@ -151,7 +151,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 97 | karsi-cikan | v4.4.13'ün iki satırı neyi bozar | kalsın | 0 | 0 |
 | 98 | denetci | canlıdan (v4.4.5) v4.4.13'e geçiş: kart destesinin ortasında ve bekleyen cevapla güncelleme | temiz | 0 | 0 |
 | 99 | karsi-cikan | 11. maddenin planı: kendi seçtiği kelimelerle açılan Ağaç bitene kadar sürsün | plan değişti | 1 | 0 |
-| 100 | denetci | telefonun saati ya da saat dilimi yanlışken çalışılırsa tekrarlar, gün ve kayıtlar kalıcı bozuluyor mu | sürüyor | | |
+| 100 | denetci | telefonun saati ya da saat dilimi yanlışken çalışılırsa tekrarlar, gün ve kayıtlar kalıcı bozuluyor mu | yalnızca ileri saatte | 1 (sonraki sürüm) | 3 |
+| 101 | arastirmaci | yeni kelimeyi sınavdan 7 gün önce kesmek doğru süre mi, araştırmalar ne diyor | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -258,3 +259,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 96 (denetçi): sıfırlama bağlantısıyla hesap değişince önceki hesap çıkıştaki gibi kapatılır; `record` oturum yokken yazmaz (v4.4.13). Testleri `hesaba-ozel`'de.
 - v4.4.13 (kod 74964a4) yayına hazır: 50/50, tur 97 kalsın, tur 98 geçiş temiz, canlıyla karşılaştırmada (360x640) yalnızca bilinen iki fark (Şıklar ve Hatırlama'nın uzun anlamlı soruları: şık seçimi düzeldiği için). Kullanıcı onayı bekliyor.
 - Tur 99 (itiraz, 11. madde): yalnız `scope.whole` yetmez, `_pickPairs` sorulanı `rank` yokken işaretlemiyor, ağaç hiç bitmezdi. Yeni plan: `whole` yalnız Ağaç'a; `_pickPairs` `whole` iken sorulmamışları `WordProgress.order` sırasıyla öne alıp işaretler; öteki dört oyunun sırası değişmez.
+- Tur 100 (denetçi, yanlış saat): geri saat ve yurt dışı dilimi temiz; ileri saatin zararı ileri süre kadar. Sonraki sürüme tek satır: `yds.js days(from)` ileri tarihli günleri saymasın. Öteki üçü (ileri `seen`, ileri `at`, erken `s:sonhafta`) Play Store'dan önce yeniden bakılır. Denetim 96-100 gönderildi.
