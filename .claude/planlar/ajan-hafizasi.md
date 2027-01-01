@@ -129,7 +129,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 75 | denetci | v4.4.5'ten v4.4.10'a geçiş: durak düzeni ve sınav haftasında bir şey kaybolur mu | kayıp yok | 0 | 0 |
 | 76 | karsi-cikan | Eş anlamlı ayarındaki iki yazının planı neyi bozar | değişiklikle yapılsın | onay bekliyor | 0 |
 | 77 | dogruluk-denetcisi | Kartta eş/zıt anlamlının yanında yazan Türkçe o ilişkiye uyuyor mu | 38 satır | 36 satır onay bekliyor | 0 |
-| 78 | dogruluk-denetcisi | Aynı soru, okunmamış 6.980 eş anlamlı satırı | sürüyor | | |
+| 78 | dogruluk-denetcisi | Aynı soru, okunmamış 6.980 eş anlamlı satırı | 15 satır onay bekliyor | 0 | 0 |
+| 79 | dogruluk-denetcisi | Örnek cümlede kelime, kartta yazmayan bir anlamda mı kullanılmış | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -214,3 +215,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 75 (denetçi): v4.4.5 → v4.4.10 geçişi durak düzeninde, limanda ve son haftada (açık ve kapalı karar) kayıpsız; Deneme ortasında gelen sürüm denemeyi kesmiyor. Denenmedi: gerçek telefon, yarım Paragraf/Quiz sırasında güncelleme. v4.4.10'un yayın öncesi bütün kontrolleri bitti.
 - Tur 76 (karşı çıkan, eş anlamlı yazıları; ONAY BEKLİYOR): ek cümle yerine Şıklar ve İnfilak girişindeki satır "“Eş anlamlısını sor” açık: yalnızca eş anlamlısı olan kelimeler, eş anlamlısıyla sorulur." olur; aynı bilgi Ben'deki ayarın altında; bildirim ve `s:bilgi` yok. Yön yazısı saklı ayara bakarak kalkar (sarı düğmede `on` false'tur). Tur sonunda "Bütün kelimeler soruldu" yerine "Eş anlamlısı olanların hepsi soruldu".
 - Tur 77 (doğruluk denetçisi, kartta eş/zıt karşılıkları): 2.620 zıt ve 1.838 şüpheli eş satırı okundu, 38 sorunlu; ana ajan 36 satırı uygun buldu, kullanıcı onayı bekliyor (başlığa özel karşılık; liste ve çiftler değişmez). Ek anlam dosyasında kesin yanlış yok. Denetim 74-77 gönderildi.
+- Tur 78: kalan eş anlamlı satırlarından 15 sorunlu (release ≈ free "ücretsiz"); ana ajan hepsini uygun buldu. 77 ile birlikte 51 satır, tek liste hâlinde kullanıcı onayı bekliyor.
