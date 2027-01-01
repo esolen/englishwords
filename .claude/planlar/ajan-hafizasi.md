@@ -133,7 +133,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 79 | dogruluk-denetcisi | Örnek cümlede kelime, kartta yazmayan bir anlamda mı kullanılmış | 11.287'de 2 kesin | sonraki listeye | 0 |
 | 80 | denetci | Zayıf telefonda v4.4.10 canlıdakinden yavaş mı (açılış, şık, Paragraf) | yalnız Paragraf +24 ms | düzeltildi | 0 |
 | 81 | ogrenci | Yeni üye, kendi hızında, yeni başlayan: ilk günde takılmadan ilk durağı ilerletiyor mu (v4.4.10) | takılmıyor | 0 | 2 |
-| 82 | karsi-cikan | 51 satırlık karşılık düzeltmesi eş anlamlı sorusunda ya da kartta neyi bozar | sürüyor | | |
+| 82 | karsi-cikan | 51 satırlık karşılık düzeltmesi eş anlamlı sorusunda ya da kartta neyi bozar | bozmuyor | 0 | 0 |
+| 83 | denetci | v4.4.10 güncellemesi yarım Paragraf ve Quiz'in ortasında gelirse iş bozulur mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -224,3 +225,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - v4.4.10 son hâli (5024db8): 50/50 test, canlıyla karşılaştırma temiz. Yayın noktası bu kayıttır.
 - Tur 81 (öğrenci, yeni üye ilk gün): takılmadan ilk durağı bitirdi. "9 kelime kaldı" iken 1/10 görmek: bilerek (MIN_DAY), dokunulmayacak. Pul albümü üstü sıkışık: dokunulmayacak.
 - Denetim 78-81 gönderildi. Kelime, cümle, eş anlamlı, boyama ve Paragraf anlamı taramaları bitti, yeniden yapılmaz; ajanlar onay bekleyen maddelerin planını sınar.
+- Tur 82 (itiraz, 51 satır): hepsi kalsın; `synonymsFor` sonucu bozulmuyor. Uygularken üreticiyi eksik girdiyle ÇALIŞTIRMAYIN (dosyayı baştan yazar): var olan `vendor/ek-anlam.json`'a 51 özet eklenir, eski 2.374'ünün durduğu sayılır; ek-anlam, app.js ve SW sürümleri birlikte artar.
