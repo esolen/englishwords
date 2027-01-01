@@ -1413,7 +1413,7 @@ class YdsSetupPage extends YolPage {
     else if (a === 'exam') { this.exam = Exams.open().find(x => x.id === id); this.size = this.eski(); if (this.same()) this.done('Planınız aynen sürüyor.'); else this.go('plan'); }
     else if (a === 'num') this.go('sayi');
     else if (a === 'keep') { YdsTab.choose('gun', { exam: this.exam.id, off: this.off }); this.done(); }
-    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); this.done(); }
+    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); const d = YdsTab.dayStats(YdsTab.cur); this.done(!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? 'Planınız kaydedildi. Yeni sayı sıradaki günden başlar.' : ''); }
     else if (a === 'size' || a === 'stop') { this.size = Number(id); if (a === 'size') this.sayi(); else this.mark(id); }
     else if (a === 'wd') { const d = Number(id), off = this.off.includes(d) ? this.off.filter(x => x !== d) : [...this.off, d]; if (off.length < 7) { this.off = off; this.sayi(); } }
     else if (a === 'auto') { this.size = 0; this.act('sayi', b); }
@@ -1423,7 +1423,7 @@ class YdsSetupPage extends YolPage {
       const best = YdsTab.calc(this.exam.sinav, this.off).per, n = this.size || best, auto = !this.size || (YdsTab.plan0.auto && (n === YdsTab.packSize || n === best));   // önerilene dokunan otomatik kalır
       YdsTab.choose('gun', { size: n, auto, off: this.off });
       const d = YdsTab.dayStats(YdsTab.cur);
-      this.done(`Planınız kaydedildi.${!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && d.total !== n ? ` Yeni sayı sıradaki günden başlar.` : ''}`);
+      this.done(`Planınız kaydedildi.${!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? ` Yeni sayı sıradaki günden başlar.` : ''}`);
     }
     else if (a === 'boy') { if (this.size) { YdsTab.resize(this.size); Store.push(); } this.done(this.size ? 'Kaydedildi.' : ''); }
   }

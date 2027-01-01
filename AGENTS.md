@@ -242,7 +242,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 - Eş anlamlı modunda (`SYN_GAMES`) kelime ≈ eş anlamlısı eşleştirilir; havuzda en az 6 uygun kelime yoksa normal açılır.
 - Yazı sığana kadar küçülür (`_fitCard`; İngilizce en az 12, Türkçe en az 13 px), kesilmez, sözcük bölünmez. Telefonda sol sütun turun en uzun sözcüğüne göre açılır (`_columns`);
   çok uzun anlam yalnızca kendi satırını büyütür, gerekirse tahta kayar. Ölçüm `in` giriş hareketi eklenmeden yapılır.
-- Bitişte `.mt-end`: tamamlanan resim, süre, karıştırılanların listesi. Skor `_save()` ile bir kez.
+- Bitişte `.mt-end`: tamamlanan resim, süre, karıştırılanların listesi. Skor `_save()` ile bir kez; listeyle açılan Ağaç (`scope.whole`) bitince "Bütün kelimeler soruldu" yazar.
 - Kelimeye dokununca SES ÇIKMAZ; üstteki düğme (`#mt-sound`) son dokunulan İngilizce kelimeyi okur. Klavye: 1-5 / QWERT / Enter (harfler yalnızca fareli cihazda görünür). Sekme gizlenince süre durur.
 - Test: `tests/oyunlar/kelime-agaci.js`.
 
