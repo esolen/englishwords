@@ -176,7 +176,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 122 | karsi-cikan | v4.4.14'ün son hâli neyi bozar | kalsın | oyunda biten günün sonu sayfası günü geri alabiliyordu | düzeltildi (`was = no`) |
 | 123 | denetci | canlıdan (v4.4.5) v4.4.14'e geçiş, bir cihaz eski sürümdeyken iki cihaz | yayımlanabilir | eski sürümde kalan cihazın gün sonu sayfası günü geri alabiliyor (eski davranış) | güncellenince biter |
 | 124 | denetci | 14 ve 15 birlikte (v4.4.15 taslağı) plan sayfasını ve günlük sayıyı doğru yapıyor mu | evet, birlikte doğru | durakta aynı sınava dokununca elle seçilen 30 otomatik 90 oluyor (`ek.diff` kapatıyor) | taslak hazır, onay bekliyor |
-| 125 | karsi-cikan | v4.4.15 taslağı (son.diff + ek.diff) neyi bozar, daha kısası var mı | sürüyor | | |
+| 125 | karsi-cikan | v4.4.15 taslağı (son.diff + ek.diff) neyi bozar, daha kısası var mı | şu değişiklikle | otomatik kişi önerilene dokununca elle oluyordu; son haftada "Önerilen" yazmasın; sayfa sığsın | son hâl `dongu/tur125/son.diff`, 7 test hazır, onay bekliyor |
+| 126 | denetci | v4.4.16 taslağı (7, 8, 9, 10: yazılar ve 51 karşılık) doğru çıkıyor ve sığıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
