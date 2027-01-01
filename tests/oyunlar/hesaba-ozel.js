@@ -42,6 +42,18 @@ const login=async(p,u,pw)=>{await p.goto('http://localhost:'+process.env.PORT+'/
   ok(n===3&&ust===1&&e[1]===0&&e[0].every(x=>x===5)&&(await level()).lesson_level===5,'aynı anda üç çağrı: her kayıt bir kez ve sırayla gider',[n,ust,e]); await p.unroute(/api\/lessons/);
   // --- başkasının oturumunda gönderilmez
   await G(()=>LessonQueue.push('baska',{action:'set_level',level_number:1})); ok(await G(async()=>await LessonQueue.send('baska')===null&&LessonQueue.list('baska').length===1)&&(await level()).lesson_level===5,'kuyruk yalnızca sahibinin oturumunda gider');
+  // --- oturum yokken cevap yazılmaz (sonra giren hesaba geçerdi)
+  ok(await G(()=>{const u=AuthStore.user,w=WordStore.words[5]; AuthStore.user=null; const r=WordProgress.record(w,true,'multiple-choice'),n=WordProgress.dirty.size; AuthStore.user=u; return r===null&&n===0;}),'oturum yokken cevap yazılmaz');
+  // --- başka hesabın şifre yenileme bağlantısı: internet kesik olsa da önceki hesabın listesi görünmez, kopyası kalmaz, bekleyen cevabı kaybolmaz
+  await p.reload(); await css(p); await ready(); const eski=await G(async()=>{WordStore.toggleStudyList(WordStore.words[3].en); await new Promise(r=>setTimeout(r,1500)); return AuthStore.user.id;});
+  const kopya=()=>G(async id=>{await OfflineCopy.chain; const db=await OfflineCopy._open(); const all=[]; for(const t of ['kopya','harita','ek']) all.push(...await new Promise(r=>{const q=db.transaction(t).objectStore(t).getAllKeys(); q.onsuccess=()=>r(q.result);})); return all.filter(k=>String(k).split(/[:|_,]/).includes(String(id))).length;},eski);
+  ok(await kopya()>0,'açık hesabın internetsiz kopyası var',await kopya());
+  await post('login',{action:'request_reset',identifier:'zeki'}); let link; for(let i=0;i<40&&!link;i++){await p.waitForTimeout(100); link=(mails().reverse().find(m=>/zeki@/.test(m.to)&&/reset=/.test(m.text||m.html))||{}).text;} const tok=(/reset=([\w-]+)/.exec(link||'')||[])[1];
+  await p.goto('http://localhost:'+process.env.PORT+'/?reset='+tok); await css(p); await p.waitForSelector('#rs-new'); await ready();
+  await G(()=>{WordProgress.flush=async()=>{}; WordStore.recordSuccess(WordStore.words[7].id,'multiple-choice');});
+  await p.route(/api\/(words|study-list|statistics)/,r=>r.abort()); await p.waitForTimeout(500); await p.fill('#rs-new','Yenisi2026x'); await p.fill('#rs-new2','Yenisi2026x'); await p.click('#rs-submit'); await p.waitForFunction(()=>AuthStore.user&&AuthStore.user.username==='zeki'); await p.waitForTimeout(800);
+  const yeni=await G(id=>[WordStore.words.length,WordStore.studyList.size,WordProgress.map.size,Object.keys(JSON.parse(localStorage.getItem('progress_pending_v1_'+id)||'{}')).length],eski);
+  ok(yeni[0]===0&&yeni[1]===0&&yeni[2]===0,'yenileme bağlantısıyla giren önceki hesabın listesini görmez',yeni); ok(yeni[3]===1,'önceki hesabın gönderilmemiş cevabı durur',yeni); ok(await kopya()===0,'önceki hesabın internetsiz kopyası silinir',await kopya());
   ok(!p.errs.length,'sayfa hatası yok',p.errs);
   console.log(fails?fails+' HATA':'TÜM TESTLER GEÇTİ'); await b.close(); process.exit(fails?1:0);
 })().catch(e=>{console.log('Error',e.message.replace(/\n/g,' ~ ').slice(0,900));process.exit(1)});

@@ -147,7 +147,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 93 | karsi-cikan | v4.4.12: çevrilen kartta çıkınca kaydetmek neyi bozar | 2 itiraz haklı | düzeltildi | 0 |
 | 94 | karsi-cikan | 93'ün iki düzeltmesinin son hâli | kalsın | 0 | 0 |
 | 95 | denetci | oturum düşünce ya da hesap değişince başka oyun ya da ekran önceki hesabın cevabını ikinciye yazıyor mu | hayır | 0 | 1 |
-| 96 | denetci | şifre sıfırlama bağlantısıyla hesap değişince ilk hesabın cihaz kopyası kalıyor mu | sürüyor | | |
+| 96 | denetci | şifre sıfırlama bağlantısıyla hesap değişince ilk hesabın cihaz kopyası kalıyor mu | düzeltildi (v4.4.13) | 1 | 0 |
+| 97 | karsi-cikan | v4.4.13'ün iki satırı neyi bozar | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -251,3 +252,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 92 (öğrenci, favoriler): takılma yok. Hata: kart çevrilip ok basılmadan çıkılınca kelime bakılmamış kalıyor, sonra Favoriler'de bilinse de sayılmıyordu (canlıda da var); düzeltildi (v4.4.12, `FlashcardsGame.keep`). Sorulabilir: Favorilerle açılan Ağaç 12 kelimenin 10'unu sorup "tamamlandı" diyor.
 - Tur 93 (itiraz): (1) oturum düşünce kart kaydı bellekte kalıp aynı sekmede giren ikinci hesaba yazılıyordu (yayımlanmadan yakalandı): oturum yoksa yazılmaz; (2) çevirip ← ile dönünce de kaydedilmiyordu: `back()` de `keep` çağırır. İkisinin testi `kelime-kartlari`'nda.
 - Tur 95 (denetçi): oturum düşünce ya da hesap değişince sekiz oyunda, yoldaki isteklerde ve sıfırlama bağlantısında ilerleme karışmıyor; yeniden ölçmeyin. Sonraki sürüme: `WordProgress.record` başında oturum yoksa yazma. Bırakıldı: İnfilak ve Ağaç rekoru cihazda ortak. Onay bekleyen 11. madde: Favorilerle açılan Ağaç `scope.whole` ile bitene kadar sürsün. Denetim 90-95 gönderildi.
+- Tur 96 (denetçi): sıfırlama bağlantısıyla hesap değişince önceki hesap çıkıştaki gibi kapatılır; `record` oturum yokken yazmaz (v4.4.13). Testleri `hesaba-ozel`'de.

@@ -454,7 +454,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   İlerleme kullanıcıya özeldir; çıkışta `WordProgress.reset()`.
 - **Kayıp koruması:** her cevap önce `progress_pending_v1_<uid>`'e yazılır, sunucu onaylayınca silinir; açılışta `load()` bekleyenleri geri alır.
   Yıldız/zorlu işaretleri `ListSync` kuyruğundan (`list_pending_v1_<uid>`, kelime başına son işlem) gider; bu uçlara doğrudan `apiFetch` YAZMAYIN.
-  `reset()` cihaz kuyruğunu SİLMEZ. Kuyruk yalnızca sahibinin oturumunda gönderilir. Çıkış önce gönderir (en çok 4 sn), sonra oturumu kapatır.
+  Oturum yokken `record` hiçbir şey yazmaz (sonra giren hesaba geçerdi). `reset()` cihaz kuyruğunu SİLMEZ. Kuyruk yalnızca sahibinin oturumunda gönderilir. Çıkış önce gönderir (en çok 4 sn), sonra oturumu kapatır.
 - **İki cihaz:** gönderilen kayıtta `base` (cevaptan önce bilinen `seen`) ve `bad` (arada yanlış var mı) bulunur; sunucuda `mergeProgress` çakışmayı
   birleştirir ve farklı yazılanları `merged` ile döner. Koşulsuz üzerine yazmaya dönmeyin. 10 dk'dan eski ilerleme, uygulama öne gelince
   `GET /api/words?progress=1` ile tazelenir; aynı yanıt favori ve Zorlu listesini de getirir (`takeLists`). Atölye kaydı öteki cihazda çalışıldığını gösterirse (`Store.foreign`) 10 dk beklenmez: yoksa biten tekrar ve kartlar yeniden soruluyordu. İlerleme okunamazsa sunucu `progress: null` döner (boş nesne "hepsi yeni" demektir).
@@ -598,7 +598,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   `request_reset` her durumda AYNI genel mesajı döner (hesap var/yok sızdırılmaz) ve doğrulanmış e-postaya gönderir; doğrulanmış adresi HİÇ olmayan hesapta kayıtta yazılan bekleyen adrese
   gider (kullanıcı kararı). `reset_password` adres hâlâ hesabınsa çalışır ve bekleyen adresi doğrulanmış yapar.
   Kayıtlı adres (bekleyen dahil: yenileme bağlantısı ona da gider) varken `set_email` ve `remove_email` şifre ister (`emailGuard`; 403, sınır `change_password` ile ortak); hiç adresi olmayandan ve aynı bekleyen adrese yeniden gönderenden sorulmaz.
-  Geçersiz bağlantıda yanıt `expired: true` taşır: pencerede "Şifremi kaydet"in yerini "Yeni bağlantı iste" alır. Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
+  Geçersiz bağlantıda yanıt `expired: true` taşır: pencerede "Şifremi kaydet"in yerini "Yeni bağlantı iste" alır. Sıfırlama bağlantısı 30 dk, doğrulama 24 saat geçerli. Telefonda başka hesap açıksa o hesap çıkıştaki gibi kapatılır (`_forget`, liste boşaltılır; bekleyen cevapları kuyrukta durur). Sıfırlama tüm oturumları siler, kilidi kaldırır, yeni oturum açar.
 - Kayıtta e-posta zorunlu (`emailPolicyError`). E-postası olmayan eski kullanıcılara girişte BİR KEZ sorulur
   (`needs_email`, sonra `email_prompted=TRUE`); "Hesabım" penceresinden sonradan eklenebilir/değiştirilebilir.
 - İstemci: `?reset=` / `?verify_email=` parametreleri `AuthStore.readEmailLink()` ile okunup adres çubuğundan silinir.

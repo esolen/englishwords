@@ -579,7 +579,7 @@ const WordProgress = {
   // Bir cevabı kelimenin yolculuğuna işler. Dönen değer: { stage, advanced, dropped }
   record(word, correct, gameType, skillOverride, now = Date.now()) {
     const k = this.key(word);
-    if (!k) return null;
+    if (!k || !this._uid()) return null;   // oturum yokken yazılan, sonra giren hesaba geçerdi
     const skill = this.skillFor(gameType, skillOverride);
     const cap = this.SKILL_CAP[skill];
     const p = this.map.get(k) || this._blank();
@@ -8256,6 +8256,8 @@ const AuthStore = {
         if (data && data.success && data.token && data.user) {
           close();
           WordProgress.reset();
+          // Telefonda başka hesap açıktıysa çıkıştaki gibi listesi ve internetsiz kopyası kalkar; gönderilmemiş cevapları kendi kuyruğunda durur
+          if (this.user && this.user.id !== data.user.id) { this._forget(this.user.id); this.user = null; WordStore.setWords([]); }
           this.user = { id: data.user.id, username: data.user.username, token: data.token, is_admin: !!data.is_admin };
           AuthStore.keep();
           showToast('Şifreniz yenilendi, hoş geldiniz!', 'success');
