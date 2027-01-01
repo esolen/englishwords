@@ -145,7 +145,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 91 | karsi-cikan | v4.4.11'deki Quiz sözcük sığdırması neyi bozar | kalsın | 0 | 1 |
 | 92 | ogrenci | Yarısı favori eklenmiş, kendi seçtiği kelimelerle bir hafta çalışan biri listelerini kaybetmeden sürdürebiliyor mu | sürdürüyor | 1 (düzeltildi, v4.4.12) | 2 |
 | 93 | karsi-cikan | v4.4.12: çevrilen kartta çıkınca kaydetmek neyi bozar | 2 itiraz haklı | düzeltildi | 0 |
-| 94 | karsi-cikan | 93'ün iki düzeltmesinin son hâli | sürüyor | | |
+| 94 | karsi-cikan | 93'ün iki düzeltmesinin son hâli | kalsın | 0 | 0 |
+| 95 | denetci | oturum düşünce ya da hesap değişince başka oyun ya da ekran önceki hesabın cevabını ikinciye yazıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
