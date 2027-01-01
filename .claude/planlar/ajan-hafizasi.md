@@ -135,7 +135,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 81 | ogrenci | Yeni üye, kendi hızında, yeni başlayan: ilk günde takılmadan ilk durağı ilerletiyor mu (v4.4.10) | takılmıyor | 0 | 2 |
 | 82 | karsi-cikan | 51 satırlık karşılık düzeltmesi eş anlamlı sorusunda ya da kartta neyi bozar | bozmuyor | 0 | 0 |
 | 83 | denetci | v4.4.10 güncellemesi yarım Paragraf ve Quiz'in ortasında gelirse iş bozulur mu | bozulmuyor | 0 | 0 |
-| 84 | dogruluk-denetcisi | Paragraf ve Deneme metin sorularında iki doğru ya da yanlış cevap var mı, 1-40. gün (kör çözüm) | sürüyor | | |
+| 84 | dogruluk-denetcisi | Paragraf ve Deneme metin sorularında iki doğru ya da yanlış cevap var mı, 1-40. gün (kör çözüm) | 320/320 uyuştu | 0 | 0 |
+| 85 | dogruluk-denetcisi | Aynı soru, 41. günden sona | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -228,3 +229,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Denetim 78-81 gönderildi. Kelime, cümle, eş anlamlı, boyama ve Paragraf anlamı taramaları bitti, yeniden yapılmaz; ajanlar onay bekleyen maddelerin planını sınar.
 - Tur 82 (itiraz, 51 satır): hepsi kalsın; `synonymsFor` sonucu bozulmuyor. Uygularken üreticiyi eksik girdiyle ÇALIŞTIRMAYIN (dosyayı baştan yazar): var olan `vendor/ek-anlam.json`'a 51 özet eklenir, eski 2.374'ünün durduğu sayılır; ek-anlam, app.js ve SW sürümleri birlikte artar.
 - Tur 83 (denetçi): güncelleme yarım Paragraf ve Quiz'i bozmuyor; veritabanında her kelime tam bir kez, sonuç bir kez yazıldı. Yarım Paragraf'ın yeri yalnızca bellektedir (bilinen, dokunulmayacak).
+- Tur 84 (doğruluk denetçisi): 1-40. günün 320 metin sorusu kör çözüldü, hepsi anahtarla aynı; iki doğru şık yok. 30D-3'teki "at first" küçük not, dokunulmadı.
