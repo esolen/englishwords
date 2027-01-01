@@ -1400,7 +1400,7 @@ class YdsSetupPage extends YolPage {
 class YdsDonePage extends YolPage {
   open({ no }) {
     const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
-    this.next = next; this.was = T.cur;
+    this.next = next; this.was = no;
     const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
     if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line, no);
     // İlk durağı 30 olan yeni başlayana sorulmaz: sıradaki zaten 50, "40 olsun mu, 50 kalsın" küçültme gibi görünüp büyütürdü.

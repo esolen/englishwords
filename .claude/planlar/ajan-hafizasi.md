@@ -173,7 +173,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 119 | ogrenci | aynı gün içinde telefondan bilgisayara ve geri geçen biri kaldığı yerden sürdürebiliyor mu | evet; oyun açık bırakılmışsa çıkınca ekran eski kalıyor | bitmiş 20 kelime yeniden soruldu, veri kaybı yok | kesin hata, v4.4.14'e; çözüm itiraza gönderildi |
 | 120 | karsi-cikan | oyun açıkken öne gelen cihaz, oyun kapanınca hesabın kaydını alsın: en küçük yol ne, neyi bozar | değer; üç satır | kayıt oyun açıkken de alınsın + eski oyun günü geri almasın (`from`) | v4.4.14'e; 118'in `sync` satırı gerekmiyor |
 | 121 | denetci | bu üç satır öteki oyunlar, eş anlamlı ayarı ve durak düzeninde açık oyunu bozuyor mu | oyunlar bozulmuyor | Seviyem ve gün sonu sayfası, eş anlamlı ayarı | üçü de düzeltildi, v4.4.14 kodlandı |
-| 122 | karsi-cikan | v4.4.14'ün son hâli neyi bozar | sürüyor | | |
+| 122 | karsi-cikan | v4.4.14'ün son hâli neyi bozar | kalsın | oyunda biten günün sonu sayfası günü geri alabiliyordu | düzeltildi (`was = no`) |
+| 123 | denetci | canlıdan (v4.4.5) v4.4.14'e geçiş, bir cihaz eski sürümdeyken iki cihaz | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |

@@ -53,6 +53,9 @@ const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me'
     ok(/,3\]\]$/.test(d)&&JSON.stringify(await sunucu(a,'s:kolay'))===d,'dokunmadan kaydedilen Seviyem sayfası öteki cihazın düzeyini geri almaz',[d,await sunucu(a,'s:kolay')]);
     for(const dugme of ['next','home']){ const [x,y]=await a.G(()=>[YdsTab.cur,YdsTab.cur+1]); await gonder(a); await k.G(async()=>{await YdsTab.Store.pull(); YdsTab.build();}); await k.G(n=>{YdsTab.page('yds-bitti',{no:n});},x); await k.waitForSelector('.mq [data-do]');
       await a.G(n=>YdsTab.go2(n),y+1); await gonder(a); await don(k); await k.G(s=>currentGameInstance.act(s),dugme); await gonder(k); ok(await sunucu(a,'s:gun')===y+1,'açık kalmış durak sonu sayfası ('+dugme+') ilerlenen durağı geri almaz',[await sunucu(a,'s:gun'),y+1]); }
+    // Durak oyunda bitti, o sırada öteki cihaz bir durak atlayıp ilerledi: oyun kapanınca açılan sayfa da geri almaz
+    { const x=await a.G(()=>YdsTab.cur); await k.G(async()=>{await YdsTab.Store.pull(); YdsTab.build(); const T=YdsTab, l=T.dayWords(T.cur); WordStore.setScope(null); launchGame('multiple-choice',{scope:T.scope(l)}); l.forEach(w=>{T.decide(w,'l'); WordStore.recordSuccess(w.id,'multiple-choice','recognition');});});
+      await gonder(k); await a.G(async n=>{await YdsTab.Store.pull(); YdsTab.go2(n);},x+2); await gonder(a); await don(k); await k.G(()=>closeGame()); await k.waitForFunction(()=>currentGameInstance&&currentGameInstance.constructor.name==='YdsDonePage'); await k.G(()=>currentGameInstance.act('home')); await gonder(k); ok(await sunucu(a,'s:gun')===x+2,'oyunda biten durağın sonu sayfası da ilerlenen durağı geri almaz',[await sunucu(a,'s:gun'),x+2]); }
     await kapat(a,k); }
 
   // ---------- 4) eş anlamlı ayarı açık oyunun ortasında gelmez, oyun kapanınca gelir; ileri tarihli gün kaydı sayılmaz
