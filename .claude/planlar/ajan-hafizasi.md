@@ -127,7 +127,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 73 | denetci | Quiz'in dinleme sorusunda okunuşu aynı olan iki kelime kalıyor mu | 55 kelime eksik | eklendi (v4.4.10) | 0 |
 | 74 | ogrenci | Eş anlamlısını sor açıkken 40. günde ne sorulduğu anlaşılıyor mu | anlaşılıyor, 2 yazı eksik | 0 | 0 |
 | 75 | denetci | v4.4.5'ten v4.4.10'a geçiş: durak düzeni ve sınav haftasında bir şey kaybolur mu | kayıp yok | 0 | 0 |
-| 76 | karsi-cikan | Eş anlamlı ayarındaki iki yazının planı neyi bozar | sürüyor | | |
+| 76 | karsi-cikan | Eş anlamlı ayarındaki iki yazının planı neyi bozar | değişiklikle yapılsın | onay bekliyor | 0 |
+| 77 | dogruluk-denetcisi | Kartta eş/zıt anlamlının yanında yazan Türkçe o ilişkiye uyuyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -210,3 +211,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 74 (öğrenci, "Eş anlamlısını sor" açık, 40. gün): ne sorulduğu anlaşılıyor, sarı düğmenin etkilenmemesi karıştırmıyor. Sorulacak (onaysız yazılmadı): eş anlamlısı olmayan kelimelerin o oyunda sorulmadığı yazmıyor; Şıklar'ın "Yönü Atölye'deki Şıklar'dan değiştirebilirsiniz" yazısı ayar açıkken yanlış, çünkü orada yön yok.
 - v4.4.10 (334a0b8): 50/50 test; canlıyla karşılaştırmada yeni kayma ya da taşma yok, yalnızca yanlış şıklar değişti. Yayın noktası b0151d2.
 - Tur 75 (denetçi): v4.4.5 → v4.4.10 geçişi durak düzeninde, limanda ve son haftada (açık ve kapalı karar) kayıpsız; Deneme ortasında gelen sürüm denemeyi kesmiyor. Denenmedi: gerçek telefon, yarım Paragraf/Quiz sırasında güncelleme. v4.4.10'un yayın öncesi bütün kontrolleri bitti.
+- Tur 76 (karşı çıkan, eş anlamlı yazıları; ONAY BEKLİYOR): ek cümle yerine Şıklar ve İnfilak girişindeki satır "“Eş anlamlısını sor” açık: yalnızca eş anlamlısı olan kelimeler, eş anlamlısıyla sorulur." olur; aynı bilgi Ben'deki ayarın altında; bildirim ve `s:bilgi` yok. Yön yazısı saklı ayara bakarak kalkar (sarı düğmede `on` false'tur). Tur sonunda "Bütün kelimeler soruldu" yerine "Eş anlamlısı olanların hepsi soruldu".
