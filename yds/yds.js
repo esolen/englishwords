@@ -639,6 +639,12 @@ const YdsTab = {
     return words.filter(w => !this.isFree(w)).sort((a, b) => { const x = f(a), y = f(b); return y.lapses + y.wrong - x.lapses - x.wrong || x.stage - y.stage || x.seen - y.seen; }).slice(0, n);
   },
 
+  // Liman: son yanlışlar öne. Yanlışı olan > görülmüş > aşaması düşük > çok kaçırılan; yanlışlıda en son, yanlışsızda en eski görülen
+  harbourWords(words, n) {
+    const f = (w) => WordProgress.get(w) || { lapses: 0, wrong: 0, stage: 0, seen: 0 };
+    return words.filter(w => !this.isFree(w)).sort((a, b) => { const x = f(a), y = f(b); return (y.wrong > 0) - (x.wrong > 0) || !x.seen - !y.seen || x.stage - y.stage || (y.lapses + y.wrong) - (x.lapses + x.wrong) || (x.wrong ? y.seen - x.seen : x.seen - y.seen); }).slice(0, n);
+  },
+
   // --- Her cevap buradan geçer (WordProgress.record sarılıdır); tekrar kuralı değişmez, yalnızca sayılır
   recorded(word, ok, skill, seen, due, now, fresh = false) {
     if (!Store.uid) return;
@@ -703,9 +709,10 @@ const YdsTab = {
   },
   review(p = this.plan()) { this.open('yds-tekrar', p.reviews.slice(0, TURN), { title: 'Hatırlama' }); },
   lastWeek() {
-    // Az önce sorulanlar sona kalır: art arda açılan iki turda aynı kelimeler gelmez
-    const now = Date.now(), fresh = (w) => { const p = WordProgress.get(w); return !!p && now - p.seen < 30 * 60000; };
-    const words = [...this.weakest(this.all.filter(w => !fresh(w)), TURN), ...this.weakest(this.all.filter(fresh), TURN)].slice(0, TURN);
+    // Az önce sorulanlar ve son 3 günde bilinenler sona kalır, en eski sorulan önce: art arda günlerde aynı kelimeler gelmez
+    const now = Date.now(), from = addDays(this.today(), -2), fresh = (w) => { const p = WordProgress.get(w); return !!p && (now - p.seen < 30 * 60000 || (p.streak > 0 && this.today(p.seen) >= from)); };
+    const late = this.all.filter(w => !this.isFree(w) && fresh(w)).sort((a, b) => WordProgress.get(a).seen - WordProgress.get(b).seen);
+    const words = [...this.weakest(this.all.filter(w => !fresh(w)), TURN), ...late].slice(0, TURN);
     if (words.length < 4) return showToast('Önce birkaç kelime öğrenin.', 'info');
     this.open('yds-tekrar', words, { title: 'Hatırlama' });
   },
@@ -752,6 +759,14 @@ const YdsTab = {
     scope.skillOf = (w, skill) => (skill === 'card' && this.isFree(w) ? skill : skillOf(w, skill));
     if (q.fresh.length) scope.move = no;
     launchGame('yds-kart', { words, scope });
+  },
+  // Kendi seçtiklerinde Ağaç da listeyi bitirir ("Sıradaki ağaç"); zamanı gelen önce
+  playOwn(game, pool) {
+    const words = this.playWords(pool), free = ['gunler', 'favori'].includes(pool), now = Date.now();
+    if (game !== 'matching' || !words.length) return this.open(game, words, {}, free);
+    // Sıra: zamanı gelen, öteki, son bir günde sorulan (yeniden açınca aynıları gelmesin). 1,5'in altında kalmalı: ScopeTour.sorted bu turda sorulanı 1,5'e koyar
+    const rank = (w) => { const p = WordProgress.get(w); return !p || !p.seen ? 0.5 : p.due > 0 && p.due <= now ? 0 : now - p.seen < DAY ? 1 : 0.5; };
+    launchGame(game, { words, scope: { ...this.scope(words, free), whole: true, rank } });
   },
   // Kendi seçtiğim kelimeler: bugün öğrenilenler, bütün öğrenilenler ("öğrenildi" sayısıyla aynı) ya da seçilen bölümler
   playWords(pool = this.pool) {
@@ -1151,7 +1166,7 @@ const YdsTab = {
     else if (act === 'photo') this.photo();
     else if (act === 'stubborn') this.leave(() => { this.page('yds-inatci'); this.backTo(); });
     else if (act === 'twins') this.leave(() => { launchGame('twin-bridge'); this.backTo(); });
-    else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => { this.open(game, this.playWords(pool), {}, ['gunler', 'favori'].includes(pool)); this.backTo(); }); }
+    else if (act === 'play') { const { game, pool } = b.dataset; this.leave(() => { this.playOwn(game, pool); this.backTo(); }); }
     else if (act === 'choose') { this.picked = new Set(this.myDays()); this.sheet('pick'); }
     else if (act === 'pool') { this.pool = b.dataset.pool; this.sheet('play'); $('yds-sheet').querySelector(`[data-pool="${this.pool}"]`)?.focus({ preventScroll: true }); }
     else if (act === 'pick') { if (!this.picked.delete(day)) this.picked.add(day); this.drawPick(); }
@@ -1454,7 +1469,7 @@ class YdsDonePage extends YolPage {
 class YdsHarbourPage extends YolPage {
   open({ k }) {
     const T = YdsTab, h = this.h = T.harbourAt(k), W = T.W, pool = this.pool = T.learnedIn(h), s = Store.get('s:limantur') === h.id ? 1 : 0;   // kelime turu bitti: yenileyince de deneme sırada kalır
-    this.words = T.weakest(pool, 30);
+    this.words = T.harbourWords(pool, 30);
     const li = (icon, t, ok) => `<li>${svg(ICON[ok ? 'ok' : icon])}<span>${t}</span></li>`;
     this.show({ art: Art.harbour(), cls: 'buyuk', title: `${k}. liman`, over: `${h.from}. - ${h.to}. ${W.ad}`, body: `<h2>Yeni kelime yok, toparlanma var</h2><ul class="ys-madde">${li('repeat', `Bu bölümde en çok zorlandığınız ${this.words.length} kelime`, s > 0)}${li('form', 'Bu bölümün kelimelerinden 20 soruluk deneme')}</ul>`,
       foot: (s ? this.main('exam', 'Denemeye başla') : this.main('words', `${this.words.length} kelimeye başla`)) + this.link('skip', s ? 'Denemeyi çözmeden bitir' : 'Şimdilik geç') });

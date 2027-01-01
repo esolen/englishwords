@@ -4980,7 +4980,7 @@ class MatchingGame extends MqScreen {
       <div class="mq-page mt-end">
         <div class="mt-scene">${this.treeHtml(n, this.built.map(p => p.word.en))}</div>
         <h1>Ağacınız tamamlandı</h1>
-        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more ? `<br>${left} kelime kaldı` : ''}</p>
+        <p class="mq-sum">${n} kelime, süreniz ${T(time)}${record ? `<br>${record}` : ''}<br>${this.wrong ? `${this.wrong} yanlış eşleştirme` : 'Hiç karıştırmadınız'}, ${this.score} puan${more && left <= 200 ? `<br>${left} kelime kaldı` : ''}</p>
         ${missed.length ? `<h2>${missed.length > 1 ? 'En çok karıştırdıklarınız' : 'Karıştırdığınız kelime'}</h2>${missed.map(({ pair: { word: w, right }, n: k }) => `
           <div class="mq-miss"><div><b lang="en">${escapeHtml(w.en)}${this.synMode ? ` ≈ ${escapeHtml(right)}` : ''}</b><span>${trHtml(w.tr)}</span>${k > 1 ? `<small>${k} kez karıştırdınız</small>` : ''}</div>
             <button type="button" class="mq-round mt-say" data-word="${escapeHtml(w.en)}" aria-label="${escapeHtml(w.en)}: dinle">${this.icon('sound')}</button></div>`).join('')}` : ''}
