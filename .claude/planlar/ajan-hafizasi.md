@@ -178,7 +178,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 124 | denetci | 14 ve 15 birlikte (v4.4.15 taslağı) plan sayfasını ve günlük sayıyı doğru yapıyor mu | evet, birlikte doğru | durakta aynı sınava dokununca elle seçilen 30 otomatik 90 oluyor (`ek.diff` kapatıyor) | taslak hazır, onay bekliyor |
 | 125 | karsi-cikan | v4.4.15 taslağı (son.diff + ek.diff) neyi bozar, daha kısası var mı | şu değişiklikle | otomatik kişi önerilene dokununca elle oluyordu; son haftada "Önerilen" yazmasın; sayfa sığsın | son hâl `dongu/tur125/son.diff`, 7 test hazır, onay bekliyor |
 | 126 | denetci | v4.4.16 taslağı (7, 8, 9, 10: yazılar ve 51 karşılık) doğru çıkıyor ve sığıyor mu | evet, dördü de doğru ve sığıyor | 7'nin yazısı kısaldı: "Anlamı cevaptan sonra." | taslak `dongu/tur126/son.diff` + 11 test, onay bekliyor |
-| 127 | denetci | v4.4.17 taslağı (13 liman, 5 son hafta hatırlama, 11 Ağaç) doğru kelimeleri soruyor mu | sürüyor | | |
+| 127 | denetci | v4.4.17 taslağı (13 liman, 5 son hafta hatırlama, 11 Ağaç) doğru kelimeleri soruyor mu | evet | liman: dünkü yanlış 0 → 30; son hafta: ayrı kelime 40 → 93; Ağaç seçilenlerin hepsini soruyor | taslak `dongu/tur127/son.diff`, onay bekliyor; `lastWeek`e liman sırası ve Ağaç sayacı EKLENMEDİ (dünkü yanlış zaten zamanı gelen Hatırlama'da sorulur) |
+| 128 | karsi-cikan | v4.4.16 + v4.4.17 taslakları neyi bozar, daha kısası var mı | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
