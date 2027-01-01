@@ -162,7 +162,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 108 | arastirmaci | takvim.json'daki 2027 sınav ve başvuru tarihleri ÖSYM'nin güncel takvimiyle aynı mı | fark yok (yalnızca arama özetleri) | bir kaynak YDS/1 için 4 Nisan yazıyor | takvim değişmez; başvurudan önce ÖSYM sayfasından elle bakılacak |
 | 109 | karsi-cikan | bekleyen 2-14. maddeler birbirini bozar mı, hangi sırayla ve kaç sürümde yapılmalı | hepsi birden yapılmasın | beş çakışma (`weakest`, Ana Menü iki satır, `s:bugunbitti`) | liste kısaldı, sıra aşağıda |
 | 110 | denetci | aynı günün Quiz'ini birkaç kez çözen biri o günün bütün öğrenilmiş kelimelerini görüyor mu, hep aynılar mı geliyor | aynı oturumda dönüyor, yeniden açınca rastgele; hiç gelmeyen kelime yok | kaçan kelime ertesi gün Hatırlama'da | dokunulmadı |
-| 111 | sinav-uzmani | Deneme'nin 20 soru / 20 dakikası gerçek sınavın temposuna hazırlıyor mu | sürüyor | | |
+| 111 | sinav-uzmani | Deneme'nin 20 soru / 20 dakikası gerçek sınavın temposuna hazırlıyor mu | süre aynı kalsın | kanıt zayıf (arama özetleri, tahmin) | dokunulmadı |
+| 112 | ogrenci | bilgisayarda (1366x768, fare ve klavye) bir günün işini bitirebiliyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -280,3 +281,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 108 (araştırmacı, 1 Ocak 2027): `takvim.json` ikincil kaynaklarla aynı; resmî sayfa bu ağdan açılmıyor, doğrulanmadı. Listede olmayan e-YDS numaraları başka diller. 3 Şubat'a kadar yeniden araştırmayın.
 - Tur 109 (itiraz, bekleyen maddelerin hepsi): ana ajan kabul etti. Sıra (kullanıcı onayıyla): v4.4.13 → 4.4.14: `days(from)` + 14 → 4.4.15: 7, 8, 9, 10 (ve 6) → 4.4.16: 5, 11, 13 → 4.4.17: 4c. 13 yalnızca limanda ayrı sıralama (`weakest` değişmez); 5'te bekletilen grup `seen` artan. Öneriden çıkarıldı: 3 (yarım gün satırı), 4a, 4b, 12 (ertelendi), 2'nin sürdürme ve satırlı hâli (küçük hâli ötekilerden sonra yeniden tartılır). Denetim 107-109 gönderildi.
 - Tur 110 (denetçi, 100 tekrar): günün bütün kelimeleri 65'lik günde aynı oturumda 12, her seferinde açılışla 27 Quiz'de görülüyor. Kalıcı "soruldu" kaydı eklenmez (Hatırlama 4 günde 65/65 soruyor). Küçük: döngü sonunda kalan sorulmamışlar öne alınmıyor (yds.js 1739, 1920); sıradaki Quiz işinde düzeltilir. Yeniden ölçmeyin.
+- Tur 111 (sınav uzmanı): Deneme 20 soru / 20 dakika kalır; kısaltmak yavaş okuyanın metin sorularını boş bırakır. Gerçek sınav temposunu öğretmez (sınavda kelime soruları az, metinler uzun): tam denemeler uygulama dışında çözülür. Ekranda "gerçek sınav temposu" yazılmaz.
