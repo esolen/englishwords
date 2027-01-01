@@ -124,7 +124,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 70 | dogruluk-denetcisi | Örnek cümlede boyanan Türkçe sözcük gerçekten o kelimenin karşılığı mı | 62 cümle yanlış | düzeltildi (v4.4.9) | 0 |
 | 71 | karsi-cikan | v4.4.9 boyama düzeltmesi neyi bozar | kalsın, 1 eski hata | düzeltildi | 0 |
 | 72 | karsi-cikan | Parantezli anlam düzeltmesinden sonra şıklar: iki doğru şık kaldı mı, cevap biçimden bulunuyor mu | yayımlanabilir | 0 | 0 |
-| 73 | denetci | Quiz'in dinleme sorusunda okunuşu aynı olan iki kelime kalıyor mu | sürüyor | | |
+| 73 | denetci | Quiz'in dinleme sorusunda okunuşu aynı olan iki kelime kalıyor mu | 55 kelime eksik | eklendi (v4.4.10) | 0 |
+| 74 | ogrenci | Eş anlamlısını sor açıkken 40. günde ne sorulduğu anlaşılıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -203,3 +204,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 71 (karşı çıkan, v4.4.9): boyama düzeltmesi kalsın. Eski hata bulundu ve düzeltildi: soru ve şık seçen kod da parantez içindeki virgülden bölüyordu (164 kelime; ana ajan ölçtü: 502 kelime çifti ortak anlamlı sayılmıyordu, aynı soruda iki doğru şık olabiliyordu; 102 fiil "karışık" sayılıyordu). Panelin tekrar ayıklaması bilerek değişmedi.
 - v4.4.9 (f690fb3): 50/50 test; canlıyla karşılaştırmada yeni kayma ya da taşma yok, yalnızca fiil sorularının yanlış şıkları değişti (beklenen). 72. turdan sonra yayına hazır sayılır, v4.4.8'i de içerir.
 - Tur 72 (karşı çıkan): v4.4.9 yayımlanabilir; 164 kelimede ortak anlamlı şık 53 → 0, biçim ipucu artmadı. "birini / bir şeyi" önekli 4 çift 22.574 soruda 1 kez: dokunulmayacak.
+- Tur 73 (denetçi, dinleme sorusu): okunuşu başka kelimeyle aynı 55 kelime daha (holy / wholly) artık dinleyerek sorulmaz, öteki türlerde sorulur. Yakın sesli şık ihmal edilebilir. v4.4.10'da; v4.4.9'un yayın noktası ce22b1e.
