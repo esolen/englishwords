@@ -130,7 +130,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 76 | karsi-cikan | Eş anlamlı ayarındaki iki yazının planı neyi bozar | değişiklikle yapılsın | onay bekliyor | 0 |
 | 77 | dogruluk-denetcisi | Kartta eş/zıt anlamlının yanında yazan Türkçe o ilişkiye uyuyor mu | 38 satır | 36 satır onay bekliyor | 0 |
 | 78 | dogruluk-denetcisi | Aynı soru, okunmamış 6.980 eş anlamlı satırı | 15 satır onay bekliyor | 0 | 0 |
-| 79 | dogruluk-denetcisi | Örnek cümlede kelime, kartta yazmayan bir anlamda mı kullanılmış | sürüyor | | |
+| 79 | dogruluk-denetcisi | Örnek cümlede kelime, kartta yazmayan bir anlamda mı kullanılmış | 11.287'de 2 kesin | sonraki listeye | 0 |
+| 80 | denetci | Zayıf telefonda v4.4.10 canlıdakinden yavaş mı (açılış, şık, Paragraf) | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -216,3 +217,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 76 (karşı çıkan, eş anlamlı yazıları; ONAY BEKLİYOR): ek cümle yerine Şıklar ve İnfilak girişindeki satır "“Eş anlamlısını sor” açık: yalnızca eş anlamlısı olan kelimeler, eş anlamlısıyla sorulur." olur; aynı bilgi Ben'deki ayarın altında; bildirim ve `s:bilgi` yok. Yön yazısı saklı ayara bakarak kalkar (sarı düğmede `on` false'tur). Tur sonunda "Bütün kelimeler soruldu" yerine "Eş anlamlısı olanların hepsi soruldu".
 - Tur 77 (doğruluk denetçisi, kartta eş/zıt karşılıkları): 2.620 zıt ve 1.838 şüpheli eş satırı okundu, 38 sorunlu; ana ajan 36 satırı uygun buldu, kullanıcı onayı bekliyor (başlığa özel karşılık; liste ve çiftler değişmez). Ek anlam dosyasında kesin yanlış yok. Denetim 74-77 gönderildi.
 - Tur 78: kalan eş anlamlı satırlarından 15 sorunlu (release ≈ free "ücretsiz"); ana ajan hepsini uygun buldu. 77 ile birlikte 51 satır, tek liste hâlinde kullanıcı onayı bekliyor.
+- Tur 79 (doğruluk denetçisi, örnek cümledeki anlam): boyanmayan 487 cümlenin tamamı ve şüpheli boyalılar okundu; 2 kesin (debit, keep an eye out for), 3 tartışmalı. Cümleler kullanıcının yüklediği listede durduğu için tek başına yükletmeye değmez; kullanıcı listeyi bir daha yüklerse birlikte sorulur. Yeniden taramayın.
