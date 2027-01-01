@@ -1,0 +1,73 @@
+--- a/index.html
++++ b/index.html
+@@ -232,6 +232,6 @@
+   <script src="app.js?v=21.4"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=11.3"></script>
++  <script src="yds/yds.js?v=11.4"></script>
+ </body>
+ </html>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.20';
++const CACHE_VERSION = 'v4.4.22';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -1746,6 +1746,16 @@
+   destroy() { this.asking = false; window.removeEventListener('keydown', this.keyHandler); }
+ }
+ 
++// Quiz ve Deneme'nin seçimi: sorulmamışlar (fresh) önce. Tura yetmiyorlarsa eksik ötekilerden (rest; en son turdakiler en sona)
++// tamamlanır ve yeni döngü başlar. asked[id] sorulma sırasını tutar: sondaki n tanesi en son turdur.
++function freshFirst(asked, id, list, n) {
++  const seen = asked[id] || new Set(), key = (w) => WordProgress.key(w), fresh = list.filter(w => !seen.has(key(w)));
++  if (fresh.length >= n) return { fresh, rest: [] };
++  const last = new Set([...seen].slice(-n));
++  delete asked[id];
++  return { fresh, rest: shuffleArray(list.filter(w => seen.has(key(w)))).sort((a, b) => last.has(key(a)) - last.has(key(b))) };
++}
++
+ // Deneme: günün kelimelerinden 16 cümle sorusu + denemeye özel metinden 4 soru, süreli. Süre, seçim, çıkışta sorma ve cevapların
+ // tek seferde yazılması MiniExamGame'dendir. Doğru ve yanlış yalnızca sonda görünür; en iyi sonuç hesapta durur (s:den:<gün>).
+ class YdsExamGame extends MiniExamGame {
+@@ -1774,10 +1784,9 @@
+       this.on('me-home-btn', () => closeGame());
+       return;
+     }
+-    let fresh = pool.filter(w => !(all[this.id] || new Set()).has(key(w)));
+-    if (fresh.length < W) { all[this.id] = new Set(); fresh = pool; }
++    const { fresh, rest } = freshFirst(all, this.id, pool, W);
+     // Quiz'de az önce cümlesi sorulan kelime sona kalır: aynı soru aynı şıklarla ikinci kez gelmesin
+-    const quiz = YdsQuizGame.asked[this.id] || new Set(), line = shuffleArray(fresh).sort((a, b) => quiz.has(key(a)) - quiz.has(key(b))), used = new Set();
++    const quiz = YdsQuizGame.asked[this.id] || new Set(), line = [...shuffleArray(fresh), ...rest].sort((a, b) => quiz.has(key(a)) - quiz.has(key(b))), used = new Set();
+     // Boşluğa aynı sözcük gelen iki kayıttan ("contribute" / "contribute to") biri sorulur
+     const one = line.filter(w => { const a = normEn(SentenceBank.get(w).answer); return !used.has(a) && used.add(a); }), words = shuffleArray([...one, ...line.filter(w => !one.includes(w))].slice(0, W));
+     all[this.id] = new Set([...(all[this.id] || []), ...words.map(key)]);
+@@ -1956,9 +1965,8 @@
+   }
+   start() {
+     const Q = YdsQuizGame, key = (w) => WordProgress.key(w), all = uniqueWords([...this.pool, ...YdsTab.dayWords(this.no)]), own = uniqueWords(this.pool), size = Math.min(Q.WORDS, own.length);
+-    let fresh = own.filter(w => !(Q.asked[this.id] || new Set()).has(key(w)));
+-    if (fresh.length < size) { Q.asked[this.id] = new Set(); fresh = own; }
+-    const pool = shuffleArray(fresh), take = (n, ok) => { const out = []; for (let i = 0; i < pool.length && out.length < n;) if (ok(pool[i])) out.push(...pool.splice(i, 1)); else i++; return out; };
++    const { fresh, rest } = freshFirst(Q.asked, this.id, own, size);
++    const pool = [...shuffleArray(fresh), ...rest], take = (n, ok) => { const out = []; for (let i = 0; i < pool.length && out.length < n;) if (ok(pool[i])) out.push(...pool.splice(i, 1)); else i++; return out; };
+     const sent = (w) => { const s = SentenceBank.get(w); return !!s && (s.distractors || []).length > 2; };
+     const heard = (w) => /^[a-z]+(?:[ -][a-z]+)*$/i.test(w.en) && !Q.SAME.has(w.en.toLowerCase());
+     const pick = { ses: this.canHear() ? take(Q.KINDS.ses[2], heard) : [], cumle: take(Q.KINDS.cumle[2], sent), ing: take(Q.KINDS.ing[2], () => true) };
+--- a/tests/oyunlar/yds-sekmesi.js
++++ b/tests/oyunlar/yds-sekmesi.js
+@@ -177,6 +177,8 @@
+   z=await G(async()=>{closeGame();const K=GAMES['yds-kart'];YdsTab.open('yds-kart',YdsTab.dayWords(1).slice(0,3),{words:YdsTab.dayWords(1).slice(0,3)},true);await new Promise(r=>setTimeout(r,200));const g=currentGameInstance;g.queue.forEach(e=>g.looked.add(String(e.word.id)));g.renderComplete();document.getElementById('fc-settings').click();return [g instanceof K,!!document.querySelector('.fc-setup')].join();}); ok(z==='true,true','Atölye kartlarının sonundaki Ayarlar ayar ekranını açar',z);
+   z=await G(async()=>{const l=YdsTab.dayWords(1).slice(0,30), get=SentenceBank.get, E=GAMES['yds-deneme'], o=E.asked[1]; E.asked[1]=new Set(); SentenceBank.get=function(w){const s=get.call(this,w); return s&&[l[0],l[1],l[2]].includes(w)?{...s,answer:'ayni'}:s;}; let en=0; for(let i=0;i<6;i++){E.asked[1]=new Set(); YdsTab.open('yds-deneme',l,{no:1,id:1,text:null,title:'d',pool:l},true); await new Promise(r=>setTimeout(r,30)); en=Math.max(en,currentGameInstance.questions.filter(q=>q.answer==='ayni').length); currentGameInstance.phase='done'; closeGame();} SentenceBank.get=get; E.asked[1]=o; return en;}); ok(z===1,'bir denemede cevabı aynı sözcük olan iki soru gelmez',z);
+   z=await G(async()=>{const Q=GAMES['yds-quiz'],E=GAMES['yds-deneme'],k=w=>WordProgress.key(w),l=YdsTab.dayWords(1),q=Q.asked[1],e=E.asked[1];Q.asked[1]=new Set(l.slice(0,8).map(k));E.asked[1]=new Set();YdsTab.open('yds-deneme',l,{no:1,id:1,text:null,title:'d',pool:l.slice(0,30)},true);await new Promise(r=>setTimeout(r,300));const w=currentGameInstance.questions.filter(x=>x.word).map(x=>k(x.word)),n=w.filter(x=>Q.asked[1].has(x)).length;currentGameInstance.questions.forEach(x=>{x.choice=null;});closeGame();if(q)Q.asked[1]=q;else delete Q.asked[1];if(e)E.asked[1]=e;else delete E.asked[1];return {t:w.length,n};}); ok(z.t===20&&z.n===0,"Quiz'de sorulan kelime Deneme'de sona kalır",z);
++  // Döngü sonunda sorulmamış kalanlar öne alınır, eksik bir öncekinde sorulmayanlardan tamamlanır
++  z=await G(async()=>{const l=YdsTab.dayWords(1), out={}; for(const [ad,N,n] of [['quiz',25,10],['deneme',50,20]]){const C=GAMES['yds-'+ad],o=C.asked[1],Q=GAMES['yds-quiz'],qo=Q.asked[1],h=[]; delete C.asked[1]; if(ad==='deneme') delete Q.asked[1]; for(let i=0;i<3;i++){YdsTab.open('yds-'+ad,l,{no:1,id:1,text:null,title:'d',pool:l.slice(0,N)},true); await new Promise(r=>setTimeout(r,60)); const g=currentGameInstance,q=(g.items||g.questions).filter(x=>x.word); h.push(q.map(x=>WordProgress.key(x.word))); if(g.questions){g.questions.forEach(x=>{x.choice=null;});g.phase='done';} closeGame();} if(o)C.asked[1]=o; else delete C.asked[1]; if(qo)Q.asked[1]=qo; else delete Q.asked[1]; out[ad]=[new Set(h.flat()).size, new Set(h[2]).size, h[2].filter(k=>h[1].includes(k)).length];} return out;}); ok(z.quiz.join()==='25,10,0'&&z.deneme.join()==='50,20,0','üçüncü quiz ve denemede sorulmamış kalanlar gelir',z);
+   await kapat(); d=await durum(); ok(/Quiz 8 \/ 10/.test(d.kutu),'kutuda en iyi sonuç',d.kutu);
+   // Sonuçtan sıradaki sınava tek bağlantı; kilitli kutudan önceki günün açık sınavına
+   { const S0=await G(()=>['s:den:1','s:par:1','s:quiz:1'].map(k=>[k,YdsTab.Store.get(k)])), koy=(o)=>G(o=>{for(const k in o)YdsTab.Store.set(k,o[k]); HomeScreen.render();},o), bag=()=>G(()=>[...document.querySelectorAll('#yds-sonra')].map(e=>e.textContent).join('|')), son=(ad)=>G(async ad=>{YdsTab.exam(ad,1); await new Promise(r=>setTimeout(r,150)); const g=currentGameInstance; if(ad==='Quiz'){g.items.forEach(q=>{q.right=false;}); g.end();} else g._result();},ad);
