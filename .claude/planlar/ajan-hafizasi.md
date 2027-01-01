@@ -185,7 +185,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 131 | ogrenci | v4.4.18 taslağında plan sayfaları, Paragraf yazısı ve Ana Menü satırı anlaşılıyor mu | çoğu evet, takılmadı | hatırlama ertelenince biten gün anılmıyor; üç cümle iki kez okundu | dördü taslağa alındı (tur 129'daki "gerek yok" kararı değişti: iki ajan ayrı ayrı buldu) |
 | 132 | karsi-cikan | v4.4.18 + dört yazı düzeltmesinin son hâli doğru mu, neyi bozar | dördü de gerekli, üçü değişerek | "Çalışamadığınız günlere göre" yanlıştı → "Sınava kalan güne göre yenilenir." | son hâl `dongu/tur132/18.diff`; eksiği: `yds.css?v=` 4.9 olmalı (ana ajan buldu) |
 | 133 | denetci | dört sürüm tek tek yayımlanabilir mi (her birinin `?v=`, AGENTS.md, testleri) | evet, sırayla | 18 tam takım 51/51; numaralar tamam | **taslaklar `.claude/planlar/taslaklar/v4.4.15-18.diff` (sırayla `patch -p1`), onay bekliyor**; 51 çift üretici girdisine eklenecek (`duzeltme-146.json`, repoya konmaz) |
-| 134 | denetci | her sürüm bir öncekiyle yan yana (`karsilastir.js`) | sürüyor | | |
+| 134 | denetci | her sürüm bir öncekiyle yan yana (`karsilastir.js`) + aracın açmadığı ekranlar | dördü de sırayla yayımlanabilir | 12 koşuda açıklanamayan fark, yeni kayma ya da taşma yok | iki küçük not ALINMADI: Paragraf'ta "Anlamı cevaptan sonra." 320 px'te üç satır (kelimeyi örtmüyor); elle seçenin sayı sayfası 360x640'ta 26 px kayıyor (Kaydet hep görünür). Yazıları kısaltmak yerinde olan bilgiyi düşürürdü |
+| 135 | ogrenci | v4.4.18 taslağında sınav haftası: her gün ne yapılacağı anlaşılıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
