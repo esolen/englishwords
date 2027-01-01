@@ -953,13 +953,14 @@ const YdsTab = {
     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
     const word = (n) => `${num(n)} kelime`;
     const off = this.restDay() && !p.n.o && !p.n.t ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '';   // o gün hiç çalışılmadıysa
-    // Gün sonu sayfasından "Ana Menü"ye dönünce yer sıradaki güne geçmiştir: başlanana kadar bugünün bittiği yazar
-    const last = Store.get('s:bugunbitti'), prev = s.kind === 'sec' && !s.day.begun && last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0, ended = prev && prev !== no && this.doneToday(prev, p) ? prev : 0;
+    // Bugün biten gün, gün sonu sayfasından dönülünce de sıradakine başlanana kadar yazar. Hatırlama beklerken "gün bitti" denmez, kelimeleri bitti denir
+    const last = Store.get('s:bugunbitti'), had = last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0;
+    const bitti = had && (had === no ? !s.left : !s.day.begun) && this.doneToday(had, p) ? `${had}. gün${p.reviews.length ? 'ün kelimeleri' : ''} bitti` : '';
     let body;
-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
+    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : bitti || this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
-    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>${no}. gün bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
-    else body = (ended ? `<h2>${ended}. gün bitti</h2><p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
+    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (bitti ? `<h2>${bitti}</h2>${n && !p.reviews.length ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
+    else body = (bitti && s.kind === 'sec' ? `<h2>${bitti}</h2>${p.reviews.length ? '' : '<p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>'}` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
       + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
     const rows = [
       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
@@ -967,8 +968,8 @@ const YdsTab = {
       !gun ? this.row('setup', 'days', 'Sınav planı kurun', 'İsterseniz gün gün ilerleyin') : ''].filter(Boolean).slice(0, 2).join('');
     this.paint(box, `<div class="yol ${gun ? 'gun' : 'durak'}"><div class="yol-ust">${art}<div class="yol-yazi">${top}</div></div><div class="yol-panel">${body}${rows ? `<div class="yol-satir">${rows}</div>` : ''}</div></div>`, s.kind + no);
   },
-  // Gün düzeninde, bölüm bugün bittiyse ve hatırlama da kalmadıysa: ertesi gün ya da tekrar beklerken yazmaz
-  doneToday(no, p) { const b = Store.get('s:bugunbitti'); return this.mode === 'gun' && !p.reviews.length && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
+  // Gün düzeninde, bölüm bugün bitti mi: ertesi gün yazmaz; son haftada hatırlama beklerken de yazmaz
+  doneToday(no, p) { const b = Store.get('s:bugunbitti'); return !(p.final && p.reviews.length) && this.mode === 'gun' && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
   // Bugün hatırlamaya başlanmışsa "daha": biten tur sayılmamış gibi görünmesin. Bekleyenin toplamı yazılmaz
   askText(p) { const n = `${num(Math.min(p.reviews.length, TURN))} kelime`; return p.n.t ? `${n} daha hatırlayın` : `${n}yi hatırlayın`; },
   // Kartlarına bakılan kelime oyunla tamamlanır: sayaç 0'da durunca nedeni yazsın

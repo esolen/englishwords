@@ -16,6 +16,7 @@
 .yol-sira { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
 .yol-sira b { font-size: 1.125rem; font-weight: 700; }
 .yol-sira span { color: var(--hs-soluk); }
+.yol-panel h2 + .yol-sira { margin-top: 12px; }   /* hatırlama beklerken biten günün başlığı, altında açıklama satırı yoktur */
 .yol-panel .yds-bar { margin-bottom: 16px; }
 .yol-panel .yds-bar + h2:has(+ .hs-go) { margin-bottom: 14px; }
 .yol-satir { margin-top: 6px; }
