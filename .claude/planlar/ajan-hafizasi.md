@@ -180,7 +180,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 126 | denetci | v4.4.16 taslağı (7, 8, 9, 10: yazılar ve 51 karşılık) doğru çıkıyor ve sığıyor mu | evet, dördü de doğru ve sığıyor | 7'nin yazısı kısaldı: "Anlamı cevaptan sonra." | taslak `dongu/tur126/son.diff` + 11 test, onay bekliyor |
 | 127 | denetci | v4.4.17 taslağı (13 liman, 5 son hafta hatırlama, 11 Ağaç) doğru kelimeleri soruyor mu | evet | liman: dünkü yanlış 0 → 30; son hafta: ayrı kelime 40 → 93; Ağaç seçilenlerin hepsini soruyor | taslak `dongu/tur127/son.diff`, onay bekliyor; `lastWeek`e liman sırası ve Ağaç sayacı EKLENMEDİ (dünkü yanlış zaten zamanı gelen Hatırlama'da sorulur) |
 | 128 | karsi-cikan | v4.4.16 + v4.4.17 taslakları neyi bozar, daha kısası var mı | şu değişiklikle | Ben yazısı Kartlar'ı yanlış anlatıyordu; testler eklendi | `dongu/tur128/16.diff`, `17.diff` (sıra: 125, 16, 17), onay bekliyor; Ağaç'ta kalan 200'den çoksa sayı yazılmasın (ana ajan) |
-| 129 | denetci | v4.4.18 (4c) + dört taslak üst üste tam test takımı | sürüyor | | |
+| 129 | denetci | v4.4.18 (4c) + dört taslak üst üste tam test takımı | geçiyor | yeni kayma ya da taşma yok; 17 tek başına çıkarsa `app.js?v=` artmalı | tek parça `dongu/tur129/hepsi.diff`, onay bekliyor; "Şimdilik geç"ten sonra "gün bitti" EKLENMEDİ ("36. gün 50 / 50, 37. güne geç" yeter) |
+| 130 | denetci | dört taslak canlıdaki v4.4.5 ve v4.4.14 üstüne gelince kayıtlar korunuyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
