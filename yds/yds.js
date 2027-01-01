@@ -1584,14 +1584,22 @@ class YdsTextGame extends MqScreen {
   }
 
   // ---- Metin: her kelime (ya da öbek) dokunulabilir
+  // o: yalnızca burada bakılan tablo (gün sırasını etkilemez). "left [side]": yalnızca "side"dan önceki "left"
+  static marks() {
+    const T = YdsTab.texts;
+    if (this.kept?.of === T) return this.kept;   // her cümlede baştan kurulunca zayıf telefonda metin geç açılıyordu
+    const { f, o = {} } = T, own = Object.keys(o), near = new Map();
+    const phrases = [...Object.keys(f), ...own].sort((a, b) => b.length - a.length).map(k => k.replace(/ \[(.+)\]$/, '(?= $1\\b)')).join('|');
+    own.forEach(x => { const m = x.match(/^(.+) \[(.+)\]$/); if (m) near.set(m[1], [...(near.get(m[1]) || []), [x, m[2]]]); });
+    return (this.kept = { of: T, near, re: new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|\\p{L}+`, 'giu') });
+  }
   wordsHtml(s) {
-    // o: yalnızca burada bakılan tablo (gün sırasını etkilemez). "left [side]": yalnızca "side"dan önceki "left"
-    const { f, o = {} } = YdsTab.texts, own = Object.keys(o), phrases = [...Object.keys(f), ...own].sort((a, b) => b.length - a.length).map(k => k.replace(/ \[(.+)\]$/, '(?= $1\\b)')).join('|');
-    return escapeHtml(s).replace(new RegExp(`&[^;]+;|\\b(?:${phrases})\\b|\\p{L}+`, 'giu'), (m, at, all) => {
+    const { re, near } = YdsTextGame.marks();
+    return escapeHtml(s).replace(re, (m, at, all) => {
       const k = m.toLowerCase();
       if (m[0] === '&' || (k === 's' && /['’;]/.test(all[at - 1] || '')) || (/\d/.test(all[at - 1] || '') && k.length < 3)) return m;   // 19th, 1840s
-      const next = all.slice(at + k.length + 1).toLowerCase(), near = own.find(x => { const c = x.slice(k.length + 2, -1); return x.startsWith(`${k} [`) && next.startsWith(c) && !/^[\p{L}\d]/u.test(next.slice(c.length)); });
-      return `<span class="yp-w" data-k="${near || k}">${m}</span>`;
+      const next = near.has(k) && all.slice(at + k.length + 1).toLowerCase(), hit = next && near.get(k).find(([, c]) => next.startsWith(c) && !/^[\p{L}\d]/u.test(next.slice(c.length)));
+      return `<span class="yp-w" data-k="${hit ? hit[0] : k}">${m}</span>`;
     });
   }
   meaning(k) {
