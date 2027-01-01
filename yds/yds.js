@@ -175,6 +175,7 @@ const YdsTab = {
     const uid = AuthStore.user && AuthStore.user.token ? AuthStore.user.id : null;
     if (uid !== Store.uid) { Store.open(uid); this.ready = false; this.list = null; this.next = null; this.words = []; this.all = []; this.builtFrom = null; this.asked = false; this.justDone = this.again = ''; this.view = 0; }
     if (!uid) return;
+    if (!currentGameInstance) SynonymMode.load();   // oyun açıkken gelen ayar oyun kapanınca geçer
     if (this.next && !currentGameInstance) { this.list = this.next; this.next = null; this.builtFrom = null; }
     if (!Store.pullAt) this.refresh();
     else if (!this.ready && !this.loading && !this.asking) this.load();
@@ -513,7 +514,7 @@ const YdsTab = {
   },
   days(from) {
     const out = { e: 0, o: 0, t: 0, d: 0 };
-    for (const k in Store.items) if (k.startsWith('d:') && k.slice(2, 12) >= from) { const v = Store.items[k].v || {}; for (const f in out) out[f] += Number(v[f]) || 0; }
+    for (const k in Store.items) if (k.startsWith('d:') && k.slice(2, 12) >= from && k.slice(2, 12) <= this.today()) { const v = Store.items[k].v || {}; for (const f in out) out[f] += Number(v[f]) || 0; }
     return out;
   },
 
@@ -637,7 +638,8 @@ const YdsTab = {
     if (!Store.uid) return;
     const at = WordStore.scope, key = WordProgress.key(word);
     // Başka bölümden başlatılan parça, ilk kelimesine bakılınca (ya da cevaplanınca) çalışılan bölüm olur; açıp çıkmak yeri değiştirmez
-    if (at && at.move && at.move !== this.cur) { this.go2(at.move); Store.set('s:atla', this.today()); }
+    // from: oyun açıldığındaki bölüm. Oyun açıkken öteki cihaz ilerlediyse eski oyunun cevabı onu geri almaz
+    if (at && at.move && at.move !== at.from && at.move !== this.cur) { this.go2(at.move); Store.set('s:atla', this.today()); }
     if (fresh && skill === 'card' && ok && at && at.looks) { this.decide(word, 'l', 1); return; }   // yalnızca bakıldı: öteki cihazda öğrenilmişse onu geri almaz
     const w = 'w:' + key, s = Store.get(w), cap = WordProgress.SKILL_CAP[skill];
     if (fresh && at && at.day && !['card', 'again', 'practice'].includes(skill)) {   // karta bakmadan oyunda tanışılan kelime
@@ -659,7 +661,7 @@ const YdsTab = {
 
   // free: elle seçilen bölümler. Sırası gelmemiş ya da "Biliyorum" denmiş kelimede doğru cevap yalnızca alıştırmadır; plan ve 7 gün yoklaması yerinde kalır
   scope(words, free = false) {
-    return { words, all: this.all, skillOf: (w, skill) => {
+    return { words, all: this.all, from: this.cur, skillOf: (w, skill) => {
       const known = this.state(w) === 'k';
       if (known && (free || skill === 'card' || skill === 'again')) return 'practice';
       if (free && this.isFree(w)) return 'practice';
@@ -1297,7 +1299,8 @@ class YdsSetupPage extends YolPage {
   }
   // Ben → Seviyem: kişi kendisi seçer, isteyen sorularla ölçer
   duzey() {
-    this.pickLevel = this.pickLevel || YdsTab.level;
+    this.shown = this.shown || YdsTab.level;   // dokunulmadan kaydedilirse öteki cihazda seçilen düzey geri alınmaz
+    this.pickLevel = this.pickLevel || this.shown;
     this.show({ art: Art.shore(), title: 'Hangi düzeydesiniz?', body: `${this.choices(Welcome.LEVELS.map(([t, s], i) => [String(i + 1), t, s]), String(this.pickLevel))}
       ${YdsTab.easy.length ? `<p class="soluk">Çok kolay kelimeler size sorulmaz; Kolay kelimeler sayfasında durur.${YdsTab.dayStats(YdsTab.cur).begun ? ` Değişiklik sıradaki ${YdsTab.mode === 'gun' ? 'günden' : 'duraktan'} başlar.` : ''}</p>`
         : `<div class="hs-row"><label for="ys-kolaysiz">Çok kolay kelimeler sorulmasın<small>Kapalıyken çalışma sıranız olduğu gibi kalır</small></label><input type="checkbox" role="switch" class="hs-switch" id="ys-kolaysiz"></div>`}
@@ -1366,7 +1369,7 @@ class YdsSetupPage extends YolPage {
     else if (a === 'duzey') {
       if (!this.pickLevel) { closeGame(); return; }
       const on = !!YdsTab.easy.length || !!$('ys-kolaysiz')?.checked;
-      if (this.pickLevel === YdsTab.level && on === !!YdsTab.easy.length) { this.done(); return; }
+      if (this.pickLevel === this.shown && on === !!YdsTab.easy.length) { this.done(); return; }
       Welcome.setLevel(Store.uid, this.pickLevel);
       const d = YdsTab.dayStats(YdsTab.cur), begun = d.wait || d.known || d.learned;
       if (on) YdsTab.setEasy(this.pickLevel);
@@ -1397,7 +1400,7 @@ class YdsSetupPage extends YolPage {
 class YdsDonePage extends YolPage {
   open({ no }) {
     const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
-    this.next = next;
+    this.next = next; this.was = T.cur;
     const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
     if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line, no);
     // İlk durağı 30 olan yeni başlayana sorulmaz: sıradaki zaten 50, "40 olsun mu, 50 kalsın" küçültme gibi görünüp büyütürdü.
@@ -1420,12 +1423,14 @@ class YdsDonePage extends YolPage {
       <p class="soluk">${on ? `Sırada ${next.k}. bölüm var${next.name ? `: ${next.name}` : ''}. ` : ''}Öğrendikleriniz arada yeniden sorulacak.${port ? ` İsterseniz Ana Menü'den limana uğrayın: en çok zorlandığınız ${Math.min(30, T.learnedIn(port).length)} kelime ve 20 soruluk deneme.` : ''}</p>${port ? '' : this.examRow(no)}`,
       foot: (this.next ? this.main('next', on ? `${next.k}. bölüme geç` : `${this.next}. ${T.W.e} geç`) : this.main('home', 'Ana Menü')) + (port && this.next ? this.link('home', 'Ana Menü') : '') + (this.next && T.easy.length && T.level > 2 ? this.link('lower', 'Zor geldi, düzeyimi düşüreyim') : '') });
   }
+  // Sayfa açık kalmışken öteki cihaz ilerlediyse bulunulan bölüm geri alınmaz
+  move() { if (this.next && YdsTab.cur === this.was) YdsTab.go2(this.next); }
   act(a) {
-    if (a === 'resize') { YdsTab.resize(this.to); if (this.next) YdsTab.go2(this.next); Store.push(); closeGame(); }
+    if (a === 'resize') { YdsTab.resize(this.to); this.move(); Store.push(); closeGame(); }
     else if (a === 'exam') YdsTab.toExam(this.exam, this.no, this.to ? YdsTab.id(this.no) : '');
-    else if (a === 'next') { YdsTab.go2(this.next); closeGame(); }
-    else if (a === 'lower') { const lv = YdsTab.level - 1; Welcome.setLevel(Store.uid, lv); YdsTab.go2(this.next); YdsTab.setEasy(lv); closeGame(); showToast('Düzeyinizi bir basamak düşürdük. Daha kolay kelimeler de gelecek.', 'success'); }
-    else { if (this.next) YdsTab.go2(this.next); HomeScreen.go('bugun'); closeGame(); }
+    else if (a === 'next') { this.move(); closeGame(); }
+    else if (a === 'lower') { const lv = YdsTab.level - 1; Welcome.setLevel(Store.uid, lv); this.move(); YdsTab.setEasy(lv); closeGame(); showToast('Düzeyinizi bir basamak düşürdük. Daha kolay kelimeler de gelecek.', 'success'); }
+    else { this.move(); HomeScreen.go('bugun'); closeGame(); }
   }
 }
 
@@ -2185,10 +2190,11 @@ setInterval(() => {
   drawnDay = day;
   if (Store.uid) { lookAgain(); HomeScreen.render(); }
 }, 30000);
-// Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir
+// Öteki cihazda çalışılmış olabilir: sayfaya dönünce (yan yana duran pencerede de) hesaptaki kayıtlar yeniden alınır, en çok dakikada bir.
+// Oyun açıkken de alınır: yoksa oyundan çıkınca ekran eski kalıyor, öteki cihazda biten iş yeniden soruluyordu. Açık oyunun soruları değişmez
 function lookAgain() {
   if (Store.uid && currentGameInstance && currentGameInstance.sync) currentGameInstance.sync();   // Fotoğraftan kelimeler: oyun değil, sayfadır
-  if (!Store.uid || currentGameInstance || YdsTab.asking || Date.now() - Store.pullAt < 60000) return false;
+  if (!Store.uid || YdsTab.asking || Date.now() - Store.pullAt < 60000) return false;
   YdsTab.refresh();
   return true;
 }

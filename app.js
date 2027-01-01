@@ -3546,7 +3546,7 @@ const SynonymMode = {
   take(v, at) {
     let own = null;
     try { own = localStorage.getItem(this.key); if (own === null || at > 1) localStorage.setItem(this.key, v ? '1' : '0'); } catch (e) { /* yoksay */ }
-    if (!WordStore.scope) this.load();   // oyun açıkken mod oyunundur
+    if (!WordStore.scope && !currentGameInstance) this.load();   // oyun açıkken mod oyunundur
     return own;
   }
 };
