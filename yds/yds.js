@@ -2008,6 +2008,11 @@ class YdsQuizGame extends MqScreen {
     opts.classList.remove('mq-enter');
     const over = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;
     let k = 1, f = parseFloat(getComputedStyle(opts).fontSize);
+    // Sözcük harften bölünmez: satırına sığmayanın yalnızca kendi yazısı küçülür
+    box.querySelectorAll('.qz-soz, .qz-bas b, .qz-cum, .qz-tr, .qz-sec, .mn').forEach(el => {
+      el.style.removeProperty('--n');
+      for (let n = 1; el.scrollWidth > el.clientWidth + 1 && n > 0.4;) { n -= 0.03; el.style.setProperty('--n', n); }
+    });
     const small = (min) => { while (over() && k > min) { k -= 0.04; card.style.setProperty('--k', k); } };
     small(0.82);
     if (over() && card.querySelector('.qz-sec')) opts.querySelector('.wrong')?.remove();

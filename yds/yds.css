@@ -297,20 +297,20 @@
 .qz-serit .y { border-style: dashed; color: #fff; }
 .qz-kart { --k: 1; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin: 0 20px 14px; padding: 16px 18px; border-radius: 18px; background: #fff; color: #17324c; text-align: center; }
 .qz-kart h2 { flex: none; font-size: 1rem; font-weight: 700; line-height: 1.3; color: #46627c; }
-.qz-orta { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; touch-action: pan-y; overflow-wrap: break-word; }
+.qz-orta { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; touch-action: pan-y; overflow-wrap: normal; }
 .qz-orta > * { flex: none; max-width: 100%; }
-.qz-soz { font-size: calc(1.625rem * var(--k)); font-weight: 700; line-height: 1.3; }
-.qz .qz-soz[lang] { font-size: calc(2.75rem * var(--k)); line-height: 1.15; }
-.qz .qz-cum[lang] { font: 500 calc(1.625rem * var(--k))/1.4 Literata, Georgia, serif; }
+.qz-soz { font-size: calc(1.625rem * var(--k) * var(--n, 1)); font-weight: 700; line-height: 1.3; }
+.qz .qz-soz[lang] { font-size: calc(2.75rem * var(--k) * var(--n, 1)); line-height: 1.15; }
+.qz .qz-cum[lang] { font: 500 calc(1.625rem * var(--k) * var(--n, 1))/1.4 Literata, Georgia, serif; }
 .qz-cum .yp-gap { width: 84px; }
 .qz-cum b { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.qz .qz-tr { margin-top: 8px; font-size: calc(1.1875rem * var(--k)); line-height: 1.4; color: #46627c; }
+.qz .qz-tr { margin-top: 8px; font-size: calc(1.1875rem * var(--k) * var(--n, 1)); line-height: 1.4; color: #46627c; }
 .qz-bas { display: flex; align-items: center; gap: 6px; }
-.qz-bas b { min-width: 0; font-size: calc(1.875rem * var(--k)); font-weight: 700; line-height: 1.2; }
+.qz-bas b { min-width: 0; font-size: calc(1.875rem * var(--k) * var(--n, 1)); font-weight: 700; line-height: 1.2; }
 .qz-bas button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: #1f4468; }
-.qz-orta.ac .mn { text-align: left; font-size: calc(1.1875rem * var(--k)); font-weight: 600; line-height: 1.4; }
+.qz-orta.ac .mn { text-align: left; font-size: calc(1.1875rem * var(--k) * var(--n, 1)); font-weight: 600; line-height: 1.4; }
 .qz .qz-tr + .qz-bas { margin-top: 10px; }
-.qz .qz-sec { margin-top: 10px; font-size: calc(1.0625rem * var(--k)); line-height: 1.4; color: #46627c; }
+.qz .qz-sec { margin-top: 10px; font-size: calc(1.0625rem * var(--k) * var(--n, 1)); line-height: 1.4; color: #46627c; }
 .qz-dinle { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #1f4468; color: #fff; }
 .qz-dinle svg { width: 52px; height: 52px; }
 .qz .qz-ip { margin-top: 10px; font-size: 1rem; color: #46627c; }

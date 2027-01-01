@@ -141,7 +141,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 87 | karsi-cikan | Metin kutusuna "devamı var" oku eklemek neyi bozar | ok değil, daha basiti | onay bekliyor | 0 |
 | 88 | denetci | Ara vermeden uzun çalışınca (20 oyun üst üste) uygulama ağırlaşıyor mu | ağırlaşmıyor | 0 | 0 |
 | 89 | denetci | Altta gizli kalıp belli olmayan yazı ya da düğme başka hangi ekranda var (360x600, 360x640) | 3 hafif yer | 0 | 3 |
-| 90 | ogrenci | Telefonun yazısı büyük (%150) olan biri bir günün işini bitirebiliyor mu | sürüyor | | |
+| 90 | ogrenci | Telefonun yazısı büyük (%150) olan biri bir günün işini bitirebiliyor mu | takılmıyor | 1 (düzeltildi, v4.4.11) | 2 |
+| 91 | karsi-cikan | v4.4.11'deki Quiz sözcük sığdırması neyi bozar | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -240,3 +241,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 87 (itiraz): ok ortak `.yp-text`'te Paragraf'ın metnini örtüyordu, vazgeçildi. ONAY BEKLİYOR (yeni taslak gönderildi): yalnızca `.de .yp-text p + p { margin-top: 4px; text-indent: 1.5em }`; ana ajan dokuz ekran boyunda ölçtü, işaretin boşluğa denk geldiği soru 62/27/2 → 0.
 - Tur 88 (denetçi): 50 açılışta bellek 23,8 → 28,5 MB ve durdu, dinleyici ve zamanlayıcı birikmiyor, süreler aynı. Sızıntı yok, yeniden ölçmeyin.
 - Tur 89 (denetçi, gizli kalan içerik): hafif üç yer (Sözlük'te zıt anlamlı, Paragraf sonunda "Metnin Türkçesi", Seviyem'in altı). Karar: kaydırılan sayfalar, işaret eklenmeyecek; yeniden önermeyin. Denetim 86-89 gönderildi.
+- Tur 90 (öğrenci, %150 yazı): takılma yok. Quiz uzun sözcüğü harften bölüyordu; ana ajan ölçtü: 360x640'ta normal yazıda da en uzun 500 kelimenin 177'si (canlıda da var). Düzeltildi (v4.4.11): beş ekran/yazı boyunda kartta 0. Paragraf'ta dokunulan 4.843 kelimede 0, Deneme'de yalnızca %130+ yazıda 400'de 1-2 (dokunulmadı).
