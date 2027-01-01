@@ -175,7 +175,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 121 | denetci | bu üç satır öteki oyunlar, eş anlamlı ayarı ve durak düzeninde açık oyunu bozuyor mu | oyunlar bozulmuyor | Seviyem ve gün sonu sayfası, eş anlamlı ayarı | üçü de düzeltildi, v4.4.14 kodlandı |
 | 122 | karsi-cikan | v4.4.14'ün son hâli neyi bozar | kalsın | oyunda biten günün sonu sayfası günü geri alabiliyordu | düzeltildi (`was = no`) |
 | 123 | denetci | canlıdan (v4.4.5) v4.4.14'e geçiş, bir cihaz eski sürümdeyken iki cihaz | yayımlanabilir | eski sürümde kalan cihazın gün sonu sayfası günü geri alabiliyor (eski davranış) | güncellenince biter |
-| 124 | denetci | 14 ve 15 birlikte (v4.4.15 taslağı) plan sayfasını ve günlük sayıyı doğru yapıyor mu | sürüyor | | |
+| 124 | denetci | 14 ve 15 birlikte (v4.4.15 taslağı) plan sayfasını ve günlük sayıyı doğru yapıyor mu | evet, birlikte doğru | durakta aynı sınava dokununca elle seçilen 30 otomatik 90 oluyor (`ek.diff` kapatıyor) | taslak hazır, onay bekliyor |
+| 125 | karsi-cikan | v4.4.15 taslağı (son.diff + ek.diff) neyi bozar, daha kısası var mı | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -305,3 +306,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 120 (itiraz): `pullAt = 0` adayı BIRAKILDI (yavaş sunucuda yetmiyor). Seçilen: `dongu/tur120/son.diff` (`lookAgain`'den `currentGameInstance` koşulu kalkar, `scope()`'a `from: this.cur`, `recorded`'da `at.move !== at.from`). Korumasız kaldırmak `s:gun`'ı geri döndürüyor. Bırakılan: yanıt gelmeden basmak, dönüşte ağ yokken, açık oyunun eski soruları.
 - v4.4.14 KODLANDI (yalnızca kesin hatalar): oyun açıkken kayıt alma, `from`, Seviyem ve gün sonu sayfası korumaları, eş anlamlı ayarı, ileri tarihli gün kaydı. Onay bekleyen 14 ve 15 → v4.4.15, yazılar (7-10) → v4.4.16, kelime seçimi (13, 5, 11) → v4.4.17, 4c → v4.4.18. Plan sayfasında dokunmadan Kaydet'in öteki cihazın elle seçtiği sayıyı otomatiğe çevirmesi 14 kodlanırken ele alınacak.
 - v4.4.14 YAYINA HAZIR (39e7b79): 51/51 test, tur 122 "kalsın", tur 123 geçiş temiz, karşılaştırma üç boyda yalnızca bilinen farklar ("Şıklar uzun anlam", "Hatırlama uzun"). v4.4.13 ile birlikte tek yayın önerildi. Denetim 119-123 gönderildi.
+- Tur 124: v4.4.15 taslağı `dongu/tur124/son.diff` + `ek.diff`; dört test geçti, yeni davranışın testi YOK (kodlanırken eklenecek). %25 hazır kelimede 311 → 0 kalıyor, yeni üyede fark 0. Önce/sonra görüntüsü kullanıcıya gönderildi.
