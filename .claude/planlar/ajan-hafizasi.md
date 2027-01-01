@@ -132,7 +132,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 78 | dogruluk-denetcisi | Aynı soru, okunmamış 6.980 eş anlamlı satırı | 15 satır onay bekliyor | 0 | 0 |
 | 79 | dogruluk-denetcisi | Örnek cümlede kelime, kartta yazmayan bir anlamda mı kullanılmış | 11.287'de 2 kesin | sonraki listeye | 0 |
 | 80 | denetci | Zayıf telefonda v4.4.10 canlıdakinden yavaş mı (açılış, şık, Paragraf) | yalnız Paragraf +24 ms | düzeltildi | 0 |
-| 81 | ogrenci | Yeni üye, kendi hızında, yeni başlayan: ilk günde takılmadan ilk durağı ilerletiyor mu (v4.4.10) | sürüyor | | |
+| 81 | ogrenci | Yeni üye, kendi hızında, yeni başlayan: ilk günde takılmadan ilk durağı ilerletiyor mu (v4.4.10) | takılmıyor | 0 | 2 |
+| 82 | karsi-cikan | 51 satırlık karşılık düzeltmesi eş anlamlı sorusunda ya da kartta neyi bozar | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -221,3 +222,5 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 79 (doğruluk denetçisi, örnek cümledeki anlam): boyanmayan 487 cümlenin tamamı ve şüpheli boyalılar okundu; 2 kesin (debit, keep an eye out for), 3 tartışmalı. Cümleler kullanıcının yüklediği listede durduğu için tek başına yükletmeye değmez; kullanıcı listeyi bir daha yüklerse birlikte sorulur. Yeniden taramayın.
 - Tur 80 (denetçi, zayıf telefon): v4.4.10 canlıdaki kadar hızlı; tek fark Paragraf açılmasıydı (70 → 94 ms), neden `wordsHtml`'in her cümlede tabloyu baştan kurmasıydı. Ana ajan tabloyu bir kez kurdu (`YdsTextGame.marks`): 1.952 cümlede HTML birebir aynı, 404 → 14 ms.
 - v4.4.10 son hâli (5024db8): 50/50 test, canlıyla karşılaştırma temiz. Yayın noktası bu kayıttır.
+- Tur 81 (öğrenci, yeni üye ilk gün): takılmadan ilk durağı bitirdi. "9 kelime kaldı" iken 1/10 görmek: bilerek (MIN_DAY), dokunulmayacak. Pul albümü üstü sıkışık: dokunulmayacak.
+- Denetim 78-81 gönderildi. Kelime, cümle, eş anlamlı, boyama ve Paragraf anlamı taramaları bitti, yeniden yapılmaz; ajanlar onay bekleyen maddelerin planını sınar.
