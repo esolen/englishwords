@@ -148,7 +148,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 94 | karsi-cikan | 93'ün iki düzeltmesinin son hâli | kalsın | 0 | 0 |
 | 95 | denetci | oturum düşünce ya da hesap değişince başka oyun ya da ekran önceki hesabın cevabını ikinciye yazıyor mu | hayır | 0 | 1 |
 | 96 | denetci | şifre sıfırlama bağlantısıyla hesap değişince ilk hesabın cihaz kopyası kalıyor mu | düzeltildi (v4.4.13) | 1 | 0 |
-| 97 | karsi-cikan | v4.4.13'ün iki satırı neyi bozar | sürüyor | | |
+| 97 | karsi-cikan | v4.4.13'ün iki satırı neyi bozar | kalsın | 0 | 0 |
+| 98 | denetci | canlıdan (v4.4.5) v4.4.13'e geçiş: kart destesinin ortasında ve bekleyen cevapla güncelleme | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
