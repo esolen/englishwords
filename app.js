@@ -3173,17 +3173,20 @@ class FlashcardsGame {
     this.turnTimer = setTimeout(this.pendingTurn, 140);
   }
 
+  // Kart ölçmez: anlamı açılmadan geçilen kelime hiç kaydedilmez
+  keep(word) {
+    const id = String(word.id);
+    if (!this.peeked.has(id)) return;
+    this.looked.add(id);
+    if (!this.saved.has(id)) { this.saved.add(id); WordStore.recordSuccess(word.id, 'flashcards', 'card'); }
+  }
+
   next() {
     if (this.pendingTurn) this.pendingTurn();
     const entry = this.entry;
     if (this.busy || !entry) return;
-    const word = entry.word, id = String(word.id);
     this.busy = true;
-    // Kart ölçmez: anlamı açılmadan geçilen kelime hiç kaydedilmez
-    if (this.peeked.has(id)) {
-      this.looked.add(id);
-      if (!this.saved.has(id)) { this.saved.add(id); WordStore.recordSuccess(word.id, 'flashcards', 'card'); }
-    }
+    this.keep(entry.word);
     updateGameScore(this.knownCount);
 
     const card = this.card;
@@ -3324,6 +3327,7 @@ class FlashcardsGame {
   }
 
   destroy() {
+    if (!this.closed && this.entry) this.keep(this.entry.word);   // çevrilen kartta çıkılınca o kelimeye de bakılmış sayılır
     this.closed = true;
     clearTimeout(this.flyTimer);
     clearTimeout(this.turnTimer);

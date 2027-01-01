@@ -267,6 +267,9 @@ async function ekAnlam(b){
   ok(await p.evaluate(()=>{const f=(en)=>synonymPairText({word:{en,tr:'bol'},correct:'scarce',correctTr:'kıt'}); return f('plentiful')==='plentiful ≈ scarce (az, yetersiz)'&&f('abundant')==='abundant ≈ scarce (kıt)';}),'eş anlamlı modunun açıklaması da başlığa bakar');
   ok(await p.evaluate(n=>JSON.stringify(WordStore.getAllWords())===n,n0),'başlığa özel karşılık listeyi değiştirmez');
   await p.evaluate(()=>closeGame()); await ac(); ok(istek===2&&/lomur/.test(await satir()),'ikinci açılışta yeniden inmez',istek); ok(errs.length===0,'ek dosya: sayfa hatası yok',errs);
+  // Çevrilen kartta çıkılınca o kelimeye de bakılmış sayılır (bir kez); çevrilmeden çıkılan kart kaydedilmez
+  await p.evaluate(()=>closeGame()); s=await p.evaluate(async()=>{const k=[],o=WordStore.recordSuccess; WordStore.recordSuccess=(id,g,sk)=>{k.push(sk);}; const n=[]; const ac=async(cevir,sonra)=>{launchGame('flashcards'); currentGameInstance.startDeck&&document.querySelector('.fc-setup')&&currentGameInstance.startDeck(); await new Promise(r=>setTimeout(r,500)); if(cevir){document.getElementById('fc-turn-btn').click(); await new Promise(r=>setTimeout(r,400));} if(sonra){currentGameInstance.next(); await new Promise(r=>setTimeout(r,500));} closeGame(); n.push(k.splice(0).join()); await new Promise(r=>setTimeout(r,200));}; await ac(0); await ac(1); await ac(1,1); WordStore.recordSuccess=o; return n;});
+  ok(JSON.stringify(s)==='["","card","card"]','çevrilen kartta çıkılınca kelime bir kez kaydedilir',s);
   // Gerçek dosya service worker'ın deposunda kalır: internet kesikken de okunur
   const {page:q}=await setup(b,{viewport:{width:390,height:780}}); await q.waitForFunction(()=>navigator.serviceWorker.controller);
   await q.evaluate(()=>launchGame('flashcards')); for(let i=0;i<80&&!await q.evaluate(async()=>ExtraMeanings.map&&!!(await caches.match('/'+ExtraMeanings.URL)));i++) await q.waitForTimeout(100);
