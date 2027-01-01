@@ -165,7 +165,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 111 | sinav-uzmani | Deneme'nin 20 soru / 20 dakikası gerçek sınavın temposuna hazırlıyor mu | süre aynı kalsın | kanıt zayıf (arama özetleri, tahmin) | dokunulmadı |
 | 112 | ogrenci | bilgisayarda (1366x768, fare ve klavye) bir günün işini bitirebiliyor mu | evet, takılma yok | küçük pürüzler (Tab, kısa pencere) | dokunulmadı |
 | 113 | denetci | planın önerdiği günlük sayı doğru mu, söylediği günde gerçekten bitiyor mu | yeni üyede doğru; eskiden çalışmış hesapta günlük sayı düşük | önceden çalışılmış kelime günde yer tutuyor, `calc` saymıyor | 15. madde, itiraza gönderildi |
-| 114 | karsi-cikan | 15. madde: `calc` önceden çalışılmış kelimeleri de saysın; neyi bozar | sürüyor | | |
+| 114 | karsi-cikan | 15. madde: `calc` önceden çalışılmış kelimeleri de saysın; neyi bozar | bir değişiklikle yapılsın | yalnızca bitmemiş günlerdeki hazır kelimeler sayılır | 15. madde onay bekliyor (v4.4.14) |
+| 115 | denetci | sınavı ya da elle seçtiği günlük sayıyı birkaç kez değiştirip dönen kişide günler, kilitler, öğrenilenler yerinde kalıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -286,3 +287,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 111 (sınav uzmanı): Deneme 20 soru / 20 dakika kalır; kısaltmak yavaş okuyanın metin sorularını boş bırakır. Gerçek sınav temposunu öğretmez (sınavda kelime soruları az, metinler uzun): tam denemeler uygulama dışında çözülür. Ekranda "gerçek sınav temposu" yazılmaz.
 - Tur 112 (öğrenci, 1366x768): bilgisayarda bir günün işi bitiyor. Dokunulmadı: Paragraf kelimesine klavyeyle ulaşılamaması (erişilebilirlik işi olarak Play Store'dan önce yeniden bakılır), 600 px pencerede sıkışıklık. Denenmedi: Ağaç, İnfilak, Deneme, Safari/Firefox. Denetim 110-112 gönderildi.
 - Tur 113 (denetçi, 1 Ocak - 28 Mart benzetimi, bütün cevaplar doğru): temiz hesapta plan söylediği günde bitiyor, çift ya da eksik sayım yok, "yetişmez" uyarısı doğru günde; yeniden ölçmeyin. Hata (yds.js:374 ile 454): kararı olmayan ama aşaması 1+ olan kelime günün boyuna sayılıyor, kalan hesabına katılmıyor; sınav kelimelerinin %25'i böyleyse söylenen gün sonunda 311 kelime kalıyor. 15. madde, onay ister (günlük sayı yükselir); `cut()` değişmez (metin günleri kayar).
+- Tur 114 (itiraz, 15. madde): bulgu doğru. `calc` çalışılan günden itibaren yalnızca BİTMEMİŞ günlerdeki hazır kelimeyi de saysın ("sonraki hepsi" 80 yerine 90 veriyor); güncelleme sabahı satırı "sıradaki günden" desin (`begun` ölçüsü `resize`'daki gibi). Yeni üyede fark 0, 100 tavanında erken uyarı yok. 14 ile aynı sürüm, ayrı commit.
