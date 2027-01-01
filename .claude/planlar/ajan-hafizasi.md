@@ -138,7 +138,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 84 | dogruluk-denetcisi | Paragraf ve Deneme metin sorularında iki doğru ya da yanlış cevap var mı, 1-40. gün (kör çözüm) | 320/320 uyuştu | 0 | 0 |
 | 85 | dogruluk-denetcisi | Aynı soru, 41. günden sona | 584/584 uyuştu | 0 | 0 |
 | 86 | ogrenci | 40. günde Deneme'yi baştan sona çözen biri sonuçtan neyi çalışacağını anlıyor mu | anlıyor | 1 (onay bekliyor) | 3 |
-| 87 | karsi-cikan | Metin kutusuna "devamı var" oku eklemek neyi bozar | sürüyor | | |
+| 87 | karsi-cikan | Metin kutusuna "devamı var" oku eklemek neyi bozar | ok değil, daha basiti | onay bekliyor | 0 |
+| 88 | denetci | Ara vermeden uzun çalışınca (20 oyun üst üste) uygulama ağırlaşıyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -234,3 +235,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 84 (doğruluk denetçisi): 1-40. günün 320 metin sorusu kör çözüldü, hepsi anahtarla aynı; iki doğru şık yok. 30D-3'teki "at first" küçük not, dokunulmadı.
 - Tur 85: 41-113. günün 584 metin sorusu da kör çözüldü, hepsi uyuştu (toplam 904). İçerik taramaları bitti; yeni metin ya da liste gelmedikçe doğruluk denetçisi çağrılmaz. Denetim 82-85 gönderildi.
 - Tur 86 (öğrenci, 40. günde Deneme): ne çalışacağını anlıyor. ONAY BEKLİYOR (taslak gönderildi): 360x640'ta metin sorularının 452'sinin 62'sinde metin kutusu tam paragraf arasında bitiyor, solma işareti görünmüyor, ikinci paragraf fark edilmiyor; öneri kutunun altına küçük aşağı ok (`.yp-text.alt::after`; 740 px ve üstünde sorun yok). Not: bitmiş Denemenin cevaplarına geri dönülmüyor (kutu yeni Deneme açar); yeni Denemede metin aynı (bölümün tek deneme metni var); ikisi de kullanıcı isterse.
+- Tur 87 (itiraz): ok ortak `.yp-text`'te Paragraf'ın metnini örtüyordu, vazgeçildi. ONAY BEKLİYOR (yeni taslak gönderildi): yalnızca `.de .yp-text p + p { margin-top: 4px; text-indent: 1.5em }`; ana ajan dokuz ekran boyunda ölçtü, işaretin boşluğa denk geldiği soru 62/27/2 → 0.
