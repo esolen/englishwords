@@ -175,7 +175,7 @@ const YdsTab = {
     const uid = AuthStore.user && AuthStore.user.token ? AuthStore.user.id : null;
     if (uid !== Store.uid) { Store.open(uid); this.ready = false; this.list = null; this.next = null; this.words = []; this.all = []; this.builtFrom = null; this.asked = false; this.justDone = this.again = ''; this.view = 0; }
     if (!uid) return;
-    if (!currentGameInstance) SynonymMode.load();   // oyun açıkken gelen ayar oyun kapanınca geçer
+    if (SynonymMode.late && !currentGameInstance) { SynonymMode.late = false; SynonymMode.load(); }   // oyun açıkken gelen ayar
     if (this.next && !currentGameInstance) { this.list = this.next; this.next = null; this.builtFrom = null; }
     if (!Store.pullAt) this.refresh();
     else if (!this.ready && !this.loading && !this.asking) this.load();
