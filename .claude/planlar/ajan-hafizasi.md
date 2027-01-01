@@ -123,6 +123,7 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 69 | karsi-cikan | Paragraf'ta sorulan kelimenin anlamını cevaba kadar saklama planı neyi bozar | iki küçük değişiklikle yapılsın | onay bekliyor | 0 |
 | 70 | dogruluk-denetcisi | Örnek cümlede boyanan Türkçe sözcük gerçekten o kelimenin karşılığı mı | 62 cümle yanlış | düzeltildi (v4.4.9) | 0 |
 | 71 | karsi-cikan | v4.4.9 boyama düzeltmesi neyi bozar | kalsın, 1 eski hata | düzeltildi | 0 |
+| 72 | karsi-cikan | Parantezli anlam düzeltmesinden sonra şıklar: iki doğru şık kaldı mı, cevap biçimden bulunuyor mu | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -199,3 +200,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 69 (karşı çıkan, sorulan kelimenin anlamını saklama planı): yapılsın; kelime ilk çift tırnaktan alınır, `data-k` yerine dokunulan yazıyla sözcük sınırlı iki yönlü eşlenir ("grapple with"), `say` da susturulur. Kullanıcı onayı bekliyor, v4.4.8'e karışmaz.
 - Tur 70 (doğruluk denetçisi, örnek cümlede boyanan Türkçe sözcük): 10.781 boyalı cümlenin 62'si yanlıştı (venom'da "Yılan" boyanıyordu). Parantez içindeki virgül artık anlamı bölmüyor, fiilden türemiş ad (silgi, süpürge) fiil sayılmıyor, tek başına "vermek" gibi yardımcı fiil geri planda. Ana ajan değişen 115 boyamanın hepsini okudu. Kelime, anlam ve cümle değişmedi. v4.4.9'da, v4.4.8'e karışmaz (v4.4.8'in yayın noktası b9b488a). Kalan ~17 kayıt eş anlamlıdan: dokunulmayacak.
 - Tur 71 (karşı çıkan, v4.4.9): boyama düzeltmesi kalsın. Eski hata bulundu ve düzeltildi: soru ve şık seçen kod da parantez içindeki virgülden bölüyordu (164 kelime; ana ajan ölçtü: 502 kelime çifti ortak anlamlı sayılmıyordu, aynı soruda iki doğru şık olabiliyordu; 102 fiil "karışık" sayılıyordu). Panelin tekrar ayıklaması bilerek değişmedi.
+- v4.4.9 (f690fb3): 50/50 test; canlıyla karşılaştırmada yeni kayma ya da taşma yok, yalnızca fiil sorularının yanlış şıkları değişti (beklenen). 72. turdan sonra yayına hazır sayılır, v4.4.8'i de içerir.
