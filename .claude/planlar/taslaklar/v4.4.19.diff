@@ -34,7 +34,7 @@ diff -ruN -x node_modules -x .cikti a/sw.js b/sw.js
  // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
 diff -ruN -x node_modules -x .cikti a/tests/oyunlar/calisma-duzeni.js b/tests/oyunlar/calisma-duzeni.js
 --- a/tests/oyunlar/calisma-duzeni.js	2027-01-01 15:55:32.637276739 +0000
-+++ b/tests/oyunlar/calisma-duzeni.js	2027-01-01 18:39:23.918767126 +0000
++++ b/tests/oyunlar/calisma-duzeni.js	2027-01-01 18:59:50.557844701 +0000
 @@ -35,9 +35,9 @@
    // plan kendi sayısını seçende değişmez, önerileni seçende kalan günlere yeniden bölünür
    await p.yenile(60); ok(/^.{0,40}YDS, 28 Mart Pazar 29 gün kaldı/.test(await p.yazi('#yol')),'sınava 30 gün kalınca büyük yazı kalan gündür',await p.yazi('#yol')); ok(await p.G(()=>YdsTab.packSize===50),'kendi seçtiği sayı kendiliğinden değişmez',await p.G(()=>YdsTab.packSize));
@@ -59,16 +59,16 @@ diff -ruN -x node_modules -x .cikti a/tests/oyunlar/calisma-duzeni.js b/tests/oy
 +    let no=T.cur; while(no<T.lastDay&&T.dayStats(no).free<T.dayStats(no).total) no++; T.look(no); const a=atolye(); o.sayac=!/Kalan/.test(a)&&/Çalıştıklarınızı oyunla/.test(a)&&!/Günün kelimelerini/.test(a);
 +    T.dayCards(no); o.kart=toast().includes(no+'. günde tekrar edilecek kart yok');
 +    const D=T.dayStats, cur=T.cur; T.dayStats=function(n){const d=D.call(this,n); return n===cur?{...d,free:0,wait:0,known:d.total,learned:0}:d;}; S.set('s:atla',T.today()); T.look(cur); atolye(); HomeScreen.go('bugun'); HomeScreen.render();
-+    o.biten=document.querySelector('#hs-start').textContent; S.set('s:sonhafta',[gun(3),1]); HomeScreen.render(); o.bitenAcik=document.querySelector('#hs-start').textContent; T.dayStats=D; S.set('s:sonhafta',[gun(3),0]); T.look(no);
++    o.biten=document.querySelector('#hs-start').textContent; T.page('yds-bitti',{no:cur}); o.sonSayfa=yazi(); closeGame(); S.set('s:sonhafta',[gun(3),1]); HomeScreen.render(); o.bitenAcik=document.querySelector('#hs-start').textContent; T.dayStats=D; S.set('s:sonhafta',[gun(3),0]); T.look(no);
 +    S.set('s:sonhafta',[gun(3),1]); const b=atolye(); o.acik=/Kalan \d/.test(b)&&/Günün kelimelerini oyunla/.test(b); sayi(); o.acikSayi=!/Son hafta/.test(yazi()); closeGame(); T.look(T.cur);
 +    return o;});
-+  ok(r.sayi&&r.kayit,'kapalı son haftada sayı sayfası "yetişmez" ve "yeni sayı başlar" yazmaz',r); ok(r.sayac&&r.kart,'son haftada hiç bakılmamış günde "Kalan" yazmaz; kart bildirimi günü söyler',r); ok(r.biten==='Öğrendiklerimi hatırla'&&/güne geç/.test(r.bitenAcik),'kapalı son haftada biten gün sıradaki güne çağırmaz, açıkta çağırır',r); ok(r.acik&&r.acikSayi,'açık son haftada yazılar değişmez',r);
++  ok(r.sayi&&r.kayit,'kapalı son haftada sayı sayfası "yetişmez" ve "yeni sayı başlar" yazmaz',r); ok(r.sayac&&r.kart,'son haftada hiç bakılmamış günde "Kalan" yazmaz; kart bildirimi günü söyler',r); ok(r.biten==='Öğrendiklerimi hatırla'&&/güne geç/.test(r.bitenAcik)&&/Ana Menü/.test(r.sonSayfa)&&!/güne geç|bölüme geç/.test(r.sonSayfa),'kapalı son haftada biten gün sıradaki güne çağırmaz, açıkta çağırır',r); ok(r.acik&&r.acikSayi,'açık son haftada yazılar değişmez',r);
    await p.G(()=>{if(currentGameInstance)closeGame(); YdsTab.Store.set('s:sinav','tarih:2026-12-28');});
    await p.G(()=>YdsTab.page('yds-giris',{step:'sayi'})); await p.waitForTimeout(450); t=await p.yazi('.mq'); ok(!/Günde kaç kelime/.test(t)&&/Mart|sınav/i.test(t)&&await p.G(()=>YdsTab.Store.get('s:sinav'))==='tarih:2026-12-28','sınavı geçene sayı sorulmadan önce sınav sorulur',t.slice(0,200));
    // Son hafta: 30'dan az kelimeyle girene yeni kelime açık kalır, karar hafta boyunca değişmez
 diff -ruN -x node_modules -x .cikti a/yds/yds.js b/yds/yds.js
 --- a/yds/yds.js	2027-01-01 15:55:32.700674043 +0000
-+++ b/yds/yds.js	2027-01-01 18:43:58.908009035 +0000
++++ b/yds/yds.js	2027-01-01 18:59:50.556991524 +0000
 @@ -704,7 +704,7 @@
      else if (s.kind === 'oyun') this.play('multiple-choice', true, no);
      else if (s.kind === 'son') this.lastWeek();
@@ -156,3 +156,12 @@ diff -ruN -x node_modules -x .cikti a/yds/yds.js b/yds/yds.js
      }
      else if (a === 'boy') { if (this.size) { YdsTab.resize(this.size); Store.push(); } this.done(this.size ? 'Kaydedildi.' : ''); }
    }
+@@ -1431,7 +1432,7 @@
+ // Gün / durak tamamlandı: ne kadarı zaten biliniyordu, ne kadarı yeni; durakta tempo önerisi. On günlük bölüm de bittiyse yerine bölüm sonu gelir (bir kez).
+ class YdsDonePage extends YolPage {
+   open({ no }) {
+-    const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
++    const T = YdsTab, W = T.W, words = T.dayWords(no), o = T.dayStats(no), next = T.finalWeek() ? 0 : T.nextDay(no), bad = words.filter(w => { const p = WordProgress.get(w); return p && p.wrong > 0; }).length, size = T.packSize, at = PACE.indexOf(size);
+     this.next = next; this.was = no;
+     const line = (n, t) => `<p class="ys-iki"><b>${num(n)}</b><span>${t}</span></p>`, c = T.chapter(no), days = Array.from({ length: c.to - c.from + 1 }, (_, i) => T.dayStats(c.from + i));
+     if (days.every(d => !d.free && !d.wait) && !Store.get('s:bolumsonu:' + c.k)) return this.chapterEnd(c, days, line, no);
