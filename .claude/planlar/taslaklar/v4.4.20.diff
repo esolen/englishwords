@@ -48,11 +48,13 @@ diff -ruN -x node_modules -x .cikti a/sw.js b/sw.js
  // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
 diff -ruN -x node_modules -x .cikti a/tests/oyunlar/calisma-duzeni.js b/tests/oyunlar/calisma-duzeni.js
 --- a/tests/oyunlar/calisma-duzeni.js	2027-01-01 19:18:50.958164569 +0000
-+++ b/tests/oyunlar/calisma-duzeni.js	2027-01-01 20:32:57.968038434 +0000
-@@ -144,6 +144,9 @@
++++ b/tests/oyunlar/calisma-duzeni.js	2027-01-01 20:48:27.703752123 +0000
+@@ -144,6 +144,11 @@
    await p.setViewportSize({width:360,height:640}); r=await p.G(()=>{const T=YdsTab, P=T.plan, R=T.restDay, N=T.now, W=T.partText; T.plan=function(){const q=P.call(this); return {...q,n:{...q.n,o:0,t:0},reviews:[]};}; T.restDay=()=>true; T.partText=()=>'20 kelimeye baktınız. Bir oyunla tamamlayın.'; T.now=function(...a){return {...N.apply(this,a),kind:'oyun'};}; HomeScreen.go('bugun'); HomeScreen.render(); const y=document.getElementById('yol'), t=y.innerText, b=document.getElementById('hs-start').getBoundingClientRect(), m=document.getElementById('app-nav').getBoundingClientRect(); const o=[/Bugün dinlenme gününüz/.test(t),/Bir oyunla tamamlayın/.test(t),b.bottom<=m.top]; Object.assign(T,{plan:P,restDay:R,now:N,partText:W}); HomeScreen.render(); return o;}); ok(r.join()==='true,true,true','dinlenme günü satırı, yarım parçanın ne beklediğini gizlemez; düğme görünür',r);
    r=await p.G(()=>{const u=document.querySelector('.yol-ust'); u.style.flex='0 0 200px'; return [0,.1,.2].map(f=>{u.querySelector('.yol-cizim').outerHTML=YolArt.route(f,'12. gün',[]); return Math.round(document.querySelector('.yol-panel').getBoundingClientRect().top-[...u.querySelectorAll('.yol-cizim rect')].pop().getBoundingClientRect().bottom);});}); ok(r.every(n=>n>=0),'teknenin gün yazısı panelin arkasında kalmaz',r); await p.G(()=>HomeScreen.render()); await p.setViewportSize({width:390,height:800});
    r=await p.G(async()=>{const T=YdsTab, d=T.dayStats(T.cur), n=d.total===50?30:50; T.choose('gun',{exam:'tarih:'+T.today(Date.now()+70*864e5),size:d.total,auto:false}); T.page('yds-giris',{step:'sayi'}); document.querySelector('[data-do=size][data-id="'+n+'"]').click(); document.querySelector('[data-do=sayi]').click(); T.Store.set('s:sinav','tarih:2026-12-28'); return [d.begun,d.total,n,document.getElementById('toast-container').textContent];}); ok(r[0]&&r[3].includes('Planınız kaydedildi. Yeni sayı sıradaki günden başlar.'),'günlük sayı değişince bugünün neden değişmediği söylenir',r);
++  r=await p.G(()=>{const T=YdsTab, D=T.dayStats, kutu=document.getElementById('toast-container'), eski=['s:plan','s:bolum','s:sinav'].map(k=>[k,T.Store.get(k)]), n=T.packs[T.cur-1].size; T.choose('gun',{exam:'tarih:'+T.today(Date.now()+70*864e5),size:n,auto:false}); T.dayStats=function(...a){const d=D.apply(this,a); return {...d,total:d.total+2};}; const o=[T.packs[T.cur-1].size===T.packSize,!!T.started(T.dayStats(T.cur))];
++    kutu.innerHTML=''; T.page('yds-giris',{step:'sayi'}); document.querySelector('[data-do=wd]').click(); document.querySelector('[data-do=sayi]').click(); o.push(T.packSize===n,kutu.textContent); T.dayStats=D; eski.forEach(([k,v])=>T.Store.set(k,v)); T.build(); return o;}); ok(r[0]&&r[1]&&r[2]&&r[3].includes('Planınız kaydedildi.')&&!r[3].includes('Yeni sayı'),'güne kolay kelime eklenince sayı değişmediyse "Yeni sayı" yazmaz',r);
 +  // kendi hızından plana: yarım bölüm eski boyunda kalır, söylenir; başlanmamışsa söylenmez
 +  r=await p.G(()=>{const T=YdsTab, S=T.Store, eski=['s:duzen','s:plan','s:bolum','s:sinav','s:gun','s:durakboy'].map(k=>[k,S.get(k)]), gec=(gun)=>{closeGame(); T.choose('durak'); if(gun) S.set('s:gun',gun); document.getElementById('toast-container').innerHTML=''; T.page('yds-giris',{step:'sinav'}); const i=document.getElementById('ys-date'); i.value=T.today(Date.now()+12*864e5); i.dispatchEvent(new Event('change')); const d=T.dayStats(T.cur); document.querySelector('[data-do=plan]').click(); return [T.started(d)?1:0,d.total,T.packSize,document.getElementById('toast-container').textContent.includes('Yeni sayı sıradaki günden başlar')];};
 +    const yarim=gec(0); const yeni=gec(T.lastDay-1); closeGame(); eski.forEach(([k,v])=>S.set(k,v||0)); T.cutBy=null; T.build(); HomeScreen.render(); return {yarim,yeni};}); ok(r.yarim[0]===1&&r.yarim[1]!==r.yarim[2]&&r.yarim[3]&&r.yeni[0]===0&&!r.yeni[3],'duraktan plana: yarım bölüm varsa yeni sayının ne zaman başlayacağı yazar',r);
@@ -73,13 +75,22 @@ diff -ruN -x node_modules -x .cikti a/tests/oyunlar/yds-sekmesi.js b/tests/oyunl
    for(const id of ['flashcards','multiple-choice','fill-blanks']){ r=await turlar(id); ok(!r.mod&&r.not&&r.tek&&Math.max(...r.boy)<=60,id+': mod ve sayı sorulmaz, bütün kelimeler turlarla birer kez',r); }
 diff -ruN -x node_modules -x .cikti a/yds/yds.js b/yds/yds.js
 --- a/yds/yds.js	2027-01-01 19:18:50.958821890 +0000
-+++ b/yds/yds.js	2027-01-01 20:32:57.968687561 +0000
++++ b/yds/yds.js	2027-01-01 20:51:41.204227966 +0000
 @@ -1413,7 +1413,7 @@
      else if (a === 'exam') { this.exam = Exams.open().find(x => x.id === id); this.size = this.eski(); if (this.same()) this.done('Planınız aynen sürüyor.'); else this.go('plan'); }
      else if (a === 'num') this.go('sayi');
      else if (a === 'keep') { YdsTab.choose('gun', { exam: this.exam.id, off: this.off }); this.done(); }
 -    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); this.done(); }
-+    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); const d = YdsTab.dayStats(YdsTab.cur); this.done(!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && d.total !== YdsTab.packSize ? 'Planınız kaydedildi. Yeni sayı sıradaki günden başlar.' : ''); }
++    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); const d = YdsTab.dayStats(YdsTab.cur); this.done(!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? 'Planınız kaydedildi. Yeni sayı sıradaki günden başlar.' : ''); }
      else if (a === 'size' || a === 'stop') { this.size = Number(id); if (a === 'size') this.sayi(); else this.mark(id); }
      else if (a === 'wd') { const d = Number(id), off = this.off.includes(d) ? this.off.filter(x => x !== d) : [...this.off, d]; if (off.length < 7) { this.off = off; this.sayi(); } }
      else if (a === 'auto') { this.size = 0; this.act('sayi', b); }
+@@ -1423,7 +1423,7 @@
+       const best = YdsTab.calc(this.exam.sinav, this.off).per, n = this.size || best, auto = !this.size || (YdsTab.plan0.auto && (n === YdsTab.packSize || n === best));   // önerilene dokunan otomatik kalır
+       YdsTab.choose('gun', { size: n, auto, off: this.off });
+       const d = YdsTab.dayStats(YdsTab.cur);
+-      this.done(`Planınız kaydedildi.${!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && d.total !== n ? ` Yeni sayı sıradaki günden başlar.` : ''}`);
++      this.done(`Planınız kaydedildi.${!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? ` Yeni sayı sıradaki günden başlar.` : ''}`);
+     }
+     else if (a === 'boy') { if (this.size) { YdsTab.resize(this.size); Store.push(); } this.done(this.size ? 'Kaydedildi.' : ''); }
+   }
