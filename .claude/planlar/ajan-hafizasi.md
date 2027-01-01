@@ -144,7 +144,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 90 | ogrenci | Telefonun yazısı büyük (%150) olan biri bir günün işini bitirebiliyor mu | takılmıyor | 1 (düzeltildi, v4.4.11) | 2 |
 | 91 | karsi-cikan | v4.4.11'deki Quiz sözcük sığdırması neyi bozar | kalsın | 0 | 1 |
 | 92 | ogrenci | Yarısı favori eklenmiş, kendi seçtiği kelimelerle bir hafta çalışan biri listelerini kaybetmeden sürdürebiliyor mu | sürdürüyor | 1 (düzeltildi, v4.4.12) | 2 |
-| 93 | karsi-cikan | v4.4.12: çevrilen kartta çıkınca kaydetmek neyi bozar | sürüyor | | |
+| 93 | karsi-cikan | v4.4.12: çevrilen kartta çıkınca kaydetmek neyi bozar | 2 itiraz haklı | düzeltildi | 0 |
+| 94 | karsi-cikan | 93'ün iki düzeltmesinin son hâli | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -246,3 +247,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 90 (öğrenci, %150 yazı): takılma yok. Quiz uzun sözcüğü harften bölüyordu; ana ajan ölçtü: 360x640'ta normal yazıda da en uzun 500 kelimenin 177'si (canlıda da var). Düzeltildi (v4.4.11): beş ekran/yazı boyunda kartta 0. Paragraf'ta dokunulan 4.843 kelimede 0, Deneme'de yalnızca %130+ yazıda 400'de 1-2 (dokunulmadı).
 - Tur 91 (itiraz, v4.4.11): kalsın. Küçük ve eski: telefon döndürülünce Quiz'de açık cevabın yazısı küçük kalıyor (`--k` sıfırlanmıyor); sıradaki Quiz işinde düzeltilir. v4.4.11: ilk koşuda 49/50 (`sozluk-aktarma` sunucuya bağlanamadı, tek başına 4/4 geçti; olası neden `PORT_BASLANGIC=35000`'in işletim sisteminin geçici port aralığına, 32768+, düşmesi; kanıtlanmadı). Port başlangıcı 32000'in altında seçilmeli. Canlıyla karşılaştırma temiz (1 px yuvarlama).
 - Tur 92 (öğrenci, favoriler): takılma yok. Hata: kart çevrilip ok basılmadan çıkılınca kelime bakılmamış kalıyor, sonra Favoriler'de bilinse de sayılmıyordu (canlıda da var); düzeltildi (v4.4.12, `FlashcardsGame.keep`). Sorulabilir: Favorilerle açılan Ağaç 12 kelimenin 10'unu sorup "tamamlandı" diyor.
+- Tur 93 (itiraz): (1) oturum düşünce kart kaydı bellekte kalıp aynı sekmede giren ikinci hesaba yazılıyordu (yayımlanmadan yakalandı): oturum yoksa yazılmaz; (2) çevirip ← ile dönünce de kaydedilmiyordu: `back()` de `keep` çağırır. İkisinin testi `kelime-kartlari`'nda.

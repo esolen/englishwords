@@ -3251,6 +3251,7 @@ class FlashcardsGame {
   back() {
     if (this.pendingTurn) this.pendingTurn();
     if (this.busy || this.currentIndex === 0) return;
+    this.keep(this.entry.word);
     const go = () => { this.busy = false; this.currentIndex--; this.render(); this.moved(); };
     if (!this.card || this.reduced) { go(); return; }
     this.leave(1, go);
@@ -3327,7 +3328,7 @@ class FlashcardsGame {
   }
 
   destroy() {
-    if (!this.closed && this.entry) this.keep(this.entry.word);   // çevrilen kartta çıkılınca o kelimeye de bakılmış sayılır
+    if (!this.closed && this.entry && WordProgress._uid()) this.keep(this.entry.word);   // çevrilen kartta çıkılınca da bakılmış sayılır; oturum düştüyse yazılmaz (sonraki hesaba geçerdi)
     this.closed = true;
     clearTimeout(this.flyTimer);
     clearTimeout(this.turnTimer);
