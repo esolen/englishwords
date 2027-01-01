@@ -155,7 +155,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 101 | arastirmaci | yeni kelimeyi sınavdan 7 gün önce kesmek doğru süre mi, araştırmalar ne diyor | 7 gün kalsın | 0 | 0 |
 | 102 | ogrenci | sürekli unuttuğu ve karıştırdığı kelimeleri İnatçı ve Birbirine benzeyenler ile toparlayabiliyor mu | kısmen: ikisi de Ben → Kendi seçtiğim kelimeler içinde, orada ayrımları net | İnatçı sorusunda "Zorlu" yazıyor, yanlış şıklar öğretilen kartlardan gelmiyor | 12. madde olarak sorulacak |
 | 103 | karsi-cikan | 12. madde (İnatçı turunda etiket ve şıklar) neyi bozar | plan uygun, iki değişiklikle | şıkların 2'si gruptan (henüz sorulmamış önce), 1'i dışarıdan | 12. madde onay bekliyor |
-| 104 | denetci | limandaki "en zorlanılan 30 kelime" ve 20 soruluk deneme doğru kelimelerden mi | sürüyor | | |
+| 104 | denetci | limandaki "en zorlanılan 30 kelime" ve 20 soruluk deneme doğru kelimelerden mi | 30 kelime çoğu zaman bugün zorlanılanlar değil | oturmuş kelime dün yanlış yapılanın önünde (`weakest`) | 13. madde olarak sorulacak |
+| 105 | karsi-cikan | 13. madde: limanın 30 kelimesini bugünkü zayıflığa göre seçmek neyi bozar | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
@@ -266,3 +267,4 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 - Tur 101 (araştırmacı): yeni kelimeyi sınavdan 7 gün önce kesmeyi değiştirecek kanıt yok; süreyi sınayan çalışma bulunamadı, sayılar yalnızca arama özetinden. Kural değişmez, yeniden sormayın.
 - Tur 102 (öğrenci, yarı elle): İnatçı ve Benzeyenler çalışıyor. Onaya sunulacak 12. madde: İnatçı sorusunda "Zorlu" / "Tekrar zamanı" yerine "İnatçı"; yanlış şıkların bir kısmı aynı gruptaki kartlardan; Ben satırına alt yazı. Yapılmayacak: Benzeyenler sonuna "yine gelir" yazısı (ertesi gün zaten başa geliyor), yerlerini değiştirmek.
 - Tur 103 (itiraz, 12. madde): etiket "İnatçı" ("Bir daha" kalır); grup bilgisi kuyrukta değil kelime → grup eşlemesinde; eksik şık bugünkü yolla dolar; Ben alt yazısı yalnızca inatçı sayısı > 0 iken, Benzeyenler yazılmaz (`TwinPairs.ready` pahalı). Ölçüm: "az önce gördüm" ile bilme %100 → %50. Denetim 101-103 gönderildi.
+- Tur 104 (denetçi, liman; uydurma geçmiş): `weakest` ömür boyu yanlışa bakıyor; dört kurulumda dün yanlış yapılanlardan 30'a giren 0. 13. madde (onay ister, öğrenme kuralı): yalnızca limanda yanlışı olanlar önce, aşaması düşük önce; hiç görülmemiş "Biliyorum" sona. Yapılmaz: Deneme'nin 20 sorusunu o 30 kelimeden kurmak (ölçü olmaktan çıkar), zor kelime 30'dan azken başlığı değiştirmek. İkinci liman birincinin kelimesini getirmiyor, öğrenilmemiş kelime sormuyor: yeniden ölçmeyin.
