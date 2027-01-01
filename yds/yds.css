@@ -285,6 +285,7 @@
 .de .me-list { padding-top: 0; }
 .de .me-res:first-child { border-top: 0; }
 .de .yp-kap .yp-text { margin: 0 20px; }
+.de .yp-text p + p { margin-top: 4px; text-indent: 1.5em; }   /* iki paragraf arasındaki boşluk son satır sanılıyordu */
 @media (max-height: 700px) { .de-kart { padding: 12px 16px; margin-bottom: 6px; } .de .de-kart p[lang] { font-size: 1.25rem; } .de .mq-opts em { width: 26px; height: 26px; } .de-alt { padding-bottom: 10px; } .de-alt button { min-height: 48px; } .de-alt.iki { grid-template-columns: 1fr 1fr; } .de-alt.iki button { padding: 0 6px; font-size: 1rem; } }
 @media (max-width: 340px) { .de-form { gap: 0 6px; margin: 0 10px; padding: 8px 6px; } .de-form i { width: 24px; height: 24px; } }
 

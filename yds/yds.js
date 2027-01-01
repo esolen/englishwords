@@ -1022,7 +1022,7 @@ const YdsTab = {
       ${row('play-mine', 'Kendi seçtiğim kelimeler')}
       <h2 class="hs-h">Kelimeler nasıl gelsin?</h2>
       ${this.easyWords().length ? row('easy', 'Kolay kelimeler') : ''}
-      ${sw('syn', 'Eş anlamlısını sor', 'Pekiştirin\'deki oyunlar Türkçesi yerine eş anlamlısını sorar', SynonymMode.on)}`, m);
+      ${sw('syn', 'Eş anlamlısını sor', 'Atölye\'deki Şıklar, Boşluk, Ağaç ve İnfilak yalnızca eş anlamlısı olanları sorar', SynonymMode.on)}`, m);
   },
 
   // Bölüm listesi: dokununca o gün / durak açılır
@@ -1655,17 +1655,19 @@ class YdsTextGame extends MqScreen {
   showWord(k) {
     const box = $('yp-word');
     if (!k) { $('yp-text').classList.remove('acik'); box.className = 'yp-word bos'; box.innerHTML = this.asking || this.done ? '' : '<p>Bilmediğiniz kelimeye dokunun, anlamı burada görünür.</p>'; return; }
-    const m = this.meaning(k);
+    const m = this.meaning(k), page = $('yp-text'), el = page.querySelector('.yp-w.on');
+    // Kelime sorusunda sorulan kelimenin (öbeğin) anlamı cevaba kadar söylenmez
+    const q = this.asking && this.text.q[this.i], asked = q && q[0] === 'Kelime' && ` ${(q[1].split('"')[1] || '').toLowerCase()} `, own = ` ${el.textContent.toLowerCase()} `;
+    const hide = !!asked && (asked.includes(own) || own.includes(asked));
     box.className = 'yp-word';
-    box.innerHTML = `<b lang="en">${escapeHtml(m.en)}</b><div>${m.tr ? Meanings.html(m.tr) : 'Anlamı listenizde yok.'}</div><button type="button" id="yp-say" aria-label="Dinle">${this.icon('sound')}</button>`;
+    box.innerHTML = `<b lang="en">${escapeHtml(m.en)}</b><div>${hide ? 'Anlamı cevaptan sonra.' : m.tr ? Meanings.html(m.tr) : 'Anlamı listenizde yok.'}</div><button type="button" id="yp-say" aria-label="Dinle">${this.icon('sound')}</button>`;
     this.on('yp-say', () => AudioService.speak(m.en));
-    const page = $('yp-text'), el = page.querySelector('.yp-w.on');
     if (this.asking || this.done) {
       page.classList.add('acik');
       const over = el.getBoundingClientRect().bottom + 8 - box.getBoundingClientRect().top;
       if (over > 0) page.scrollTop += over;
     }
-    this.say(`${m.en}: ${m.tr}`);
+    this.say(hide ? `${m.en}: anlamı cevaptan sonra açılır` : `${m.en}: ${m.tr}`);
   }
 
   read() {

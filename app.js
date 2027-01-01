@@ -3701,7 +3701,7 @@ const ScopeTour = {
     const n = uniqueWords(WordStore.scope.words).length, t = this.tours(n), say = n.toLocaleString('tr');
     return t === 1 ? `Bu ${say} kelimenin hepsi ${verb}.` : `Bu ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
   },
-  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : 'Bütün kelimeler soruldu'; },
+  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : WordStore.scope.syn ? 'Eş anlamlısı olanların hepsi soruldu' : 'Bütün kelimeler soruldu'; },
   get more() { return this.on && this.rest().length > 0; },
   button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
 };
@@ -4065,10 +4065,10 @@ class MultipleChoiceGame extends MqScreen {
       <div class="mq-page">
         ${ScopeTour.on ? `<p class="mq-note">${ScopeTour.note('sorulacak')}</p>` : `<h2>Mod</h2>
         <div class="mq-modes">${FlashcardSettings.MODES.map(m => opt('mode', m.id, m.name, m === now, `<span>${range(m)}</span>`, !this.modeWords(m).length)).join('')}</div>`}
-        ${this.synMode ? '<p class="mq-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : `
+        ${this.synMode ? '<p class="mq-note">“Eş anlamlısını sor” açık: yalnızca eş anlamlısı olan kelimeler, eş anlamlısıyla sorulur.</p>' : `
         <h2>Yön</h2>
         <div class="mq-seg">${[['en-to-tr', 'İng → Türk'], ['tr-to-en', 'Türk → İng'], ['mixed', 'Karışık']].map(([v, l]) => opt('dir', v, l, s.direction === v)).join('')}</div>
-        ${ScopeTour.part ? '<p class="mq-note">Seçiminiz hatırlanır. Atölye’deki Şıklar’dan değiştirebilirsiniz.</p>' : ''}`}
+        ${ScopeTour.part ? `<p class="mq-note">Seçiminiz hatırlanır.${localStorage.getItem(SynonymMode.key) === '1' ? '' : ' Atölye’deki Şıklar’dan değiştirebilirsiniz.'}</p>` : ''}`}
         ${ScopeTour.on ? '' : `<h2>Soru sayısı</h2>
         <div class="mq-seg">${QuizSettings.SIZES.map(n => opt('size', n, n, s.size === n)).join('')}</div>`}
         ${mouse ? `<label class="mq-check"><input type="checkbox" id="quiz-shortcuts-toggle" ${s.shortcutsEnabled ? 'checked' : ''}><span>Klavyeyle cevapla (1-4, dinlemek için R)</span></label>` : ''}
@@ -5015,7 +5015,7 @@ class MatchingGame extends MqScreen {
 // listedeki anlam önceliklidir. Tek istisna çift karşılığıdır (`pair`, özet "başlık|ilişkili"): kelimenin listedeki anlamı o ilişkiye
 // uymuyorsa yalnızca o başlığın yanında uygun anlam yazar (average ≈ mean: "ortalama"). İçerik değişince `?v=` artar (üretici: tests/araclar/ek-anlam-uret.js).
 const ExtraMeanings = {
-  URL: 'vendor/ek-anlam.json?v=1.1',
+  URL: 'vendor/ek-anlam.json?v=1.2',
   map: null,
   loading: null,
   // İnmezse boş döner, sonraki açılışta yeniden denenir
@@ -7289,7 +7289,7 @@ class TimeAttackGame extends MqScreen {
         <p class="mq-note">Bomba sırayla elden ele dolaşır, cevabı hep siz verirsiniz. Bilemezseniz kimdeyse onun elinde patlar. Ekipçe üç hakkınız var.</p>
         <h2>Fitil ne kadar uzun olsun?</h2>
         <div class="mq-modes ta-fuses">${TimeAttackGame.FUSES.map(([n, ad, not]) => `<button type="button" class="ta-dur ${n === this.fuse ? 'on' : ''}" aria-pressed="${n === this.fuse}" data-duration="${n}">${ad}<span>${not}</span></button>`).join('')}</div>
-        ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">“Eş anlamlısını sor” açık: her soruda kelimenin eş anlamlısı sorulur.</p>' : ''}
+        ${synonymModeWords(WordStore.getWords()) ? '<p class="mq-note" id="ta-syn-note">“Eş anlamlısını sor” açık: yalnızca eş anlamlısı olan kelimeler, eş anlamlısıyla sorulur.</p>' : ''}
         ${best ? `<p class="mq-note" id="ta-best">Bu fitille rekorunuz: ${best} kez elden ele.</p>` : ''}
       </div>
       <button type="button" class="mq-main" id="ta-start">Başla</button>`)) return;
