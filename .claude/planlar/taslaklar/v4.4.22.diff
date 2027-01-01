@@ -4,14 +4,14 @@
    <script src="app.js?v=21.4"></script>
    <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
    <script src="yds/cizim.js?v=1.1"></script>
--  <script src="yds/yds.js?v=11.3"></script>
-+  <script src="yds/yds.js?v=11.4"></script>
+-  <script src="yds/yds.js?v=11.4"></script>
++  <script src="yds/yds.js?v=11.5"></script>
  </body>
  </html>
 --- a/sw.js
 +++ b/sw.js
 @@ -1,4 +1,4 @@
--const CACHE_VERSION = 'v4.4.20';
+-const CACHE_VERSION = 'v4.4.21';
 +const CACHE_VERSION = 'v4.4.22';
  const CACHE_PREFIX = 'kelime-ezber-cache-';
  const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;

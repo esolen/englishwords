@@ -1,13 +1,18 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 2cba915..033fa10 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
-@@ -255,6 +255,7 @@
+@@ -255,6 +255,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
    Düzey düşünce geri gelen kelime çalışıldığı bölüme yazılır (`settle`, `s:geri:<kelime>`); yoksa yenileyince listedeki eski yerine, bitmiş günün içine dönüyordu. Bu dört kaydı değiştirince `calisma-duzeni` testini çalıştırın.
  - **Plan** (`calc`, `choose`, `replan`): kalan çıkmış sınav kelimeleri / sınavdan 7 gün öncesine kadarki çalışma günleri, 5'in katına yukarı, 30-100 arası. Önceden çalışılmış kelime de bitmemiş günlerde yer tutar. Planı süren kişi aynı sınava dokunur ya da dokunmadan Kaydet derse hiçbir şey yazılmaz; önerilen sayıya dokunan otomatik kalır, elle seçen "Sayıyı uygulama ayarlasın" ile döner. Önerileni kullananda günde bir kez kalan güne göre yeniden hesaplanır, sayı değişirse o gün Ana Menü'de nedeniyle birlikte bir satırla söylenir ("sınava kalan güne göre"; hatırlama sırada iken yazmaz) (`s:yenisayi`; kalan ya da toplam yazılmaz); kendi sayısını seçende (`auto:false`) dokunulmaz. Hesaptaki kayıtlar o gün bu cihaza alınmadan `replan` yazmaz (`Store.fresh`): açılan ikinci cihaz ötekinde seçilen planı ezerdi.
    Sınav `yds/takvim.json`'dan ya da elle tarih. O dosyadaki `rol` ve `not` hesap sahibinin kişisel notudur, EKRANDA GÖSTERİLMEZ. Son 7 gün yalnızca tekrar (`finalWeek`); "Öğrendiklerimi hatırla" turu az önce sorulanları ve son 3 günde bilinenleri sona bırakır (`lastWeek`). O hafta "yetişmez", "Yeni sayı … başlar" ve açılamayacak kelimeler için "Kalan N" yazılmaz. Biten günde düğme sıradaki güne değil "Öğrendiklerimi hatırla"ya götürür. **Haftaya 30'dan az kelimeyle (`FEW`) girene yeni kelime açık kalır (kullanıcı onayı):** kural yalnızca `finalWeek()` / `openWeek()` içindedir; karar haftanın ilk açılışında `s:sonhafta` = `[sınav tarihi, açık mı]` olarak bir kez yazılır (`keepWeek`; hesabın kaydı alınmadan yalnızca "açık" kararı, zayıf kayıtla yazılır; hesabın kaydı alınmadan gönderilmez, öteki cihazda çalışılmışsa geçersizdir: `Store.weakWeek`), hafta içinde değişmez, o hafta günlük sayı 30 önerilir. Kaçan gün suçlanmaz, borç yazılmaz.
++- Günlük sayı sayfasında öneri hep yazar, seçili sayı öneri olsa da ("Bu günlerle önerilen: 65 kelime."): gün kapatınca sayı kendiliğinden artar, nedeni bu satırdır. "kelime" birimi kalsın, yanındaki "65 günde" ile karışıyordu.
 +- Plan sayfasında gün seçme satırının altında "Her gün çalışamayacaksanız" yazar; gününü seçmişte, "aynı kalsın" düğmesi varken, kelimeler yetişmiyorken ve son haftada YAZMAZ (320 px'te ikinci düğmeyi sarının arkasına itiyordu).
  - Kendi hızında'ya geçip dönen kişinin sınavı yeniden sorulmaz, kendi seçtiği sayı ve dinlenme günleri kalır (`YdsSetupPage.donus`); durağın boyu da planın günlük sayısıyla değişmez (`s:durakboy`). Bölüm, yeni kelimenin kesildiği son haftadan önce bitmiyorsa "Fenere N gün" yazılmaz. Seçilen sınav geçince sıradaki sınav onun adına SEÇİLMEZ (`Exams.mine`, `gone`): Ana Menü bir satırla söyler.
  - **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye iki düzende de önce düzeyini seçer (`Welcome.begin`; sınava hazırlanan sonra sınavını seçer). Eski kullanıcıya "Günlük sayım aynı kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
  - Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "1. gün bitti" yazar (gün sonu sayfasından dönülüp sıradaki güne geçilmişse de, o güne başlanana kadar) ("Bugünün işi" yazmayın: dünden kalan tek kelimeyle de biter) (`doneToday`, `s:bugunbitti`). Hatırlama beklerken ("Şimdilik geç") "gün bitti" değil "36. günün kelimeleri bitti" yazar, altına sıradaki güne çağrı satırı eklenmez (320 px'te sayfa kayıyordu); son haftada hatırlama beklerken ikisi de yazmaz; dinlenme günü satırı o gün hiç çalışılmadıysa her durumda çıkar; durak düzeninde ve ertesi gün yazmaz.
+diff --git a/index.html b/index.html
+index 72da560..a3958c8 100644
 --- a/index.html
 +++ b/index.html
 @@ -232,6 +232,6 @@
@@ -18,6 +23,8 @@
 +  <script src="yds/yds.js?v=11.4"></script>
  </body>
  </html>
+diff --git a/sw.js b/sw.js
+index ec33776..736ccd8 100644
 --- a/sw.js
 +++ b/sw.js
 @@ -1,4 +1,4 @@
@@ -26,20 +33,11 @@
  const CACHE_PREFIX = 'kelime-ezber-cache-';
  const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
  // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
---- a/yds/yds.js
-+++ b/yds/yds.js
-@@ -1360,7 +1360,7 @@
-     this.show({ art: Art.shore(), over: `${when}'${Exams.suffix(this.exam.sinav)}`, title: `${num(c.left)} gün var`, body: c.days ? `<p class="soluk ys-kucuk">Size düşen</p><p class="ys-dev"><b>${c.per}</b> kelime, ${this.off.length ? `haftada ${7 - this.off.length} gün` : 'her gün'}</p>
-         <p>${!c.rest ? 'Sınav kelimelerinin hepsini öğrendiniz.' : c.short ? `Bu sürede bütün kelimeler yetişmez. ${c.past ? 'Sınavda en çok çıkanlarla' : 'En sık kullanılanlarla'} başlıyoruz.` : `${c.past ? 'Çıkmış sınavlardaki kelimeler' : 'Kelimeler'} ${num(c.used)} güne bölündü.`}</p>
-         ${c.open ? '' : row('Yalnızca tekrar', `Son ${FINAL_DAYS} gün`)}
--        <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b></span>${CHEV}</button>
-+        <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b>${keep || this.off.length || !c.rest || c.short || c.open ? '' : '<small>Her gün çalışamayacaksanız</small>'}</span>${CHEV}</button>
-         ${keep ? `<button type="button" class="hs-item" data-do="keep"><span class="hs-t"><b>Günlük sayım aynı kalsın</b><small>Günde ${now} kelime</small></span>${CHEV}</button>` : ''}`
-       : `<p class="ys-dev kisa"><b>Yalnızca tekrar</b></p><p>Sınavınıza bir haftadan az kaldı. Yeni kelime açılmaz, öğrendikleriniz sorulur.</p>`, foot: this.main('plan', !this.fresh && YdsTab.mode === 'gun' && Store.get('s:plan') ? 'Kaydet' : 'Planı başlat') });
-   }
+diff --git a/tests/oyunlar/calisma-duzeni.js b/tests/oyunlar/calisma-duzeni.js
+index da0a463..cf9ba26 100644
 --- a/tests/oyunlar/calisma-duzeni.js
 +++ b/tests/oyunlar/calisma-duzeni.js
-@@ -26,11 +26,11 @@
+@@ -26,11 +26,11 @@ const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me'
    let t=await p.yazi(mq); ok(/Nasıl çalışmak istersiniz\?/.test(t)&&/Sınava hazırlanıyorum/.test(t)&&/Kendi hızımda/.test(t)&&!/aynen kalır/.test(t),'yeni üyeye çalışma düzeni sorulur',t); await p.screenshot({path:OUT+'duzen-1-soru.png'});
    await p.bas('[data-id="gun"]'); await p.click('[data-do=soru]'); await p.waitForSelector('.wl-opt'); await p.waitForTimeout(350); await p.click('.wl-opt'); await p.waitForTimeout(350); await p.click('#wl-home'); await p.waitForSelector('[data-do=exam]'); t=await p.yazi(mq); ok(/28 Mart/.test(t)&&/YDS, 89 gün var/.test(t)&&/ÖSYM'den kontrol edin/.test(t)&&!/yedek|Girme|asıl/i.test(t),'sınavlar kalan günle; kişisel notlar yazmaz',t); await p.screenshot({path:OUT+'duzen-2-sinav.png'});
    await p.G(()=>{const e=document.getElementById('ys-date'); e.value='2026-12-29'; e.dispatchEvent(new Event('change'));}); ok(/Bugünden sonraki/.test(await p.yazi('#ys-hata')),'geçmiş ya da bugünkü tarih seçilmez');
@@ -49,7 +47,40 @@
    let r=await p.G(()=>{const f=(d,off)=>{const c=YdsTab.calc(d,off||[]);return [c.left,c.days,c.per,c.short,c.used];}; const o=[f('2027-01-25'),f('2027-01-10'),f('2027-01-03'),f('2027-01-25',[0,6])], I=YdsTab.Store.items; I['s:sonhafta']={v:['2027-01-03',0],at:1}; o.push(f('2027-01-03')); delete I['s:sonhafta']; return o;});
    ok(JSON.stringify(r.slice(0,4))==='[[27,20,45,false,20],[12,5,100,true,5],[5,5,30,true,5],[27,14,65,false,14]]'&&r[4][1]===0,'kalan kelime kalan güne bölünür; kısa sürede 100 ile sınırlı, dinlenme günü sayılmaz',r);
 -  await p.bas('[data-do=num]'); await p.waitForSelector('.ys-sayi'); ok(await p.G(()=>[...document.querySelectorAll('.ys-sayi button')].map(b=>b.textContent+(b.getAttribute('aria-checked')==='true'?'*':'')).join())==='30*,50,75,100','30, 50, 75, 100; önerilen seçili'); await p.click('[data-do=size][data-id="50"]'); await p.click('[data-do=wd][data-id="0"]'); t=await p.yazi(mq); ok(/kelimeler 18 günde biter\. Önerilen: 30/.test(t)&&!/900/.test(t),'sayı değişince sonuç yazar',t); await p.screenshot({path:OUT+'duzen-4-sayi.png'}); await p.bas('[data-do=sayi]'); await p.waitForSelector('.ys-dev'); ok(/50 kelime, haftada 6 gün/.test(await p.yazi(mq)),'plan sayfasına döner',await p.yazi(mq));
-+  await p.bas('[data-do=num]'); await p.waitForSelector('.ys-sayi'); ok(await p.G(()=>[...document.querySelectorAll('.ys-sayi button')].map(b=>b.textContent+(b.getAttribute('aria-checked')==='true'?'*':'')).join())==='30*,50,75,100','30, 50, 75, 100; önerilen seçili'); await p.click('[data-do=size][data-id="50"]'); await p.click('[data-do=wd][data-id="0"]'); t=await p.yazi(mq); ok(/kelimeler 18 günde biter\. Önerilen: 30/.test(t)&&!/900/.test(t),'sayı değişince sonuç yazar',t); await p.screenshot({path:OUT+'duzen-4-sayi.png'}); await p.bas('[data-do=sayi]'); await p.waitForSelector('.ys-dev'); t=await p.yazi(mq); ok(/50 kelime, haftada 6 gün/.test(t)&&!/çalışamayacaksanız/.test(t),'plan sayfasına döner; gününü seçene hatırlatma çıkmaz',t);
++  await p.bas('[data-do=num]'); await p.waitForSelector('.ys-sayi'); ok(await p.G(()=>[...document.querySelectorAll('.ys-sayi button')].map(b=>b.textContent+(b.getAttribute('aria-checked')==='true'?'*':'')).join())==='30*,50,75,100','30, 50, 75, 100; önerilen seçili'); await p.click('[data-do=size][data-id="50"]'); await p.click('[data-do=wd][data-id="0"]'); t=await p.yazi(mq); ok(/kelimeler 18 günde biter\. Bu günlerle önerilen: 30 kelime\./.test(t)&&!/900/.test(t),'sayı değişince sonuç yazar',t); await p.click('[data-do=size][data-id="30"]'); ok(/Bu günlerle önerilen: 30 kelime\./.test(await p.yazi(mq)),'öneri seçiliyken de yazar'); await p.click('[data-do=size][data-id="50"]'); await p.screenshot({path:OUT+'duzen-4-sayi.png'}); await p.bas('[data-do=sayi]'); await p.waitForSelector('.ys-dev'); t=await p.yazi(mq); ok(/50 kelime, haftada 6 gün/.test(t)&&!/çalışamayacaksanız/.test(t),'plan sayfasına döner; gününü seçene hatırlatma çıkmaz',t);
    await p.bas('[data-do=plan]'); await p.waitForSelector('#hs-start'); t=await p.yazi('#yol'); ok(/1\. bölüm Kıyıdan açılış/.test(t)&&/Fenere 9 gün kaldı\. Sınavınız 28 Mart'ta/.test(t)&&/1\. güne başla/.test(t)&&/0 \/ 50/.test(t)&&await p.G(()=>document.querySelectorAll('#dashboard-view .hs-go').length>0&&[...document.querySelectorAll('.hs-go')].filter(e=>e.getClientRects().length).length===1),'Ana Menü: bölüm, fenere kalan gün, sınav günü, günün sayısı, tek düğme',t); await p.screenshot({path:OUT+'duzen-5-ana-gun.png'});
    // plan kendi sayısını seçende değişmez, önerileni seçende kalan günlere yeniden bölünür
    await p.yenile(60); ok(/^.{0,40}YDS, 28 Mart Pazar 29 gün kaldı/.test(await p.yazi('#yol')),'sınava 30 gün kalınca büyük yazı kalan gündür',await p.yazi('#yol')); ok(await p.G(()=>YdsTab.packSize===50),'kendi seçtiği sayı kendiliğinden değişmez',await p.G(()=>YdsTab.packSize));
+@@ -157,7 +157,7 @@ const liste=[...Array(900)].map((_,i)=>({en:'q'+hece(i,['ba','do','ki','lu','me'
+     T.choose('durak'); tarih(); bas('[data-do=plan]'); o.duraktanElle=[T.plan0.auto,T.plan0.n].join();
+     ac('sayi'); bas('[data-do=auto]'); o.otoyaDonus=T.plan0.auto===true;
+     const best=T.calc(d).per; T.choose('gun',{exam:'tarih:'+d,size:best===100?75:best+5,auto:true}); ac('sayi'); o.otoDugmesiz=!document.querySelector('[data-do=auto]'); const b=T.calc(d).per; bas(`[data-do=size][data-id="${b}"]`); bas('[data-do=sayi]'); o.onerilenOto=T.plan0.auto===true&&T.packSize===b;
+-    T.choose('gun',{exam:'tarih:'+gun(3),size:90,auto:true}); S.set('s:sonhafta',[gun(3),0]); ac('sayi'); o.sonHafta=T.calc(gun(3)).days===0&&!/Önerilen/.test(document.querySelector('#mq').innerText);
++    T.choose('gun',{exam:'tarih:'+gun(3),size:90,auto:true}); S.set('s:sonhafta',[gun(3),0]); ac('sayi'); o.sonHafta=T.calc(gun(3)).days===0&&!/önerilen/i.test(document.querySelector('#mq').innerText);
+     closeGame(); return o;});
+   ok(r.yazi,'otomatik sayının neye göre yenilendiği yazar',r); ok(r.ayniSinav,'planı süren aynı sınava dokununca hiçbir şey yazılmaz',r); ok(r.dokunmadan,'dokunmadan Kaydet hiçbir şey yazmaz',r); ok(r.duraktanElle==='false,30','durakta aynı sınavı seçen elle sayısını korur',r);
+   ok(r.elleDugme&&r.otoDugmesiz&&r.otoyaDonus,'"uygulama ayarlasın" yalnızca elle seçende; dokununca otomatik',r); ok(r.onerilenOto,'otomatik kişi önerilene dokununca otomatik kalır',r); ok(r.sonHafta,'kapalı son haftada "Önerilen" yazmaz',r);
+diff --git a/yds/yds.js b/yds/yds.js
+index 6f07906..9b61272 100644
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -1360,7 +1360,7 @@ class YdsSetupPage extends YolPage {
+     this.show({ art: Art.shore(), over: `${when}'${Exams.suffix(this.exam.sinav)}`, title: `${num(c.left)} gün var`, body: c.days ? `<p class="soluk ys-kucuk">Size düşen</p><p class="ys-dev"><b>${c.per}</b> kelime, ${this.off.length ? `haftada ${7 - this.off.length} gün` : 'her gün'}</p>
+         <p>${!c.rest ? 'Sınav kelimelerinin hepsini öğrendiniz.' : c.short ? `Bu sürede bütün kelimeler yetişmez. ${c.past ? 'Sınavda en çok çıkanlarla' : 'En sık kullanılanlarla'} başlıyoruz.` : `${c.past ? 'Çıkmış sınavlardaki kelimeler' : 'Kelimeler'} ${num(c.used)} güne bölündü.`}</p>
+         ${c.open ? '' : row('Yalnızca tekrar', `Son ${FINAL_DAYS} gün`)}
+-        <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b></span>${CHEV}</button>
++        <button type="button" class="hs-item" data-do="num"><span class="hs-t"><b>Sayıyı ve günleri kendim seçeyim</b>${keep || this.off.length || !c.rest || c.short || c.open ? '' : '<small>Her gün çalışamayacaksanız</small>'}</span>${CHEV}</button>
+         ${keep ? `<button type="button" class="hs-item" data-do="keep"><span class="hs-t"><b>Günlük sayım aynı kalsın</b><small>Günde ${now} kelime</small></span>${CHEV}</button>` : ''}`
+       : `<p class="ys-dev kisa"><b>Yalnızca tekrar</b></p><p>Sınavınıza bir haftadan az kaldı. Yeni kelime açılmaz, öğrendikleriniz sorulur.</p>`, foot: this.main('plan', !this.fresh && YdsTab.mode === 'gun' && Store.get('s:plan') ? 'Kaydet' : 'Planı başlat') });
+   }
+@@ -1369,8 +1369,8 @@ class YdsSetupPage extends YolPage {
+     const oto = !this.trail.length && YdsTab.plan0.auto === false && c.days > 0;   // elle seçen önerilene buradan döner
+     const son = !c.days && !c.open && c.left <= FINAL_DAYS;   // yeni kelime günü kalmadı: "yetişmez" ve "yeni sayı başlar" yazılmaz
+     this.show({ art: Art.shore(), title: 'Günde kaç kelime?', body: `<div class="ys-sayi" role="radiogroup" aria-label="Günde kaç kelime?">${list.map(k => `<button type="button" role="radio" data-do="size" data-tap-free data-id="${k}" aria-checked="${k === n}">${k}</button>`).join('')}</div>
+-      <p>${son ? 'Son hafta: yeni kelime açılmaz, öğrendikleriniz sorulur.' : c.short ? 'Bu hızla sınava kadar bütün kelimeler yetişmez.' : `Bu hızla kelimeler ${num(c.used)} günde biter.`}${n === best || oto || !c.days ? '' : ` Önerilen: ${best}.`}</p>
+-      ${oto ? `<button type="button" class="hs-item" data-do="auto"><span class="hs-t"><b>Sayıyı uygulama ayarlasın</b><small>Önerilen: ${best}. Sınava kalan güne göre yenilenir.</small></span>${CHEV}</button>` : ''}
++      <p>${son ? 'Son hafta: yeni kelime açılmaz, öğrendikleriniz sorulur.' : c.short ? 'Bu hızla sınava kadar bütün kelimeler yetişmez.' : `Bu hızla kelimeler ${num(c.used)} günde biter.`}${oto || !c.days ? '' : ` Bu günlerle önerilen: ${best} kelime.`}</p>
++      ${oto ? `<button type="button" class="hs-item" data-do="auto"><span class="hs-t"><b>Sayıyı uygulama ayarlasın</b><small>Önerilen: ${best} kelime. Sınava kalan güne göre yenilenir.</small></span>${CHEV}</button>` : ''}
+       <h2>Hangi günler çalışırsınız?</h2><div class="ys-gunler">${order.map(d => `<button type="button" data-do="wd" data-tap-free data-id="${d}" aria-pressed="${!this.off.includes(d)}">${WEEK[d]}</button>`).join('')}</div>
+       <p class="soluk">${oto ? '' : 'Seçmediğiniz günler dinlenme günüdür. '}${this.fresh || son ? '' : `Yeni sayı ${YdsTab.started(YdsTab.dayStats(YdsTab.cur)) ? 'sıradaki' : 'bu'} günden başlar.`}</p>`, foot: this.main('sayi', 'Kaydet') });
+   }
