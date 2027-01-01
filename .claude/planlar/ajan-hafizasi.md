@@ -184,7 +184,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 130 | denetci | dört taslak canlıdaki v4.4.5 ve v4.4.14 üstüne gelince kayıtlar korunuyor mu | yayımlanabilir, kayıp yok | %25 hazır kelimeli eski hesapta günlük sayı bir kez 70 → 95; eski + yeni sürüm birlikteyken iki cihaz sayıyı ileri geri çeker, ikisi yenilenince biter | canlıya alırken "iki cihazda da açın" ve "sayınız artabilir" denecek; `ek-anlam` kurulumda indirilmeyecek |
 | 131 | ogrenci | v4.4.18 taslağında plan sayfaları, Paragraf yazısı ve Ana Menü satırı anlaşılıyor mu | çoğu evet, takılmadı | hatırlama ertelenince biten gün anılmıyor; üç cümle iki kez okundu | dördü taslağa alındı (tur 129'daki "gerek yok" kararı değişti: iki ajan ayrı ayrı buldu) |
 | 132 | karsi-cikan | v4.4.18 + dört yazı düzeltmesinin son hâli doğru mu, neyi bozar | dördü de gerekli, üçü değişerek | "Çalışamadığınız günlere göre" yanlıştı → "Sınava kalan güne göre yenilenir." | son hâl `dongu/tur132/18.diff`; eksiği: `yds.css?v=` 4.9 olmalı (ana ajan buldu) |
-| 133 | denetci | dört sürüm tek tek yayımlanabilir mi (her birinin `?v=`, AGENTS.md, testleri) | sürüyor | | |
+| 133 | denetci | dört sürüm tek tek yayımlanabilir mi (her birinin `?v=`, AGENTS.md, testleri) | evet, sırayla | 18 tam takım 51/51; numaralar tamam | **taslaklar `.claude/planlar/taslaklar/v4.4.15-18.diff` (sırayla `patch -p1`), onay bekliyor**; 51 çift üretici girdisine eklenecek (`duzeltme-146.json`, repoya konmaz) |
+| 134 | denetci | her sürüm bir öncekiyle yan yana (`karsilastir.js`) | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |

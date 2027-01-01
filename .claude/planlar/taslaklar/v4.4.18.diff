@@ -1,0 +1,101 @@
+--- a/AGENTS.md	2027-01-01 15:55:55.472091875 +0000
++++ b/AGENTS.md	2027-01-01 15:55:55.485674892 +0000
+@@ -257,7 +257,7 @@
+   Sınav `yds/takvim.json`'dan ya da elle tarih. O dosyadaki `rol` ve `not` hesap sahibinin kişisel notudur, EKRANDA GÖSTERİLMEZ. Son 7 gün yalnızca tekrar (`finalWeek`); "Öğrendiklerimi hatırla" turu az önce sorulanları ve son 3 günde bilinenleri sona bırakır (`lastWeek`). **Haftaya 30'dan az kelimeyle (`FEW`) girene yeni kelime açık kalır (kullanıcı onayı):** kural yalnızca `finalWeek()` / `openWeek()` içindedir; karar haftanın ilk açılışında `s:sonhafta` = `[sınav tarihi, açık mı]` olarak bir kez yazılır (`keepWeek`; hesabın kaydı alınmadan yalnızca "açık" kararı, zayıf kayıtla yazılır; hesabın kaydı alınmadan gönderilmez, öteki cihazda çalışılmışsa geçersizdir: `Store.weakWeek`), hafta içinde değişmez, o hafta günlük sayı 30 önerilir. Kaçan gün suçlanmaz, borç yazılmaz.
+ - Kendi hızında'ya geçip dönen kişinin sınavı yeniden sorulmaz, kendi seçtiği sayı ve dinlenme günleri kalır (`YdsSetupPage.donus`); durağın boyu da planın günlük sayısıyla değişmez (`s:durakboy`). Bölüm, yeni kelimenin kesildiği son haftadan önce bitmiyorsa "Fenere N gün" yazılmaz. Seçilen sınav geçince sıradaki sınav onun adına SEÇİLMEZ (`Exams.mine`, `gone`): Ana Menü bir satırla söyler.
+ - **Giriş sorusu** (`ask` → `YdsSetupPage`): herkese bir kez, `s:duzen` yoksa Ana Menü'de sorulur. Yeni üye iki düzende de önce düzeyini seçer (`Welcome.begin`; sınava hazırlanan sonra sınavını seçer). Eski kullanıcıya "Günlük sayım aynı kalsın" çıkar; cevapsız kapatırsa eski düzeni sürer.
+-- Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "1. gün bitti" yazar (gün sonu sayfasından dönülüp sıradaki güne geçilmişse de, o güne başlanana kadar) ("Bugünün işi" yazmayın: dünden kalan tek kelimeyle de biter) (`doneToday`, `s:bugunbitti`); dinlenme günü satırı o gün hiç çalışılmadıysa her durumda çıkar; durak düzeninde ve ertesi gün yazmaz.
++- Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "1. gün bitti" yazar (gün sonu sayfasından dönülüp sıradaki güne geçilmişse de, o güne başlanana kadar) ("Bugünün işi" yazmayın: dünden kalan tek kelimeyle de biter) (`doneToday`, `s:bugunbitti`). Hatırlama beklerken ("Şimdilik geç") "gün bitti" değil "36. günün kelimeleri bitti" yazar, altına sıradaki güne çağrı satırı eklenmez (320 px'te sayfa kayıyordu); son haftada hatırlama beklerken ikisi de yazmaz; dinlenme günü satırı o gün hiç çalışılmadıysa her durumda çıkar; durak düzeninde ve ertesi gün yazmaz.
+ - **Ana Menü** (`home`): büyük çizim (gün: günbatımı + deniz feneri; durak: gündüz + adalar), tek sarı düğme (`#hs-start`), en çok iki satır iş. **Atölye** (`render`): ‹ N ›, çubuk, parça sayısı, tek sarı düğme; "Pekiştirin" rafı (beş oyun), "Sınava hazırlanın" rafı (Quiz, Deneme, Paragraf). İkisi de sırayı `now()`'dan okur.
+   Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
+ - **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`). Sınav haftasında kilit açılamayacağı için üçü en son açık olan günden gelir (`examDay`).
+--- a/index.html	2027-01-01 15:55:32.661280678 +0000
++++ b/index.html	2027-01-01 15:55:32.704240012 +0000
+@@ -26,7 +26,7 @@
+   <script src="vendor/ikonlar.js?v=12.3"></script>
+   <!-- Yerel Stiller (Cache Busting v=2.0) -->
+   <link rel="stylesheet" href="style.css?v=15.15">
+-  <link rel="stylesheet" href="yds/yds.css?v=4.8">
++  <link rel="stylesheet" href="yds/yds.css?v=4.9">
+   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
+   <link rel="stylesheet" href="vendor/tailwind.css?v=12.2">
+ </head>
+@@ -232,6 +232,6 @@
+   <script src="app.js?v=21.3"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=11.0"></script>
++  <script src="yds/yds.js?v=11.1"></script>
+ </body>
+ </html>
+--- a/sw.js	2027-01-01 15:55:32.659640339 +0000
++++ b/sw.js	2027-01-01 15:55:32.702677083 +0000
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.17';
++const CACHE_VERSION = 'v4.4.18';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/yds-sekmesi.js	2027-01-01 15:55:32.655511289 +0000
++++ b/tests/oyunlar/yds-sekmesi.js	2027-01-01 15:55:32.699978081 +0000
+@@ -116,8 +116,16 @@
+   let bit=await G(()=>document.getElementById('mq').innerText.replace(/\s+/g,' ')); ok(/1\. gün tamamlandı/.test(bit)&&/yeni kelime öğrendiniz/.test(bit)&&/2\. güne geç/.test(bit)&&!/olsun mu/.test(bit),'gün bitince kutlama sayfası; gün düzeninde boy önerilmez',bit); ok(/Kendinizi deneyin: Quiz 1\. günün kelimelerinden 10 soru/.test(bit)&&await p.locator('[data-do=exam]').count()===1,'gün sonunda Quiz bağlantısı',bit); await p.screenshot({path:OUT+'yds-9a-kutlama.png'}); await kapat();
+   q=await plan(); d=await durum(); ok(q.kind==='tamam'&&q.cur===1&&q.left===0&&d.acik&&await p.textContent('#yds-page .hs-go')==='2. güne geç'&&/Gün tamam/.test(await sayfa())&&/Quiz 10 soru,Deneme 20 soru,Paragraf 4 soru/.test(d.kutu),'100 kelime bitince üç kutu açık',{q,d}); await p.screenshot({path:OUT+'yds-9b-gun-bitti.png'}); ok(await G(()=>{HomeScreen.render();return !currentGameInstance;}),'kutlama bir kez çıkar');
+   { const ana=()=>G(()=>{HomeScreen.go('bugun'); HomeScreen.render(); return document.querySelector('.yol-panel').innerText.replace(/\s+/g,' ');}); let a=await ana(); ok(/100 \/ 100 1\. gün bitti İsterseniz sıradaki güne şimdiden geçebilirsiniz\. 2\. güne geç/.test(a),'Ana Menü: gün bugün bitti',a); await p.waitForTimeout(300); await p.screenshot({path:OUT+'yds-9b-ana-menu.png'});
+-    a=await G(()=>{const T=YdsTab,b=T.Store.get('s:bugunbitti'),yaz=()=>{HomeScreen.render(); return /1\. gün bitti/.test(document.querySelector('.yol-panel').innerText);}; T.Store.set('s:bugunbitti',['2020-01-01',b[1]]); const dun=yaz(); T.Store.set('s:bugunbitti',b); const r=T.doneToday(1,{reviews:[1]}),m=T.mode; T.Store.set('s:duzen','durak'); const durak=T.doneToday(1,{reviews:[]}); T.Store.set('s:duzen',m); return [dun,r,durak,yaz()].join();}); ok(a==='false,false,false,true','ertesi gün, tekrar beklerken ve durak düzeninde yazmaz',a);
++    a=await G(()=>{const T=YdsTab,b=T.Store.get('s:bugunbitti'),yaz=()=>{HomeScreen.render(); return /1\. gün bitti/.test(document.querySelector('.yol-panel').innerText);}; T.Store.set('s:bugunbitti',['2020-01-01',b[1]]); const dun=yaz(); T.Store.set('s:bugunbitti',b); const r=T.doneToday(1,{reviews:[1],final:true}),m=T.mode; T.Store.set('s:duzen','durak'); const durak=T.doneToday(1,{reviews:[]}); T.Store.set('s:duzen',m); return [dun,r,durak,yaz()].join();}); ok(a==='false,false,false,true','ertesi gün, son haftada tekrar beklerken ve durak düzeninde yazmaz',a);
+     a=await G(()=>{const T=YdsTab,c=T.cur,b=T.Store.get('s:bugunbitti'),yaz=()=>{HomeScreen.render(); return document.querySelector('.yol-panel').innerText.replace(/\s+/g,' ');}; T.go2(2); const s=yaz(); T.Store.set('s:bugunbitti',['2020-01-01',b[1]]); const d=yaz(); T.Store.set('s:bugunbitti',b); T.go2(c); HomeScreen.render(); return [s,d];}); ok(/^1\. gün bitti İsterseniz sıradaki güne şimdiden başlayabilirsiniz\. 2\. gün 0 \/ 100 2\. güne başla/.test(a[0])&&!/bitti/.test(a[1]),'gün sonundan Ana Menü\'ye dönünce de bugünün bittiği yazar, ertesi gün yazmaz',a);
++  { const x=await G(()=>{closeGame(); const T=YdsTab, c=T.cur, b=T.Store.get('s:bugunbitti'), m=T.mode, plan=T.plan, off=T.restDay, o={}, son={n:{t:0,o:1,d:0},final:false,reviews:T.all.slice(0,5),checks:[],learn:[],dueTotal:5,done:0,skipped:false};
++      const yaz=(ek={})=>{T.plan=()=>({...son,no:T.cur,...ek}); HomeScreen.go('bugun'); HomeScreen.render(); return document.querySelector('.yol-panel').innerText.replace(/\s+/g,' ');}, bitti=(s)=>/günün kelimeleri bitti/.test(s), today=T.today();
++      T.go2(1); T.Store.set('s:bugunbitti',[today,T.id(1)]); o.ayni=yaz(); o.gunBitti=/1\. gün bitti/.test(o.ayni); o.atla=yaz({skipped:true}); o.atlaSonHafta=bitti(yaz({skipped:true,final:true})); o.sonHafta=bitti(yaz({final:true}));
++      T.go2(3); T.Store.set('s:bugunbitti',[today,T.id(2)]); o.tasindi=yaz(); o.temiz=yaz({reviews:[]}); o.atlaSec=yaz({skipped:true}); T.Store.set('s:bugunbitti',['2020-01-01',T.id(2)]); o.dun=bitti(yaz());
++      T.Store.set('s:bugunbitti',['2020-01-01',0]); o.baslamadi=bitti(yaz()); T.restDay=()=>true; o.dinlenme=bitti(yaz({n:{t:0,o:0,d:0}}));  T.restDay=off;
++      T.go2(1); T.Store.set('s:bugunbitti',[today,T.id(1)]); T.Store.set('s:duzen','durak'); o.durak=bitti(yaz()); T.Store.set('s:duzen',m);
++      T.plan=plan; T.go2(c); if(b) T.Store.set('s:bugunbitti',b); HomeScreen.render(); return o;});
++    ok(/1\. günün kelimeleri bitti/.test(x.ayni)&&!x.gunBitti,'hatırlama ertelenip gün bitince "gün bitti" değil "kelimeleri bitti" yazar',x); ok(/2\. günün kelimeleri bitti/.test(x.tasindi),'sıradaki güne geçildiyse biten gün yazar',x); ok(/2\. gün bitti/.test(x.temiz),'hatırlama kalmadıysa yine "gün bitti"',x); ok(/1\. günün kelimeleri bitti 2\. güne geç/.test(x.atla)&&/2\. günün kelimeleri bitti 3\. gün 0/.test(x.atlaSec)&&!x.atlaSonHafta,'"Şimdilik geç"ten sonra hem aynı günde hem sıradakinde "kelimeleri bitti" yazar, son haftada yazmaz',x); ok(![x.sonHafta,x.dun,x.baslamadi,x.dinlenme,x.durak].some(Boolean),'son hafta, ertesi gün, başlanmamış gün, dinlenme günü ve durakta yazmaz',x); }
+     await G(()=>HomeScreen.go('yds')); await p.waitForTimeout(450); }
+   await git('[data-name=Paragraf]'); await p.waitForSelector('#yp-text'); await p.waitForTimeout(450);
+   // Paragraf: kelimeye dokununca anlam, 4 soru, boyanan cümle, sonuç hesapta
+--- a/yds/yds.css	2027-01-01 15:55:32.599714578 +0000
++++ b/yds/yds.css	2027-01-01 15:55:32.700288062 +0000
+@@ -16,6 +16,7 @@
+ .yol-sira { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+ .yol-sira b { font-size: 1.125rem; font-weight: 700; }
+ .yol-sira span { color: var(--hs-soluk); }
++.yol-panel h2 + .yol-sira { margin-top: 12px; }   /* hatırlama beklerken biten günün başlığı, altında açıklama satırı yoktur */
+ .yol-panel .yds-bar { margin-bottom: 16px; }
+ .yol-panel .yds-bar + h2:has(+ .hs-go) { margin-bottom: 14px; }
+ .yol-satir { margin-top: 6px; }
+--- a/yds/yds.js	2027-01-01 15:55:32.637683326 +0000
++++ b/yds/yds.js	2027-01-01 15:55:32.700674043 +0000
+@@ -953,13 +953,14 @@
+     const bar = `<p class="yol-sira"><b>${no}. ${W.ad}</b><span>${num(done)} / ${num(s.day.total)}</span></p><div class="yds-bar" aria-hidden="true"><b style="width:${f * 100}%"></b></div>`;
+     const word = (n) => `${num(n)} kelime`;
+     const off = this.restDay() && !p.n.o && !p.n.t ? '<p class="yol-alt">Bugün dinlenme gününüz. İsterseniz yine de çalışabilirsiniz.</p>' : '';   // o gün hiç çalışılmadıysa
+-    // Gün sonu sayfasından "Ana Menü"ye dönünce yer sıradaki güne geçmiştir: başlanana kadar bugünün bittiği yazar
+-    const last = Store.get('s:bugunbitti'), prev = s.kind === 'sec' && !s.day.begun && last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0, ended = prev && prev !== no && this.doneToday(prev, p) ? prev : 0;
++    // Bugün biten gün, gün sonu sayfasından dönülünce de sıradakine başlanana kadar yazar. Hatırlama beklerken "gün bitti" denmez, kelimeleri bitti denir
++    const last = Store.get('s:bugunbitti'), had = last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0;
++    const bitti = had && (had === no ? !s.left : !s.day.begun) && this.doneToday(had, p) ? `${had}. gün${p.reviews.length ? 'ün kelimeleri' : ''} bitti` : '';
+     let body;
+-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
++    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : bitti || this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
+     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
+-    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (this.doneToday(no, p) ? `<h2>${no}. gün bitti</h2>${n ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
+-    else body = (ended ? `<h2>${ended}. gün bitti</h2><p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
++    else if (s.kind === 'tamam') { const n = this.nextDay(no); body = bar + (bitti ? `<h2>${bitti}</h2>${n && !p.reviews.length ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
++    else body = (bitti && s.kind === 'sec' ? `<h2>${bitti}</h2>${p.reviews.length ? '' : '<p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>'}` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
+       + go(s.kind === 'sec' ? (gun ? `${no}. güne ${done ? 'devam et' : 'başla'}` : `${word(this.partSize(s.left))}ye başla`) : gun ? `${no}. güne devam et` : 'Kaldığım yerden devam et') + told;
+     const rows = [
+       port ? this.row('harbour', 'anchor', `${port.k}. liman`, `${port.from}. - ${port.to}. ${W.ad} için toparlanma`) : '',
+@@ -967,8 +968,8 @@
+       !gun ? this.row('setup', 'days', 'Sınav planı kurun', 'İsterseniz gün gün ilerleyin') : ''].filter(Boolean).slice(0, 2).join('');
+     this.paint(box, `<div class="yol ${gun ? 'gun' : 'durak'}"><div class="yol-ust">${art}<div class="yol-yazi">${top}</div></div><div class="yol-panel">${body}${rows ? `<div class="yol-satir">${rows}</div>` : ''}</div></div>`, s.kind + no);
+   },
+-  // Gün düzeninde, bölüm bugün bittiyse ve hatırlama da kalmadıysa: ertesi gün ya da tekrar beklerken yazmaz
+-  doneToday(no, p) { const b = Store.get('s:bugunbitti'); return this.mode === 'gun' && !p.reviews.length && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
++  // Gün düzeninde, bölüm bugün bitti mi: ertesi gün yazmaz; son haftada hatırlama beklerken de yazmaz
++  doneToday(no, p) { const b = Store.get('s:bugunbitti'); return !(p.final && p.reviews.length) && this.mode === 'gun' && !!b && b[0] === this.today() && String(b[1]) === String(this.id(no)); },
+   // Bugün hatırlamaya başlanmışsa "daha": biten tur sayılmamış gibi görünmesin. Bekleyenin toplamı yazılmaz
+   askText(p) { const n = `${num(Math.min(p.reviews.length, TURN))} kelime`; return p.n.t ? `${n} daha hatırlayın` : `${n}yi hatırlayın`; },
+   // Kartlarına bakılan kelime oyunla tamamlanır: sayaç 0'da durunca nedeni yazsın
