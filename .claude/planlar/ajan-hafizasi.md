@@ -183,7 +183,8 @@ Kalıcı kurallar `AGENTS.md`'dedir; burası onun kısa tamamlayıcısıdır. De
 | 129 | denetci | v4.4.18 (4c) + dört taslak üst üste tam test takımı | geçiyor | yeni kayma ya da taşma yok; 17 tek başına çıkarsa `app.js?v=` artmalı | tek parça `dongu/tur129/hepsi.diff`, onay bekliyor; "Şimdilik geç"ten sonra "gün bitti" EKLENMEDİ ("36. gün 50 / 50, 37. güne geç" yeter) |
 | 130 | denetci | dört taslak canlıdaki v4.4.5 ve v4.4.14 üstüne gelince kayıtlar korunuyor mu | yayımlanabilir, kayıp yok | %25 hazır kelimeli eski hesapta günlük sayı bir kez 70 → 95; eski + yeni sürüm birlikteyken iki cihaz sayıyı ileri geri çeker, ikisi yenilenince biter | canlıya alırken "iki cihazda da açın" ve "sayınız artabilir" denecek; `ek-anlam` kurulumda indirilmeyecek |
 | 131 | ogrenci | v4.4.18 taslağında plan sayfaları, Paragraf yazısı ve Ana Menü satırı anlaşılıyor mu | çoğu evet, takılmadı | hatırlama ertelenince biten gün anılmıyor; üç cümle iki kez okundu | dördü taslağa alındı (tur 129'daki "gerek yok" kararı değişti: iki ajan ayrı ayrı buldu) |
-| 132 | karsi-cikan | v4.4.18 + dört yazı düzeltmesinin son hâli doğru mu, neyi bozar | sürüyor | | |
+| 132 | karsi-cikan | v4.4.18 + dört yazı düzeltmesinin son hâli doğru mu, neyi bozar | dördü de gerekli, üçü değişerek | "Çalışamadığınız günlere göre" yanlıştı → "Sınava kalan güne göre yenilenir." | son hâl `dongu/tur132/18.diff`; eksiği: `yds.css?v=` 4.9 olmalı (ana ajan buldu) |
+| 133 | denetci | dört sürüm tek tek yayımlanabilir mi (her birinin `?v=`, AGENTS.md, testleri) | sürüyor | | |
 | 54 | denetci | son 7 günde sorulan kelimeler doğru kelimeler mi (zayıflar ve sınavda çok çıkanlar) | 0 | 2 | 1 |
 | 53 | ogrenci | son 7 gün: ~5.000 kelime çalışmış öğrenci ne yapacağını biliyor mu | 0 | 2 | 3 |
 | 52 | denetci | iki gün internetsiz çalışınca kayıt eksik kalıyor mu | 0 | 0 | 0 |
