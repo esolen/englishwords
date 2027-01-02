@@ -33,23 +33,23 @@
      T.choose('durak'); tarih(); bas('[data-do=plan]'); o.duraktanElle=[T.plan0.auto,T.plan0.n].join();
      ac('sayi'); bas('[data-do=auto]'); o.otoyaDonus=T.plan0.auto===true;
      const best=T.calc(d).per; T.choose('gun',{exam:'tarih:'+d,size:best===100?75:best+5,auto:true}); ac('sayi'); o.otoDugmesiz=!document.querySelector('[data-do=auto]'); const b=T.calc(d).per; bas(`[data-do=size][data-id="${b}"]`); bas('[data-do=sayi]'); o.onerilenOto=T.plan0.auto===true&&T.packSize===b;
-+    o.planYolu=[true,false].map(auto=>{T.choose('gun',{exam:'tarih:'+gun(60),size:best===100?75:best+5,auto}); tarih(); bas('[data-do=num]'); bas('[data-do=wd][data-id="2"]'); const k=T.calc(d,[2]).per; bas(`[data-do=size][data-id="${k}"]`); bas('[data-do=sayi]'); bas('[data-do=plan]'); return T.plan0.auto+','+(T.packSize===k);}).join();
++    o.planYolu=[[true],[false],[true,1]].map(([auto,geri])=>{T.choose('gun',{exam:'tarih:'+gun(60),size:best===100?75:best+5,auto}); tarih(); bas('[data-do=num]'); bas('[data-do=wd][data-id="2"]'); const k=T.calc(d,[2]).per; bas(`[data-do=size][data-id="${k}"]`); if(geri) bas('#mq-exit'); else bas('[data-do=sayi]'); bas('[data-do=plan]'); return T.plan0.auto+','+(T.packSize===k);}).join();
      T.choose('gun',{exam:'tarih:'+gun(3),size:90,auto:true}); S.set('s:sonhafta',[gun(3),0]); ac('sayi'); o.sonHafta=T.calc(gun(3)).days===0&&!/önerilen/i.test(document.querySelector('#mq').innerText);
      closeGame(); return o;});
    ok(r.yazi,'otomatik sayının neye göre yenilendiği yazar',r); ok(r.ayniSinav,'planı süren aynı sınava dokununca hiçbir şey yazılmaz',r); ok(r.dokunmadan,'dokunmadan Kaydet hiçbir şey yazmaz',r); ok(r.duraktanElle==='false,30','durakta aynı sınavı seçen elle sayısını korur',r);
 -  ok(r.elleDugme&&r.otoDugmesiz&&r.otoyaDonus,'"uygulama ayarlasın" yalnızca elle seçende; dokununca otomatik',r); ok(r.onerilenOto,'otomatik kişi önerilene dokununca otomatik kalır',r); ok(r.sonHafta,'kapalı son haftada "Önerilen" yazmaz',r);
-+  ok(r.elleDugme&&r.otoDugmesiz&&r.otoyaDonus,'"uygulama ayarlasın" yalnızca elle seçende; dokununca otomatik',r); ok(r.planYolu==='true,true,false,true','plan sayfasından gelip önerilene dokunan da otomatik kalır; elle seçende elle',r); ok(r.onerilenOto,'otomatik kişi önerilene dokununca otomatik kalır',r); ok(r.sonHafta,'kapalı son haftada "Önerilen" yazmaz',r);
++  ok(r.elleDugme&&r.otoDugmesiz&&r.otoyaDonus,'"uygulama ayarlasın" yalnızca elle seçende; dokununca otomatik',r); ok(r.planYolu==='true,true,false,true,true,true','plan sayfasından gelip önerilene dokunan da otomatik kalır; elle seçende elle',r); ok(r.onerilenOto,'otomatik kişi önerilene dokununca otomatik kalır',r); ok(r.sonHafta,'kapalı son haftada "Önerilen" yazmaz',r);
    r=await p.G(()=>{const T=YdsTab, d=T.today(Date.now()+30*864e5); T.choose('gun',{exam:'tarih:'+d,size:30,auto:false}); const once=T.calc(d), w=[]; for(let i=T.cur;i<=T.lastDay&&w.length<100;i++) for(const x of T.dayWords(i)) if(T.isFree(x)&&w.length<100) w.push(x);
      const eski=new Map(WordProgress.map); w.forEach(x=>WordProgress.map.set(WordProgress.key(x),{stage:1,seen:Date.now()-14*864e5,due:Date.now()+864e5,right:1,wrong:0,streak:1})); const sonra=T.calc(d); WordProgress.map=eski; return [once.per,sonra.per,once.rest,sonra.rest];});
    ok(r[2]-r[3]===100&&r[1]>=r[0],'önceden çalışılmış kelime günlük sayıyı düşürmez',r);
 --- a/yds/yds.js
 +++ b/yds/yds.js
-@@ -1419,7 +1419,7 @@
+@@ -1413,7 +1413,7 @@
+     else if (a === 'exam') { this.exam = Exams.open().find(x => x.id === id); this.size = this.eski(); if (this.same()) this.done('Planınız aynen sürüyor.'); else this.go('plan'); }
+     else if (a === 'num') this.go('sayi');
+     else if (a === 'keep') { YdsTab.choose('gun', { exam: this.exam.id, off: this.off }); this.done(); }
+-    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size, off: this.off }); HomeScreen.go('bugun'); const d = YdsTab.dayStats(YdsTab.cur); this.done(!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? 'Planınız kaydedildi. Yeni sayı sıradaki günden başlar.' : ''); }
++    else if (a === 'plan') { YdsTab.choose('gun', { exam: this.exam.id, size: this.c.days ? this.c.per : 0, auto: !this.size || (YdsTab.plan0.auto !== false && this.size === YdsTab.calc(this.exam.sinav, this.off).per), off: this.off }); HomeScreen.go('bugun'); const d = YdsTab.dayStats(YdsTab.cur); this.done(!YdsTab.finalWeek() && YdsTab.started(d) && d.free + d.wait && YdsTab.packs[YdsTab.cur - 1].size !== YdsTab.packSize ? 'Planınız kaydedildi. Yeni sayı sıradaki günden başlar.' : ''); }
+     else if (a === 'size' || a === 'stop') { this.size = Number(id); if (a === 'size') this.sayi(); else this.mark(id); }
+     else if (a === 'wd') { const d = Number(id), off = this.off.includes(d) ? this.off.filter(x => x !== d) : [...this.off, d]; if (off.length < 7) { this.off = off; this.sayi(); } }
      else if (a === 'auto') { this.size = 0; this.act('sayi', b); }
-     else if (a === 'sayi') {
-       if (!this.trail.length && this.picks() === this.was) { this.done('Planınız aynen sürüyor.'); return; }
--      if (this.trail.length) { this.trail.pop(); this.step = ''; this.go('plan'); this.trail = this.trail.filter(Boolean); return; }
-+      if (this.trail.length) { if (YdsTab.plan0.auto !== false && this.size === YdsTab.calc(this.exam.sinav, this.off).per) this.size = 0; this.trail.pop(); this.step = ''; this.go('plan'); this.trail = this.trail.filter(Boolean); return; }
-       const best = YdsTab.calc(this.exam.sinav, this.off).per, n = this.size || best, auto = !this.size || (YdsTab.plan0.auto && (n === YdsTab.packSize || n === best));   // önerilene dokunan otomatik kalır
-       YdsTab.choose('gun', { size: n, auto, off: this.off });
-       const d = YdsTab.dayStats(YdsTab.cur);
