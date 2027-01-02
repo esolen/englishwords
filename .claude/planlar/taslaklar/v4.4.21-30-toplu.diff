@@ -33,7 +33,7 @@
 +  **Yalnızca düzeyini karşılamada seçen yeni üyelere uygulanır (kullanıcı kararı: kendi çalışması değişmesin).** Eski hesapta `s:kolay` yoktur; düzey ya da ölçüm değişse de sıra oynamaz. İsteyen Ben → Seviyem'deki "Çok kolay kelimeler sorulmasın" anahtarıyla açar (kapalı gelir). Açılınca KAPATILAMAZ (kapatmak düzeyi bozuyor, eski sıra geri gelmiyor: ölçüldü); anahtarın altı bunu ve günlük sayının azalabileceğini söyler. Eski hesaba kendiliğinden UYGULAMAYIN.
  - "Bildiklerimi kısaca sor" (`YdsAskGame`, kelime kelime yoklama) KALDIRILDI: kullanıcı "bunu biliyor musun" diye sorulmasını istemiyor. Geri eklemeyin.
  - Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). On günde / on durakta bir **liman** (`YdsHarbourPage`): 30 kelime (son yanlışlar önce, `harbourWords`) + 20 soruluk deneme, isteğe bağlı; tur ya da deneme bitmeden uğranmış sayılmaz. "Şimdilik geç" hiçbir şey yazmaz: satır sıradaki limana kadar Ana Menü'de durur; kelime turundan sonra "Denemeyi çözmeden bitir" kapatır. Biten kelime turu `s:limantur`'da durur: yenileyince deneme sırada kalır.
- - Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
+ - Ben'de ayrıca: çalışma günleri ve günlük sayı (tek satır: "Haftada 5 gün · 75 kelime", kullanıcı onayı: ikisi aynı sayfayı açıyordu, ayırmayın), sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
 @@ -455,7 +459,7 @@
  - **Kayıp koruması:** her cevap önce `progress_pending_v1_<uid>`'e yazılır, sunucu onaylayınca silinir; açılışta `load()` bekleyenleri geri alır.
    Yıldız/zorlu işaretleri `ListSync` kuyruğundan (`list_pending_v1_<uid>`, kelime başına son işlem) gider; bu uçlara doğrudan `apiFetch` YAZMAYIN.
@@ -43,7 +43,7 @@
    birleştirir ve farklı yazılanları `merged` ile döner. Koşulsuz üzerine yazmaya dönmeyin. 10 dk'dan eski ilerleme, uygulama öne gelince
    `GET /api/words?progress=1` ile tazelenir; aynı yanıt favori ve Zorlu listesini de getirir (`takeLists`). Atölye kaydı öteki cihazda çalışıldığını gösterirse (`Store.foreign`) 10 dk beklenmez: yoksa biten tekrar ve kartlar yeniden soruluyordu. İlerleme okunamazsa sunucu `progress: null` döner (boş nesne "hepsi yeni" demektir).
  - Skor/istatistik (`/api/statistics/update`) bu kuyruğun dışındadır; toplam arttırdığı için tekrar gönderilmez.
-@@ -690,7 +694,7 @@
+@@ -691,7 +695,7 @@
  - **Ortak kütüphane cihazda kalır** (`OfflineCopy.library`, özet `library_hash_v1`; kişisel değildir, çıkışta silinmez): istek `&lib=<özet>` taşır, sunucu aynıysa yalnızca kişisel kelimeleri gönderir (`library.same`). Kopya okunamazsa tamamı istenir. İçine kişisel kelime YAZMAYIN.
    Özet veritabanında hesaplanır (`libraryStamp`): kopya güncelse kütüphane satırları HİÇ okunmaz (ücretsiz veritabanında aylık okuma sınırı var). Seviye hesabı ya da yanıt satırının alanları değişirse `_levels.js` `VERSION` başındaki sayı artar.
    `GET /api/words` sorguları aynı anda çalışır; sıraya dizmeyin. "Yükleniyor" yazıları `.late` ile ancak 1,2 sn sonra görünür.
@@ -52,7 +52,7 @@
  - **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).
  - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
  - **Yeni sürüm (`AppUpdate`):** telefonda uygulama kapanmadan durur, öne gelince eski sürümle sürerdi. Öne gelişte (`EVERY` 1 dk) `sw.js` yeniden sorulur; yeni sürüm kurulunca sayfa bir kez yenilenir: yalnızca oyun, pencere, yazı kutusu, karşılama ve panel
-@@ -706,10 +710,10 @@
+@@ -707,10 +711,10 @@
  - **Bölümün kelimeleri** listenin sırasıyla gelir (`dayWords`); çalışılan bölüm `s:gun` (`cur`), yalnızca bakılan `view`. Bakmak ve kartları açıp çıkmak yeri değiştirmez; ilk kelimesine bakmak ya da cevaplamak değiştirir (`scope.move`). Atlanan bölüm kaybolmaz (`nextDay` sonda ona döner).
    Her yüzlüğün içinde metinde geçen kelimeler kendi ellisinin başına alınır (`arrange`, `textEnd`); yüzlüğün kelimeleri değişmez. Durakta seviye 1-2'de kolaylar önce gelir (`dayLeft`). Yanlış "Biliyorsunuz" listede düzeltilir (`fix`). Bölüm başlıkları (`PARTS`) yalnızca 11.287 kelimelik listede yazar.
  - **Parça (kullanıcı isteği):** günün kalan kelimelerinden 20/30/40/50/Hepsi (sona 10'dan az kelime kalacaksa son parçaya katılır: 65 = 20+20+25, `partSize`; kilit penceresinin sayısı büyütülmez) (`s:boy`, kelimeleri `s:parca:<id>`; önce yarım kalan `l` kelimeler). Sıra kelimelerden hesaplanır (`portion`): kart → oyun. **Sarı düğme doğrudan kartları açar;** "Biliyorum / Bilmiyorum" ayırma ekranı KALDIRILDI (kullanıcı reddetti), geri getirmeyin. Bakılan yeni kelime `l` olur (`scope.looks`). Kart tek başına tamamlamaz; dört oyundan biri tamamlar (Pekiştirin'deki Kartlar yalnızca bakmak içindir). "Biliyorum" tamamlanmış sayılır.
@@ -65,7 +65,7 @@
    Metinler özgündür (Claude yazar; telifli içerik yok), 85-105 kelime (11. günden sonra en çok 120), o günün kelimelerinden en az 12'si geçer, bilgiler gerçek olmalıdır. **Yeni günlerin metinleri döngüyle gelir (kullanıcı isteği, her pakette sorulmaz):** `metin-yazari` ajanı 5 günü yazıp rapor verir, ana ajan her cümleyi, soruyu ve bilgiyi denetleyip düzeltir, dala ekler, ajanı sıradaki 5 gün için yeniden çağırır. Metinler ve karar PDF'i kullanıcıya gönderilir; canlıya yalnızca "Ana dala birleştir" ile geçer.
    **Metin zor olmasın, kelime havuzuna göre yazılsın (kullanıcı isteği):** o güne kadarki kelimeler ağırlıktadır; sonraki günlerden yalnızca konu için şart olan birkaç kolay kelime girer, soru ve şıklarda da öyle. Zor konu adı ya kullanılmaz ya da cümle içinde kolay kelimelerle açıklanır.
    Dosya: `gun[N] = {t, tt, p: [[[İngilizce, Türkçe]]], q: [[tür, soru, [doğru, 3 yanlış], dayanak cümlesi, açıklama]]}`; `d` = yüzlüğün ikinci metni (aynı biçim ve kurallar; Paragraf olarak da okunur, anlam tablosuna GİRER); `w` / `f` = metindeki biçim → listedeki kelime ("saw" → see) ya da `[kelime, anlam]` (listede olmayanlar). `o` = yalnızca dokununca çıkan anlam için, `f` ve `w`'nin önüne geçer (kalıp: "for good"; `left [side]` = yalnızca "side"dan önceki "left"); gün sırasını etkilemez, düzeltme buraya yazılır (`f`/`w`'ye eklemek kelimelerin gününü oynatır). Metindeki her kelimenin o cümledeki anlamı çıkmalıdır. Dosya değişince `yds.js`'teki `?v=` artar.
-@@ -719,7 +723,7 @@
+@@ -720,7 +724,7 @@
  - **Quiz** (`YdsQuizGame`, `.qz-*`): metin istemez. Bölümün öğrenilmiş kelimelerinden 10 karışık soru: 3 anlam, 2 İngilizce, 3 cümle (`context`), 2 dinleme; tür dolmazsa yerini anlam alır. Üstte numaralı kutular (✓ / kesik çizgili ✗).
    Doğru anlam ve İngilizce sorusu 1 sn sonra ilerler; yanlışta, cümlede ve dinlemede cevap kartta açılır, "Devam" beklenir. "Şu an dinleyemiyorum" o quizin dinleme sorularını aynı şıklarla yazılı yapar. Seviye 1-2'de cümle sorusunda "Türkçesini göster" vardır (`hint`, H); açılan soru `recall` yazılır. Okunuşu başka kelimeyle aynı olanlar (`SAME`: see / sea) dinleyerek sorulmaz. Uzun sözcük harften bölünmez: yalnızca kendi yazısı küçülür (`fitCard`, `--n`; `.qz-orta`'ya `overflow-wrap` eklemeyin, taşma ölçülemez).
    Her cevap o anda, bir kez yazılır; en iyi sonuç `s:quiz:<id>` (yarıda çıkılırsa yazılmaz). Sonda türlere göre sonuç ve kaçan kelimeler.
@@ -256,19 +256,19 @@
    <div id="toast-container"></div>
  
    <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
--  <script src="app.js?v=22.2"></script>
-+  <script src="app.js?v=22.3"></script>
+-  <script src="app.js?v=22.4"></script>
++  <script src="app.js?v=22.5"></script>
    <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
    <script src="yds/cizim.js?v=1.1"></script>
--  <script src="yds/yds.js?v=13.1"></script>
-+  <script src="yds/yds.js?v=13.2"></script>
+-  <script src="yds/yds.js?v=13.3"></script>
++  <script src="yds/yds.js?v=13.4"></script>
  </body>
  </html>
 --- a/sw.js
 +++ b/sw.js
 @@ -1,4 +1,4 @@
--const CACHE_VERSION = 'v4.4.33';
-+const CACHE_VERSION = 'v4.4.43';
+-const CACHE_VERSION = 'v4.4.34';
++const CACHE_VERSION = 'v4.4.44';
  const CACHE_PREFIX = 'kelime-ezber-cache-';
  const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
  // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
@@ -298,7 +298,7 @@
    await p.bas('[data-do=plan]'); await p.waitForSelector('#hs-start'); t=await p.yazi('#yol'); ok(/1\. bölüm Kıyıdan açılış/.test(t)&&/Fenere 9 gün kaldı\. Sınavınız 28 Mart'ta/.test(t)&&/1\. güne başla/.test(t)&&/0 \/ 50/.test(t)&&await p.G(()=>document.querySelectorAll('#dashboard-view .hs-go').length>0&&[...document.querySelectorAll('.hs-go')].filter(e=>e.getClientRects().length).length===1),'Ana Menü: bölüm, fenere kalan gün, sınav günü, günün sayısı, tek düğme',t); await p.screenshot({path:OUT+'duzen-5-ana-gun.png'});
    // plan kendi sayısını seçende değişmez, önerileni seçende kalan günlere yeniden bölünür
    await p.yenile(60); ok(/^.{0,40}YDS, 28 Mart Pazar 29 gün kaldı/.test(await p.yazi('#yol')),'sınava 30 gün kalınca büyük yazı kalan gündür',await p.yazi('#yol')); ok(await p.G(()=>YdsTab.packSize===50),'kendi seçtiği sayı kendiliğinden değişmez',await p.G(()=>YdsTab.packSize));
-@@ -125,7 +125,7 @@
+@@ -127,7 +127,7 @@
    await p.yenile(); ok(await p.G(()=>YdsTab.mode==='gun'&&YdsTab.packSize===100&&YdsTab.cur===3&&!document.querySelector('.ys-kutu')),'yenileyince aynı; soru tekrar çıkmaz'); await p.G(()=>localStorage.removeItem('yds_v1_'+YdsTab.Store.uid)); await p.reload(); await p.hazir(); ok(await p.G(()=>YdsTab.mode==='gun'&&YdsTab.cur===3&&YdsTab.plan().done===200),'öteki cihazda da aynı');
    // eski hesapta düzey değişse de çalışma sırası oynamaz; isteyen kendisi açar
    const sira=()=>p.G(()=>{YdsTab.build();return YdsTab.packs.map(x=>x.words.map(y=>y[0].en).join()).join('|');}), s0=await sira(); await p.G(()=>HomeScreen.go('ben')); await p.waitForTimeout(450); await p.click('#level-test-btn'); await p.waitForSelector('#ys-kolaysiz'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'duzen-13-eski-duzey.png'}); await p.click('.ys-kutu[data-id="5"]'); await p.click('[data-do=duzey]'); await p.waitForFunction(()=>!currentGameInstance); ok(s0===await sira()&&await p.G(()=>YdsTab.level===5&&!YdsTab.easyWords().length&&!document.querySelector('#yds-ben [data-yds=easy]')),'eski hesapta düzey seçilse de hiçbir kelime ayrılmaz');
@@ -307,7 +307,7 @@
    ok(!p.errs.length,'sayfa hatası yok',p.errs); await p.context().close();
    // Düzey düşünce geri gelen kelimeler çalışıldıkları günde kalır; boy ya da düzey değişince ileride çalışılmış bölüm dağılmaz
    for(const duzen of ['gun','durak']){ await uye('duzey'+duzen); p=await sayfaAc(); await p.gir('duzey'+duzen); await p.waitForSelector('.ys-kutu');
-@@ -157,10 +157,11 @@
+@@ -159,10 +159,11 @@
      T.choose('durak'); tarih(); bas('[data-do=plan]'); o.duraktanElle=[T.plan0.auto,T.plan0.n].join();
      ac('sayi'); bas('[data-do=auto]'); o.otoyaDonus=T.plan0.auto===true;
      const best=T.calc(d).per; T.choose('gun',{exam:'tarih:'+d,size:best===100?75:best+5,auto:true}); ac('sayi'); o.otoDugmesiz=!document.querySelector('[data-do=auto]'); const b=T.calc(d).per; bas(`[data-do=size][data-id="${b}"]`); bas('[data-do=sayi]'); o.onerilenOto=T.plan0.auto===true&&T.packSize===b;
@@ -321,7 +321,7 @@
    r=await p.G(()=>{const T=YdsTab, d=T.today(Date.now()+30*864e5); T.choose('gun',{exam:'tarih:'+d,size:30,auto:false}); const once=T.calc(d), w=[]; for(let i=T.cur;i<=T.lastDay&&w.length<100;i++) for(const x of T.dayWords(i)) if(T.isFree(x)&&w.length<100) w.push(x);
      const eski=new Map(WordProgress.map); w.forEach(x=>WordProgress.map.set(WordProgress.key(x),{stage:1,seen:Date.now()-14*864e5,due:Date.now()+864e5,right:1,wrong:0,streak:1})); const sonra=T.calc(d); WordProgress.map=eski; return [once.per,sonra.per,once.rest,sonra.rest];});
    ok(r[2]-r[3]===100&&r[1]>=r[0],'önceden çalışılmış kelime günlük sayıyı düşürmez',r);
-@@ -227,7 +228,8 @@
+@@ -229,7 +230,8 @@
      r=await q.G(async()=>{ LevelFocus.update(1,true); const T=YdsTab, l=T.dayWords(1), kayit=[]; l.forEach(w=>T.decide(w,'l')); const R=WordProgress.record; WordProgress.record=function(w,c,g,s,n){kayit.push([g,s]); return R.call(this,w,c,g,s,n);};
        SentenceBank.map=new Map(l.map((w,i)=>[w.en,[['The lamp near the _ was red.','Kapının yanındaki lamba kırmızıydı.',[l[(i+1)%30].en,l[(i+2)%30].en,l[(i+3)%30].en]]]])); SentenceBank.loading=null;
        T.open('yds-quiz',l,{no:1,id:1,title:'d',pool:l},true); await new Promise(r=>setTimeout(r,150)); const g=currentGameInstance, o={}, sor=(ac)=>{const i=g.items.findIndex((x,k)=>k>=g.i&&x.kind==='cumle'&&x.right===undefined); g.i=i; g.ask(); if(ac) window.dispatchEvent(new KeyboardEvent('keydown',{key:'h',cancelable:true})); const e=document.getElementById('qz-hint-tr'), b=document.getElementById('qz-hint'); const y=[!!b,e?e.textContent:'']; g.answer(g.items[g.i].options.findIndex(x=>x.ok)); return y.concat(kayit.pop());};
