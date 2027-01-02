@@ -36,13 +36,13 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{clean(); const u=U(); put(u[0],{lapses:3}); put(u[1],{stage:3}); put(u[2],{streak:3}); launchGame('review-center'); return !!document.getElementById('review-stubborn-btn');});
   ok(!r,'inatçı yokken düğme yok',r);
   r=await G(()=>{clean(); const u=U(),syn=u.filter(w=>synonymsOf(w).length); syn.slice(0,3).forEach(w=>put(w)); launchGame('review-center'); const a=document.querySelector('#review-stubborn-btn b').textContent; const below=document.getElementById('review-start-btn').nextElementSibling.firstElementChild.id; SynonymMode.on=true; launchGame('review-center'); const b2=!!document.getElementById('review-stubborn-btn'); SynonymMode.on=false; return [a,below,b2,syn.length];});
-  ok(r[0]==='İnatçı kelimeler (3)'&&r[1]==='review-stubborn-btn'&&!r[2]&&r[3]>=3,'düğme "Başla"nın altında; eş anlamlı modunda gizli',r);
+  ok(r[0]==='En çok unuttuklarım (3)'&&r[1]==='review-stubborn-btn'&&!r[2]&&r[3]>=3,'düğme "Başla"nın altında; eş anlamlı modunda gizli',r);
   r=await G(()=>{clean(); const u=U(); [u[0],u[1],u[2]].forEach(w=>put(w)); launchGame('review-center',{scope:{words:[u[1]],all:WordStore.getAllWords()}}); const a=!!document.getElementById('review-stubborn-btn'); closeGame(); WordStore.words.push(Object.assign({},u[0],{id:'kopya'})); launchGame('review-center'); const b2=document.querySelector('#review-stubborn-btn b').textContent; WordStore.words.pop(); return [a,b2];});
-  ok(!r[0]&&r[1]==='İnatçı kelimeler (3)','belirli kelimelerle açılınca çıkmaz; aynı İngilizce kelime bir kez',r);
+  ok(!r[0]&&r[1]==='En çok unuttuklarım (3)','belirli kelimelerle açılınca çıkmaz; aynı İngilizce kelime bir kez',r);
 
   // 2) en çok 10, sıra ve grup düzeni
   r=await G(()=>{clean(); const u=U().slice(0,12); u.forEach((w,i)=>put(w,{lapses:i<3?9:i<6?6:4,seen:Date.now()-(i+1)*864e5})); launchGame('review-center'); const label=document.querySelector('#review-stubborn-btn b').textContent; document.getElementById('review-stubborn-btn').click(); const g=currentGameInstance; const want=[2,1,0,5,4,3,11,10,9,8]; return {label,n:g.words.length,order:g.words.every((w,i)=>w===u[want[i]]),cls:g.constructor.name};});
-  ok(r.label==='İnatçı kelimeler (12)'&&r.n===10&&r.order&&r.cls==='StubbornReviewGame','12 inatçıdan 10: en çok unutulan, eşitlikte en uzun süredir görülmeyen',r);
+  ok(r.label==='En çok unuttuklarım (12)'&&r.n===10&&r.order&&r.cls==='StubbornReviewGame','12 inatçıdan 10: en çok unutulan, eşitlikte en uzun süredir görülmeyen',r);
   r=await G(()=>{const g=currentGameInstance,u=U(),bad=[]; for(const n of [1,2,5,6,7,10]) for(let t=0;t<100;t++){const q=g._buildQueue(u.slice(0,n)); let i=0; const sizes=[]; while(i<q.length){let t0=[]; while(i<q.length&&q[i].teach)t0.push(q[i++].word); const a=[]; while(a.length<t0.length)a.push(q[i++]); sizes.push(t0.length); if(a.some(e=>e.teach)||new Set(a.map(e=>e.word)).size!==t0.length||!a.every(e=>t0.includes(e.word))||(t0.length>1&&a[0].word===t0[t0.length-1]))bad.push([n,t]);} const want={1:'1',2:'2',5:'5',6:'4,2',7:'5,2',10:'5,5'}[n]; if(sizes.join()!==want)bad.push([n,sizes.join()]);} return bad.slice(0,5);});
   ok(!r.length,'5\'erli grup: önce kartlar, sonra aynı grubun soruları; son kart ilk soru değil',r);
 
@@ -57,11 +57,11 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).map(e=>({english
   r=await G(()=>{const g=currentGameInstance,out={dir:g.q.dir,n:document.querySelectorAll('#review-options .mq-opt').length}; const w=g.q.word; ans(true); out.right=LOG[0]; out.stage=WordProgress.get(w).stage; const bad=g.q.word; ans(false); let again=0; while(g.phase==='play'){const e=g.queue[g.index]; if(e.teach){document.getElementById('st-continue').click(); continue;} if(e.word===bad&&e.repeat){again++; ans(again<2?false:true);} else ans(true);} out.again=again; out.bad=LOG.filter(x=>x[0]===bad.en).map(x=>[x[1],x[3]].join()); out.ctx=LOG.some(x=>x[3]==='context'); out.mist=LOG.filter(x=>!x[1]).length; out.note=document.getElementById('rv-out').textContent; out.results=g.results.length; out.retry=!!document.getElementById('review-retry-btn'); return out;});
   ok(r.dir==='tr-to-en'&&r.n===4&&r.right[3]==='recall'&&r.right[2]==='review-center'&&r.stage===2&&!r.ctx,'soru TR→EN, 4 şık, beceri recall; stage 2 aşılmaz',r);
   ok(r.mist===1&&r.again===2&&JSON.stringify(r.bad)==='["false,recall","true,practice"]'&&r.results===7,'turda kelime başına tek yanlış; tekrar kartı practice',r);
-  ok(/inatçı listesinden çıktı|listeden çıkan yok/.test(r.note)&&r.retry,'bitiş ekranı: çıkan sayısı tek satır',r);
+  ok(/unuttuklarınızdan çıktı|Henüz çıkan yok/.test(r.note)&&r.retry,'bitiş ekranı: çıkan sayısı tek satır',r);
   await p.waitForTimeout(450); await p.click('#review-retry-btn'); ok(await G(()=>currentGameInstance.constructor===ReviewCenterGame&&currentGameInstance.words.length===1&&currentGameInstance.phase==='play'),'Kaçırdıklarımı çalış');
   await G(()=>{const u=U().slice(40,43); closeGame(); WordProgress.map.clear(); u.forEach(w=>put(w,{streak:2})); bank([]); open10();}); await p.waitForSelector('.rv #wk-card');
   r=await G(()=>{const noS=!document.querySelector('.wk-en'); teach(); while(currentGameInstance.phase==='play')ans(true); return [noS,document.getElementById('rv-out').textContent];});
-  ok(r[0]&&r[1]==='3 kelime inatçı listesinden çıktı.','cümlesiz kart çalışır; üst üste 3. doğruyla çıkar',r);
+  ok(r[0]&&r[1]==='3 kelime en çok unuttuklarınızdan çıktı.','cümlesiz kart çalışır; üst üste 3. doğruyla çıkar',r);
   await p.waitForTimeout(450); await p.click('#review-new-btn'); ok(await G(()=>currentGameInstance.phase==='intro'&&!document.getElementById('review-stubborn-btn')),'Yeni Tur giriş ekranını açar');
   // cümle dosyası asılı / inmiyor
   await G(()=>{clean(); put(U()[50]); SentenceBank.map=null; SentenceBank.loading=new Promise(()=>{}); window.T0=Date.now(); open10();});

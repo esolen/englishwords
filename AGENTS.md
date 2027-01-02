@@ -269,7 +269,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   **Yalnızca düzeyini karşılamada seçen yeni üyelere uygulanır (kullanıcı kararı: kendi çalışması değişmesin).** Eski hesapta `s:kolay` yoktur; düzey ya da ölçüm değişse de sıra oynamaz. İsteyen Ben → Seviyem'deki "Çok kolay kelimeler sorulmasın" anahtarıyla açar (kapalı gelir). Eski hesaba kendiliğinden UYGULAMAYIN.
 - "Bildiklerimi kısaca sor" (`YdsAskGame`, kelime kelime yoklama) KALDIRILDI: kullanıcı "bunu biliyor musun" diye sorulmasını istemiyor. Geri eklemeyin.
 - Bölüm bitince `YdsDonePage` (bir kez, `s:bitti:<id>`): bilinenler, öğrenilenler; durakta tempo önerisi (çok kaçırana küçük, az kaçırana büyük; karar kullanıcının). On günde / on durakta bir **liman** (`YdsHarbourPage`): 30 kelime (son yanlışlar önce, `harbourWords`) + 20 soruluk deneme, isteğe bağlı; tur ya da deneme bitmeden uğranmış sayılmaz. "Şimdilik geç" hiçbir şey yazmaz: satır sıradaki limana kadar Ana Menü'de durur; kelime turundan sonra "Denemeyi çözmeden bitir" kapatır. Biten kelime turu `s:limantur`'da durur: yenileyince deneme sırada kalır.
-- Ben'de ayrıca: günlük sayı ve çalışma günleri, sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
+- Ben'de ayrıca: çalışma günleri ve günlük sayı (tek satır: "Haftada 5 gün · 75 kelime", kullanıcı onayı: ikisi aynı sayfayı açıyordu, ayırmayın), sınav, "Eş anlamlısını sor", "Kendi seçtiğim kelimeler" (bugün / bütün öğrenilenler / Favorilerim / istenen bölümler; İnatçı ve Birbirine benzeyenler de burada), seviye.
 - Görünüm düz **deniz mavisi** (`--hs-*`, zemin `#1f4468`, vurgu `#ffd062`; kullanıcı seçti, başka renge çevirmeyin). `theme-color` ve `manifest.json` aynı zemindir. Sarı **yalnızca** ana düğme ve seçili menüde. Dokunma alanı en az 44px; yazı `rem`.
 - `style.css`'teki `:where(.hs…)` sıfırlama bloğu Tailwind geç yüklenince ya da yüklenmeyince bozulmayı önler; SİLMEYİN.
 - **Geri tuşu:** Ana Menü dışındaki bölümde geçmişte tek kayıt durur (`HomeScreen.go`, `history.state.sayfa`); geri önce Ana Menü'ye döner. Oyundan geri, açıldığı bölüme döner.
@@ -496,7 +496,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## İnatçı kelimeler (`WordProgress.isStubborn`, `StubbornReviewGame`)
 
 - İnatçı = `lapses >= 4 && stage < 3 && streak < 3`; tanım yalnızca `isStubborn`'da. Kelime askıya alınmaz/silinmez, diğer oyunların
-  seçimi değişmez. Günlük Tekrar girişinde "İnatçı kelimeler (n)" (n=0 ya da eş anlamlı modunda gizli); ayrı kart yok.
+  seçimi değişmez. Ekranda adı "En çok unuttuklarım"dır ("İnatçı" YAZILMAZ) ve satırı "Kendi seçtiğim kelimeler" penceresinde **yalnızca Zorlu seçiliyken** çıkar (kullanıcı onayı: ayrı liste sanılıyordu; ölçümde inatçıların hepsi zaten Zorlu'daydı). Yazdığı sayı turda sorulandır (en çok 10).
+  Günlük Tekrar girişinde de aynı adla (n=0 ya da eş anlamlı modunda gizli); ayrı kart yok.
 - Tur en çok 10 kelime (lapses çok → uzun süredir görülmeyen), 5'erli grup: öğretme kartları (`WkCard`, iki yüz açık; eş/zıt anlamlı yok) → aynı grubun TR→EN soruları (`recall`,
   `context` DEĞİL; son kart ilk soru olmaz; cümle sorusu yok). Öğretme kartı hiçbir şey kaydetmez.
 - `Confused` (`confused_v1_<uid>`, yalnızca cihazda, en çok 200 çift): şıklı oyunlarda `recordMistake` edilen yerde seçilen yanlış

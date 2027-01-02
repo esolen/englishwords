@@ -832,7 +832,7 @@ const YdsTab = {
       ${pool === 'zorlu' ? '<p class="hs-sub">Art arda iki kez doğru bildiğiniz kelime bu listeden çıkar.</p>' : ''}
       <div class="raf bes">${this.GAMES.map(([id, name, , min, ad]) => `<button type="button" data-yds="play" data-game="${id}" data-pool="${pool}" aria-label="${name}" ${count < min ? 'disabled' : ''}>${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
       ${off.length ? `<p class="hs-sub">${!count ? `İlk kelimelerinizi öğrenince ya da ${this.W.ad} seçince açılır.` : `${[4, 6].map(k => [off.filter(g => g[3] === k).map(g => g[4]).join(', '), k]).filter(x => x[0]).map(([a, k]) => `${a} için en az ${k}`).join('; ')} kelime gerekiyor.`}</p>` : ''}
-      ${hard ? `<button type="button" class="hs-item" data-yds="stubborn"><span class="hs-t"><b>İnatçı kelimeler</b><small>Defalarca unuttuğunuz ${num(hard)} kelime</small></span>${CHEV}</button>` : ''}
+      ${hard && pool === 'zorlu' ? `<button type="button" class="hs-item" data-yds="stubborn"><span class="hs-t"><b>En çok unuttuklarım</b><small>${num(Math.min(hard, StubbornReviewGame.SIZE))} kelime, önce hatırlatılır, sonra sorulur</small></span>${CHEV}</button>` : ''}
       ${twins ? `<button type="button" class="hs-item" data-yds="twins"><span class="hs-t"><b>Birbirine benzeyenler</b><small>Yazımı yakın kelimeleri ayırın</small></span>${CHEV}</button>` : ''}</section>`;
   },
 
@@ -1039,7 +1039,7 @@ const YdsTab = {
     this.paint(box, `<h2 class="hs-h">Çalışma düzenim</h2><div role="radiogroup" aria-label="Çalışma düzenim" class="duzenler">${pick('gun', 'Gün gün', 'Sınava göre plan')}${pick('durak', 'Kendi hızımda', 'Tarih yok, durak durak')}</div>
       <p class="hs-sub">Değiştirince öğrendiğiniz kelimeler silinmez.</p>
       ${row('setup', 'Sınavım', x ? Exams.short(x.sinav) : 'Seçilmedi')}
-      ${gun ? row('pace', 'Günde', `${this.packSize} kelime`) + row('pace', 'Çalışma günlerim', off.length ? `Haftada ${7 - off.length} gün` : 'Her gün') : row('pace', 'Bir durakta', `${this.packSize} kelime`)}
+      ${gun ? row('pace', off.length ? `Haftada ${7 - off.length} gün` : 'Her gün', `${this.packSize} kelime`) : row('pace', 'Bir durakta', `${this.packSize} kelime`)}
       ${row('play-mine', 'Kendi seçtiğim kelimeler')}
       <h2 class="hs-h">Kelimeler nasıl gelsin?</h2>
       ${this.easyWords().length ? row('easy', 'Kolay kelimeler') : ''}

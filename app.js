@@ -6387,7 +6387,7 @@ class ReviewCenterGame extends MqScreen {
       </div>
       <button type="button" class="mq-main" id="review-start-btn">Başla</button>
       <div class="rv-more">
-        ${stubborn ? row('review-stubborn-btn', `İnatçı kelimeler (${stubborn})`, 'Sık unuttuklarınız: önce hatırlatılır, sonra sorulur.') : ''}
+        ${stubborn ? row('review-stubborn-btn', `En çok unuttuklarım (${stubborn})`, 'Önce hatırlatılır, sonra sorulur.') : ''}
         ${SynonymMode.on || WordStore.scope || !this._twinReady() ? '' : row('review-twin-btn', 'Birbirine benzeyenler', 'Yazımı yakın kelimeleri ayırın.')}
       </div>`)) return;
     this._paintIntro();
@@ -6831,7 +6831,7 @@ class ReviewCenterGame extends MqScreen {
 GAMES['review-center'] = ReviewCenterGame;
 
 
-// İnatçı kelimeler turu (Günlük Tekrar girişinden): en çok 10 kelime, 5'erli gruplar.
+// İnatçı kelimeler turu (ekranda "En çok unuttuklarım"; Zorlu penceresinden): en çok 10 kelime, 5'erli gruplar.
 // Grubun öğretme kartları art arda gösterilir (hiçbir ilerleme YAZMAZ), sonra aynı grup karışık sırada TR→EN sorulur.
 // Kart az önce görüldüğü için beceri 'recall'dur, 'context' değil. Cevap, tekrar ve bitiş ekranı Günlük Tekrar'ınki.
 class StubbornReviewGame extends ReviewCenterGame {
@@ -6867,7 +6867,7 @@ class StubbornReviewGame extends ReviewCenterGame {
   }
 
   init() {
-    setGameHeader('İnatçı Kelimeler', 'Önce hatırlayın, sonra İngilizcesini bulun');
+    setGameHeader('En çok unuttuklarım', 'Önce hatırlayın, sonra İngilizcesini bulun');
     updateGameScore(0);
     if (!this.words.length) { this._restart(null); return; }
     window.addEventListener('keydown', this.keyHandler);
@@ -6939,7 +6939,7 @@ class StubbornReviewGame extends ReviewCenterGame {
 
   _endNote() {
     const out = this.words.filter(w => !WordProgress.isStubborn(WordProgress.get(w))).length;
-    return `<p class="mq-note" id="rv-out">${out ? `${out} kelime inatçı listesinden çıktı.` : 'Henüz listeden çıkan yok; üst üste 3 kez bildiğinizde çıkar.'}</p>`;
+    return `<p class="mq-note" id="rv-out">${out ? `${out} kelime en çok unuttuklarınızdan çıktı.` : 'Henüz çıkan yok. Üst üste 3 kez bildiğiniz kelime en çok unuttuklarınızdan çıkar.'}</p>`;
   }
 }
 
