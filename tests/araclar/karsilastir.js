@@ -12,7 +12,7 @@ const SAHNE = {
   'Boşluk Doldurma': () => { YdsTab.play('fill-blanks'); }, 'Kelime Ağacı': () => { YdsTab.play('matching'); }, 'İnfilak': () => { YdsTab.play('time-attack'); },
   'Hatırlama': () => { launchGame('review-center'); }, 'Hatırlama uzun': () => { launchGame('review-center'); currentGameInstance.destroy(); currentGameInstance = new ReviewCenterGame(UZUN.slice(0, 12)); currentGameInstance.init(); },
   'Quiz': () => { YdsTab.exam('Quiz'); }, 'Deneme': () => { YdsTab.exam('Deneme'); }, 'Paragraf': () => { YdsTab.exam('Paragraf'); },
-  'Kelime Kartları': () => { YdsTab.play('flashcards'); }, 'Seviyemi Bul': () => { launchGame('level-test'); }, 'Zorlu Kelimeler': () => { launchGame('difficult-words'); }, 'Benzeyenler': () => { launchGame('twin-bridge'); },
+  'Kelime Kartları': () => { YdsTab.play('flashcards'); }, 'Seviyemi Bul': () => { launchGame('level-test'); }, 'Zorlu Kelimeler': () => { GAMES['difficult-words'] ? launchGame('difficult-words') : YdsTab.playFavs('zorlu'); }, 'Benzeyenler': () => { launchGame('twin-bridge'); },
 };
 const GRUP = 4;   // sahneler dört sayfaya bölünür: aynı anda çalışır, toplam ~1,5 dk
 async function gez(b, kok, w, h) {

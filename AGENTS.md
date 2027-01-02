@@ -98,7 +98,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 ## Oyun sonu düğmeleri ve sayaç
 
 - Bütün oyun sonları `endFoot({missed, study, home, again, label, tour})` ile basılır: kaçan varsa sarı "Kaçırdıklarımı çalış", altında "Bitir", altında bağlantı olarak yeni tur; kaçan yoksa sarı olan "Bitir"dir. YDS turu sürüyorsa sarı "Sıradaki tur"dur (`tour`).
-  Seviyemi Bul ve Zorlu Kelimeler sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
+  Seviyemi Bul'un sonu kendi düzenindedir. Çıkış düğmesi "Bitir" yazar; hiç başlanamayan (kelime yetmeyen, yüklenemeyen) ekranda "Geri dön". "Ana ekrana dön" YAZILMAZ: oyun açıldığı bölüme döner.
 - Sayaç (`MqScreen._count`): toplam tur boyunca değişmez, tekrar soruları toplamı büyütmez. Araya giren tekrarda "Tekrar", sondakilerde "Tekrar 1/3" yazar (Atölye parçasında yalnızca "Tekrar": kaçan yeniden kaçabilir, toplam büyürdü); çubuk yalnızca asıl soruları sayar ve geri gitmez.
 
 ## Bozmadan ilerleme (kullanıcı isteği)
@@ -303,18 +303,18 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 ## "Zorlu listesinden çıkar" butonu
 
-- **Yalnızca doğru cevapta çıkar** (kartlarda her zaman); yeni yanlış yapılan kelimenin açıklamasına EKLEMEYİN.
+- **Yalnızca doğru cevapta çıkar** (kartlarda her zaman; Sözlük'ün kelime sayfasında `#word-hard`, yalnızca zorlu kelimede); yeni yanlış yapılan kelimenin açıklamasına EKLEMEYİN.
 - `hardWordLearnButtonHtml(word)` yalnızca kelime zorlu ise buton HTML'i döner; `isWordInHardList()` kontrol eder.
 - Tıklama → `learnHardWordHandler` → `WordStore.learnHardWord(word)`: yerel `wrongCount=0` +
   `ListSync` kuyruğu → `/api/statistics/remove-wrong`.
-- Tüm oyunlara enjekte edilmiştir. DifficultWordsGame'in
-  kendi butonu (`#diff-mastered-btn`) da `learnHardWord` kullanır.
+- Tüm oyunlara enjekte edilmiştir. Kelime sayfasının önceki / sonraki kelimesi sayfa açılırken belirlenir (`sides`): kelime listeden çıkınca sıra alfabeye kaymaz.
 
-## Zorlu Kelimeler (`difficult-words`, `DifficultWordsGame`, `.dg`, 2D)
+## Zorlu Kelimeler (oyun penceresi)
 
-- Sözlük → Zorlu → "Zorlu kelimeleri çalış". `MqScreen` çerçevesinde Kelime Kartları'nın `WkCard`'ı: "Anlamını gör" → kısa anlam + cümle, tamamı "Daha fazla"da (eş/zıt anlamlı gösterilmez), altta Önceki / Listeden çıkar / Sonraki. Yanlış sayısı yazılmaz (suçlayıcı).
-- **İlerleme kaydı YAZMAZ;** yalnızca "Listeden çıkar" (`#diff-mastered-btn`, `learnHardWord`) listeyi değiştirir, bildirim kelimenin adını yazmaz. Tur açılıştaki listeyle döner (`deck`; `words` adını vermeyin, `resetModuleCaches` ezer).
-- Bitiş: "Hepsine baktınız." / "Zorlu listeniz boş." → "Günlük tekrara geç". Test: `tests/oyunlar/zorlu-kelimeler.js`.
+- **Ayrı kart ekranı (`difficult-words`, `DifficultWordsGame`) KALDIRILDI (kullanıcı kararı: fazlalık; listeyi azaltmıyordu), geri EKLENMEZ.** Sözlük → Zorlu → "Zorlu kelimeleri çalış" Favoriler'deki gibi beş oyunlu pencereyi "Zorlu kelimelerim" seçili açar (`playFavs('zorlu')`, `playWords('zorlu')`).
+- Pencerede yalnızca Zorlu seçiliyken "Art arda iki kez doğru bildiğiniz kelime bu listeden çıkar." yazar. Kelime daha önce kaçırılmış, yani görülmüştür: sırası gelmemiş günün kelimesinde de doğru cevap gerçek sayılır (`free` kapalı), yoksa o kelime listeden hiç çıkamazdı.
+- Çalışma listesinde olmayan kelime (kişisel, sonradan eklenen) `YdsTab.scope` ile havuza katılır; katılmazsa oyun onu sorar ama cevabı yazılmaz. Fotoğraf listesinin Sözlük'te olmayan kelimesi katılmaz (kayıt yazılmaz).
+- Ölçüldü (tur 178): günde 30 hatırlayanda liste sınava kadar hep büyür. Test: `tests/oyunlar/zorlu-kelimeler.js`.
 
 ## Zorluk seviyeleri (`api/_levels.js`)
 
@@ -435,8 +435,8 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
 
 - Doğru/Yanlış, El Yazısı (Tesseract), Adam Asmaca ve Telaffuz **kaldırıldı** (YDS'ye katkısı
   düşük / tekrar eden tanıma sorusu). Sınıfları, `GAMES` kayıtları, kartları, CSS'i ve Tesseract betiği silindi.
-  Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; `DifficultWordsGame`
-  Sözlük → Zorlu → "Zorlu kelimeleri çalış" ile açılır.
+  Geri eklemeyin. "Zorlu Kelimeler" kartı yerine "Günlük Tekrar" kartı var; Zorlu listesi
+  Sözlük'tedir.
 
 ## Hafıza motoru (`WordProgress`, aralıklı tekrar)
 
@@ -582,7 +582,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   aynı dosyada, özet "başlık|ilişkili" metninindir. Başka kart, liste, soru ve şık DEĞİŞMEZ; dosya inmezse listedeki anlam yazar.
   Liste ya da eş/zıt anlamlılar değişince `node tests/araclar/ek-anlam-uret.js karsiliklar.json liste.json duzeltme.json` çalıştırılır (karşılığı olmayanı bildirir; girdiler repoya KONMAZ), `ExtraMeanings.URL`'deki `?v=` artar.
 - Klavye: Boşluk/Enter çevirir, → sıradaki, ← / B önceki, S dinle. Basılı tuşta (`e.repeat`) ve Ctrl/Alt/Cmd ile sayılmaz; `pointercancel` cevap değildir.
-- `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) Zorlu ve İnatçı kartlarında da kullanılır; onlar eski yüzlü düzendedir (`WkCard.back/sentence/wordFront`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
+- `WkCard` (boy, çizim, kaydırma, `fit`, `toggler`) İnatçı kartlarında da kullanılır; o eski yüzlü düzendedir (`WkCard.back/sentence`). `.wk-front` olmayan kartta `WkCard.size` çalışmaz.
 - **Modlar** (`FlashcardSettings.MODES`): Isınma = seviye 1-2, Tempo = 3, Zor (`zirve`) = 4-5, Rastgele (varsayılan). Deste yalnızca `modeWords()`'ten kurulur; seçili modda kelime yoksa düğme kapalı, "Rastgele" kullanılır.
 - Ayar ekranı (`flashcards_settings_v1`): yön `en-tr` / `tr-en` / `mixed`, deste 10/20/30/50, otomatik seslendirme. Aynı İngilizce kelime destede bir kez. Bitişte yalnızca anlamına bakılan kartlar sayılır ve listelenir ("Baktığınız kelimeler"), bilgi yargısı yazılmaz. Hiç kart çevrilmediyse "0" yazılmaz: nedeni yazar, sarı düğme desteyi yeniden açar. "Karta dokunun" ilk çevirmeye kadar her kartta durur.
 - `new FlashcardsGame(words, {skipSetup})` belirli kelimelerle açar. Test: `tests/oyunlar/kelime-kartlari.js`.
@@ -726,7 +726,7 @@ Vercel serverless fonksiyonları (`api/*.js`) + Neon PostgreSQL backend.
   Kullanıcı: "Şıklar'da sürekli 5 kelime var, kalan kelimeleri göremiyorum"; "oyun yalnızca kartına bakılanı sorar" kuralına DÖNMEYİN. Oyunda ilk kez tanışılan kelime bilinirse `o`, bilinmezse `l` olur. Sarı düğme (`play(id, true)`) parçayı tamamlar; `MIN_DAY` (10) kelimeden azsa günün öteki kelimeleri araya girer. Bu oyunda az önce sorulan kelime sıranın sonuna geçer (`scope.asked`). Öğrenilmemiş kelime, az önce sorulmuş olsa da öğrenilmişlerin önündedir (`ScopeTour.sorted`). Bakılmamış kelime kalmayınca günün çalışılmış kelimeleri sorulur.
   **Kartlar kutusu ayrıdır (`dayCards`):** hangi durumda olunursa olsun (parça, oyun bekleyen parça, hatırlama) ayar ekranı ÇIKMADAN günün BÜTÜN kartlarını açar: önce bakılmayanlar (parçanınkiler başta), sonra bakılanlar, en sonda bilinenler
   (kullanıcı iki kez bildirdi: "sürekli 5 kartta döndürüyor", "kartlar gözükmüyor"). Anlamına bakılan yeni kelime `l` olur ve öteki oyunlara da girer. Yön ve ses deste sonundaki "Ayarlar"dadır. Sınav haftasında yeni kelime göstermez.
-  **Kendi seçtiğim kelimeler** (Ben; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler, Favorilerim (`favWords`; favori yoksa çıkmaz) ya da istenen günler, beş oyunla (Ağaç da seçilenlerin hepsini "Sıradaki ağaç" ile sorar, `playOwn`; kalan 200'den çoksa sonda sayı yazılmaz). Sözlük → Favoriler → "Favorileri çalış" aynı pencereyi açar (`playFavs`). Oyun kapanınca aynı pencereye dönülür (`backTo`, `reopen`). Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
+  **Kendi seçtiğim kelimeler** (Ben; `pool`, `playWords`, `s:gunler`): bugün öğrenilenler, bütün öğrenilenler, Favorilerim (`favWords`) ve Zorlu kelimelerim (ikisi de boşsa çıkmaz) ya da istenen günler, beş oyunla (Ağaç da seçilenlerin hepsini "Sıradaki ağaç" ile sorar, `playOwn`; kalan 200'den çoksa sonda sayı yazılmaz). Sözlük → Favoriler → "Favorileri çalış" aynı pencereyi açar (`playFavs`). Oyun kapanınca aynı pencereye dönülür (`backTo`, `reopen`). Sırası gelmemiş ve "Biliyorum" denmiş kelimede doğru cevap `practice`tir (`scope(…, true)`): plan ve 7 gün yoklaması değişmez.
   **YDS'den açılan oyunda mod ve soru/kart sayısı SORULMAZ (kullanıcı isteği), yön kalır; sarı düğmenin Şıklar'ında yalnızca bir kez sorulur (kullanıcı onayı), sonra `mc_quiz_settings_v1`'deki seçimle doğrudan açılır, Pekiştirin'deki Şıklar'dan değişir.** Çoksa `ScopeTour` (`app.js`) en çok 60'lık eşit turlara böler; sorulanlar `scope.asked`'de durur.
   Kullanıcı istemedi, yapmayın: Atölye'den açılan Boşluk Doldurma'da cümlenin Türkçesini kapalı getirmek.
 - **Metin dosyası olmadan bölümler AÇILMAZ** (`loadTexts`): günün kelimeleri metinlere göre dizilir; dosyasız açılınca 60 günlük hesapta günün 55 kelimesinden 4'ü kalıyordu. Kopyası cihazdadır (IndexedDB `yds_v1`, `metin`; adresi `TEXTS`), kopya da ağ da yoksa beklenir. Yalnızca 404'te metinsiz açılır.

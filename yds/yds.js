@@ -673,7 +673,10 @@ const YdsTab = {
 
   // free: elle seçilen bölümler. Sırası gelmemiş ya da "Biliyorum" denmiş kelimede doğru cevap yalnızca alıştırmadır; plan ve 7 gün yoklaması yerinde kalır
   scope(words, free = false) {
-    return { words, all: this.all, from: this.cur, skillOf: (w, skill) => {
+    // Sözlük'te olup listede olmayan kelime (kişisel, sonradan eklenen) havuza katılır: katılmazsa favori ya da zorlu olarak sorulup
+    // cevabı yazılmıyordu. Fotoğraf listesinin kendi kelimeleri Sözlük'te değildir, onlara kayıt yazılmaz.
+    const other = words.filter(w => !this.byKey.has(WordProgress.key(w))), mine = other.length && new Set(WordStore.words), extra = other.filter(w => mine.has(w));
+    return { words, all: extra.length ? [...this.all, ...extra] : this.all, from: this.cur, skillOf: (w, skill) => {
       const known = this.state(w) === 'k';
       if (known && (free || skill === 'card' || skill === 'again')) return 'practice';
       if (free && this.isFree(w)) return 'practice';
@@ -772,6 +775,7 @@ const YdsTab = {
   playWords(pool = this.pool) {
     if (pool === 'gunler') return this.daysWords(this.myDays());
     if (pool === 'favori') return this.favWords();
+    if (pool === 'zorlu') return [...new Map(WordStore.getDifficultWords().map(w => [WordProgress.key(w), w]))].map(([k, w]) => this.byKey.get(k) || w);
     const today = this.today();
     return this.all.filter(w => {
       if (this.state(w) === 'l' || this.isFree(w)) return false;
@@ -804,27 +808,28 @@ const YdsTab = {
   TESTS: { Quiz: ['Öğrendiğiniz kelimelerden 10 karışık soru. Dinleme de var.', 'Nerede zorlandığınızı gösterir.', '10 karışık soru, dinleme de var'],
     Deneme: ['20 soruyu 20 dakikada çözün. Doğrular ve yanlışlar en sonda gösterilir.', 'Sınav düzenine ve süreye alıştırır.', '20 dakikada 20 soru çözün'],
     Paragraf: ['Kısa bir metin okuyup 4 soru cevaplayın. Bilmediğiniz kelimeye dokununca anlamı çıkar.', 'Kelimeleri okurken tanımanızı sağlar.', 'Metni okuyun, 4 soruyu cevaplayın'] },
-  // Sözlük → Favoriler → "Favorileri çalış": aynı pencere, Favorilerim seçili açılır
-  playFavs() {
+  // Sözlük → "Favorileri çalış" / "Zorlu kelimeleri çalış": aynı pencere, o liste seçili açılır
+  playFavs(pool = 'favori') {
     if (!this.ready) return showToast('Kelimeler hazırlanıyor, biraz sonra yeniden deneyin.', 'info');
     this.build();
-    if (!this.favWords().length) return showToast('Sınav haftasında yeni kelime açılmıyor. Favorilerinizde daha önce çalıştığınız kelime yok.', 'info');
-    this.pool = 'favori';
+    if (pool === 'favori' && !this.favWords().length) return showToast('Sınav haftasında yeni kelime açılmıyor. Favorilerinizde daha önce çalıştığınız kelime yok.', 'info');
+    this.pool = pool;
     this.sheet('play');
   },
   // Kelime seçerek oynama (Ben → Kendi seçtiğim kelimeler)
   gamesHtml() {
     this.build();
-    const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length, favori: this.playWords('favori').length };
+    const days = this.myDays(), n = { gunler: this.playWords('gunler').length, bugun: this.playWords('bugun').length, hepsi: this.playWords('hepsi').length, favori: this.playWords('favori').length, zorlu: this.playWords('zorlu').length };
     // Bugün henüz kelime öğrenilmediyse önceki günlerin kelimeleri gelir
-    if (['gunler', 'favori'].includes(this.pool) && !n[this.pool]) this.pool = 'bugun';
+    if (['gunler', 'favori', 'zorlu'].includes(this.pool) && !n[this.pool]) this.pool = 'bugun';
     const pool = this.pool === 'bugun' && n.bugun < 4 && n.hepsi > n.bugun ? 'hepsi' : this.pool, count = n[pool];
     const off = this.GAMES.filter(g => count < g[3]), tab = (id, name) => `<button type="button" data-yds="pool" data-pool="${id}" aria-pressed="${pool === id}" ${n[id] ? '' : 'disabled'}>${name}<b>${num(n[id])}</b></button>`;
     const hard = this.all.filter(w => WordProgress.isStubborn(WordProgress.get(w))).length, twins = TwinPairs.ready(WordStore.getWords());
     return `<section class="yds-play">
       ${n.hepsi ? `<div class="yds-pool" role="group" aria-label="Hangi kelimelerle?">${tab('bugun', 'Bugün öğrendiklerim')}${tab('hepsi', 'Bütün öğrendiklerim')}</div>` : ''}
-      ${n.favori ? `<div class="yds-pool"><button type="button" class="yds-gun fav" data-yds="pool" data-pool="favori" aria-pressed="${pool === 'favori'}"><span>Favorilerim</span><b>${num(n.favori)}</b></button></div>` : ''}
+      ${n.favori || n.zorlu ? `<div class="yds-pool">${n.favori ? tab('favori', 'Favorilerim') : ''}${n.zorlu ? tab('zorlu', 'Zorlu kelimelerim') : ''}</div>` : ''}
       <div class="yds-pool"><button type="button" class="yds-gun" data-yds="choose" aria-pressed="${pool === 'gunler'}"><span>${n.gunler ? `Seçtiklerim: ${this.daysText(days)}. ${this.W.ad}<b>${num(n.gunler)}</b>` : `İstediğim ${this.mode === 'gun' ? 'günleri' : 'durakları'} seç`}</span>${CHEV}</button></div>
+      ${pool === 'zorlu' ? '<p class="hs-sub">Art arda iki kez doğru bildiğiniz kelime bu listeden çıkar.</p>' : ''}
       <div class="raf bes">${this.GAMES.map(([id, name, , min, ad]) => `<button type="button" data-yds="play" data-game="${id}" data-pool="${pool}" aria-label="${name}" ${count < min ? 'disabled' : ''}>${Art.game(id)}<b>${ad}</b></button>`).join('')}</div>
       ${off.length ? `<p class="hs-sub">${!count ? `İlk kelimelerinizi öğrenince ya da ${this.W.ad} seçince açılır.` : `${[4, 6].map(k => [off.filter(g => g[3] === k).map(g => g[4]).join(', '), k]).filter(x => x[0]).map(([a, k]) => `${a} için en az ${k}`).join('; ')} kelime gerekiyor.`}</p>` : ''}
       ${hard ? `<button type="button" class="hs-item" data-yds="stubborn"><span class="hs-t"><b>İnatçı kelimeler</b><small>Defalarca unuttuğunuz ${num(hard)} kelime</small></span>${CHEV}</button>` : ''}

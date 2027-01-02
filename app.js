@@ -465,7 +465,6 @@ const WordProgress = {
   SKILL_CAP: { guess: 0, practice: 0, self: 1, card: 1, again: 1, recognition: 2, recall: 2, known: 2, context: 4 },
   GAME_SKILL: {
     'flashcards': 'card',              // kart ölçmez: "Sıradaki" = card, "Tekrar göster" = again
-    'difficult-words': 'self',
     'multiple-choice': 'recognition',  // TR→EN sorularda oyun 'recall' gönderir
     'review-center': 'recognition',    // soru başına 'recognition' / 'recall' / 'context' (cümle)
     'matching': 'recognition',
@@ -1229,7 +1228,7 @@ const HomeScreen = {
     document.querySelectorAll('#app-nav button').forEach(b => b.addEventListener('click', () => this.go(b.dataset.page)));
     const on = (id, fn, type = 'click') => { const e = this.el(id); if (e) e.addEventListener(type, fn); };
     on('level-test-btn', () => YdsTab.page('yds-giris', { step: 'duzey' }));
-    on('nav-difficult-btn', () => launchGame('difficult-words'));
+    on('nav-difficult-btn', () => YdsTab.playFavs('zorlu'));
     on('nav-fav-btn', () => YdsTab.playFavs());
     Dictionary.init();
     if (window.lucide) window.lucide.createIcons();
@@ -1937,9 +1936,11 @@ const Dictionary = {
     this.el('word-sheet-close').setAttribute('aria-label', last ? `${last.w.en} kelimesine dön` : `Listeye dön (${this.from.text})`);
     d.querySelector('[data-do="yildiz"]').setAttribute('aria-pressed', String(WordStore.isInStudyList(w.en)));
     // Yalnızca ortak kütüphanedeki kelime bildirilir; kişisel kelime yöneticiye görünmesin
+    this.el('word-hard').innerHTML = isWordInHardList(w) ? `<button type="button" class="sh-link" data-word="${escapeHtml(w.en)}" onclick="learnHardWordHandler(this)">Zorlu listesinden çıkar</button>` : '';
     this.el('word-report').innerHTML = w.isLibrary ? '<button type="button" class="sh-link" id="word-report-open">Hata bildir</button>' : '';
-    [['word-prev', -1, 'Önceki'], ['word-next', 1, 'Sonraki']].forEach(([id, step, name]) => {
-      const b = this.el(id), n = this.beside(w, step);
+    this.sides = [this.beside(w, -1), this.beside(w, 1)];   // açılıştaki komşular: kelime bu sayfada listeden çıkarılınca sıra alfabeye kaymasın
+    [['word-prev', 0, 'Önceki'], ['word-next', 1, 'Sonraki']].forEach(([id, side, name]) => {
+      const b = this.el(id), n = this.sides[side];
       b.disabled = !n;
       b.querySelector('b').textContent = n ? n.en : '';
       b.style.setProperty('--n', n ? this.wide(n.en) : 1);
@@ -1993,7 +1994,7 @@ const Dictionary = {
     else if (btn.dataset.do === 'yildiz') { toggleStudyListHandler(this.word.en); btn.setAttribute('aria-pressed', String(WordStore.isInStudyList(this.word.en))); }
     else if (btn.dataset.go) this.open(btn.dataset.go);
     else if (btn.id === 'word-prev' || btn.id === 'word-next') {
-      const n = this.beside(this.word, btn.id === 'word-next' ? 1 : -1);
+      const n = this.sides[btn.id === 'word-next' ? 1 : 0];
       if (n) { this.fillPage(n); TapGuard.arm(d); }
     }
   },
@@ -2464,13 +2465,6 @@ const WkCard = {
   info(word, level, repeat) {
     const s = WordProgress.stageOf(word);
     return `<div class="wk-info"><span>Seviye ${level}${repeat ? ' · Tekrar' : ''}</span><span class="wk-stage"><i aria-hidden="true">${[1, 2, 3, 4].map(n => `<b class="${n <= s ? 'on' : ''}"></b>`).join('')}</i>${!s && (WordProgress.get(word) || {}).seen ? 'Öğreniliyor' : WordProgress.STAGE_NAMES[s]}</span></div>`;
-  },
-
-  // İngilizce ön yüz: kelime, okunuş, dinle
-  wordFront(word, listen) {
-    const len = Math.max(6, ...String(word.en).split(/[\s-]+/).map(t => t.length));
-    return `<div class="wk-ask"><div class="wk-word" lang="en" style="--len:${len};--max:${this.fit(word.en, [46, 38, 32, 28, 24])}px">${escapeHtml(word.en)}</div>
-      <div class="wk-say">${word.ipa ? `<span class="wk-ipa">[${escapeHtml(word.ipa)}]</span>` : ''}${listen}</div><div id="wk-hint"></div></div>`;
   },
 
   // Arka yüz: kelime + kısa anlam + örnek cümle yeri (#wk-sent). Anlamın tamamı ve extra "Daha fazla"da; foot hep görünür.
@@ -4385,115 +4379,6 @@ class MultipleChoiceGame extends MqScreen {
     }
   }
 }
-// ============================================================================
-// MODÜL 3: ZORLU KELİMELER (DIFFICULT WORDS SPECIAL FILTER)
-// ============================================================================
-// Kelime Kartları'nın kartı (.wk): önce İngilizce, "Anlamını gör" ile anlamların tamamı ve örnek cümle. İlerleme YAZMAZ;
-// yalnızca "Listeden çıkar" (learnHardWord) listeyi değiştirir. Tur açılıştaki listeyle döner, çıkarılan kelime desteden düşer.
-class DifficultWordsGame extends MqScreen {
-  constructor() {
-    super();
-    this.cls = 'rv dg';
-    this.deck = WordStore.getDifficultWords().slice();
-    this.currentIndex = 0;
-    this.isFlipped = false;
-    this.onResize = () => { if (this.root && document.getElementById('wk-card')) WkCard.size(this.isFlipped); };
-  }
-
-  init() {
-    setGameHeader('Zorlu Kelimeler', 'Zorlandığınız kelimeler burada toplanır');
-    window.addEventListener('resize', this.onResize);
-    SentenceBank.load().then(() => this._sentence());   // cümle dosyası inmezse kart cümlesiz çalışır
-    this.render();
-  }
-
-  get word() { return this.deck[this.currentIndex]; }
-
-  render() {
-    if (!this.deck.length) { this._renderEnd('Zorlu listeniz boş.'); return; }
-    if (this.currentIndex >= this.deck.length) { this._renderEnd('Hepsine baktınız.'); return; }
-    this.isFlipped = false;
-    const word = this.word, n = this.currentIndex + 1, total = this.deck.length;
-    const listen = `<button type="button" class="wk-sound dg-listen" aria-label="Dinle" title="Dinle">${this.icon('sound')}</button>`;
-    const next = [this.deck[n], this.deck[n + 1]];
-    if (!this.frame(this.levelOf(word), `
-      <div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}
-        <div class="mq-bar" aria-hidden="true"><i style="transform:scaleX(${n / total})"></i></div>
-        <span class="mq-no" aria-label="Kart ${n} / ${total}">${n}/${total}</span></div></div>
-      ${WkCard.html({ word, next, front: WkCard.wordFront(word, listen), back: WkCard.back(word, listen, ''), know: '', hard: '' })}
-      <div class="dg-nav">
-        <button type="button" class="wk-dark" id="diff-prev-btn" ${this.currentIndex ? '' : 'disabled'}>Önceki</button>
-        <button type="button" class="wk-dark" id="diff-mastered-btn">Listeden çıkar</button>
-        <button type="button" class="wk-main" id="diff-main-btn">Anlamını gör</button>
-      </div>`)) return;
-    this._sentence();
-    WkCard.size(false);
-    if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (this.word === word && document.getElementById('wk-card')) WkCard.size(this.isFlipped); });
-    this.root.querySelectorAll('.dg-listen').forEach(b => b.addEventListener('click', () => AudioService.speak(word.en)));
-    document.getElementById('wk-card').addEventListener('click', (e) => { if (!e.target.closest('button')) this._flip(); });
-    this.on('diff-main-btn', () => (this.isFlipped ? this._go(1) : this._flip()));
-    this.on('diff-prev-btn', () => this._go(-1));
-    this.on('diff-mastered-btn', () => this._remove());
-  }
-
-  _sentence() {
-    if (this.root && document.getElementById('wk-card') && this.word) {
-      WkCard.sentence(SentenceBank.get(this.word));
-      WkCard.size(this.isFlipped);
-    }
-  }
-
-  _flip() {
-    const main = document.getElementById('diff-main-btn');
-    if (!main) return;
-    this.isFlipped = !this.isFlipped;
-    WkCard.turn(this.isFlipped);
-    WkCard.size(this.isFlipped);
-    main.textContent = this.isFlipped ? 'Sonraki' : 'Anlamını gör';
-    TapGuard.arm(main);   // çift dokunuş "Sonraki"ye geçip kartı atlatmasın
-  }
-
-  _go(step) {
-    this.currentIndex = Math.max(0, this.currentIndex + step);
-    this.render();
-  }
-
-  _remove() {
-    const word = this.word;
-    if (!word) return;
-    const count = word.wrongCount, at = this.currentIndex;
-    WordStore.learnHardWord(word);
-    this.deck.splice(at, 1);
-    // kelimenin adı yazılmaz; geri alınca kart desteye döner ve gösterilir
-    showToast('Kelime zorlu listenizden çıkarıldı.', 'success', () => {
-      if (!WordStore.relistHardWord(word, count)) return;
-      updateHeaderBadges();
-      if (currentGameInstance !== this) return;
-      this.currentIndex = Math.min(at, this.deck.length);
-      this.deck.splice(this.currentIndex, 0, word);
-      this.render();
-    });
-    updateHeaderBadges();
-    this.render();
-  }
-
-  _renderEnd(title) {
-    if (!this.frame(2, `<div class="mq-up mq-head"><div class="mq-top">${this.exitHtml()}<h1>Zorlu kelimeler</h1></div></div>
-      <div class="ls-state"><h2>${title}</h2></div>
-      <div class="ls-foot">
-        <button type="button" class="wk-main" id="diff-review-btn">Günlük tekrara geç</button>
-        <button type="button" class="wk-dark" id="diff-home-btn">Bitir</button>
-      </div>`)) return;
-    this.say(title);
-    this.on('diff-review-btn', () => launchGame('review-center'));
-    this.on('diff-home-btn', () => closeGame());
-  }
-
-  destroy() { window.removeEventListener('resize', this.onResize); }
-}
-
-
-
 // ============================================================================
 // MODÜL 5: KELİME AĞACI (EŞLEŞTİRME) — 2D (.mq + .mt)
 // ============================================================================
@@ -8089,7 +7974,6 @@ const Welcome = {
 GAMES['level-test'] = LevelTestGame;
 GAMES['flashcards'] = FlashcardsGame;
 GAMES['multiple-choice'] = MultipleChoiceGame;
-GAMES['difficult-words'] = DifficultWordsGame;
 
 // ============================================================================
 // AUTH & NEON VERİTABANI SERVİSİ (ZORUNLU GİRİŞ VE ROUTE GUARD)
