@@ -1,0 +1,97 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -708,7 +708,7 @@
+ - **Bölümün kelimeleri** listenin sırasıyla gelir (`dayWords`); çalışılan bölüm `s:gun` (`cur`), yalnızca bakılan `view`. Bakmak ve kartları açıp çıkmak yeri değiştirmez; ilk kelimesine bakmak ya da cevaplamak değiştirir (`scope.move`). Atlanan bölüm kaybolmaz (`nextDay` sonda ona döner).
+   Her yüzlüğün içinde metinde geçen kelimeler kendi ellisinin başına alınır (`arrange`, `textEnd`); yüzlüğün kelimeleri değişmez. Durakta seviye 1-2'de kolaylar önce gelir (`dayLeft`). Yanlış "Biliyorsunuz" listede düzeltilir (`fix`). Bölüm başlıkları (`PARTS`) yalnızca 11.287 kelimelik listede yazar.
+ - **Parça (kullanıcı isteği):** günün kalan kelimelerinden 20/30/40/50/Hepsi (sona 10'dan az kelime kalacaksa son parçaya katılır: 65 = 20+20+25, `partSize`; kilit penceresinin sayısı büyütülmez) (`s:boy`, kelimeleri `s:parca:<id>`; önce yarım kalan `l` kelimeler). Sıra kelimelerden hesaplanır (`portion`): kart → oyun. **Sarı düğme doğrudan kartları açar;** "Biliyorum / Bilmiyorum" ayırma ekranı KALDIRILDI (kullanıcı reddetti), geri getirmeyin. Bakılan yeni kelime `l` olur (`scope.looks`). Kart tek başına tamamlamaz; dört oyundan biri tamamlar (Pekiştirin'deki Kartlar yalnızca bakmak içindir). "Biliyorum" tamamlanmış sayılır.
+-  Yarıda çıkınca bilinenler sayılır, kalan parçada durur. Oyuna `scope.part` ve `scope.left()` gider: kaçan kelime aynı oyunun sonunda en çok 3 kez daha sorulur, tek kalırsa araya başka kelimeler girer (`ScopeTour.REPEATS`, `between`; Şıklar `again`, Boşluk `q.again`), Ağaç "Sıradaki ağaç" ile sürer, İnfilak'ta bilinmeyen parçada kalır.
++  Yarıda çıkınca bilinenler sayılır, kalan parçada durur. Oyuna `scope.part` ve `scope.left()` gider: kaçan kelime aynı oyunun sonunda en çok 3 kez daha sorulur, tek kalırsa araya başka kelimeler girer (`ScopeTour.REPEATS`, `between`; Şıklar `again`, Boşluk `q.again`), Ağaç "Sıradaki ağaç" ile sürer, İnfilak'ta bilinmeyen parçada kalır. Parçanın oyun sonunda "Bütün kelimeler soruldu" yazmaz (gün bitti sanılıyordu).
+   Sonda bilinen kelime `practice` olsa da `o` olur (`recorded`), hafıza aşaması ilerlemez. Yeni oyun eklenirse aynı kurala uymalı.
+ - **Metinler bölümlere kelimelerine göre düşer** (`textsOf`): elli kelimeye bir metin; bölümün ilk metni Paragraf'ın, ikincisi Deneme'nindir. İkiden çok metin düşen günün fazlası sıradaki günlere kayar. Metni olmayan bölümde Paragraf sıradaki metnin yerini söyler, Deneme yalnızca kelime sorar.
+ - **Paragraf** (`YdsTextGame`, `.yp-*`, `yds/paragraf.json`): metin → kelimeye dokununca anlamı (kelime sorusunda sorulan kelimeninki cevaba kadar söylenmez) → 4 soru (ana fikir, ayrıntı, çıkarım, kelime) → cevabın geçtiği cümle boyanır → kaçan sorular doğru cevabıyla, metnin Türkçesi. Kelime ilerlemesi YAZMAZ; en iyi sonuç `s:par:<id>`.
+@@ -721,7 +721,7 @@
+ - **Quiz** (`YdsQuizGame`, `.qz-*`): metin istemez. Bölümün öğrenilmiş kelimelerinden 10 karışık soru: 3 anlam, 2 İngilizce, 3 cümle (`context`), 2 dinleme; tür dolmazsa yerini anlam alır. Üstte numaralı kutular (✓ / kesik çizgili ✗).
+   Doğru anlam ve İngilizce sorusu 1 sn sonra ilerler; yanlışta, cümlede ve dinlemede cevap kartta açılır, "Devam" beklenir. "Şu an dinleyemiyorum" o quizin dinleme sorularını aynı şıklarla yazılı yapar. Seviye 1-2'de cümle sorusunda "Türkçesini göster" vardır (`hint`, H); açılan soru `recall` yazılır. Okunuşu başka kelimeyle aynı olanlar (`SAME`: see / sea) dinleyerek sorulmaz. Uzun sözcük harften bölünmez: yalnızca kendi yazısı küçülür (`fitCard`, `--n`; `.qz-orta`'ya `overflow-wrap` eklemeyin, taşma ölçülemez).
+   Her cevap o anda, bir kez yazılır; en iyi sonuç `s:quiz:<id>` (yarıda çıkılırsa yazılmaz). Sonda türlere göre sonuç ve kaçan kelimeler.
+-- **Eski kelimeler:** günün başında sarı düğme önce hatırlamadır; "Şimdilik geç" o gün için atlar (`s:atla`), Ana Menü'de satır olarak durur. Düğmede yazan sayı gerçekten sorulandır (en çok `TURN`, 30); o gün başlanmışsa "30 kelime daha hatırlayın" (`askText`). İlk turdan sonra düğme yeni kelimeye GEÇMEZ (ölçüldü: tekrar birikiyor).
++- **Eski kelimeler:** günün başında sarı düğme önce hatırlamadır; "Şimdilik geç" o gün için atlar (`s:atla`), Ana Menü'de satır olarak durur. Düğmede yazan sayı gerçekten sorulandır (en çok `TURN`, 30); o gün başlanmışsa "30 kelime daha hatırlayın" (`askText`) ve üstünde "Bugün 10 eski kelime soruldu" yazar: düğmedeki sayı aynı kalınca yapılan iş sayılmamış sanılıyordu. "Hatırladınız" yazmayın (sayıda yanlışlar da var), kalan ya da toplam yazılmaz. İlk turdan sonra düğme yeni kelimeye GEÇMEZ (ölçüldü: tekrar birikiyor).
+ - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
+ - Kaçan gün birikmez, tekrar günde en çok 300 (`REVIEW_MAX`; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok (haftaya 30'dan az kelimeyle giren hariç), borç ya da suçlama yazılmaz.
+ - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf, part?, left? } })` (`WordStore.scope`; `closeGame` kaldırır; günlük hedef uygulanmaz; eş anlamlı yalnızca `scope.syn` ile). Pekiştirin'deki dört oyun HER durumda günün "Biliyorum" dışındaki BÜTÜN kelimelerini sorar (`dayGame`, `scope.day`, `scope.rank`: bakılıp tamamlanmayan → bakılmayan → öğrenilen).
+--- a/app.js
++++ b/app.js
+@@ -3308,7 +3308,7 @@
+         ${none ? '<h2>Kartları çevirmediniz</h2><p class="wk-note">Anlamını görmek için karta dokunun. Çevrilmeyen kart sayılmaz.</p>'
+           : `<div class="wk-num">${this.looked.size}</div>
+         <p>kelimeye baktınız</p>`}
+-        ${ScopeTour.on && !none && !own ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
++        ${ScopeTour.on && !none && !own && ScopeTour.left() ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
+         ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div>${ScopeTour.on ? '' : `<div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div>`}</dl>
+         <h2>Baktığınız kelimeler</h2>
+         <div class="wk-rows">${words.map(row).join('')}</div>` : ''}
+@@ -3701,7 +3701,7 @@
+     const n = uniqueWords(WordStore.scope.words).length, t = this.tours(n), say = n.toLocaleString('tr');
+     return t === 1 ? `Bu ${say} kelimenin hepsi ${verb}.` : `Bu ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
+   },
+-  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : WordStore.scope.syn ? 'Eş anlamlısı olanların hepsi soruldu' : 'Bütün kelimeler soruldu'; },
++  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : ScopeTour.part ? '' : WordStore.scope.syn ? 'Eş anlamlısı olanların hepsi soruldu' : 'Bütün kelimeler soruldu'; },
+   get more() { return this.on && this.rest().length > 0; },
+   button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
+ };
+--- a/index.html
++++ b/index.html
+@@ -229,9 +229,9 @@
+   <div id="toast-container"></div>
+ 
+   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
+-  <script src="app.js?v=21.4"></script>
++  <script src="app.js?v=21.5"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=11.6"></script>
++  <script src="yds/yds.js?v=11.7"></script>
+ </body>
+ </html>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.23';
++const CACHE_VERSION = 'v4.4.24';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/ilk-tanisma.js
++++ b/tests/oyunlar/ilk-tanisma.js
+@@ -31,6 +31,12 @@
+   const bug=async n=>{await G(n=>{WordProgress.map.clear(); W.slice(0,n).forEach(w=>WordProgress.map.set(WordProgress.key(w),Object.assign(WordProgress._blank(),{stage:1,interval:1,seen:1,due:1}))); HomeScreen.go('bugun'); HomeScreen.render();},n); await p.waitForTimeout(450); return G(()=>document.querySelector('#yol .yol-panel').innerText.replace(/\s+/g,' '));};
+   r=await bug(20); ok(/20 kelimeyi hatırlayın/.test(r),'20 tekrar: sayı yazılır',r); r=await bug(200); ok(!/200/.test(r)&&/30 kelimeyi hatırlayın/.test(r),'çok birikince borç gibi yazılmaz: turda sorulacak sayı görünür',r); await p.screenshot({path:OUT+'cok-tekrar.png'});
+   { const t=await G(()=>{const T=YdsTab, gor=()=>[T.askText({reviews:Array(200),n:{t:0}}),T.askText({reviews:Array(200),n:{t:30}}),T.askText({reviews:Array(12),n:{t:30}}),T.partText({fresh:[],learned:18,ready:[1,2]})]; return gor();}); ok(t.join('|')==='30 kelimeyi hatırlayın|30 kelime daha hatırlayın|12 kelime daha hatırlayın|Bu turda 2 kelime kaldı. Oyunla tamamlayın.','ilk turdan sonra "daha" yazar; kalan kelime sade söylenir',t); }
++  { const t=await G(()=>{const T=YdsTab, eski=T.plan, atla=T.Store.get('s:atla'), yaz=(n)=>{T.plan=function(...a){const p=eski.apply(this,a); return {...p,reviews:T.all.slice(0,50),final:false,n:{...p.n,t:n}};}; T.Store.set('s:atla',''); HomeScreen.go('bugun'); HomeScreen.render(); return document.querySelector('.yol-panel').textContent.replace(/\s+/g,' ');};
++      const once=yaz(0), sonra=yaz(10); T.plan=eski; T.Store.set('s:atla',atla||''); HomeScreen.render();
++      WordStore.setScope({words:T.all.slice(0,8),asked:new Set(T.all.slice(0,8).map(w=>WordProgress.key(w))),part:true}); const parca=ScopeTour.left(); WordStore.setScope({words:T.all.slice(0,8),asked:new Set(T.all.slice(0,8).map(w=>WordProgress.key(w)))}); const gun=ScopeTour.left(); WordStore.setScope(null);
++      return {once,sonra,parca,gun};});
++    ok(!/eski kelime soruldu/.test(t.once)&&/Bugün 10 eski kelime soruldu/.test(t.sonra)&&/30 kelime daha hatırlayın/.test(t.sonra),'yarım hatırlamada o gün kaç eski kelime sorulduğu yazar',t);
++    ok(t.parca===''&&t.gun==='Bütün kelimeler soruldu','parçanın sonunda "Bütün kelimeler soruldu" yazmaz, günün oyununda yazar',t); }
+   await p.click('#hs-start'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance instanceof ReviewCenterGame&&currentGameInstance.words.length===30),'ana düğme hatırlamayı o sayıyla açar',await G(()=>currentGameInstance&&currentGameInstance.words.length));
+   ok(await G(()=>{const h=document.getElementById('active-game-title');return h.getBoundingClientRect().height<30&&document.getElementById('exit-game-btn').offsetWidth>=44;}),'telefonda oyun adı tek satır, geri oku 44px');
+   ok(!p.errs.length,'sayfa hatası yok',p.errs);
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -957,7 +957,7 @@
+     const last = Store.get('s:bugunbitti'), had = last ? this.packs.findIndex(d => String(d.id) === String(last[1])) + 1 : 0;
+     const bitti = had && (had === no ? !s.left : !s.day.begun) && this.doneToday(had, p) ? `${had}. gün${p.reviews.length ? 'ün kelimeleri' : ''} bitti` : '';
+     let body;
+-    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : bitti || this.after(s).slice(0, -1)}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
++    if (s.kind === 'tekrar') body = `<h2>${p.n.t ? 'Hatırlamaya devam' : p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}</h2>${off || `<p class="yol-alt">${p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur' : bitti || (p.n.t ? `Bugün ${num(p.n.t)} eski kelime soruldu` : this.after(s).slice(0, -1))}</p>`}${go(this.askText(p))}${link('skip', 'Şimdilik geç')}${gun && Exams.gone() ? '<p class="yol-son">Sınavınız geçti, yenisini Ben bölümünden seçebilirsiniz.</p>' : ''}`;
+     else if (s.kind === 'son') body = `<h2>Son hafta: yalnızca tekrar</h2><p class="yol-alt">Yeni kelime açılmıyor, öğrendikleriniz tazeleniyor</p>${go('Öğrendiklerimi hatırla')}`;
+     else if (s.kind === 'tamam') { const n = !p.final && this.nextDay(no); body = bar + (bitti ? `<h2>${bitti}</h2>${n && !p.reviews.length ? '<p class="yol-alt">İsterseniz sıradaki güne şimdiden geçebilirsiniz.</p>' : ''}` : '') + go(n ? `${n}. ${W.e} geç` : 'Öğrendiklerimi hatırla') + (n ? told : ''); }
+     else body = (bitti && s.kind === 'sec' ? `<h2>${bitti}</h2>${p.reviews.length ? '' : '<p class="yol-alt">İsterseniz sıradaki güne şimdiden başlayabilirsiniz.</p>'}` : '') + bar + off + (s.kind === 'oyun' || (s.kind === 'kart' && s.q.free.length < s.q.words.length) ? `<p class="yol-alt">${this.partText(s.q)}</p>` : '')
+@@ -983,7 +983,7 @@
+     const text = (t) => `<p class="yds-met">${t}</p>`, go = (t) => `<button type="button" class="hs-go" data-yds="go">${t}</button>`, link = (act, t) => `<button type="button" class="yds-link" data-yds="${act}">${t}</button>`;
+     const change = link('drop', 'Sayıyı değiştir');
+     let body = '';
+-    if (kind === 'tekrar') body = text(p.n.t ? `Hatırlamaya devam.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `${p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}. ${this.after(s)}`) + go(this.askText(p)) + link('skip', 'Şimdilik geç');
++    if (kind === 'tekrar') body = text(p.n.t ? `Bugün ${num(p.n.t)} eski kelime soruldu.${p.final ? '' : ` ${this.after(s)}`}` : p.final ? 'Sınav haftasında yalnızca öğrendikleriniz sorulur.' : `${p.reviews.length > TURN ? 'Önce hatırlama' : 'Önce kısa bir hatırlama'}. ${this.after(s)}`) + go(this.askText(p)) + link('skip', 'Şimdilik geç');
+     else if (kind === 'tamam') { const next = !p.final && this.nextDay(no); body = here ? go(next ? `${next}. ${W.e} geç` : 'Öğrendiklerimi hatırla') : go('Yeniden çalış'); }
+     else if (kind === 'son') body = text('Sınav haftasında yeni kelime açılmıyor. Öğrendiklerinizi tazeleyin.') + go('Öğrendiklerimi hatırla');
+     else if (kind === 'kart') body = text(this.partText(q)) + go(q.free.length < q.words.length ? 'Kaldığım yerden devam et' : `${word(q.words.length)}ye başla`) + change;
