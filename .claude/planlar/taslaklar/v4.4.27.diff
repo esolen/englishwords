@@ -1,0 +1,78 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -712,7 +712,7 @@
+   Yarıda çıkınca bilinenler sayılır, kalan parçada durur. Oyuna `scope.part` ve `scope.left()` gider: kaçan kelime aynı oyunun sonunda en çok 3 kez daha sorulur, tek kalırsa araya başka kelimeler girer (`ScopeTour.REPEATS`, `between`; Şıklar `again`, Boşluk `q.again`), Ağaç "Sıradaki ağaç" ile sürer, İnfilak'ta bilinmeyen parçada kalır. Parçanın oyun sonunda "Bütün kelimeler soruldu" yazmaz (gün bitti sanılıyordu).
+   Sonda bilinen kelime `practice` olsa da `o` olur (`recorded`), hafıza aşaması ilerlemez. Yeni oyun eklenirse aynı kurala uymalı.
+ - **Metinler bölümlere kelimelerine göre düşer** (`textsOf`): elli kelimeye bir metin; bölümün ilk metni Paragraf'ın, ikincisi Deneme'nindir. İkiden çok metin düşen günün fazlası sıradaki günlere kayar. Metni olmayan bölümde Paragraf sıradaki metnin yerini söyler, Deneme yalnızca kelime sorar.
+-- **Paragraf** (`YdsTextGame`, `.yp-*`, `yds/paragraf.json`): metin → kelimeye dokununca anlamı (kelime sorusunda sorulan kelimeninki cevaba kadar söylenmez) → 4 soru (ana fikir, ayrıntı, çıkarım, kelime) → cevabın geçtiği cümle boyanır → kaçan sorular doğru cevabıyla, metnin Türkçesi. Kelime ilerlemesi YAZMAZ; en iyi sonuç `s:par:<id>`.
++- **Paragraf** (`YdsTextGame`, `.yp-*`, `yds/paragraf.json`): metin → kelimeye dokununca anlamı (kelime sorusunda sorulan kelimeninki cevaba kadar söylenmez) → 4 soru (ana fikir, ayrıntı, çıkarım, kelime) → cevabın geçtiği cümle boyanır → kaçan sorular doğru cevabı, seçilen şık ve açıklamasıyla (Deneme'nin cevaplarındaki gibi), metnin Türkçesi. Kelime ilerlemesi YAZMAZ; en iyi sonuç `s:par:<id>`.
+   Metinler özgündür (Claude yazar; telifli içerik yok), 85-105 kelime (11. günden sonra en çok 120), o günün kelimelerinden en az 12'si geçer, bilgiler gerçek olmalıdır. **Yeni günlerin metinleri döngüyle gelir (kullanıcı isteği, her pakette sorulmaz):** `metin-yazari` ajanı 5 günü yazıp rapor verir, ana ajan her cümleyi, soruyu ve bilgiyi denetleyip düzeltir, dala ekler, ajanı sıradaki 5 gün için yeniden çağırır. Metinler ve karar PDF'i kullanıcıya gönderilir; canlıya yalnızca "Ana dala birleştir" ile geçer.
+   **Metin zor olmasın, kelime havuzuna göre yazılsın (kullanıcı isteği):** o güne kadarki kelimeler ağırlıktadır; sonraki günlerden yalnızca konu için şart olan birkaç kolay kelime girer, soru ve şıklarda da öyle. Zor konu adı ya kullanılmaz ya da cümle içinde kolay kelimelerle açıklanır.
+   Dosya: `gun[N] = {t, tt, p: [[[İngilizce, Türkçe]]], q: [[tür, soru, [doğru, 3 yanlış], dayanak cümlesi, açıklama]]}`; `d` = yüzlüğün ikinci metni (aynı biçim ve kurallar; Paragraf olarak da okunur, anlam tablosuna GİRER); `w` / `f` = metindeki biçim → listedeki kelime ("saw" → see) ya da `[kelime, anlam]` (listede olmayanlar). `o` = yalnızca dokununca çıkan anlam için, `f` ve `w`'nin önüne geçer (kalıp: "for good"; `left [side]` = yalnızca "side"dan önceki "left"); gün sırasını etkilemez, düzeltme buraya yazılır (`f`/`w`'ye eklemek kelimelerin gününü oynatır). Metindeki her kelimenin o cümledeki anlamı çıkmalıdır. Dosya değişince `yds.js`'teki `?v=` artar.
+--- a/index.html
++++ b/index.html
+@@ -232,6 +232,6 @@
+   <script src="app.js?v=21.5"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=11.9"></script>
++  <script src="yds/yds.js?v=12.0"></script>
+ </body>
+ </html>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.26';
++const CACHE_VERSION = 'v4.4.27';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/yds-sekmesi.js
++++ b/tests/oyunlar/yds-sekmesi.js
+@@ -135,7 +135,7 @@
+   await p.click('.yp-w[data-k="students"]'); ok(await p.textContent('#yp-word b')==='student'&&await p.isVisible('#yp-say'),'çekimli kelime listedeki hâliyle açılır',await p.textContent('#yp-word')); await p.click('.yp-w[data-k="the"]'); ok(/belirli/.test(await p.textContent('#yp-word')),'listede olmayan küçük kelimenin de açıklaması var'); await p.screenshot({path:OUT+'yds-14-paragraf.png'});
+   const once=await G(()=>JSON.stringify([...WordProgress.map])); await p.click('#yp-go');
+   for(let i=0;i<4;i++){ await p.waitForTimeout(450); ok(await G(()=>document.querySelectorAll('#yp-opts button').length===4&&!document.querySelector('.iz')&&!/correct|data-ok/.test(document.querySelector('#yp-opts').outerHTML)),`${i+1}. soru: cevaptan önce işaret yok`); await p.click(`.mq-opt[data-k="${await G((dogru)=>currentGameInstance.options.findIndex(o=>o.ok===dogru),i!==1)}"]`); const c=await G(()=>({iz:document.querySelectorAll('.iz').length,why:document.querySelector('.yp-why').innerText,wrong:!!document.querySelector('.mq-opt.wrong'),gor:(()=>{const a=document.querySelector('.iz').getBoundingClientRect(),b=document.getElementById('yp-text').getBoundingClientRect();return a.top>=b.top-1&&a.top<b.bottom;})()})); ok(c.iz===1&&c.gor&&c.wrong===(i===1)&&c.why.startsWith(i===1?'Yanlış':'Doğru'),`${i+1}. soru: dayanak cümlesi görünür ve boyanır`,c); if(i===1)await p.screenshot({path:OUT+'yds-14b-paragraf-yanlis.png'}); await p.waitForTimeout(450); await p.click('#yp-next'); }
+-  ok(await p.textContent('.mq-big')==='3/4'&&await G(()=>document.querySelectorAll('.yp-iki:not(.yp-kac) > div').length===7),'sonuç ve metnin Türkçesi'); { const x=await G(()=>{const q=currentGameInstance.text.q[1], e=document.querySelectorAll('.yp-kac > div'); return [e.length,e[0].querySelector('small').textContent===q[0],e[0].querySelector('b').textContent===q[2][0],e[0].textContent.includes('----')];}); ok(x.join()==='1,true,true,false','kaçan soru ve doğru cevabı yazar',x); await p.screenshot({path:OUT+'yds-14c-paragraf-son.png'}); } ok(await G(()=>JSON.stringify([...WordProgress.map]))===once,'metin kelime ilerlemesini değiştirmez'); await p.waitForTimeout(450); await p.click('#yp-home'); await p.waitForTimeout(450); d=await durum(); ok(/Paragraf 3 \/ 4/.test(d.kutu),'kutuda en iyi sonuç yazar',d.kutu);
++  ok(await p.textContent('.mq-big')==='3/4'&&await G(()=>document.querySelectorAll('.yp-iki:not(.yp-kac) > div').length===7),'sonuç ve metnin Türkçesi'); { const x=await G(()=>{const q=currentGameInstance.text.q[1], e=document.querySelectorAll('.yp-kac > div'); return [e.length,e[0].querySelector('small').textContent===q[0],e[0].querySelector('b').textContent===q[2][0],e[0].textContent.includes('----'),e[0].textContent.includes('Seçtiğiniz: '+currentGameInstance.picks[1])&&q[2].indexOf(currentGameInstance.picks[1])>0,e[0].lastElementChild.textContent.replace(/\u2060/g,'')===(q[0]==='Ayrıntı'?currentGameInstance.text.p.flat()[q[3]][1]:q[4])];}); ok(x.join()==='1,true,true,false,true,true','kaçan soru, doğru cevabı, seçilen şık ve açıklaması yazar',x); await p.screenshot({path:OUT+'yds-14c-paragraf-son.png'}); } ok(await G(()=>JSON.stringify([...WordProgress.map]))===once,'metin kelime ilerlemesini değiştirmez'); await p.waitForTimeout(450); await p.click('#yp-home'); await p.waitForTimeout(450); d=await durum(); ok(/Paragraf 3 \/ 4/.test(d.kutu),'kutuda en iyi sonuç yazar',d.kutu);
+   // Telefonun yazı boyu büyükken: metin okunur, Devam görünür ve basılır; olağan boyda sayfa kaymaz
+   { const x=await G(()=>{const o=[], R=document.documentElement; for(const f of ['100%','200%']){ R.style.fontSize=f; YdsTab.exam('Paragraf'); const g=currentGameInstance; g.start(); g.answer(1); const m=document.getElementById('mq'), d=document.getElementById('yp-next').getBoundingClientRect(), h=document.elementFromPoint(d.left+d.width/2,d.top+d.height/2); o.push(d.bottom<=innerHeight&&!!h&&h.id==='yp-next'&&document.getElementById('yp-text').clientHeight>80,m.scrollHeight>m.clientHeight+1); closeGame(); } R.style.fontSize=''; return o;}); ok(x.join()==='true,false,true,true','büyük yazıda Paragraf kullanılır',x); }
+   ok(await G(()=>{YdsTab.exam('Paragraf'); const g=currentGameInstance; g.start(); g.right=1; g.end(); closeGame(); return YdsTab.Store.get('s:par:1');})===3,'daha düşük sonuç eskisini ezmez');
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -1699,7 +1699,7 @@
+     this.showWord(null);
+     this.on('yp-go', () => this.start());
+   }
+-  start() { this.i = 0; this.right = 0; this.missed = []; this.ask(); }
++  start() { this.i = 0; this.right = 0; this.missed = []; this.picks = {}; this.ask(); }
+ 
+   ask() {
+     const [, stem, opts] = this.text.q[this.i];
+@@ -1716,7 +1716,7 @@
+     if (!this.asking) return;
+     this.asking = false; this.done = true;
+     const [kind, , , at, note] = this.text.q[this.i], ok = this.options[k].ok, tr = this.text.p.flat()[at][1];
+-    if (ok) this.right++; else this.missed.push(this.i);
++    if (ok) this.right++; else { this.missed.push(this.i); this.picks[this.i] = this.options[k].text; }
+     this._mark('yp-opts', this.options, k);
+     this.root.querySelectorAll('.mq-opt.dim').forEach(b => b.remove());
+     $('yp-text').innerHTML = this.textHtml(at);
+@@ -1726,7 +1726,7 @@
+     this.root.insertAdjacentHTML('beforeend', `<button type="button" class="mq-main" id="yp-next">Devam</button>`);
+     TapGuard.arm(this.root);
+     this.on('yp-next', () => { if (++this.i < this.text.q.length) this.ask(); else this.end(); });
+-    YdsTextGame.half[this.id] = { i: this.i + 1, right: this.right, missed: this.missed.slice() };
++    YdsTextGame.half[this.id] = { i: this.i + 1, right: this.right, missed: this.missed.slice(), picks: { ...this.picks } };
+     if (this.i + 1 >= this.text.q.length) delete YdsTextGame.half[this.id];
+     this.say(`${ok ? 'Doğru' : 'Yanlış'}. ${kind === 'Ayrıntı' ? tr : note}`);
+     const box = $('yp-text'), iz = box.querySelector('.iz');
+@@ -1739,7 +1739,7 @@
+     const n = this.text.q.length, key = 's:par:' + this.id, best = Store.get(key);
+     if (typeof best !== 'number' || this.right > best) { Store.set(key, this.right); Store.push(); }
+     this.frame(2, `<div class="mq-top">${this.exitHtml()}<h1>Paragraf bitti</h1></div>
+-      <div class="mq-page"><p class="mq-big">${this.right}/${n}</p>${this.missed.length ? `<h2>Bir daha bakalım</h2><div class="yp-iki yp-kac">${this.missed.map(i => { const [kind, stem, opts] = this.text.q[i]; return `<div><small>${kind}</small><p lang="en">${gapped(stem)}</p><p lang="en"><b>${escapeHtml(opts[0])}</b></p></div>`; }).join('')}</div>` : '<p class="mq-sum">Soruların hepsini bildiniz.</p>'}
++      <div class="mq-page"><p class="mq-big">${this.right}/${n}</p>${this.missed.length ? `<h2>Bir daha bakalım</h2><div class="yp-iki yp-kac">${this.missed.map(i => { const [kind, stem, opts, at, note] = this.text.q[i], mine = this.picks[i]; return `<div><small>${kind}</small><p lang="en">${gapped(stem)}</p><p lang="en"><b>${escapeHtml(opts[0])}</b></p>${mine ? `<p class="soluk">Seçtiğiniz: <span lang="en">${escapeHtml(mine)}</span></p>` : ''}<p>${trHtml(kind === 'Ayrıntı' ? this.text.p.flat()[at][1] : note)}</p></div>`; }).join('')}</div>` : '<p class="mq-sum">Soruların hepsini bildiniz.</p>'}
+         <h2>Metnin Türkçesi</h2><div class="yp-iki">${this.text.p.flat().map(([en, tr]) => `<div><p lang="en">${escapeHtml(en)}</p><p>${trHtml(tr)}</p></div>`).join('')}</div></div>
+       <div class="ls-foot"><button type="button" class="wk-main" id="yp-home">Bitir</button><button type="button" class="wk-dark" id="yp-again">Yeniden çöz</button></div>`);
+     this.on('yp-home', () => closeGame());
