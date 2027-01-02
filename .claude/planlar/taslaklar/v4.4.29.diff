@@ -1,0 +1,89 @@
+--- a/app.js
++++ b/app.js
+@@ -5186,7 +5186,7 @@
+     if (sentence) {
+       return { word, entry, kind: 'sentence', sentence, answer: sentence.answer, options: shuffleArray([
+         { text: sentence.answer, correct: true, tr: word.tr },
+-        ...sentence.distractors.map(t => ({ text: t, correct: false, tr: (byEn.get(t) || {}).tr || '' }))
++        ...sentence.distractors.map(t => ({ text: t, correct: false, tr: (byEn.get(normEn(t)) || {}).tr || '' }))
+       ]) };
+     }
+     return { word, entry, kind: 'meaning', answer: word.en, options: shuffleArray([
+@@ -5819,7 +5819,7 @@
+     const row = ({ q, i }) => {
+       const kind = q.choice === null ? 'blank' : this._right(q) ? 'ok' : 'bad';
+       const chosen = kind === 'bad' ? q.options[q.choice] : '';
+-      const mean = chosen && byEn.get(chosen);
++      const mean = chosen && byEn.get(normEn(chosen));
+       return `<li class="me-res ${kind}" data-q="${i}">
+         <p class="me-res-head">${kind === 'ok' ? this.icon('ok') : kind === 'bad' ? this.icon('x') : ''}<b>${kind === 'ok' ? 'Doğru' : kind === 'bad' ? 'Yanlış' : 'Boş'}</b><span>Soru ${i + 1}</span></p>
+         <p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
+--- a/index.html
++++ b/index.html
+@@ -229,9 +229,9 @@
+   <div id="toast-container"></div>
+ 
+   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
+-  <script src="app.js?v=21.5"></script>
++  <script src="app.js?v=21.6"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=12.1"></script>
++  <script src="yds/yds.js?v=12.2"></script>
+ </body>
+ </html>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.28';
++const CACHE_VERSION = 'v4.4.29';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/bosluk-doldurma.js
++++ b/tests/oyunlar/bosluk-doldurma.js
+@@ -50,6 +50,7 @@
+   await G(()=>WordStore.recordSuccess(WordStore.getWords().find(x=>x.en==='apart from').id,'fill-blanks','practice')); await fix('apart from'); await p.waitForTimeout(450); const len=await G(()=>currentGameInstance.queue.length);
+   await pick(false); await p.waitForTimeout(300); await p.screenshot({path:OUT+'fb_wrong1.png'}); await p.waitForSelector('#fb-why'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'fb_wrong.png'});
+   ok(await p.evaluate(len=>{const g=currentGameInstance,t=document.getElementById('fb-why').textContent; return document.querySelector('#fb-page h1 .fb-note').textContent==='Apart from'&&document.querySelector('.fb-word b').textContent==='apart from'&&document.querySelector('.fb-card .mn').textContent===g.q.word.tr&&/Yanlış\. Seçtiğiniz/.test(t)&&/Bu turda bir daha sorulacak/.test(document.getElementById('fb-ask').textContent)&&g.queue.length===len+1&&g.queue[g.index+4].repeat===1&&g.q.word.wrongCount===1;},len),'yanlış: doğrusu, cümle büyük harfle, seçilen, 4 soru sonra tekrar');
++  { const x=await G(()=>{const g=currentGameInstance,all=new Map(WordStore.getAllWords().map(w=>[normEn(w.en),w.tr])); const o=g.q.options.filter(o=>!o.correct&&all.has(normEn(o.text))); return [o.length,o.every(o=>o.tr===all.get(normEn(o.text))),o.some(o=>/^[A-Z]/.test(o.text))];}); ok(x[1],'büyük harfle yazılan şıkkın da listedeki anlamı bulunur',x); }
+   await p.keyboard.press('Enter');
+   while(await G(()=>currentGameInstance.phase==='play')){ const i=await G(()=>currentGameInstance.index); await pick(true); await p.waitForFunction(()=>currentGameInstance.awaitingContinue); await p.keyboard.press('Enter'); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
+   await p.waitForTimeout(900); await p.screenshot({path:OUT+'fb_done.png'});
+--- a/tests/oyunlar/calisma-duzeni.js
++++ b/tests/oyunlar/calisma-duzeni.js
+@@ -228,7 +228,8 @@
+     r=await q.G(async()=>{ LevelFocus.update(1,true); const T=YdsTab, l=T.dayWords(1), kayit=[]; l.forEach(w=>T.decide(w,'l')); const R=WordProgress.record; WordProgress.record=function(w,c,g,s,n){kayit.push([g,s]); return R.call(this,w,c,g,s,n);};
+       SentenceBank.map=new Map(l.map((w,i)=>[w.en,[['The lamp near the _ was red.','Kapının yanındaki lamba kırmızıydı.',[l[(i+1)%30].en,l[(i+2)%30].en,l[(i+3)%30].en]]]])); SentenceBank.loading=null;
+       T.open('yds-quiz',l,{no:1,id:1,title:'d',pool:l},true); await new Promise(r=>setTimeout(r,150)); const g=currentGameInstance, o={}, sor=(ac)=>{const i=g.items.findIndex((x,k)=>k>=g.i&&x.kind==='cumle'&&x.right===undefined); g.i=i; g.ask(); if(ac) window.dispatchEvent(new KeyboardEvent('keydown',{key:'h',cancelable:true})); const e=document.getElementById('qz-hint-tr'), b=document.getElementById('qz-hint'); const y=[!!b,e?e.textContent:'']; g.answer(g.items[g.i].options.findIndex(x=>x.ok)); return y.concat(kayit.pop());};
+-      o.kapali=sor(false); o.acik=sor(true); LevelFocus.update(4,true); o.ileri=sor(false); WordProgress.record=R; closeGame(); return o; });
++      o.kapali=sor(false); o.acik=sor(true); LevelFocus.update(4,true); o.ileri=sor(false); g.ask(); { const q=g.items[g.i], k=q.options.findIndex(x=>!x.ok); q.right=undefined; q.options[k].word=undefined; g.answer(k); o.yok=document.querySelector('.qz-sec')?.textContent===`Seçtiğiniz: ${q.options[k].text}`; } WordProgress.record=R; closeGame(); return o; });
++    ok(r.yok,'seçilen şık listede yoksa da yazar, anlam uydurulmaz',r);
+     ok(r.kapali.join()==='true,,fill-blanks,context'&&r.acik.join()==='false,Kapının yanındaki lamba kırmızıydı.,fill-blanks,recall'&&r.ileri.join()==='false,,fill-blanks,context','Quiz cümlesinde Türkçesi istenince açılır, hatırlama sayılır; ileri düzeyde düğme yok',r);
+     ok(!q.errs.length,'sayfa hatası yok (ilk durak)',q.errs); await q.context().close(); }
+ 
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -1920,7 +1920,7 @@
+     this.review = true;
+     const missed = this.questions.filter(q => q.word && !this._right(q)).map(q => q.word), lines = this.text ? this.text.p.flat() : [], byEn = new Map(WordStore.getAllWords().map(w => [WordProgress.key(w), w]));
+     const row = (q, i) => {
+-      const kind = q.choice === null ? 'Boş' : this._right(q) ? 'Doğru' : 'Yanlış', mine = kind === 'Yanlış' ? `<p class="me-res-mine">Seçtiğiniz: <span lang="en">${escapeHtml(q.options[q.choice])}</span>${q.word && byEn.get(q.options[q.choice]) ? ` = ${trHtml(byEn.get(q.options[q.choice]).tr)}` : ''}</p>` : '';
++      const kind = q.choice === null ? 'Boş' : this._right(q) ? 'Doğru' : 'Yanlış', mine = kind === 'Yanlış' ? `<p class="me-res-mine">Seçtiğiniz: <span lang="en">${escapeHtml(q.options[q.choice])}</span>${q.word && byEn.get(normEn(q.options[q.choice])) ? ` = ${trHtml(byEn.get(normEn(q.options[q.choice])).tr)}` : ''}</p>` : '';
+       return `<li class="me-res"><p class="me-res-head">${kind === 'Boş' ? '' : this.icon(kind === 'Doğru' ? 'ok' : 'x')}<b>${kind}</b><span>Soru ${i + 1}</span></p>
+         ${q.word ? `<p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p><p class="me-res-tr">${escapeHtml(q.tr)}</p><p class="me-res-mean"><b lang="en">${escapeHtml(q.word.en)}</b> = ${trHtml(q.word.tr)}</p>${mine}`
+           : `<p class="me-res-sent" lang="en">${escapeHtml(q.stem)}</p><p class="me-res-mean">Doğrusu: <b lang="en">${escapeHtml(q.answer)}</b></p>${mine}<p class="me-res-mean" lang="en">${escapeHtml(lines[q.at][0])}</p><p class="me-res-tr">${trHtml(lines[q.at][1])}</p>${q.note && q.kind !== 'Ayrıntı' ? `<p class="me-res-mean">${trHtml(q.note)}</p>` : ''}`}</li>`;
+@@ -2039,11 +2039,11 @@
+     if (q.right && (q.kind === 'anlam' || q.kind === 'ing')) { this.timer = setTimeout(() => this.next(), YdsQuizGame.NEXT); return; }
+     // Yanlışta, cümlede ve dinlemede cevap kartta açılır; "Devam" beklenir
+     this.root.querySelectorAll('.mq-opt.dim').forEach(b => b.remove());
+-    const w = q.word, mine = !q.right && o.word;
++    const w = q.word, mine = !q.right;
+     $('qz-card').innerHTML = `<h2>${q.right ? 'Doğru' : 'Yanlış'}</h2><div class="qz-orta ac">
+       ${q.s ? `<p class="qz-cum" lang="en">${SentenceBank.filled(q.s)}</p><p class="qz-tr">${trHtml(q.s.tr)}</p>` : ''}
+       <div class="qz-bas"><b lang="en">${escapeHtml(w.en)}</b><button type="button" id="qz-say" aria-label="Dinle">${this.icon('sound')}</button></div>${Meanings.html(w.tr)}
+-      ${mine ? `<p class="qz-sec">Seçtiğiniz: <b lang="en">${escapeHtml(o.word.en)}</b> = ${trHtml(o.word.tr)}</p>` : ''}</div>`;
++      ${mine ? `<p class="qz-sec">Seçtiğiniz: <b lang="en">${escapeHtml(o.word ? o.word.en : o.text)}</b>${o.word ? ` = ${trHtml(o.word.tr)}` : ''}</p>` : ''}</div>`;
+     this.root.insertAdjacentHTML('beforeend', '<button type="button" class="mq-main" id="qz-next">Devam</button>');
+     TapGuard.arm(this.root);
+     this.on('qz-say', () => AudioService.speak(w.en));
