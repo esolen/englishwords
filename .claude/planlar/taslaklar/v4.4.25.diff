@@ -1,0 +1,85 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -262,6 +262,7 @@
+ - Gün, o gün bittiyse ve hatırlama kalmadıysa Ana Menü'de düğmenin üstünde "1. gün bitti" yazar (gün sonu sayfasından dönülüp sıradaki güne geçilmişse de, o güne başlanana kadar) ("Bugünün işi" yazmayın: dünden kalan tek kelimeyle de biter) (`doneToday`, `s:bugunbitti`). Hatırlama beklerken ("Şimdilik geç") "gün bitti" değil "36. günün kelimeleri bitti" yazar, altına sıradaki güne çağrı satırı eklenmez (320 px'te sayfa kayıyordu); son haftada hatırlama beklerken ikisi de yazmaz; dinlenme günü satırı o gün hiç çalışılmadıysa her durumda çıkar; durak düzeninde ve ertesi gün yazmaz.
+ - **Ana Menü** (`home`): büyük çizim (gün: günbatımı + deniz feneri; durak: gündüz + adalar), tek sarı düğme (`#hs-start`), en çok iki satır iş. **Atölye** (`render`): ‹ N ›, çubuk, parça sayısı, tek sarı düğme; "Pekiştirin" rafı (beş oyun), "Sınava hazırlanın" rafı (Quiz, Deneme, Paragraf). İkisi de sırayı `now()`'dan okur.
+   Kullanıcı reddetti, eklemeyin: iç içe kutular, küçük süzgeç düğmeleri, sayı kutuları, adım listesi, rozet, puan, gün serisi, sık bildirim.
++- **"Günler" sayfası** (`gridHtml`): Deneme'si ve (metni varsa) Paragraf'ı çözülmüş güne ✓ konur, açıklaması ilk ✓ ile çıkar; Quiz sayılmaz. Çözülmemişe nokta KOYMAYIN (sınavı atlayanda her gün noktalanır, borç gibi okunur). Burada `lockLeft` çağrılmaz: kilit kaydı yazar.
+ - **Kilitler** (`LOCKS`): o bölümde 10 kelime öğrenilince Quiz, 20'de Deneme, 30'da Paragraf. `s:kilit:<id>` kalıcıdır (sayı; 1 = hepsi), kelime unutulsa da kapanmaz. Kilitli kutu nasıl açılacağını gösteren pencere açar. Quiz ve Deneme yalnızca **öğrenilmiş** kelimelerden sorar (`learnedOf`). Sınav haftasında kilit açılamayacağı için üçü en son açık olan günden gelir (`examDay`).
+ - **Sınav bağlantısı (kullanıcı onayı), ekran başına tek:** gün sonunda satır, Quiz ve Deneme sonucunda altta "Sırada Deneme var, 20 soru" (`nextExam`: açık ve çözülmemiş ilk sınav); kilitli kutuda önceki bölümün açık ve çözülmemiş sınavı (`openExam`). Durakta tempo sorusuyla birlikte de çıkar; sınavdan dönünce o sayfa yeniden açılır, soru cevapsız kalmaz (`again`). Hepsi çözüldüyse, liman denemesinde ve bölüm sonunda liman varken çıkmaz.
+ - Kartlarına bakılıp oyunla tamamlanmayan parçada Ana Menü de Atölye'nin cümlesini yazar (`partText`: "20 kelimeye baktınız. Bir oyunla tamamlayın.", kartlar yarımsa "Bakacağınız 12 kart kaldı.", bir kısmı bilindiyse "Bu turda 2 kelime kaldı. Oyunla tamamlayın."): sayaç 0'da durunca nedeni görünsün.
+--- a/index.html
++++ b/index.html
+@@ -26,7 +26,7 @@
+   <script src="vendor/ikonlar.js?v=12.3"></script>
+   <!-- Yerel Stiller (Cache Busting v=2.0) -->
+   <link rel="stylesheet" href="style.css?v=15.15">
+-  <link rel="stylesheet" href="yds/yds.css?v=4.9">
++  <link rel="stylesheet" href="yds/yds.css?v=5.0">
+   <!-- style.css'ten SONRA gelmeli: eşit güçteki kuralda Tailwind sınıfı kazanır -->
+   <link rel="stylesheet" href="vendor/tailwind.css?v=12.2">
+ </head>
+@@ -232,6 +232,6 @@
+   <script src="app.js?v=21.5"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+-  <script src="yds/yds.js?v=11.7"></script>
++  <script src="yds/yds.js?v=11.8"></script>
+ </body>
+ </html>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.24';
++const CACHE_VERSION = 'v4.4.25';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/yds-sekmesi.js
++++ b/tests/oyunlar/yds-sekmesi.js
+@@ -200,6 +200,8 @@
+   // ---------- gün değiştirme
+   await p.click('[data-yds=step][data-by="-1"]'); ok(await bas()==='1. gün'&&(await durum()).acik&&/Gün tamam/.test(await sayfa())&&await p.isDisabled('[data-by="-1"]'),'geri dönülen gün açık kalır'); await p.screenshot({path:OUT+'yds-9c-eski-gun.png'});
+   await git('#yds-page [data-yds=go]'); await p.waitForSelector('#wk'); ok(await G(()=>{const g=new Set(YdsTab.dayWords(1).map(w=>w.id)); return WordStore.getWords().every(w=>g.has(w.id))&&!WordStore.scope.part;}),'"Yeniden çalış" günün kartlarını açar'); await kapat(); await p.click('[data-yds=back]'); ok(await bas()==='2. gün','"2. güne dön"');
++  { const r=await G(()=>{const T=YdsTab,b=T.best,x=T.textOf,bak=(d,p,m=true)=>{T.best=(ad,no)=>no===1?(ad==='Deneme'?d:p):null; T.textOf=(no)=>m; const e=document.createElement('div'); e.innerHTML=T.gridHtml(); return e.querySelectorAll('[data-s]').length+(/Deneme ve Paragraf çözüldü/.test(e.querySelector('.yds-key').textContent)?'+':'-');}, o=[bak(null,null),bak(12,null),bak(null,3),bak(12,3),bak(0,0),bak(12,null,false)]; T.best=b; T.textOf=x; return o.join();});
++    ok(r==='0-,0-,0-,1+,1+,1+','Günler: yalnızca Deneme ve Paragraf birlikte çözülünce ✓; metinsiz günde Deneme yeter; hiç yoksa açıklama yok',r); }
+   await git('[data-yds=grid]'); await p.waitForTimeout(450); await p.screenshot({path:OUT+'yds-9d-gun-sec.png'}); ok(await G(()=>{const b=[...document.querySelectorAll('.yds-grid button')]; return b.length===9&&b[0].className==='d'&&b[1].getAttribute('aria-current')==='true'&&b[2].className===''&&/3\. gün, açılmadı/.test(b[2].getAttribute('aria-label'));}),'gün ızgarası: bitti, bakılan, açılmadı');
+   await p.click('.yds-grid [data-day="4"]'); await p.waitForTimeout(450); q=await plan(); ok(await bas()==='4. gün'&&q.cur===2,'seçilen güne bakmak planı değiştirmez',q); await p.waitForTimeout(100); await git('#yds-page [data-yds=go]'); await p.waitForSelector('#wk'); await kapat(); q=await plan(); ok(q.cur===2,'kartları açıp çıkmak yeri değiştirmez',q); await hazirla(20,10); q=await plan(); ok(q.cur===4&&q.left===90,'ilk kelimesine bakılan gün çalışılan gün olur',q);
+   await G(()=>{YdsTab.dayWords(4).forEach(w=>YdsTab.decide(w,'k')); HomeScreen.render();}); await p.waitForFunction(()=>currentGameInstance); /* gün sonu sayfası bir sonraki adımda açılır: açılmadan kapatılırsa sonradan açılıp Atölye'yi örter */ await kapat(); ok(await p.textContent('#yds-page .hs-go')==='5. güne geç','gün bitince sıradaki gün önerilir'); await G(()=>{for(let d=5;d<=9;d++)YdsTab.dayWords(d).forEach(w=>YdsTab.decide(w,'b')); HomeScreen.render();}); ok(await p.textContent('#yds-page .hs-go')==='2. güne geç','atlanan gün kaybolmaz: ileride gün kalmayınca ona dönülür'); await git('#yds-page [data-yds=go]');
+--- a/yds/yds.css
++++ b/yds/yds.css
+@@ -81,6 +81,10 @@
+ .yds-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: .9375rem; color: var(--hs-soluk); }
+ .yds-key span { display: flex; align-items: center; gap: 8px; }
+ .yds-key i { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #6d94ba; }
++.yds-key i.s { position: relative; background: #fff; box-shadow: none; color: var(--hs-zemin); }
++.hs-sheet .yds-grid button { position: relative; }
++.yds-grid button[data-s]::after, .yds-key i.s::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 5px; height: 10px; margin-left: -2.5px; box-sizing: border-box; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
++.yds-key i.s::after { bottom: 5px; }
+ .yds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 9px; margin-top: 14px; }
+ .hs-sheet .yds-grid button { min-height: 58px; border-radius: 15px; box-shadow: inset 0 0 0 1.5px #456f97; font-size: 1.1875rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: #d5e3ef; }
+ .hs-sheet .yds-grid button.d, .yds-key .d { background: #fff; box-shadow: none; color: var(--hs-zemin); }
+--- a/yds/yds.js
++++ b/yds/yds.js
+@@ -1043,16 +1043,18 @@
+ 
+   // Bölüm listesi: dokununca o gün / durak açılır
+   gridHtml() {
+-    let last = null, out = '';
++    let last = null, out = '', any = false;
+     for (let no = 1; no <= this.lastDay; no++) {
++      const par = !!this.textOf(no), solved = this.best('Deneme', no) !== null && (!par || this.best('Paragraf', no) !== null);   // yalnızca okur: lockLeft burada çağrılmaz (kilit kaydı yazar)
++      any = any || solved;
+       const part = this.part(no), o = this.dayStats(no), now = no === this.no, ok = !o.free && !o.wait, begun = !ok && o.begun;
+       if (part !== last || no === 1) out += `${no > 1 ? '</div>' : ''}${part ? `<h3>${part.name}</h3>` : ''}<div class="yds-grid">`;
+       last = part;
+-      out += `<button type="button" class="${ok ? 'd' : begun ? 'n' : ''}" data-yds="show" data-day="${no}" aria-label="${no}. ${this.W.ad}, ${ok ? 'bitti' : begun ? 'başlandı' : 'açılmadı'}" ${now ? 'aria-current="true"' : ''}>${no}</button>`;
++      out += `<button type="button" class="${ok ? 'd' : begun ? 'n' : ''}" data-yds="show" data-day="${no}" aria-label="${no}. ${this.W.ad}, ${ok ? 'bitti' : begun ? 'başlandı' : 'açılmadı'}${solved ? `, ${par ? 'Deneme ve Paragraf' : 'Deneme'} çözüldü` : ''}" ${solved ? 'data-s' : ''} ${now ? 'aria-current="true"' : ''}>${no}</button>`;
+     }
+     return `<button type="button" class="yds-link sol" id="yds-sheet-close">‹ Atölye</button><h2 id="yds-sheet-title">${this.mode === 'gun' ? 'Günler' : 'Duraklar'}</h2>
+       <button type="button" class="hs-item" data-view="day" data-day="${this.no}"><span class="hs-t"><b>${this.no}. ${this.W.in} kelimeleri</b></span>${CHEV}</button>
+-      <p class="yds-key"><span><i class="d"></i>Bitti</span><span><i class="n"></i>Başlandı</span><span><i></i>Açılmadı</span></p>${out}</div>`;
++      <p class="yds-key"><span><i class="d"></i>Bitti</span><span><i class="n"></i>Başlandı</span><span><i></i>Açılmadı</span>${any ? '<span><i class="s"></i>Deneme ve Paragraf çözüldü</span>' : ''}</p>${out}</div>`;
+   },
+   dayText(no, o = this.dayStats(no)) {
+     return o.free === o.total ? `${num(o.total)} yeni kelime` : o.free || o.wait ? `${num(o.known + o.learned)} öğrenildi, kalan ${num(o.free + o.wait)}` : `${num(o.known)} kelimeyi biliyordunuz, ${num(o.learned)} kelime öğrendiniz`;
