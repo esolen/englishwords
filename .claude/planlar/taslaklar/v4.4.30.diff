@@ -1,0 +1,155 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -458,7 +458,7 @@
+ - **Kayıp koruması:** her cevap önce `progress_pending_v1_<uid>`'e yazılır, sunucu onaylayınca silinir; açılışta `load()` bekleyenleri geri alır.
+   Yıldız/zorlu işaretleri `ListSync` kuyruğundan (`list_pending_v1_<uid>`, kelime başına son işlem) gider; bu uçlara doğrudan `apiFetch` YAZMAYIN.
+   Oturum yokken `record` hiçbir şey yazmaz (sonra giren hesaba geçerdi). `reset()` cihaz kuyruğunu SİLMEZ. Kuyruk yalnızca sahibinin oturumunda gönderilir. Çıkış önce gönderir (en çok 4 sn), sonra oturumu kapatır.
+-- **İki cihaz:** gönderilen kayıtta `base` (cevaptan önce bilinen `seen`) ve `bad` (arada yanlış var mı) bulunur; sunucuda `mergeProgress` çakışmayı
++- **İki cihaz:** gönderilen kayıtta `base` (cevaptan önce bilinen `seen`), `bad` (arada yanlış var mı) ve `was` (yanıtı gelmemiş önceki kayıtlarımız; yoksa kendi cevabımız öteki cihaz sanılıp tek yanlış iki aşama düşürüyordu) bulunur; sunucuda `mergeProgress` çakışmayı
+   birleştirir ve farklı yazılanları `merged` ile döner. Koşulsuz üzerine yazmaya dönmeyin. 10 dk'dan eski ilerleme, uygulama öne gelince
+   `GET /api/words?progress=1` ile tazelenir; aynı yanıt favori ve Zorlu listesini de getirir (`takeLists`). Atölye kaydı öteki cihazda çalışıldığını gösterirse (`Store.foreign`) 10 dk beklenmez: yoksa biten tekrar ve kartlar yeniden soruluyordu. İlerleme okunamazsa sunucu `progress: null` döner (boş nesne "hepsi yeni" demektir).
+ - Skor/istatistik (`/api/statistics/update`) bu kuyruğun dışındadır; toplam arttırdığı için tekrar gönderilmez.
+@@ -693,7 +693,7 @@
+ - **Ortak kütüphane cihazda kalır** (`OfflineCopy.library`, özet `library_hash_v1`; kişisel değildir, çıkışta silinmez): istek `&lib=<özet>` taşır, sunucu aynıysa yalnızca kişisel kelimeleri gönderir (`library.same`). Kopya okunamazsa tamamı istenir. İçine kişisel kelime YAZMAYIN.
+   Özet veritabanında hesaplanır (`libraryStamp`): kopya güncelse kütüphane satırları HİÇ okunmaz (ücretsiz veritabanında aylık okuma sınırı var). Seviye hesabı ya da yanıt satırının alanları değişirse `_levels.js` `VERSION` başındaki sayı artar.
+   `GET /api/words` sorguları aynı anda çalışır; sıraya dizmeyin. "Yükleniyor" yazıları `.late` ile ancak 1,2 sn sonra görünür.
+-- **Cümleler de cihazda kalır** (`SentenceBank._own`, `OfflineCopy.sentences`, anahtar `cumle:<uid>`; hesaba özeldir, çıkışta silinir): istek `&h=<özet>` taşır, sunucu aynıysa `same` döner (2,3 MB okunmaz, inmez). Ulaşılamazsa kopya kullanılır, sonraki açılışta yeniden sorulur (`partial`).
++- **Cümleler de cihazda kalır** (`SentenceBank._own`, `OfflineCopy.sentences`, anahtar `cumle:<uid>`; hesaba özeldir, çıkışta silinir): istek `&h=<özet>` taşır, sunucu aynıysa `same` döner (2,3 MB okunmaz, inmez). Yavaşsa en çok 3 sn beklenir, kopyayla başlanır. Ulaşılamazsa kopya kullanılır, sonraki açılışta yeniden sorulur (`partial`).
+ - **Uyandırma** (`AuthStore.wake`): giriş ekranı açılınca `/api/words?wake=1` ve `login {action:'wake'}` çağrılır (en çok 4 dakikada bir; kimliksiz, veri dönmez).
+ - `degraded` iken görünür sayfada `RETRY_MS` (30 sn) aralıkla `reconnect()` (`_watch`, `renderWordState` kurar/kaldırır).
+ - **Yeni sürüm (`AppUpdate`):** telefonda uygulama kapanmadan durur, öne gelince eski sürümle sürerdi. Öne gelişte (`EVERY` 1 dk) `sw.js` yeniden sorulur; yeni sürüm kurulunca sayfa bir kez yenilenir: yalnızca oyun, pencere, yazı kutusu, karşılama ve panel
+--- a/api/_db.js
++++ b/api/_db.js
+@@ -532,12 +532,12 @@
+ 
+ // İki cihaz aynı kelimeyi birbirinden habersiz çalıştıysa eski veri yeninin üstüne yazmasın.
+ //  cur: veritabanındaki, inc: gelen; base: istemcinin cevaptan önce bildiği kaydın "seen" değeri (eski istemcide yok);
+-//  bad: o kayıttan beri yanlış yapıldı mı. Çakışma yoksa gelen aynen yazılır.
+-function mergeProgress(cur, inc, base, bad) {
++//  bad: o kayıttan beri yanlış yapıldı mı; was: aynı cihazın yanıtı gelmemiş önceki kayıtları. Çakışma yoksa gelen aynen yazılır.
++function mergeProgress(cur, inc, base, bad, was = []) {
+   if (!cur) return inc;
+   const newer = inc.seen >= cur.seen;
+   if (base === null) return newer ? inc : cur;
+-  if (cur.seen === base || cur.seen === inc.seen) return inc;
++  if (cur.seen === base || cur.seen === inc.seen || was.includes(cur.seen)) return inc;
+   const max = Math.max;
+   const out = { ...cur, lapses: max(cur.lapses, inc.lapses), correct: max(cur.correct, inc.correct), wrong: max(cur.wrong, inc.wrong), seen: max(cur.seen, inc.seen) };
+   if (bad) {
+@@ -640,7 +640,8 @@
+         advDay: /^\d{4}-\d{2}-\d{2}$/.test(String(it.advDay || '')) ? String(it.advDay) : ''
+       },
+       base: it.base === undefined || it.base === null || !Number.isFinite(Number(it.base)) ? null : Number(it.base),
+-      bad: it.bad === true
++      bad: it.bad === true,
++      was: (Array.isArray(it.was) ? it.was : []).slice(-10).map(Number)
+     });
+   }
+   if (incoming.size === 0) return { saved: 0, merged: [] };
+@@ -654,8 +655,8 @@
+     const current = new Map(cur.rows.map(r => [r.word_key, progressOf(r)]));
+     const merged = [];
+     const rows = keys.map(k => {
+-      const { rec, base, bad } = incoming.get(k);
+-      const m = mergeProgress(current.get(k), rec, base, bad);
++      const { rec, base, bad, was } = incoming.get(k);
++      const m = mergeProgress(current.get(k), rec, base, bad, was);
+       if (m !== rec) merged.push({ word: k, ...m });
+       return [k, m.stage, m.interval, toTs(m.due), m.streak, m.lapses, m.correct, m.wrong, toTs(m.seen), m.advDay || null];
+     });
+--- a/app.js
++++ b/app.js
+@@ -539,7 +539,7 @@
+       if (this.dirty.has(k) || this.sending.has(k)) return;
+       if (obj && obj[k] && Number(obj[k].seen) === q.rec.seen) { sent.push(k); return; }   // ulaşmış, yanıtı kaybolmuş
+       const rec = this._clean(q.rec);
+-      this.dirty.set(k, { rec: { ...rec }, base: Number(q.base) || 0, bad: !!q.bad });
++      this.dirty.set(k, { rec: { ...rec }, base: Number(q.base) || 0, bad: !!q.bad, was: Array.isArray(q.was) ? q.was : undefined });
+       if (!srv || srv.seen <= rec.seen) this.map.set(k, rec);
+     });
+     if (sent.length) this._stash(uid, o => sent.forEach(k => delete o[k]));
+@@ -642,7 +642,9 @@
+     }
+ 
+     this.map.set(k, p);
+-    const entry = { rec: { ...p }, base, bad };
++    // was: bu kaydın onayı gelmeden gönderilmiş olabilecek önceki hâlleri (seen). Sunucudaki bunlardan biriyse çakışma değil, kendi cevabımızdır
++    const was = queued ? [...(queued.was || []), queued.rec.seen].slice(-10) : undefined;
++    const entry = { rec: { ...p }, base, bad, was };
+     this.dirty.set(k, entry);
+     if (this._uid()) { this._stash(this._uid(), o => { o[k] = entry; }); StudyDays.add(this._uid(), now, first && !claimed, advanced && !first); }
+     this.scheduleFlush();
+@@ -779,7 +781,7 @@
+       const resp = await apiFetch('/api/words', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad })), days }),
++        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad, was: q.was })), days }),
+         keepalive,
+         signal: requestTimeout()
+       });
+@@ -5065,7 +5067,11 @@
+   },
+   // Cihazda kopyası varsa yalnızca özeti gider; değişmediyse cümleler yeniden inmez. Sunucuya ulaşılamazsa kopya kullanılır (old).
+   async _own(uid) {
+-    const copy = await OfflineCopy.sentences(uid);
++    const copy = await OfflineCopy.sentences(uid), ask = this._ask(uid, copy);
++    // Kopya varsa yavaş bağlantı en çok 3 sn beklenir; istek arkada sürer, kopyayı yeniler
++    return copy ? Promise.race([ask, new Promise(ok => setTimeout(ok, 3000, { ...copy, old: true }))]) : ask;
++  },
++  async _ask(uid, copy) {
+     try {
+       const r = await apiFetch('/api/words?sentences=1' + (copy ? '&h=' + copy.hash : '')), d = r.ok ? await r.json() : null;
+       if (d && d.same && copy) return copy;
+--- a/index.html
++++ b/index.html
+@@ -229,7 +229,7 @@
+   <div id="toast-container"></div>
+ 
+   <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
+-  <script src="app.js?v=21.6"></script>
++  <script src="app.js?v=21.7"></script>
+   <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
+   <script src="yds/cizim.js?v=1.1"></script>
+   <script src="yds/yds.js?v=12.2"></script>
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE_VERSION = 'v4.4.29';
++const CACHE_VERSION = 'v4.4.30';
+ const CACHE_PREFIX = 'kelime-ezber-cache-';
+ const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+ // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
+--- a/tests/oyunlar/internetsiz.js
++++ b/tests/oyunlar/internetsiz.js
+@@ -92,6 +92,9 @@
+   await G(p,()=>closeGame()); await p.waitForFunction(n=>WordStore.words.length===n+1&&!AuthStore.degraded,total,{timeout:8000});
+   ok(true,'ana ekrana dönünce taze liste gelir');
+ 
++  // Zayıf çekim: cümlelerin kopyası varsa sunucu en çok 3 sn beklenir, oyun açılır
++  { await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[['zzkopya',['A _ b.','a',['c','d','e']]]]}),uid); await p.route(/sentences=1/,()=>{}); const x=await G(p,async()=>{SentenceBank.map=null;SentenceBank.loading=null;const t=Date.now();const m=await SentenceBank.load();return [Date.now()-t,m.has('zzkopya'),SentenceBank.partial];}); await p.unroute(/sentences=1/); ok(x[0]>=2900&&x[0]<4500&&x[1]&&x[2],'yavaş sunucuda cümle kopyası 3 sn sonra kullanılır, sonra yeniden sorulur',x); }
++
+   // 7. Çıkış kopyayı siler, hesaplar karışmaz
+   const cumle=()=>G(p,async u=>!!await OfflineCopy.sentences(u),uid); await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[]}),uid); const vardi=await cumle();
+   await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid)); ok(vardi&&!(await cumle()),'çıkışta cümle kopyası da silinir');
+--- a/tests/oyunlar/kayip-korumasi.js
++++ b/tests/oyunlar/kayip-korumasi.js
+@@ -28,6 +28,8 @@
+   await save([{word:'w9',...R({stage:3,seen:N+90,correct:3,wrong:0,streak:2,interval:7,due:N+86400000}),base:N}]); let k9=(await prog()).w9; ok(k9.stage===2&&k9.due===N+600&&k9.streak===0&&k9.interval===3&&k9.seen===N+90,'eski cihazda karta bakmak öteki cihazdaki yanlışın tekrarını silmez',k9);
+   await save([{word:'w9',...R({stage:3,seen:N+95,correct:4,wrong:0,streak:3,interval:7,due:N+9e8}),base:N}]); k9=(await prog()).w9; ok(k9.due===N+9e8&&k9.stage===3,'eski cihazdaki doğru cevap sayılır',k9);
+   await save([{word:'w2',...R({stage:4,seen:N+1000}),base:0}]); r=await save([{word:'w2',...R({stage:1,streak:0,seen:N+5}),base:0,bad:true}]); ok((await prog()).w2.stage===4,'geç ulaşan eski yanlış yeniyi bozmaz');
++  await save([{word:'w5',...R({stage:3,seen:N}),base:0}]); await save([{word:'w5',...R({stage:2,streak:0,wrong:1,seen:N+10}),base:N,bad:true}]); r=await save([{word:'w5',...R({stage:2,streak:1,wrong:1,seen:N+20}),base:N,bad:true,was:[N+10]}]); ok((await prog()).w5.stage===2&&(await prog()).w5.streak===1&&!r.merged.length,'yanıtı kaybolan kendi kaydımız ikinci kez düşürmez',(await prog()).w5);
++  r=await save([{word:'w5',...R({stage:1,streak:0,wrong:2,seen:N+40}),base:N,bad:true,was:[N+30,'x',null]}]); ok((await prog()).w5.stage===1&&r.merged.length===1,'öteki cihazın kaydı yine birleştirilir',r);
+   r=await save([{word:'w2',...R({stage:0,seen:0,due:0,streak:0,correct:0})}]); ok((await prog()).w2.stage===4,'eski istemcinin boş kaydı ezmez'); r=await save([{word:'w2',...R({stage:2,seen:N+2000})}]); ok((await prog()).w2.stage===2,'eski istemci (base yok) yeni kaydı yazabilir');
+   ok(!(await prog(Z)).w1,'başka kullanıcıya geçmez');
+   await Promise.all(Array.from({length:12},(_,i)=>save(Array.from({length:50},(_,k)=>({word:'p'+(i%2?k:49-k),...R({seen:N+i,stage:i%5}),base:0}))))); ok(Object.keys(await prog()).filter(k=>/^p\d/.test(k)).length===50&&(await prog()).p3.stage===4,'eşzamanlı 12 kayıt: kilitlenme yok, en ileri aşama kalır');
+@@ -54,6 +56,9 @@
+   await fetch('http://localhost:'+process.env.PORT+'/__down?v=1'); await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='adjust').id,'multiple-choice');WordStore.toggleStudyList('adjust');WordProgress.flush()}); await p.waitForTimeout(700); ok(await G(p,()=>WordProgress.dirty.size===1&&Object.keys(ListSync.pending()).length===1),'sunucu hatasında kuyrukta kalır'); await fetch('http://localhost:'+process.env.PORT+'/__down?v=0'); await G(p,()=>window.dispatchEvent(new Event('online'))); await idle(p); ok((await prog()).adjust.stage===1&&(await get('study-list')).studyList.includes('adjust'),'bağlantı dönünce kendiliğinden gider');
+   // yanıt kaybolur (sunucu yazdı, istemci bilmiyor) + bu arada yeni cevap
+   await p.route(/api\/words$/,async rt=>{if(rt.request().method()==='POST'){await rt.fetch();await rt.abort();}else rt.continue();}); await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='acquire').id,'multiple-choice');return WordProgress.flush()}); await p.unroute(/api\/words$/); await G(p,()=>{WordStore.recordMistake(WordStore.words.find(w=>w.en==='acquire').id,'multiple-choice');return WordProgress.flush()}); await idle(p); s=(await prog()).acquire; ok(s.stage===1&&s.correct===1&&s.wrong===1,'kaybolan yanıt çift saymaz',s);
++  { await G(p,()=>{const k='hostile'; WordProgress.map.set(k,{...WordProgress._blank(),stage:3,interval:7,due:Date.now()-1000,seen:Date.now()-864e5*7,streak:2,correct:3,advDay:'2026-01-01'});}); const bir=(f,...a)=>G(p,([f,a])=>{const w=WordStore.words.find(w=>w.en==='hostile')||{id:'h',en:'hostile'}; WordProgress.record(w,f,'fill-blanks',...a); return WordProgress.flush();},[f,a]);
++    await bir(true,'practice'); await idle(p); await p.route(/api\/words$/,async rt=>{if(rt.request().method()==='POST'){await rt.fetch();await rt.abort();}else rt.continue();}); await bir(false,'context'); await p.unroute(/api\/words$/); await bir(true,'practice'); await idle(p); const h=(await prog()).hostile, y=await G(p,()=>WordProgress.map.get('hostile').stage);
++    ok(h.stage===2&&y===2,'yanıtı kaybolan tek yanlış aşamayı bir kez düşürür',[h,y]); }
+   // gönderim sürerken yeni cevap
+   await G(p,async()=>{const w=WordStore.words.find(w=>w.en==='achieve');WordStore.recordSuccess(w.id,'multiple-choice');const f=WordProgress.flush();WordStore.recordSuccess(w.id,'multiple-choice');await f;await WordProgress.flush()}); await idle(p); s=(await prog()).achieve; ok(s.correct===2&&s.streak===2&&!(await store(p)).length,'yoldayken gelen cevap kaybolmaz',s);
+   // iki cihaz
