@@ -376,7 +376,7 @@ async function withUserLock(pool, userId, fn) {
  * Her kelime için wrong_counts +1 artırılır ve wrong_words listesine eklenir.
  * Hem api/statistics/update.js hem de api/lessons/index.js bu yardımcıyı kullanır.
  */
-async function incrementWrongWords(pool, userId, wrongWords, gameType = 'difficult_words') {
+async function incrementWrongWords(pool, userId, wrongWords, gameType = 'difficult_words', { list: add = true } = {}) {
   const words = (wrongWords || [])
     .map(w => normalizeWordKey(typeof w === 'string' ? w : (w && (w.english || w.en))))
     .filter(w => w && w.length <= 255).slice(0, 300);
@@ -402,7 +402,7 @@ async function incrementWrongWords(pool, userId, wrongWords, gameType = 'difficu
 
   const mergedList = Array.from(new Set([
     ...list.map(normalizeWordKey).filter(Boolean),
-    ...words
+    ...(add ? words : [])
   ]));
 
   if (existing.rows.length > 0) {
@@ -532,12 +532,15 @@ function progressOf(row) {
 
 // İki cihaz aynı kelimeyi birbirinden habersiz çalıştıysa eski veri yeninin üstüne yazmasın.
 //  cur: veritabanındaki, inc: gelen; base: istemcinin cevaptan önce bildiği kaydın "seen" değeri (eski istemcide yok);
-//  bad: o kayıttan beri yanlış yapıldı mı. Çakışma yoksa gelen aynen yazılır.
-function mergeProgress(cur, inc, base, bad) {
+//  bad: o kayıttan beri yanlış yapıldı mı; was: aynı cihazın yanıtı gelmemiş önceki kayıtları ([görülme, aşama, aralık]; aşaması farklıysa araya öteki cihaz girmiştir). Çakışma yoksa gelen aynen yazılır.
+function mergeProgress(cur, inc, base, bad, was = []) {
   if (!cur) return inc;
   const newer = inc.seen >= cur.seen;
   if (base === null) return newer ? inc : cur;
-  if (cur.seen === base || cur.seen === inc.seen) return inc;
+  // Kendi kaydımız ama içinde bizde olmayan cevap var: öteki cihazla birleştirilmiş, yanıtı bize ulaşmamış
+  const fuller = cur.correct > inc.correct || cur.wrong > inc.wrong || cur.lapses > inc.lapses;   // toplama bakmayın: 2+1 ile 3+0 eşit görünür, öteki cihazın yanlışı silinirdi
+  if (cur.seen === inc.seen) return fuller || cur.stage > inc.stage || cur.interval > inc.interval ? cur : inc;
+  if ((cur.seen === base || was.some(([s, g, i]) => s === cur.seen && g === cur.stage && Math.abs(i - cur.interval) < 0.01)) && !fuller) return inc;
   const max = Math.max;
   const out = { ...cur, lapses: max(cur.lapses, inc.lapses), correct: max(cur.correct, inc.correct), wrong: max(cur.wrong, inc.wrong), seen: max(cur.seen, inc.seen) };
   if (bad) {
@@ -640,7 +643,8 @@ async function saveProgress(pool, userId, items) {
         advDay: /^\d{4}-\d{2}-\d{2}$/.test(String(it.advDay || '')) ? String(it.advDay) : ''
       },
       base: it.base === undefined || it.base === null || !Number.isFinite(Number(it.base)) ? null : Number(it.base),
-      bad: it.bad === true
+      bad: it.bad === true,
+      was: (Array.isArray(it.was) ? it.was : []).slice(-10).map(w => (Array.isArray(w) ? w.slice(0, 3).map(Number) : []))
     });
   }
   if (incoming.size === 0) return { saved: 0, merged: [] };
@@ -654,8 +658,8 @@ async function saveProgress(pool, userId, items) {
     const current = new Map(cur.rows.map(r => [r.word_key, progressOf(r)]));
     const merged = [];
     const rows = keys.map(k => {
-      const { rec, base, bad } = incoming.get(k);
-      const m = mergeProgress(current.get(k), rec, base, bad);
+      const { rec, base, bad, was } = incoming.get(k);
+      const m = mergeProgress(current.get(k), rec, base, bad, was);
       if (m !== rec) merged.push({ word: k, ...m });
       return [k, m.stage, m.interval, toTs(m.due), m.streak, m.lapses, m.correct, m.wrong, toTs(m.seen), m.advDay || null];
     });

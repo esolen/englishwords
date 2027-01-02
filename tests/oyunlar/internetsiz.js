@@ -92,6 +92,9 @@ const logout=async p=>{await G(p,()=>document.getElementById('app-logout-btn').c
   await G(p,()=>closeGame()); await p.waitForFunction(n=>WordStore.words.length===n+1&&!AuthStore.degraded,total,{timeout:8000});
   ok(true,'ana ekrana dönünce taze liste gelir');
 
+  // Zayıf çekim: cümlelerin kopyası varsa sunucu en çok 3 sn beklenir, oyun açılır
+  { await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[['zzkopya',['A _ b.','a',['c','d','e']]]]}),uid); let n=0, ver; await p.route(/sentences=1/,rt=>{n++;ver=()=>rt.fulfill({json:{same:true}});}); const x=await G(p,async()=>{SentenceBank.map=null;SentenceBank.loading=null;const t=Date.now();const m=await SentenceBank.load();return [Date.now()-t,m.has('zzkopya'),SentenceBank.partial];}); await ver(); const y=await G(p,async()=>{await new Promise(r=>setTimeout(r,300));const t=Date.now();await SentenceBank.load();return [Date.now()-t,SentenceBank.partial,SentenceBank.asked];}); ok(n===1&&y[0]<1000&&!y[1]&&!y[2],'geç gelen yanıt beklemeden ve yeniden istenmeden kullanılır',[n,y]); await p.unroute(/sentences=1/); ok(x[0]>=2900&&x[0]<4500&&x[1]&&x[2],'yavaş sunucuda cümle kopyası 3 sn sonra kullanılır, sonra yeniden sorulur',x); }
+
   // 7. Çıkış kopyayı siler, hesaplar karışmaz
   const cumle=()=>G(p,async u=>!!await OfflineCopy.sentences(u),uid); await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[]}),uid); const vardi=await cumle();
   await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid)); ok(vardi&&!(await cumle()),'çıkışta cümle kopyası da silinir');

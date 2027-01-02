@@ -81,6 +81,10 @@
 .yds-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: .9375rem; color: var(--hs-soluk); }
 .yds-key span { display: flex; align-items: center; gap: 8px; }
 .yds-key i { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #6d94ba; }
+.yds-key i.s { position: relative; background: #fff; box-shadow: none; color: var(--hs-zemin); }
+.hs-sheet .yds-grid button { position: relative; }
+.yds-grid button[data-s]::after, .yds-key i.s::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 5px; height: 10px; margin-left: -2.5px; box-sizing: border-box; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.yds-key i.s::after { bottom: 5px; }
 .yds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 9px; margin-top: 14px; }
 .hs-sheet .yds-grid button { min-height: 58px; border-radius: 15px; box-shadow: inset 0 0 0 1.5px #456f97; font-size: 1.1875rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; color: #d5e3ef; }
 .hs-sheet .yds-grid button.d, .yds-key .d { background: #fff; box-shadow: none; color: var(--hs-zemin); }
@@ -353,7 +357,7 @@
   #de-body > .yp-kap { grid-row: 1 / 3; }
 }
 .yp-kac small { display: block; margin-bottom: 2px; color: var(--hs-soluk); font-size: .9375rem; }
-.yp-kac p + p { color: inherit; }
+.yp-kac p + p:not(.soluk) { color: inherit; }
 .yp-kac + h2 { margin-top: 18px; }
 
 /* Fotoğraftan kelimeler (yds/foto.js) */

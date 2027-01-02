@@ -30,7 +30,7 @@ module.exports = async function handler(req, res) {
     await withUserLock(pool, userId, async (db) => {
       // Yanlış cevaplanan kelimeleri Zorlu Kelimeler havuzuna +1 olarak işle
       if (wrongWords.length > 0) {
-        await incrementWrongWords(db, userId, wrongWords, 'difficult_words');
+        await incrementWrongWords(db, userId, wrongWords, 'difficult_words', { list: false });   // listeye yalnızca /api/words/wrong yazar: geç gelen istek çıkarılanı geri getirmesin
       }
 
       // Oyun tipi bazlı skor kaydı (en yüksek skor korunur)

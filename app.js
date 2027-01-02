@@ -538,7 +538,7 @@ const WordProgress = {
       if (this.dirty.has(k) || this.sending.has(k)) return;
       if (obj && obj[k] && Number(obj[k].seen) === q.rec.seen) { sent.push(k); return; }   // ulaşmış, yanıtı kaybolmuş
       const rec = this._clean(q.rec);
-      this.dirty.set(k, { rec: { ...rec }, base: Number(q.base) || 0, bad: !!q.bad });
+      this.dirty.set(k, { rec: { ...rec }, base: Number(q.base) || 0, bad: !!q.bad, was: Array.isArray(q.was) ? q.was : undefined });
       if (!srv || srv.seen <= rec.seen) this.map.set(k, rec);
     });
     if (sent.length) this._stash(uid, o => sent.forEach(k => delete o[k]));
@@ -641,7 +641,9 @@ const WordProgress = {
     }
 
     this.map.set(k, p);
-    const entry = { rec: { ...p }, base, bad };
+    // was: bu kaydın onayı gelmeden gönderilmiş olabilecek önceki hâlleri (görülme, aşama, aralık). Sunucudaki bunlardan biriyse çakışma değil, kendi cevabımızdır
+    const was = queued ? [...(queued.was || []), [queued.rec.seen, queued.rec.stage, queued.rec.interval]].slice(-10) : undefined;
+    const entry = { rec: { ...p }, base, bad, was };
     this.dirty.set(k, entry);
     if (this._uid()) { this._stash(this._uid(), o => { o[k] = entry; }); StudyDays.add(this._uid(), now, first && !claimed, advanced && !first); }
     this.scheduleFlush();
@@ -778,7 +780,7 @@ const WordProgress = {
       const resp = await apiFetch('/api/words', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad })), days }),
+        body: JSON.stringify({ action: 'progress', items: batch.map(([k, q]) => ({ word: k, ...q.rec, base: q.base, bad: q.bad, was: q.was })), days }),
         keepalive,
         signal: requestTimeout()
       });
@@ -3302,7 +3304,7 @@ class FlashcardsGame {
         ${none ? '<h2>Kartları çevirmediniz</h2><p class="wk-note">Anlamını görmek için karta dokunun. Çevrilmeyen kart sayılmaz.</p>'
           : `<div class="wk-num">${this.looked.size}</div>
         <p>kelimeye baktınız</p>`}
-        ${ScopeTour.on && !none && !own ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
+        ${ScopeTour.on && !none && !own && ScopeTour.left() ? `<p class="wk-note">${ScopeTour.left().replace('Sorulmayan', 'Bakılmayan').replace('soruldu', 'gösterildi')}.</p>` : ''}
         ${words.length ? `<dl><div><dt>Yeni tanıştığınız</dt><dd>${moved}</dd></div>${ScopeTour.on ? '' : `<div><dt>Yarına kadar tekrar edilecek</dt><dd>${dueSoon}</dd></div>`}</dl>
         <h2>Baktığınız kelimeler</h2>
         <div class="wk-rows">${words.map(row).join('')}</div>` : ''}
@@ -3695,7 +3697,7 @@ const ScopeTour = {
     const n = uniqueWords(WordStore.scope.words).length, t = this.tours(n), say = n.toLocaleString('tr');
     return t === 1 ? `Bu ${say} kelimenin hepsi ${verb}.` : `Bu ${say} kelimenin hepsi ${verb}: ${t} tur, her turda en çok ${Math.ceil(n / t)} kelime.`;
   },
-  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : WordStore.scope.syn ? 'Eş anlamlısı olanların hepsi soruldu' : 'Bütün kelimeler soruldu'; },
+  left() { const n = this.rest().length; return n ? `Sorulmayan ${n.toLocaleString('tr')} kelime kaldı` : ScopeTour.part ? '' : WordStore.scope.syn ? 'Eş anlamlısı olanların hepsi soruldu' : 'Bütün kelimeler soruldu'; },
   get more() { return this.on && this.rest().length > 0; },
   button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
 };
@@ -4941,6 +4943,7 @@ const SentenceBank = {
         .then(([j, d]) => {
           const map = new Map(Object.entries(j));
           this.partial = !!AuthStore.user && !(d && d.sentences && !d.old);
+          if (!this.partial) this.asked = null;   // alındı: sonraki okuma sunucuya yeniden sorar
           ((d && d.sentences) || []).forEach(([en, s]) => map.set(this._key({ en }), [s]));
           this.map = map; this.loading = null;
           return map;
@@ -4952,8 +4955,19 @@ const SentenceBank = {
   // Cihazda kopyası varsa yalnızca özeti gider; değişmediyse cümleler yeniden inmez. Sunucuya ulaşılamazsa kopya kullanılır (old).
   async _own(uid) {
     const copy = await OfflineCopy.sentences(uid);
+    // Yoldaki ya da geç dönen yanıt saklanır: yeniden istenmez, sonraki açılışta beklemeden kullanılır
+    let a = this.asked;
+    if (!a || a.uid !== uid) {
+      a = this.asked = { uid, p: this._ask(uid, copy) };
+      a.p.then(d => { if ((!d || d.old) && this.asked === a) this.asked = null; });
+    }
+    const ask = a.p;
+    // Kopya varsa yavaş bağlantı en çok 3 sn beklenir; istek arkada sürer, kopyayı yeniler
+    return copy ? Promise.race([ask, new Promise(ok => setTimeout(ok, 3000, { ...copy, old: true }))]) : ask;
+  },
+  async _ask(uid, copy) {
     try {
-      const r = await apiFetch('/api/words?sentences=1' + (copy ? '&h=' + copy.hash : '')), d = r.ok ? await r.json() : null;
+      const r = await apiFetch('/api/words?sentences=1' + (copy ? '&h=' + copy.hash : ''), { signal: requestTimeout(90000) }), d = r.ok ? await r.json() : null;
       if (d && d.same && copy) return copy;
       if (d && d.sentences) { if (d.hash) OfflineCopy.saveSentences(uid, { hash: d.hash, sentences: d.sentences }); return d; }
     } catch (e) { /* internet yok */ }
@@ -5072,7 +5086,7 @@ class FillBlanksGame extends MqScreen {
     if (sentence) {
       return { word, entry, kind: 'sentence', sentence, answer: sentence.answer, options: shuffleArray([
         { text: sentence.answer, correct: true, tr: word.tr },
-        ...sentence.distractors.map(t => ({ text: t, correct: false, tr: (byEn.get(t) || {}).tr || '' }))
+        ...sentence.distractors.map(t => ({ text: t, correct: false, tr: (byEn.get(normEn(t)) || {}).tr || '' }))
       ]) };
     }
     return { word, entry, kind: 'meaning', answer: word.en, options: shuffleArray([
@@ -5705,7 +5719,7 @@ class MiniExamGame extends MqScreen {
     const row = ({ q, i }) => {
       const kind = q.choice === null ? 'blank' : this._right(q) ? 'ok' : 'bad';
       const chosen = kind === 'bad' ? q.options[q.choice] : '';
-      const mean = chosen && byEn.get(chosen);
+      const mean = chosen && byEn.get(normEn(chosen));
       return `<li class="me-res ${kind}" data-q="${i}">
         <p class="me-res-head">${kind === 'ok' ? this.icon('ok') : kind === 'bad' ? this.icon('x') : ''}<b>${kind === 'ok' ? 'Doğru' : kind === 'bad' ? 'Yanlış' : 'Boş'}</b><span>Soru ${i + 1}</span></p>
         <p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
