@@ -579,7 +579,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .wk-dark:active { background: var(--hs-yuzey); }
 .wk-foot .wk-again, .wk-foot .wk-again ~ .wk-main { flex: 1 1 0; padding: 0 2px; font-size: 17px; white-space: nowrap; }
 .wk-foot .wk-undo { flex: 0 0 48px; display: grid; place-items: center; }
-.wk-foot .wk-undo:disabled, .dg-nav #diff-prev-btn:disabled { visibility: hidden; }   /* ilk kartta "Önceki" görünmez, yeri durur */
+.wk-foot .wk-undo:disabled { visibility: hidden; }   /* ilk kartta "Önceki" görünmez, yeri durur */
 
 .wk-page { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 0 20px 8px; margin-bottom: 12px; }
 #fc-claim { margin-top: -12px; min-height: calc(52px + env(safe-area-inset-bottom, 0px)); }
@@ -1426,7 +1426,7 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
   .tp-levha { margin: 46px auto 12px; padding: 8px 12px; } .tp-son .mq-page { margin-bottom: 8px; } .tp .tp-levha h1 { font-size: 20px; } .tp-levha p { font-size: 15.5px; padding-top: 2px; } }
 @media (prefers-reduced-motion: reduce) { .rw-tekne, .rw-gunes { transition: none; } }
 
-/* İKİZLER KÖPRÜSÜ (.mq.tb) ve ZORLU KELİMELER (.mq.rv.dg): aynı aile, 2D */
+/* İKİZLER KÖPRÜSÜ (.mq.tb), 2D */
 .tb .mq-top { gap: 10px; }
 .tb .mq-top .mq-no { padding-right: 6px; }
 .tb-bridge { display: block; flex: 1; min-width: 0; height: 30px; fill: none; stroke: var(--hs-kenar); stroke-width: 1.5; }
@@ -1454,18 +1454,12 @@ html:has(#game-play-view:not(.hidden) .wk), body:has(#game-play-view:not(.hidden
 .tb-row + .tb-row { border-top: 1px solid var(--ln); }
 .tb-row b { display: block; font-size: 19px; font-weight: 500; }
 .tb-row span { display: block; font-size: 16px; }
-.dg .wk-card { cursor: pointer; }
-.dg-nav { flex: none; display: grid; grid-template-columns: 1fr 1.25fr 1.4fr; gap: 8px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
-.dg-nav button { min-width: 0; min-height: 56px; padding: 4px 6px; border-radius: 14px; font-size: 16px; font-weight: 800; line-height: 1.2; }
-.dg-nav button:disabled { opacity: .4; }
 @media (max-height: 640px) {
   .tb .mq-word h1 { font-size: 30px; }
   .tb .mq-opts button { min-height: 64px; }
   .tb-side { padding: 6px 0 10px; }
   .tb-tr { font-size: 17px; }
   .tb-sent { padding-top: 4px; font-size: 15.5px; }
-  .dg-nav { padding-top: 10px; padding-bottom: 10px; }
-  .dg-nav button { min-height: 48px; }
 }
 
 /* Oyun üst çubuğu telefonda: yalnızca ok kalır, oyun adı tek satıra sığar */
@@ -1595,6 +1589,8 @@ body { margin: 0; }
 .hs-sheet button:disabled { opacity: .6; }
 
 /* ---- Bildirim: tek, üstte, dokunmayı geçirir (yeri: showToast / placeToast) ---- */
+/* Açık pencerenin içine taşınınca pencerenin kutu kuralları (boy, yön) ona geçmesin: kelime sayfasında bildirim ortaya kayıp sağdan kesiliyordu */
+#toast-container { width: auto; max-width: none; height: auto; margin: 0; padding: 0; flex-direction: row; }
 #toast-container { position: fixed; z-index: 2000; top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; display: flex; justify-content: center; pointer-events: none; }
 .toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; max-width: 460px; padding: 11px 16px; border: 2px solid var(--hs-kenar); border-radius: 14px; background: var(--hs-yuzey); color: var(--hs-yazi); font: 600 .9375rem/1.4 Inter, system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; animation: toast-in .18s ease-out; }
 .toast button { flex: none; min-height: 44px; min-width: 44px; margin: -11px -10px -11px 0; padding: 0 10px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: inherit; pointer-events: auto; }
@@ -1820,7 +1816,9 @@ body.sozluk:not(.in-game), body.sozluk:not(.in-game) main { overflow: visible !i
   .sz-rel span { grid-column: 1; }
   .sz-rel svg { grid-area: 1 / 2 / 3 / 3; }
 }
-.sz-page #word-report { padding-top: 10px; text-align: left; }
+.sz-page #word-report, .sz-page #word-hard { padding-top: 10px; text-align: left; }
+.sz-page #word-hard:empty { display: none; }
+.sz-page #word-hard .sh-link { margin-left: -6px; }
 .sz-page #word-report h3 { font-size: 1.0625rem; color: #17324d; }
 .sz-page #word-report > .sh-link { margin-left: -6px; }
 .sz-p-nav { flex: none; display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--hs-cizgi); touch-action: none; }

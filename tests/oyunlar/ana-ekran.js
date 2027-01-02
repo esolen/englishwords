@@ -78,7 +78,7 @@ const dict=require('../ornek-sozluk').entries.filter(e=>e.core).slice(0,700).map
   await p.fill('#filter-words-input','zzqx'); await bekle(350); ok(/bulunamadı/.test(await t('sz-note')),'sonuç yoksa söyler'); await p.fill('#filter-words-input',''); await bekle(350);
   await p.click('[data-list="secilen"]'); ok(await G(()=>document.querySelectorAll('#words-list [data-en]').length===1),'Favorilerim'); await p.click('[data-list="zorlu"]'); ok(/Zorlu kelimeniz yok/.test(await t('sz-note')),'zorlu yoksa söyler');
   await G(()=>{const d=WordStore.words.find(w=>w.en==='delay').id; WordStore.recordSuccess(d,'multiple-choice','practice'); WordStore.recordMistake(d,'multiple-choice'); HomeScreen.render();}); ok(await G(()=>document.querySelector('#words-list [data-en]').dataset.en==='delay')&&await t('nav-difficult-btn')!==null,'zorlu kelime ve çalışma düğmesi');
-  await bekle(420); await p.click('#nav-difficult-btn'); ok(await G(()=>currentGameInstance instanceof DifficultWordsGame),'zorlu kelimeler açılır'); await geri();
+  await bekle(420); await p.click('#nav-difficult-btn'); ok(await G(()=>document.getElementById('yds-sheet').open&&document.querySelector('[data-pool="zorlu"]').getAttribute('aria-pressed')==='true'),'zorlu kelimeler oyun penceresinde açılır'); await p.click('#yds-sheet-close'); await bekle(500);
   await p.click('[data-list="zorlu"]'); await p.screenshot({path:OUT+'ana-kelimeler.png'});
 
   // ben
