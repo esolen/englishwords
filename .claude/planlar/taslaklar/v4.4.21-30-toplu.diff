@@ -1,5 +1,5 @@
---- a/AGENTS.md	2027-01-02 06:59:46.000000000 +0000
-+++ b/AGENTS.md	2027-01-02 06:59:52.789230703 +0000
+--- a/AGENTS.md
++++ b/AGENTS.md
 @@ -45,6 +45,7 @@
  - Kelime havuzu **her zaman** dinamik: `WordStore.getWords()` (kapsam açıksa onun kelimeleri). Sabit kelime dizisi / sabit indeks aralığı eklemeyin.
  - "Zorlu Kelimeler" istatistiği **tek kaynak**: yanlış cevap anında `WordStore.recordMistake(id, game)`
@@ -74,8 +74,8 @@
  - **İkinci tekrar sistemi YOK:** aralık ve aşama `WordProgress`'indir. YDS yalnızca kararı tutar: `k` Biliyorum (7 gün sonra bir kez sorulur; doğru → `b` ve beceri `known`, yanlış → `l`), `l` öğrenilecek, `o` öğrenildi (becerisi 0'dan büyük, alıştırma olmayan doğru).
  - Kaçan gün birikmez, tekrar günde en çok 300 (`REVIEW_MAX`; ekranda yazan sayı gerçekten sorulandır), sınavdan önceki 7 gün yeni kelime yok (haftaya 30'dan az kelimeyle giren hariç), borç ya da suçlama yazılmaz.
  - Oyunlar kopyalanmaz: `launchGame(id, { scope: { words, all, skillOf, part?, left? } })` (`WordStore.scope`; `closeGame` kaldırır; günlük hedef uygulanmaz; eş anlamlı yalnızca `scope.syn` ile). Pekiştirin'deki dört oyun HER durumda günün "Biliyorum" dışındaki BÜTÜN kelimelerini sorar (`dayGame`, `scope.day`, `scope.rank`: bakılıp tamamlanmayan → bakılmayan → öğrenilen).
---- a/api/_db.js	2026-12-31 13:17:39.000000000 +0000
-+++ b/api/_db.js	2027-01-02 06:59:52.789659285 +0000
+--- a/api/_db.js
++++ b/api/_db.js
 @@ -376,7 +376,7 @@
   * Her kelime için wrong_counts +1 artırılır ve wrong_words listesine eklenir.
   * Hem api/statistics/update.js hem de api/lessons/index.js bu yardımcıyı kullanır.
@@ -134,8 +134,8 @@
        if (m !== rec) merged.push({ word: k, ...m });
        return [k, m.stage, m.interval, toTs(m.due), m.streak, m.lapses, m.correct, m.wrong, toTs(m.seen), m.advDay || null];
      });
---- a/api/statistics/update.js	2026-12-31 06:58:28.000000000 +0000
-+++ b/api/statistics/update.js	2027-01-02 06:59:52.789763398 +0000
+--- a/api/statistics/update.js
++++ b/api/statistics/update.js
 @@ -30,7 +30,7 @@
      await withUserLock(pool, userId, async (db) => {
        // Yanlış cevaplanan kelimeleri Zorlu Kelimeler havuzuna +1 olarak işle
@@ -145,8 +145,8 @@
        }
  
        // Oyun tipi bazlı skor kaydı (en yüksek skor korunur)
---- a/app.js	2027-01-02 06:59:41.000000000 +0000
-+++ b/app.js	2027-01-02 06:59:52.790320168 +0000
+--- a/app.js
++++ b/app.js
 @@ -538,7 +538,7 @@
        if (this.dirty.has(k) || this.sending.has(k)) return;
        if (obj && obj[k] && Number(obj[k].seen) === q.rec.seen) { sent.push(k); return; }   // ulaşmış, yanıtı kaybolmuş
@@ -194,7 +194,7 @@
    get more() { return this.on && this.rest().length > 0; },
    button() { return this.rest().length ? 'Sıradaki tur' : 'Baştan başla'; }
  };
-@@ -4940,6 +4942,7 @@
+@@ -4941,6 +4943,7 @@
          .then(([j, d]) => {
            const map = new Map(Object.entries(j));
            this.partial = !!AuthStore.user && !(d && d.sentences && !d.old);
@@ -202,7 +202,7 @@
            ((d && d.sentences) || []).forEach(([en, s]) => map.set(this._key({ en }), [s]));
            this.map = map; this.loading = null;
            return map;
-@@ -4951,8 +4954,19 @@
+@@ -4952,8 +4955,19 @@
    // Cihazda kopyası varsa yalnızca özeti gider; değişmediyse cümleler yeniden inmez. Sunucuya ulaşılamazsa kopya kullanılır (old).
    async _own(uid) {
      const copy = await OfflineCopy.sentences(uid);
@@ -223,7 +223,7 @@
        if (d && d.same && copy) return copy;
        if (d && d.sentences) { if (d.hash) OfflineCopy.saveSentences(uid, { hash: d.hash, sentences: d.sentences }); return d; }
      } catch (e) { /* internet yok */ }
-@@ -5071,7 +5085,7 @@
+@@ -5072,7 +5086,7 @@
      if (sentence) {
        return { word, entry, kind: 'sentence', sentence, answer: sentence.answer, options: shuffleArray([
          { text: sentence.answer, correct: true, tr: word.tr },
@@ -232,7 +232,7 @@
        ]) };
      }
      return { word, entry, kind: 'meaning', answer: word.en, options: shuffleArray([
-@@ -5704,7 +5718,7 @@
+@@ -5705,7 +5719,7 @@
      const row = ({ q, i }) => {
        const kind = q.choice === null ? 'blank' : this._right(q) ? 'ok' : 'bad';
        const chosen = kind === 'bad' ? q.options[q.choice] : '';
@@ -241,8 +241,8 @@
        return `<li class="me-res ${kind}" data-q="${i}">
          <p class="me-res-head">${kind === 'ok' ? this.icon('ok') : kind === 'bad' ? this.icon('x') : ''}<b>${kind === 'ok' ? 'Doğru' : kind === 'bad' ? 'Yanlış' : 'Boş'}</b><span>Soru ${i + 1}</span></p>
          <p class="me-res-sent" lang="en">${escapeHtml(q.before)}<b>${escapeHtml(FillBlanksGame.prototype._cased(q.answer, q.before))}</b>${escapeHtml(q.after)}</p>
---- a/index.html	2027-01-02 06:59:46.000000000 +0000
-+++ b/index.html	2027-01-02 07:06:38.689120672 +0000
+--- a/index.html
++++ b/index.html
 @@ -26,7 +26,7 @@
    <script src="vendor/ikonlar.js?v=12.3"></script>
    <!-- Yerel Stiller (Cache Busting v=2.0) -->
@@ -256,24 +256,24 @@
    <div id="toast-container"></div>
  
    <!-- Yerel Uygulama Scripti (Cache Busting v=3.0) -->
--  <script src="app.js?v=22.1"></script>
-+  <script src="app.js?v=22.2"></script>
+-  <script src="app.js?v=22.2"></script>
++  <script src="app.js?v=22.3"></script>
    <!-- Ana Menü ve Atölye: bkz. yds/OKU.md -->
    <script src="yds/cizim.js?v=1.1"></script>
 -  <script src="yds/yds.js?v=13.1"></script>
 +  <script src="yds/yds.js?v=13.2"></script>
  </body>
  </html>
---- a/sw.js	2027-01-02 06:59:46.000000000 +0000
-+++ b/sw.js	2027-01-02 07:06:38.686901954 +0000
+--- a/sw.js
++++ b/sw.js
 @@ -1,4 +1,4 @@
--const CACHE_VERSION = 'v4.4.32';
-+const CACHE_VERSION = 'v4.4.42';
+-const CACHE_VERSION = 'v4.4.33';
++const CACHE_VERSION = 'v4.4.43';
  const CACHE_PREFIX = 'kelime-ezber-cache-';
  const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
  // CDN ve yazı tipi kopyaları sürümden bağımsızdır: güncellemede silinmez
---- a/tests/oyunlar/bosluk-doldurma.js	2026-12-31 03:51:38.000000000 +0000
-+++ b/tests/oyunlar/bosluk-doldurma.js	2027-01-02 06:59:52.781342726 +0000
+--- a/tests/oyunlar/bosluk-doldurma.js
++++ b/tests/oyunlar/bosluk-doldurma.js
 @@ -50,6 +50,7 @@
    await G(()=>WordStore.recordSuccess(WordStore.getWords().find(x=>x.en==='apart from').id,'fill-blanks','practice')); await fix('apart from'); await p.waitForTimeout(450); const len=await G(()=>currentGameInstance.queue.length);
    await pick(false); await p.waitForTimeout(300); await p.screenshot({path:OUT+'fb_wrong1.png'}); await p.waitForSelector('#fb-why'); await p.waitForTimeout(500); await p.screenshot({path:OUT+'fb_wrong.png'});
@@ -282,8 +282,8 @@
    await p.keyboard.press('Enter');
    while(await G(()=>currentGameInstance.phase==='play')){ const i=await G(()=>currentGameInstance.index); await pick(true); await p.waitForFunction(()=>currentGameInstance.awaitingContinue); await p.keyboard.press('Enter'); await p.waitForFunction(n=>currentGameInstance.index>n,i); }
    await p.waitForTimeout(900); await p.screenshot({path:OUT+'fb_done.png'});
---- a/tests/oyunlar/calisma-duzeni.js	2027-01-01 21:20:01.000000000 +0000
-+++ b/tests/oyunlar/calisma-duzeni.js	2027-01-02 06:59:52.781462223 +0000
+--- a/tests/oyunlar/calisma-duzeni.js
++++ b/tests/oyunlar/calisma-duzeni.js
 @@ -26,11 +26,11 @@
    let t=await p.yazi(mq); ok(/Nasıl çalışmak istersiniz\?/.test(t)&&/Sınava hazırlanıyorum/.test(t)&&/Kendi hızımda/.test(t)&&!/aynen kalır/.test(t),'yeni üyeye çalışma düzeni sorulur',t); await p.screenshot({path:OUT+'duzen-1-soru.png'});
    await p.bas('[data-id="gun"]'); await p.click('[data-do=soru]'); await p.waitForSelector('.wl-opt'); await p.waitForTimeout(350); await p.click('.wl-opt'); await p.waitForTimeout(350); await p.click('#wl-home'); await p.waitForSelector('[data-do=exam]'); t=await p.yazi(mq); ok(/28 Mart/.test(t)&&/YDS, 89 gün var/.test(t)&&/ÖSYM'den kontrol edin/.test(t)&&!/yedek|Girme|asıl/i.test(t),'sınavlar kalan günle; kişisel notlar yazmaz',t); await p.screenshot({path:OUT+'duzen-2-sinav.png'});
@@ -331,8 +331,8 @@
      ok(r.kapali.join()==='true,,fill-blanks,context'&&r.acik.join()==='false,Kapının yanındaki lamba kırmızıydı.,fill-blanks,recall'&&r.ileri.join()==='false,,fill-blanks,context','Quiz cümlesinde Türkçesi istenince açılır, hatırlama sayılır; ileri düzeyde düğme yok',r);
      ok(!q.errs.length,'sayfa hatası yok (ilk durak)',q.errs); await q.context().close(); }
  
---- a/tests/oyunlar/ilk-tanisma.js	2026-12-31 03:51:20.000000000 +0000
-+++ b/tests/oyunlar/ilk-tanisma.js	2027-01-02 06:59:52.745822697 +0000
+--- a/tests/oyunlar/ilk-tanisma.js
++++ b/tests/oyunlar/ilk-tanisma.js
 @@ -31,6 +31,12 @@
    const bug=async n=>{await G(n=>{WordProgress.map.clear(); W.slice(0,n).forEach(w=>WordProgress.map.set(WordProgress.key(w),Object.assign(WordProgress._blank(),{stage:1,interval:1,seen:1,due:1}))); HomeScreen.go('bugun'); HomeScreen.render();},n); await p.waitForTimeout(450); return G(()=>document.querySelector('#yol .yol-panel').innerText.replace(/\s+/g,' '));};
    r=await bug(20); ok(/20 kelimeyi hatırlayın/.test(r),'20 tekrar: sayı yazılır',r); r=await bug(200); ok(!/200/.test(r)&&/30 kelimeyi hatırlayın/.test(r),'çok birikince borç gibi yazılmaz: turda sorulacak sayı görünür',r); await p.screenshot({path:OUT+'cok-tekrar.png'});
@@ -346,8 +346,8 @@
    await p.click('#hs-start'); await p.waitForTimeout(300); ok(await G(()=>currentGameInstance instanceof ReviewCenterGame&&currentGameInstance.words.length===30),'ana düğme hatırlamayı o sayıyla açar',await G(()=>currentGameInstance&&currentGameInstance.words.length));
    ok(await G(()=>{const h=document.getElementById('active-game-title');return h.getBoundingClientRect().height<30&&document.getElementById('exit-game-btn').offsetWidth>=44;}),'telefonda oyun adı tek satır, geri oku 44px');
    ok(!p.errs.length,'sayfa hatası yok',p.errs);
---- a/tests/oyunlar/internetsiz.js	2026-12-31 11:37:53.000000000 +0000
-+++ b/tests/oyunlar/internetsiz.js	2027-01-02 06:59:52.791973159 +0000
+--- a/tests/oyunlar/internetsiz.js
++++ b/tests/oyunlar/internetsiz.js
 @@ -92,6 +92,9 @@
    await G(p,()=>closeGame()); await p.waitForFunction(n=>WordStore.words.length===n+1&&!AuthStore.degraded,total,{timeout:8000});
    ok(true,'ana ekrana dönünce taze liste gelir');
@@ -358,8 +358,8 @@
    // 7. Çıkış kopyayı siler, hesaplar karışmaz
    const cumle=()=>G(p,async u=>!!await OfflineCopy.sentences(u),uid); await G(p,u=>OfflineCopy.saveSentences(u,{hash:'x',sentences:[]}),uid); const vardi=await cumle();
    await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid)); ok(vardi&&!(await cumle()),'çıkışta cümle kopyası da silinir');
---- a/tests/oyunlar/kayip-korumasi.js	2026-12-31 16:25:18.000000000 +0000
-+++ b/tests/oyunlar/kayip-korumasi.js	2027-01-02 06:59:52.792054544 +0000
+--- a/tests/oyunlar/kayip-korumasi.js
++++ b/tests/oyunlar/kayip-korumasi.js
 @@ -28,6 +28,11 @@
    await save([{word:'w9',...R({stage:3,seen:N+90,correct:3,wrong:0,streak:2,interval:7,due:N+86400000}),base:N}]); let k9=(await prog()).w9; ok(k9.stage===2&&k9.due===N+600&&k9.streak===0&&k9.interval===3&&k9.seen===N+90,'eski cihazda karta bakmak öteki cihazdaki yanlışın tekrarını silmez',k9);
    await save([{word:'w9',...R({stage:3,seen:N+95,correct:4,wrong:0,streak:3,interval:7,due:N+9e8}),base:N}]); k9=(await prog()).w9; ok(k9.due===N+9e8&&k9.stage===3,'eski cihazdaki doğru cevap sayılır',k9);
@@ -390,8 +390,8 @@
    // gönderim sürerken yeni cevap
    await G(p,async()=>{const w=WordStore.words.find(w=>w.en==='achieve');WordStore.recordSuccess(w.id,'multiple-choice');const f=WordProgress.flush();WordStore.recordSuccess(w.id,'multiple-choice');await f;await WordProgress.flush()}); await idle(p); s=(await prog()).achieve; ok(s.correct===2&&s.streak===2&&!(await store(p)).length,'yoldayken gelen cevap kaybolmaz',s);
    // iki cihaz
---- a/tests/oyunlar/yds-sekmesi.js	2027-01-01 21:20:01.000000000 +0000
-+++ b/tests/oyunlar/yds-sekmesi.js	2027-01-02 06:59:52.773199119 +0000
+--- a/tests/oyunlar/yds-sekmesi.js
++++ b/tests/oyunlar/yds-sekmesi.js
 @@ -135,7 +135,7 @@
    await p.click('.yp-w[data-k="students"]'); ok(await p.textContent('#yp-word b')==='student'&&await p.isVisible('#yp-say'),'çekimli kelime listedeki hâliyle açılır',await p.textContent('#yp-word')); await p.click('.yp-w[data-k="the"]'); ok(/belirli/.test(await p.textContent('#yp-word')),'listede olmayan küçük kelimenin de açıklaması var'); await p.screenshot({path:OUT+'yds-14-paragraf.png'});
    const once=await G(()=>JSON.stringify([...WordProgress.map])); await p.click('#yp-go');
@@ -427,8 +427,8 @@
    await G(()=>localStorage.removeItem('yds_v1_'+YdsTab.Store.uid)); await p.reload(); await hazir(); await yds(); q2=await plan(); ok(q2.n.e===q.n.e&&q2.learn===q.learn&&q2.learned===q.learned&&q2.cur===q.cur&&await G(()=>YdsTab.Store.get('s:kilit:1')===1&&!YdsTab.lockLeft('Paragraf',1)&&!!YdsTab.lockLeft('Quiz',3)&&YdsTab.Store.get('s:par:1')===3),'cihaz kopyası silinse de hesaptan döner; açılan kilit de',{q,q2});
    // liste değişince ilerleme kalır
    const yeni=[...liste.slice(300),...liste.slice(0,150)]; await post('admin',{action:'yds_list',step:'start'},yon); for(let i=0;i<yeni.length;i+=400) await post('admin',{action:'yds_list',step:'add',from:i,words:yeni.slice(i,i+400)},yon); await post('admin',{action:'yds_list',step:'finish',total:yeni.length},yon);
---- a/yds/yds.css	2027-01-01 21:20:00.000000000 +0000
-+++ b/yds/yds.css	2027-01-02 06:59:52.767252732 +0000
+--- a/yds/yds.css
++++ b/yds/yds.css
 @@ -81,6 +81,10 @@
  .yds-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: .9375rem; color: var(--hs-soluk); }
  .yds-key span { display: flex; align-items: center; gap: 8px; }
@@ -449,8 +449,8 @@
  .yp-kac + h2 { margin-top: 18px; }
  
  /* Fotoğraftan kelimeler (yds/foto.js) */
---- a/yds/yds.js	2027-01-02 06:59:41.000000000 +0000
-+++ b/yds/yds.js	2027-01-02 06:59:52.781902232 +0000
+--- a/yds/yds.js
++++ b/yds/yds.js
 @@ -173,7 +173,8 @@
    // Oturum değişince kayıt açılır
    attach() {

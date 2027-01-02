@@ -4568,6 +4568,7 @@ class MatchingGame extends MqScreen {
       const p = { word: w, key: normEn(w.en), right, meanings: quizMeanings(w.tr), syns: new Set(syns.map(normEn)) };
       const rw = this.synMode ? byEn.get(normEn(right)) : null;
       p.means = rw ? quizMeanings(rw.tr) : new Set(); p.more = new Set(rw ? synonymsOf(rw).map(normEn) : []);
+      p.dolgu = ScopeTour.whole && !!WordStore.scope.asked?.has(WordProgress.key(w));   // bu listede az önce soruldu, yalnızca ağacı dolduruyor
       if (!out.some(o => this._clash(o, p))) out.push(p);
     };
     if (ScopeTour.whole && !ScopeTour.more) WordStore.scope.asked.clear();   // liste bitti: baştan
@@ -4749,7 +4750,7 @@ class MatchingGame extends MqScreen {
     const word = pair.word, key = pair.key, color = MatchingGame.leaf(this.built.length);
     const forced = this.total > 1 && this.matched === this.total - 1;     // son çift: başka seçenek yoktu
     const known = !this.missed.has(key);       // bu turda karıştırılan kelime eleyerek de bulunmuş olabilir
-    WordStore.recordSuccess(word.id, 'matching', forced || !known ? 'practice' : '');
+    WordStore.recordSuccess(word.id, 'matching', forced || !known || pair.dolgu ? 'practice' : '');
     if (known) this.clean++;
     this.matched++;
     this.built.push(pair);
