@@ -29,7 +29,7 @@ async function sayfa(b, kok, w, h, grup) {
   await p.evaluate(async () => {
     const T = YdsTab, D = T.dayWords(1); T.build();
     D.slice(0, 40).forEach((w, i) => { WordStore.recordSuccess(w.id, 'multiple-choice', 'recognition'); T.decide(w, 'o'); if (i % 5 === 0) WordStore.recordMistake(w.id, 'multiple-choice', 'recognition'); });
-    D.slice(0, 30).forEach(w => { const r = WordProgress.map.get(WordProgress.key(w)); if (r) r.due = Date.now() - 6e4; });
+    const t = Date.now() - 6e4; D.slice(0, 30).forEach((w, i) => { const r = WordProgress.map.get(WordProgress.key(w)); if (r) r.due = t + i; });   // hepsi sırayla: an an okunan saat Hatırlama'nın sırasını oynatıyordu
     window.UZUN = T.all.slice().sort((a, b) => b.tr.length - a.tr.length || (a.en < b.en ? -1 : 1)).slice(0, 40);
     ['Quiz', 'Deneme', 'Paragraf', 'multiple-choice', 'fill-blanks', 'matching', 'time-attack', 'flashcards', 'review-center'].forEach(x => T.Store.set('s:bilgi:' + x, 1));
     await document.fonts.ready; await SentenceBank.load();
