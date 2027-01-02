@@ -107,7 +107,7 @@
    if (base === null) return newer ? inc : cur;
 -  if (cur.seen === base || cur.seen === inc.seen) return inc;
 +  // Kendi kaydımız ama içinde bizde olmayan cevap var: öteki cihazla birleştirilmiş, yanıtı bize ulaşmamış
-+  const fuller = cur.correct + cur.wrong > inc.correct + inc.wrong;
++  const fuller = cur.correct > inc.correct || cur.wrong > inc.wrong || cur.lapses > inc.lapses;   // toplama bakmayın: 2+1 ile 3+0 eşit görünür, öteki cihazın yanlışı silinirdi
 +  if (cur.seen === inc.seen) return fuller ? cur : inc;
 +  if ((cur.seen === base || was.includes(cur.seen)) && !fuller) return inc;
    const max = Math.max;
@@ -360,7 +360,7 @@
    await logout(p); await p.waitForTimeout(400); ok(!(await copy(p,uid)),'çıkışta kopya silinir',await copy(p,uid)); ok(vardi&&!(await cumle()),'çıkışta cümle kopyası da silinir');
 --- a/tests/oyunlar/kayip-korumasi.js
 +++ b/tests/oyunlar/kayip-korumasi.js
-@@ -28,6 +28,11 @@
+@@ -28,6 +28,13 @@
    await save([{word:'w9',...R({stage:3,seen:N+90,correct:3,wrong:0,streak:2,interval:7,due:N+86400000}),base:N}]); let k9=(await prog()).w9; ok(k9.stage===2&&k9.due===N+600&&k9.streak===0&&k9.interval===3&&k9.seen===N+90,'eski cihazda karta bakmak öteki cihazdaki yanlışın tekrarını silmez',k9);
    await save([{word:'w9',...R({stage:3,seen:N+95,correct:4,wrong:0,streak:3,interval:7,due:N+9e8}),base:N}]); k9=(await prog()).w9; ok(k9.due===N+9e8&&k9.stage===3,'eski cihazdaki doğru cevap sayılır',k9);
    await save([{word:'w2',...R({stage:4,seen:N+1000}),base:0}]); r=await save([{word:'w2',...R({stage:1,streak:0,seen:N+5}),base:0,bad:true}]); ok((await prog()).w2.stage===4,'geç ulaşan eski yanlış yeniyi bozmaz');
@@ -368,11 +368,13 @@
 +  r=await save([{word:'w5',...R({stage:1,streak:0,wrong:2,seen:N+40}),base:N,bad:true,was:[N+30,'x',null]}]); ok((await prog()).w5.stage===1&&r.merged.length===1,'öteki cihazın kaydı yine birleştirilir',r);
 +  { await save([{word:'w6',...R({stage:3,seen:N+5,correct:9,interval:7}),base:0}]); const ben={word:'w6',...R({stage:2,seen:N+10,correct:4}),base:N-5}; await save([ben]); r=await save([ben]); let k=(await prog()).w6; ok(k.correct===9&&k.stage===3&&r.merged.length===1,'birleşen kaydın yanıtı kaybolup yeniden gönderilince öteki cihazın çalışması ezilmez',k);
 +    await save([{word:'w6',...R({stage:2,seen:N+20,correct:5}),base:N-5,was:[N+10]}]); k=(await prog()).w6; ok(k.correct===9&&k.stage===3&&k.seen===N+20,'sonraki cevapla da ezilmez',k); 
++    await save([{word:'w7',...R({stage:2,correct:1,wrong:0,lapses:0,seen:N}),base:0}]); await save([{word:'w7',...R({stage:1,streak:0,correct:1,wrong:1,lapses:1,seen:N+5}),base:N,bad:true}]);
++    await save([{word:'w7',...R({stage:2,correct:2,wrong:0,lapses:0,seen:N+10}),base:N}]); await save([{word:'w7',...R({stage:2,correct:3,wrong:0,lapses:0,seen:N+20}),base:N,was:[N+10]}]); k=(await prog()).w7; ok(k.correct===3&&k.wrong===1&&k.lapses===1,'yanıtı kaybolan doğru, öteki cihazın yanlışını silmez',k);
 +    await save([{word:'w6',...R({stage:2,seen:N+30,correct:6}),base:N+20}]); k=(await prog()).w6; ok(k.correct===9&&k.stage===3&&k.seen===N+30,'gönderim yoldayken verilen ikinci cevapla da ezilmez',k); }
    r=await save([{word:'w2',...R({stage:0,seen:0,due:0,streak:0,correct:0})}]); ok((await prog()).w2.stage===4,'eski istemcinin boş kaydı ezmez'); r=await save([{word:'w2',...R({stage:2,seen:N+2000})}]); ok((await prog()).w2.stage===2,'eski istemci (base yok) yeni kaydı yazabilir');
    ok(!(await prog(Z)).w1,'başka kullanıcıya geçmez');
    await Promise.all(Array.from({length:12},(_,i)=>save(Array.from({length:50},(_,k)=>({word:'p'+(i%2?k:49-k),...R({seen:N+i,stage:i%5}),base:0}))))); ok(Object.keys(await prog()).filter(k=>/^p\d/.test(k)).length===50&&(await prog()).p3.stage===4,'eşzamanlı 12 kayıt: kilitlenme yok, en ileri aşama kalır');
-@@ -37,6 +42,7 @@
+@@ -37,6 +44,7 @@
      for(let t=0;t<6;t++){ const ad=Array.from({length:15},(_,i)=>'z'+t+'k'+i); await Promise.all(ad.flatMap(w=>[yolla('words/wrong',{word:w,action:'add'}),yolla('statistics/update',{game_type:'fill-blanks',score:0,wrong_words:[w]})])); let l=await zorlu(); eksik+=ad.filter(w=>!l.includes(w)).length;
        await Promise.all([...ad.slice(0,5).map(w=>yolla('statistics/remove-wrong',{word:w})),...Array.from({length:5},(_,i)=>yolla('words/wrong',{word:'y'+t+'k'+i,action:'add'}))]); l=await zorlu(); geri+=ad.slice(0,5).filter(w=>l.includes(w)).length; eksik+=Array.from({length:5},(_,i)=>'y'+t+'k'+i).filter(w=>!l.includes(w)).length; }
      ok(!eksik&&!geri,'aynı anda gelen yanlışlar Zorlu listesinden kelime düşürmez, çıkarılan geri gelmez',{eksik,geri}); }
@@ -380,7 +382,7 @@
    // --- tarayıcı
    const G=(p,f,a)=>p.evaluate(f,a), ready=p=>p.waitForFunction(()=>WordStore.words.length>20&&WordProgress.loadedAt>0&&!WordProgress.busy,null,{timeout:9000}), idle=p=>p.waitForFunction(()=>!WordProgress.dirty.size&&!WordProgress.sending.size&&!Object.keys(ListSync.pending()).length,null,{timeout:9000});
    const store=p=>G(p,()=>Object.keys(localStorage).filter(k=>/pending/.test(k)&&!/lesson/.test(k)));
-@@ -54,6 +60,9 @@
+@@ -54,6 +62,9 @@
    await fetch('http://localhost:'+process.env.PORT+'/__down?v=1'); await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='adjust').id,'multiple-choice');WordStore.toggleStudyList('adjust');WordProgress.flush()}); await p.waitForTimeout(700); ok(await G(p,()=>WordProgress.dirty.size===1&&Object.keys(ListSync.pending()).length===1),'sunucu hatasında kuyrukta kalır'); await fetch('http://localhost:'+process.env.PORT+'/__down?v=0'); await G(p,()=>window.dispatchEvent(new Event('online'))); await idle(p); ok((await prog()).adjust.stage===1&&(await get('study-list')).studyList.includes('adjust'),'bağlantı dönünce kendiliğinden gider');
    // yanıt kaybolur (sunucu yazdı, istemci bilmiyor) + bu arada yeni cevap
    await p.route(/api\/words$/,async rt=>{if(rt.request().method()==='POST'){await rt.fetch();await rt.abort();}else rt.continue();}); await G(p,()=>{WordStore.recordSuccess(WordStore.words.find(w=>w.en==='acquire').id,'multiple-choice');return WordProgress.flush()}); await p.unroute(/api\/words$/); await G(p,()=>{WordStore.recordMistake(WordStore.words.find(w=>w.en==='acquire').id,'multiple-choice');return WordProgress.flush()}); await idle(p); s=(await prog()).acquire; ok(s.stage===1&&s.correct===1&&s.wrong===1,'kaybolan yanıt çift saymaz',s);
